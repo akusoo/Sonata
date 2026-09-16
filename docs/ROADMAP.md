@@ -7,6 +7,8 @@ item is meant to be roughly one focused Claude Code session/task.
 
 - [x] Project skeleton (Gradle, Compose, Media3 dependency, theme, placeholder
       home screen) — set up by the PM/planning session on 2026-09-16.
+- [x] `CLAUDE.md` + `docs/` written so any Claude Code session (this one or one
+      run manually in Android Studio's terminal) has full context immediately.
 
 ## Phase 1 — Library + playback core
 

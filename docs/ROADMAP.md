@@ -59,8 +59,38 @@ item is meant to be roughly one focused Claude Code session/task.
       swipe. `MediaLibraryService`/`android.media.browse.MediaBrowserService`
       (for Android Auto browsing) intentionally not added yet — that's
       Phase 4 scope.
-- [ ] `playback/PlaybackController`: binds a `MediaController` to the
-      service, exposes playback state as `Flow` for ViewModels.
+- [x] `playback/PlaybackController`: binds a `MediaController` to the
+      service, exposes playback state as `Flow` for ViewModels. Landed
+      2026-09-17. `PlaybackUiState` (current track, playing/paused, position/
+      duration, queue, shuffle, repeat) is built from a Media3 `Player`
+      snapshot via a pure `playerStateToUiState` function (`playback/
+      PlaybackStateMapper.kt`) so the mapping is unit-testable without a real
+      `MediaController`; queue entries are a lighter `QueueItem` (id/title/
+      artist/album/artwork) rather than the fuller `data.model.Track`, since
+      `MediaItem`/`MediaMetadata` don't carry `albumId`/`artistId`/
+      `dateAddedSeconds` — a TODO left on `PlaybackUiState.queue`'s kdoc for
+      whichever future screen needs to resolve a full `Track` by
+      `QueueItem.trackId`. `connect()`/`release()` handle the async
+      `MediaController.Builder(...).buildAsync()` `ListenableFuture` without
+      crashing on a pre-connect call or a `release()` racing a pending
+      connect; `state` starts at `PlaybackUiState.DISCONNECTED` so a
+      ViewModel built before the controller finishes binding sees a defined
+      "not connected yet" state rather than a crash or a silent no-op.
+      Position updates for a future scrub bar are polled on a 500ms ticker
+      that only runs while playing, patching just the position/duration
+      fields rather than rebuilding the whole state. Reviewed by
+      `code-reviewer` — pass, one real (if not yet exercised) gap fixed
+      before landing: the event filter didn't include
+      `Player.EVENT_POSITION_DISCONTINUITY`, so a `seekTo()` call while
+      paused wouldn't have updated `currentPositionMs` until playback
+      resumed (no ticker, no other event fires) — fixed. Also extracted
+      `playQueue`'s start-index clamping into its own tested pure function
+      per the review's suggestion. No ViewModel/UI/screen wiring included by
+      design — that's the next roadmap item. Needs real-device verification
+      (not checkable headlessly): the actual `MediaController` binding to a
+      running `PlaybackService`, notification/lockscreen controls reflecting
+      `state`, and behavior across process death/audio-focus loss/
+      backgrounding.
 - [ ] Real library screen (replaces the placeholder `HomeScreen`): song list,
       tap to play.
 - [ ] Now Playing screen: art, transport controls, scrub bar.

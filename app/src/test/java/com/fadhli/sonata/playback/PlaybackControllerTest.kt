@@ -1,0 +1,60 @@
+package com.fadhli.sonata.playback
+
+import android.content.Context
+import com.google.common.truth.Truth.assertThat
+import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.Test
+
+/**
+ * [PlaybackController]'s actual `connect()`/`release()` binding to a real,
+ * running `PlaybackService` needs Android's real service-binding machinery
+ * (`MediaController.Builder(...).buildAsync()`) and so needs a real device
+ * or emulator to verify — not covered here, see the class kdoc. This covers
+ * what *is* plain-JVM-testable without that machinery: a controller that
+ * hasn't connected yet (or has never been asked to) exposes a well-defined
+ * "disconnected" [PlaybackUiState] rather than an undefined/crashing one —
+ * the guarantee ViewModels created before connection completes rely on —
+ * and that every transport method genuinely no-ops rather than throwing in
+ * that state, a contract the class kdoc claims but which needs its own
+ * assertion, not just inspection.
+ */
+class PlaybackControllerTest {
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun newDisconnectedController() = PlaybackController(
+        context = mockk<Context>(relaxed = true),
+        scope = CoroutineScope(UnconfinedTestDispatcher()),
+    )
+
+    @Test
+    fun `state starts at DISCONNECTED before connect() is called`() {
+        val controller = newDisconnectedController()
+
+        assertThat(controller.state.value).isEqualTo(PlaybackUiState.DISCONNECTED)
+        assertThat(controller.state.value.isConnected).isFalse()
+    }
+
+    @Test
+    fun `transport methods no-op safely before connect() is called`() {
+        val controller = newDisconnectedController()
+
+        // None of these should throw, and none should change state away
+        // from DISCONNECTED — every one of them null-safely no-ops on a
+        // null `controller` field until connect() actually binds.
+        controller.play()
+        controller.pause()
+        controller.togglePlayPause()
+        controller.seekTo(1_000L)
+        controller.playQueue(emptyList())
+        controller.setShuffleModeEnabled(true)
+        controller.toggleShuffle()
+        controller.cycleRepeatMode()
+        controller.skipToNext()
+        controller.skipToPrevious()
+
+        assertThat(controller.state.value).isEqualTo(PlaybackUiState.DISCONNECTED)
+    }
+}

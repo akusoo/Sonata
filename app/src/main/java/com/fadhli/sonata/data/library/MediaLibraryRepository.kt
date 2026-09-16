@@ -6,19 +6,21 @@ import android.content.Context
 import android.database.ContentObserver
 import android.database.Cursor
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Artist
 import com.fadhli.sonata.data.model.Track
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /**
  * Reads the device's local music library from [MediaStore].
@@ -43,6 +45,14 @@ import kotlinx.coroutines.flow.map
 class MediaLibraryRepository(
     private val context: Context,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    // ContentObserver needs a real Handler, and constructing one for real
+    // requires a real Looper — both throw "not mocked" on the plain JVM unit
+    // test classpath (no Robolectric here). Taking it as a constructor
+    // param, defaulted to the real thing, means production code gets a real
+    // main-looper Handler while tests inject a mock and never hit that
+    // constructor at all — this default expression is only evaluated when
+    // a caller doesn't supply one.
+    private val observerHandler: Handler = Handler(Looper.getMainLooper()),
 ) {
 
     /**
@@ -52,9 +62,15 @@ class MediaLibraryRepository(
     fun tracks(): Flow<List<Track>> = callbackFlow {
         val resolver = context.contentResolver
 
-        val observer = object : ContentObserver(ioDispatcher.asExecutor()) {
+        // ContentObserver only takes a Handler, not an arbitrary Executor/
+        // CoroutineDispatcher (there's no such constructor) — its callback
+        // runs on whatever Looper that Handler is bound to, the main looper
+        // in production. The actual query stays off the main thread anyway
+        // by launching onto ioDispatcher from inside onChange rather than
+        // querying synchronously on the callback's own thread.
+        val observer = object : ContentObserver(observerHandler) {
             override fun onChange(selfChange: Boolean) {
-                trySend(queryTracks(resolver))
+                launch(ioDispatcher) { trySend(queryTracks(resolver)) }
             }
         }
         resolver.registerContentObserver(

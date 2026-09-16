@@ -147,11 +147,12 @@ class LibraryPermissionViewModelTest {
         viewModel.uiState.test {
             assertThat(awaitItem()).isEqualTo(LibraryPermissionUiState.NotGranted.PermanentlyDenied)
 
-            // Permission still denied, rationale still false, but now with tracker saying
-            // it was requested before: remains PermanentlyDenied
+            // Permission still denied, rationale still false, tracker still says it was
+            // requested before: same resulting state as before, so StateFlow conflates
+            // this and doesn't re-emit.
             viewModel.onPermissionChecked(granted = false, shouldShowRationale = false)
+            expectNoEvents()
 
-            assertThat(awaitItem()).isEqualTo(LibraryPermissionUiState.NotGranted.PermanentlyDenied)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -256,7 +257,7 @@ class LibraryPermissionViewModelTest {
     }
 
     @Test
-    fun `typical user flow: NotRequested -> rationale -> rationale -> granted`() = runTest {
+    fun `typical user flow, not requested then rationale then rationale then granted`() = runTest {
         val tracker = mockk<PermissionRequestTracker> {
             every { hasRequestedBefore } returns false
             every { markRequested() } just runs
@@ -293,7 +294,7 @@ class LibraryPermissionViewModelTest {
     }
 
     @Test
-    fun `typical user flow: NotRequested -> denied -> permanently denied`() = runTest {
+    fun `typical user flow, not requested then denied then permanently denied`() = runTest {
         val tracker = mockk<PermissionRequestTracker>(relaxed = true)
         every { tracker.hasRequestedBefore } returns false andThen true
 

@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -36,6 +38,17 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+    }
+}
+
+kotlin {
+    // Match compileOptions above — without this, Kotlin infers its JVM
+    // target from the JDK running Gradle rather than from this project's
+    // declared Java compatibility, which only actually surfaces as a build
+    // failure ("Inconsistent JVM Target Compatibility") on a JDK newer than
+    // 11 (e.g. Android Studio's bundled JBR 21).
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_11)
     }
 }
 

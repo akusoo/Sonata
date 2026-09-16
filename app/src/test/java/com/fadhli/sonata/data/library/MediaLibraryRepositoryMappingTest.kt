@@ -146,8 +146,10 @@ class MediaLibraryRepositoryMappingTest {
         assertThat(uri.toString()).isEqualTo("id:99")
     }
 
-    private fun fakeUri(tag: String): Uri = mockk<Uri>(relaxed = true) {
-        every { toString() } returns tag
+    private fun fakeUri(tag: String): Uri {
+        val uri = mockk<Uri>(relaxed = true)
+        every { uri.toString() } returns tag
+        return uri
     }
 
     private fun fakeTrack(

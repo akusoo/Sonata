@@ -72,7 +72,9 @@ class MediaItemFactoryTest {
         albumArtUri = fakeUri("art:2"),
     )
 
-    private fun fakeUri(tag: String): Uri = mockk<Uri>(relaxed = true) {
-        every { toString() } returns tag
+    private fun fakeUri(tag: String): Uri {
+        val uri = mockk<Uri>(relaxed = true)
+        every { uri.toString() } returns tag
+        return uri
     }
 }

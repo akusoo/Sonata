@@ -4,16 +4,23 @@ import android.content.ContentResolver
 import android.content.Context
 import android.database.ContentObserver
 import android.database.Cursor
+import android.net.Uri
+import android.os.Handler
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.mockkStatic
 import io.mockk.slot
+import io.mockk.unmockkStatic
 import io.mockk.verify
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 /**
@@ -30,6 +37,7 @@ import org.junit.Test
  * given selection returns on a given OS version — still need manual/
  * instrumented verification).
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class MediaLibraryRepositoryFlowTest {
 
     private val resolver = mockk<ContentResolver>()
@@ -39,8 +47,39 @@ class MediaLibraryRepositoryFlowTest {
     private val emptyCursor = mockk<Cursor> {
         every { moveToNext() } returns false
         every { close() } just Runs
+        // TrackColumns resolves every projected column's index in its
+        // constructor, before the moveToNext loop even starts — real
+        // cursors support this on zero rows (column structure isn't
+        // row-count-dependent), so the mock needs to too.
+        every { getColumnIndexOrThrow(any()) } returns 0
     }
     private val observerSlot = slot<ContentObserver>()
+
+    // Real Handler construction needs a real Looper, which (like most
+    // android.jar stub methods) throws "not mocked" on the plain JVM unit
+    // test classpath — inject a mock instead of exercising
+    // MediaLibraryRepository's default `Handler(Looper.getMainLooper())`.
+    private val observerHandler = mockk<Handler>(relaxed = true)
+
+    @Before
+    fun stubMediaStoreUriConstant() {
+        // MediaStore.Audio.Media's static init eagerly builds
+        // EXTERNAL_CONTENT_URI via a real Uri.parse(...) call the moment
+        // anything in that class is first touched — repository.tracks() and
+        // this file's own TRACK_PROJECTION reference both do. Uri.parse()
+        // throws "not mocked" on the plain JVM unit test classpath, and
+        // since a class that fails to initialize stays permanently broken
+        // for the rest of this JVM/test-worker run, this needs stubbing
+        // before *anything* touches MediaStore, not just before our own
+        // ContentResolver/ContentObserver stubs.
+        mockkStatic(Uri::class)
+        every { Uri.parse(any()) } returns mockk(relaxed = true)
+    }
+
+    @After
+    fun unstubMediaStoreUriConstant() {
+        unmockkStatic(Uri::class)
+    }
 
     private fun stubResolver() {
         every {
@@ -55,7 +94,11 @@ class MediaLibraryRepositoryFlowTest {
     @Test
     fun `emits an initial track list on subscribe`() = runTest {
         stubResolver()
-        val repository = MediaLibraryRepository(context, ioDispatcher = UnconfinedTestDispatcher(testScheduler))
+        val repository = MediaLibraryRepository(
+            context = context,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+            observerHandler = observerHandler,
+        )
 
         repository.tracks().test {
             assertThat(awaitItem()).isEmpty()
@@ -70,7 +113,11 @@ class MediaLibraryRepositoryFlowTest {
     @Test
     fun `registers a content observer that triggers a re-query`() = runTest {
         stubResolver()
-        val repository = MediaLibraryRepository(context, ioDispatcher = UnconfinedTestDispatcher(testScheduler))
+        val repository = MediaLibraryRepository(
+            context = context,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+            observerHandler = observerHandler,
+        )
 
         repository.tracks().test {
             assertThat(awaitItem()).isEmpty() // initial query
@@ -88,7 +135,11 @@ class MediaLibraryRepositoryFlowTest {
     @Test
     fun `unregisters the content observer when the flow is cancelled`() = runTest {
         stubResolver()
-        val repository = MediaLibraryRepository(context, ioDispatcher = UnconfinedTestDispatcher(testScheduler))
+        val repository = MediaLibraryRepository(
+            context = context,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+            observerHandler = observerHandler,
+        )
 
         repository.tracks().test {
             awaitItem()

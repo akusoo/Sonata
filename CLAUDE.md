@@ -48,3 +48,14 @@ Read these before touching code, in this order:
   without flagging the version choice in your summary — versions in this repo
   were pinned against what's proven to build on this machine's Android Studio
   setup.
+
+## Multi-agent delegation
+
+This repo has four subagents defined in `.claude/agents/`, tiered by task difficulty rather than all running on one model:
+
+- `ui-implementer` (haiku) — routine Compose screens/components following an established pattern.
+- `playback-engineer` (sonnet) — Media3/MediaSessionService, queue/playback state, MediaStore scanning, anything in `playback/` or `data/` where lifecycle/concurrency correctness matters.
+- `test-writer` (haiku) — unit tests for already-written ViewModels/repositories.
+- `code-reviewer` (sonnet) — reviews a diff against `docs/PRD.md` / `ARCHITECTURE.md` / `CONVENTIONS.md` before a roadmap item is checked off.
+
+As the top-level session working a `docs/ROADMAP.md` item: decide whether it's routine UI, playback/data-layer work, or both (split it), delegate to the matching subagent(s), then always run `code-reviewer` before checking the item off — don't skip review just because a subagent said it's done. If a task doesn't clearly fit one of these four, do it yourself at the top level rather than forcing a bad fit.

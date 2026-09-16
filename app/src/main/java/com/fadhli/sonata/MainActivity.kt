@@ -11,6 +11,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -22,15 +24,41 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import com.fadhli.sonata.ui.library.LibraryScreen
 import com.fadhli.sonata.ui.library.LibraryUiState
 import com.fadhli.sonata.ui.library.LibraryViewModel
+import com.fadhli.sonata.ui.nowplaying.MiniPlayer
+import com.fadhli.sonata.ui.nowplaying.NowPlayingScreen
+import com.fadhli.sonata.ui.nowplaying.NowPlayingViewModel
 import com.fadhli.sonata.ui.permission.LibraryPermissionScreen
 import com.fadhli.sonata.ui.permission.LibraryPermissionUiState
 import com.fadhli.sonata.ui.permission.LibraryPermissionViewModel
 import com.fadhli.sonata.ui.permission.SharedPrefsPermissionRequestTracker
 import com.fadhli.sonata.ui.permission.libraryAudioPermission
 import com.fadhli.sonata.ui.theme.SonataTheme
+
+/** Navigation destinations reachable once the library permission is granted. */
+private const val ROUTE_LIBRARY = "library"
+private const val ROUTE_NOW_PLAYING = "nowPlaying"
+
+/**
+ * Whether the persistent mini-player should render in the `Scaffold`'s
+ * `bottomBar`. Pulled out as a pure function — real product logic (get it
+ * wrong and the mini-player either overlays Now Playing or fails to appear,
+ * both visible bugs) — rather than left as an inline boolean expression,
+ * matching this codebase's existing precedent for this exact shape of
+ * decision ([com.fadhli.sonata.ui.permission.LibraryPermissionUiState.resolve],
+ * [com.fadhli.sonata.playback.shouldStopOnTaskRemoved]).
+ *
+ * Hidden on the Now Playing screen itself (redundant with the real thing)
+ * and before anything has ever been loaded into the queue.
+ */
+internal fun shouldShowMiniPlayer(currentRoute: String?, hasCurrentTrack: Boolean): Boolean =
+    currentRoute != ROUTE_NOW_PLAYING && hasCurrentTrack
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -96,17 +124,68 @@ class MainActivity : ComponentActivity() {
                             )
                             val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
 
-                            LibraryScreen(
-                                state = libraryState,
-                                onTrackClick = { index ->
-                                    // playQueue hands the whole tapped list to the
-                                    // controller as the new queue, starting at the
-                                    // tapped index — the controller, not this screen,
-                                    // owns "what plays next" per docs/ARCHITECTURE.md.
-                                    val loaded = libraryState as? LibraryUiState.Loaded
-                                    loaded?.let { app.playbackController.playQueue(it.tracks, index) }
-                                },
+                            // One NowPlayingViewModel instance, shared by the mini-player
+                            // and the full Now Playing screen (both are just different
+                            // views onto the same PlaybackController.state) — not a
+                            // separate ViewModel per screen.
+                            val nowPlayingViewModel: NowPlayingViewModel = viewModel(
+                                factory = NowPlayingViewModel.Factory(app.playbackController),
                             )
+                            val playbackState by nowPlayingViewModel.uiState.collectAsStateWithLifecycle()
+
+                            val navController = rememberNavController()
+                            val currentRoute = navController.currentBackStackEntryAsState()
+                                .value?.destination?.route
+
+                            Scaffold(
+                                bottomBar = {
+                                    if (shouldShowMiniPlayer(currentRoute, playbackState.currentTrack != null)) {
+                                        MiniPlayer(
+                                            state = playbackState,
+                                            onPlayPauseClick = nowPlayingViewModel::onPlayPauseClick,
+                                            onClick = {
+                                                navController.navigate(ROUTE_NOW_PLAYING) {
+                                                    launchSingleTop = true
+                                                }
+                                            },
+                                        )
+                                    }
+                                },
+                            ) { innerPadding ->
+                                NavHost(
+                                    navController = navController,
+                                    startDestination = ROUTE_LIBRARY,
+                                    modifier = Modifier.padding(innerPadding),
+                                ) {
+                                    composable(ROUTE_LIBRARY) {
+                                        LibraryScreen(
+                                            state = libraryState,
+                                            onTrackClick = { index ->
+                                                // playQueue hands the whole tapped list to
+                                                // the controller as the new queue, starting
+                                                // at the tapped index — the controller, not
+                                                // this screen, owns "what plays next" per
+                                                // docs/ARCHITECTURE.md.
+                                                val loaded = libraryState as? LibraryUiState.Loaded
+                                                loaded?.let {
+                                                    app.playbackController.playQueue(it.tracks, index)
+                                                }
+                                            },
+                                        )
+                                    }
+                                    composable(ROUTE_NOW_PLAYING) {
+                                        NowPlayingScreen(
+                                            state = playbackState,
+                                            onPlayPauseClick = nowPlayingViewModel::onPlayPauseClick,
+                                            onSkipNextClick = nowPlayingViewModel::onSkipNextClick,
+                                            onSkipPreviousClick = nowPlayingViewModel::onSkipPreviousClick,
+                                            onSeek = nowPlayingViewModel::onSeek,
+                                            onShuffleClick = nowPlayingViewModel::onShuffleClick,
+                                            onRepeatClick = nowPlayingViewModel::onRepeatClick,
+                                        )
+                                    }
+                                }
+                            }
                         }
                         is LibraryPermissionUiState.NotGranted -> LibraryPermissionScreen(
                             state = state,

@@ -29,8 +29,8 @@ ViewModel.
 ## Pattern: runtime permission gate (`ui/permission`)
 
 The library-read permission (`READ_MEDIA_AUDIO` API 33+ /
-`READ_EXTERNAL_STORAGE` below) gates everything before `HomeScreen`/the
-library screen — `MainActivity` shows `LibraryPermissionScreen` instead
+`READ_EXTERNAL_STORAGE` below) gates the library screen (and everything
+navigable from it) — `MainActivity` shows `LibraryPermissionScreen` instead
 until granted. Worth knowing the shape of this for any future permission
 (e.g. notifications) that needs the same treatment:
 
@@ -50,6 +50,33 @@ until granted. Worth knowing the shape of this for any future permission
   is created) rather than starting from a guessed default and correcting a
   frame later — avoids a flash of the wrong empty state on cold start.
 
+## Pattern: navigation + persistent mini-player
+
+Once the permission is granted, `MainActivity` hosts a single `NavHost`
+(`androidx.navigation.compose`) with route constants defined at file scope
+(`ROUTE_LIBRARY`, `ROUTE_NOW_PLAYING`) — no navigation graph exists before
+the permission gate, and none is needed for the permission screens
+themselves (they're a separate top-level branch in `MainActivity`, not
+`NavHost` destinations).
+
+The mini-player lives in a `Scaffold`'s `bottomBar` slot wrapping the
+`NavHost`, not inside any one screen — that's what makes it "persistent
+across screens" rather than something each destination has to remember to
+render. It's shown when there's a current track (`PlaybackUiState.currentTrack
+!= null`) and the current route isn't `ROUTE_NOW_PLAYING` (showing it on top
+of the full Now Playing screen would be redundant). Tapping it navigates to
+`ROUTE_NOW_PLAYING`; a future destination follows the same rule for free
+just by existing as a `NavHost` entry other than `ROUTE_NOW_PLAYING`.
+
+The mini-player and the full Now Playing screen share one
+`NowPlayingViewModel` instance (constructed once in the `Granted` branch,
+passed to both) rather than each owning a separate one — both are just
+different views onto the same `PlaybackController.state`.
+
+Expand/collapse between mini-player and Now Playing is a plain
+`navController.navigate(...)` today, no shared-element transition — that's
+Phase 3 ("Motion pass") scope.
+
 ## Package layout (package-by-feature, not package-by-layer)
 
 ```
@@ -59,7 +86,7 @@ com.fadhli.sonata/
   ui/
     theme/          # SonataTheme, color/type — dynamic color on API 31+
     permission/      # runtime READ_MEDIA_AUDIO/READ_EXTERNAL_STORAGE gate
-    home/            # placeholder today, becomes library entry point
+    home/            # HomeScreen — superseded by library/, kept unused for now
     library/         # song/album/artist browsing, search, sort/filter
     nowplaying/      # full Now Playing screen + mini-player
     playlist/        # playlist CRUD, playlist detail

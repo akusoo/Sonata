@@ -144,7 +144,35 @@ item is meant to be roughly one focused Claude Code session/task.
       position (hold the released value until `state.currentPositionMs`
       catches up) would fix it, left for the Phase 3 motion pass rather
       than fixed opportunistically here.
-- [ ] Persistent mini-player shown across screens, tap to expand.
+- [x] Persistent mini-player shown across screens, tap to expand. First real
+      use of Navigation Compose in this app (dependency was present, unused,
+      since Phase 0) — `MainActivity` now hosts a `NavHost` (`ROUTE_LIBRARY`
+      start, `ROUTE_NOW_PLAYING`) wrapped in a `Scaffold` whose `bottomBar`
+      renders `ui/nowplaying/MiniPlayer.kt` (new) whenever
+      `shouldShowMiniPlayer` says so — pulled out as a small pure function
+      (`MainActivity.kt`, unit tested) rather than an inline boolean,
+      matching this codebase's precedent for this shape of decision
+      (`LibraryPermissionUiState.resolve`, `shouldStopOnTaskRemoved`): hidden
+      before anything's ever played, hidden on the Now Playing screen itself
+      (redundant with the real thing), shown otherwise. Mini-player and the
+      full Now Playing screen share one `NowPlayingViewModel` instance
+      (constructed once, passed to both) rather than each owning a separate
+      one. Tapping the mini-player navigates to `ROUTE_NOW_PLAYING`
+      (`launchSingleTop`, no duplicate stacking); back navigation to the
+      library is `NavHost`'s default back-stack behavior, nothing custom
+      needed. `docs/ARCHITECTURE.md` gained a "Pattern: navigation +
+      persistent mini-player" section. No shared-element expand/collapse
+      transition — Phase 3 ("Motion pass") scope, plain `navigate()` for now.
+      Reviewed by `code-reviewer` — two findings fixed before landing: a
+      redundant nested `.clickable` inside the mini-player's track-info row
+      (the outer bar already covered that whole region with the same
+      action — an accessibility smell, duplicate focus stop for one action,
+      not a functional bug) removed; a comment claiming the play/pause
+      button was "clickable regardless of `isConnected`" was stale and
+      directly contradicted the `enabled = state.isConnected` line right
+      below it (the code was already correct, matching
+      `NowPlayingScreen.TransportControls`'s pattern — only the comment was
+      wrong) — corrected.
 
 ## Phase 2 — Organization
 

@@ -22,7 +22,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.fadhli.sonata.ui.home.HomeScreen
+import com.fadhli.sonata.ui.library.LibraryScreen
+import com.fadhli.sonata.ui.library.LibraryUiState
+import com.fadhli.sonata.ui.library.LibraryViewModel
 import com.fadhli.sonata.ui.permission.LibraryPermissionScreen
 import com.fadhli.sonata.ui.permission.LibraryPermissionUiState
 import com.fadhli.sonata.ui.permission.LibraryPermissionViewModel
@@ -37,6 +39,7 @@ class MainActivity : ComponentActivity() {
 
         val permission = libraryAudioPermission()
         val requestTracker = SharedPrefsPermissionRequestTracker(applicationContext)
+        val app = application as SonataApplication
 
         setContent {
             SonataTheme {
@@ -87,7 +90,24 @@ class MainActivity : ComponentActivity() {
 
                 Surface(modifier = Modifier.fillMaxSize()) {
                     when (val state = uiState) {
-                        LibraryPermissionUiState.Granted -> HomeScreen()
+                        LibraryPermissionUiState.Granted -> {
+                            val libraryViewModel: LibraryViewModel = viewModel(
+                                factory = LibraryViewModel.Factory(app.mediaLibraryRepository),
+                            )
+                            val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
+
+                            LibraryScreen(
+                                state = libraryState,
+                                onTrackClick = { index ->
+                                    // playQueue hands the whole tapped list to the
+                                    // controller as the new queue, starting at the
+                                    // tapped index — the controller, not this screen,
+                                    // owns "what plays next" per docs/ARCHITECTURE.md.
+                                    val loaded = libraryState as? LibraryUiState.Loaded
+                                    loaded?.let { app.playbackController.playQueue(it.tracks, index) }
+                                },
+                            )
+                        }
                         is LibraryPermissionUiState.NotGranted -> LibraryPermissionScreen(
                             state = state,
                             onAllowAccessClick = {

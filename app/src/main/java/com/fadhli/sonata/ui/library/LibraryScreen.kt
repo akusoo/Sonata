@@ -1,0 +1,205 @@
+package com.fadhli.sonata.ui.library
+
+import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.ui.theme.SonataTheme
+import java.util.Locale
+
+/**
+ * Library screen: displays all tracks as a scrollable list. Each row is
+ * clickable to trigger playback.
+ *
+ * - [LibraryUiState.Loading]: centered progress indicator.
+ * - [LibraryUiState.Loaded] with empty list: centered "No tracks found" text.
+ * - [LibraryUiState.Loaded] with tracks: [LazyColumn] of track rows.
+ */
+@Composable
+fun LibraryScreen(
+    state: LibraryUiState,
+    onTrackClick: (index: Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    when (state) {
+        is LibraryUiState.Loading -> {
+            Box(
+                modifier = modifier
+                    .fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator()
+            }
+        }
+
+        is LibraryUiState.Loaded -> {
+            if (state.tracks.isEmpty()) {
+                Box(
+                    modifier = modifier
+                        .fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "No tracks found",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = modifier.fillMaxSize(),
+                ) {
+                    itemsIndexed(
+                        items = state.tracks,
+                        key = { _, track -> track.id },
+                    ) { index, track ->
+                        TrackRow(
+                            track = track,
+                            onClick = { onTrackClick(index) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A single track row, showing title, artist, and duration.
+ */
+@Composable
+private fun TrackRow(
+    track: Track,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(
+                text = track.title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = track.artist,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        Text(
+            text = formatDuration(track.durationMs),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp),
+        )
+    }
+}
+
+/**
+ * Formats duration in milliseconds as "m:ss" (e.g., "3:45").
+ */
+private fun formatDuration(durationMs: Long): String {
+    val totalSeconds = durationMs / 1000
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+    // Locale.US explicitly — %d can render non-ASCII digit glyphs under some
+    // default locales, which would visibly break an m:ss duration display.
+    return String.format(Locale.US, "%d:%02d", minutes, seconds)
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun LibraryScreenLoadingPreview() {
+    SonataTheme {
+        LibraryScreen(
+            state = LibraryUiState.Loading,
+            onTrackClick = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun LibraryScreenEmptyPreview() {
+    SonataTheme {
+        LibraryScreen(
+            state = LibraryUiState.Loaded(emptyList()),
+            onTrackClick = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun LibraryScreenLoadedPreview() {
+    SonataTheme {
+        val fakeTracks = listOf(
+            Track(
+                id = 1,
+                title = "Song Title One",
+                artist = "Artist Name",
+                artistId = 10,
+                album = "Album Name",
+                albumId = 100,
+                durationMs = 225000, // 3:45
+                trackNumber = 1,
+                dateAddedSeconds = 1234567890,
+                contentUri = Uri.parse("content://media/external/audio/media/1"),
+                albumArtUri = Uri.parse("content://media/external/audio/albumart/100"),
+            ),
+            Track(
+                id = 2,
+                title = "Another Song",
+                artist = "Different Artist",
+                artistId = 11,
+                album = "Different Album",
+                albumId = 101,
+                durationMs = 180000, // 3:00
+                trackNumber = 2,
+                dateAddedSeconds = 1234567900,
+                contentUri = Uri.parse("content://media/external/audio/media/2"),
+                albumArtUri = Uri.parse("content://media/external/audio/albumart/101"),
+            ),
+            Track(
+                id = 3,
+                title = "Yet Another Track",
+                artist = "Yet Another Artist",
+                artistId = 12,
+                album = "Yet Another Album",
+                albumId = 102,
+                durationMs = 300000, // 5:00
+                trackNumber = 3,
+                dateAddedSeconds = 1234567910,
+                contentUri = Uri.parse("content://media/external/audio/media/3"),
+                albumArtUri = Uri.parse("content://media/external/audio/albumart/102"),
+            ),
+        )
+        LibraryScreen(
+            state = LibraryUiState.Loaded(fakeTracks),
+            onTrackClick = {},
+        )
+    }
+}

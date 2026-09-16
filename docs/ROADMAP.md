@@ -91,8 +91,28 @@ item is meant to be roughly one focused Claude Code session/task.
       running `PlaybackService`, notification/lockscreen controls reflecting
       `state`, and behavior across process death/audio-focus loss/
       backgrounding.
-- [ ] Real library screen (replaces the placeholder `HomeScreen`): song list,
-      tap to play.
+- [x] Real library screen (replaces the placeholder `HomeScreen`): song list,
+      tap to play. `ui/library` (`LibraryUiState`/`LibraryViewModel`/
+      `LibraryScreen`) built against `MediaLibraryRepository.tracks()`;
+      `LibraryScreen` is stateless, forwards a tapped row's list index via
+      `onTrackClick`, never touches `PlaybackController` itself — that
+      wiring (constructing the queue from the tapped index and calling
+      `playQueue`) lives in `MainActivity`, which now also gates `Granted`
+      on this screen instead of the placeholder. `SonataApplication` gained
+      a minimal manual service locator (`mediaLibraryRepository`,
+      `playbackController`, connected once at process start) since this is
+      the first screen needing both. No search/sort/filter (Phase 2), no
+      album art (Phase 3), no polished empty state (Phase 3) — a plain "No
+      tracks found" row covers the empty case for now. Reviewed by
+      `code-reviewer` — pass, three findings fixed before landing: a dead
+      `onClick` parameter on the row composable (click handling was
+      actually coming from a separate `.clickable` modifier, now
+      consolidated to one path), `String.format` needed an explicit
+      `Locale.US` for the duration label (default-locale digit glyphs could
+      otherwise break it), and `stateIn`'s `SharingStarted.Lazily` switched
+      to `WhileSubscribed(5_000)` since the upstream flow holds a live
+      `ContentObserver` registration that shouldn't outlive every collector
+      once more screens exist.
 - [ ] Now Playing screen: art, transport controls, scrub bar.
 - [ ] Persistent mini-player shown across screens, tap to expand.
 

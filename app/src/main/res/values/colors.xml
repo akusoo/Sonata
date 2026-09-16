@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Static fallback palette for devices below Android 12 (no dynamic color).
+         Indigo/violet "sonic" accent — see docs/ARCHITECTURE.md for the theming plan. -->
+    <color name="sonata_primary">#6750A4</color>
+    <color name="sonata_on_primary">#FFFFFF</color>
+    <color name="sonata_background_light">#FFFBFE</color>
+    <color name="sonata_background_dark">#1C1B1F</color>
+</resources>

@@ -1,0 +1,60 @@
+# Sonata — Roadmap
+
+Work top-down within the current phase. Check items off as they land. Each
+item is meant to be roughly one focused Claude Code session/task.
+
+## Phase 0 — Scaffold (done)
+
+- [x] Project skeleton (Gradle, Compose, Media3 dependency, theme, placeholder
+      home screen) — set up by the PM/planning session on 2026-09-16.
+
+## Phase 1 — Library + playback core
+
+- [ ] `data/library`: MediaStore query layer — `Track`/`Album`/`Artist`
+      models, repository exposing `Flow<List<Track>>`, off-main-thread.
+- [ ] Runtime permission flow for `READ_MEDIA_AUDIO` (API 33+) /
+      `READ_EXTERNAL_STORAGE` (below 33), with a real empty/denied state.
+- [ ] `playback/PlaybackService`: Media3 `MediaSessionService` + `ExoPlayer`,
+      registered in the manifest (see the TODO left there).
+- [ ] `playback/PlaybackController`: binds a `MediaController` to the
+      service, exposes playback state as `Flow` for ViewModels.
+- [ ] Real library screen (replaces the placeholder `HomeScreen`): song list,
+      tap to play.
+- [ ] Now Playing screen: art, transport controls, scrub bar.
+- [ ] Persistent mini-player shown across screens, tap to expand.
+
+## Phase 2 — Organization
+
+- [ ] Room database: `playlists`, `playlist_tracks`, `favorites` tables.
+- [ ] Playlist CRUD screens (create, rename, delete, reorder tracks).
+- [ ] Favorites: like/unlike from library + Now Playing, a Favorites screen.
+- [ ] Search across the library.
+- [ ] Sort (title/artist/album/date added/duration) and basic filtering.
+- [ ] Queue management UI: view/reorder queue, play next, shuffle, repeat.
+- [ ] DataStore-backed preferences: theme, sort/filter, last-played state
+      restored on app relaunch.
+
+## Phase 3 — Polish pass
+
+- [ ] Album art loading + caching (Coil), sized thumbnails, no scroll jank.
+- [ ] Motion pass: mini-player ↔ Now Playing shared-element/expand transition,
+      play/pause icon morph, screen transitions.
+- [ ] Empty/error states for every screen (no library permission, empty
+      playlist, no search results).
+- [ ] Accessibility pass — run `design:accessibility-review` against the
+      built screens (contrast, touch targets, screen reader labels).
+- [ ] Design critique pass — `design:design-critique` on the polished flows
+      before calling Phase 3 done.
+
+## Phase 4 — Extras (pick based on actual daily use, don't do all of these blindly)
+
+- [ ] Sleep timer.
+- [ ] Playback speed control.
+- [ ] Gapless playback & crossfade.
+- [ ] Folder-browsing view.
+- [ ] Tag/metadata editing.
+- [ ] Lyrics (embedded tag, then `.lrc` sidecar).
+- [ ] Home screen widget.
+- [ ] Equalizer / audio effects.
+- [ ] Playlist import/export (`.m3u`).
+- [ ] Android Auto support.

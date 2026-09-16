@@ -1,0 +1,5 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. Compose owns all real theming (see ui/theme/Theme.kt);
+         this only needs to exist for the manifest/launch splash. -->
+    <style name="Theme.Sonata" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

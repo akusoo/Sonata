@@ -21,8 +21,16 @@ item is meant to be roughly one focused Claude Code session/task.
       screen collects more than one), and album art URI uses the deprecated
       legacy authority (`data/model/Track.kt` kdoc has the detail Phase 3
       image loading needs).
-- [ ] Runtime permission flow for `READ_MEDIA_AUDIO` (API 33+) /
+- [x] Runtime permission flow for `READ_MEDIA_AUDIO` (API 33+) /
       `READ_EXTERNAL_STORAGE` (below 33), with a real empty/denied state.
+      `ui/permission`, gates `HomeScreen` in `MainActivity` — reviewed by
+      `code-reviewer`, pass, no changes required to land. Known non-blocking
+      gap: `PermissionRequestTracker`'s one-shot flag never resets, so a
+      grant-then-manually-revoke-via-Settings user lands on the
+      permanently-denied screen instead of a fresh system dialog — still
+      correct (Settings is always a valid path back), just possibly one
+      extra hop; needs real-device confirmation of actual OS behavior for
+      that path before deciding if it's worth fixing.
 - [ ] `playback/PlaybackService`: Media3 `MediaSessionService` + `ExoPlayer`,
       registered in the manifest (see the TODO left there).
 - [ ] `playback/PlaybackController`: binds a `MediaController` to the

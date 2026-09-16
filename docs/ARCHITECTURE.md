@@ -26,6 +26,30 @@ exposing a single `StateFlow<UiState>`. Composables never touch
 `ContentResolver`, `Room`, or the player directly — always through the
 ViewModel.
 
+## Pattern: runtime permission gate (`ui/permission`)
+
+The library-read permission (`READ_MEDIA_AUDIO` API 33+ /
+`READ_EXTERNAL_STORAGE` below) gates everything before `HomeScreen`/the
+library screen — `MainActivity` shows `LibraryPermissionScreen` instead
+until granted. Worth knowing the shape of this for any future permission
+(e.g. notifications) that needs the same treatment:
+
+- The OS API for "should I explain before re-prompting"
+  (`ActivityCompat.shouldShowRequestPermissionRationale`) needs an
+  `Activity`, so it's computed in `MainActivity`, not the ViewModel — the
+  ViewModel's actual state-transition logic (`LibraryPermissionUiState.resolve`)
+  stays a pure function taking plain booleans, so it's unit-testable without
+  Robolectric or a real Activity.
+- The OS can't distinguish "never asked" from "permanently denied" — both
+  report `shouldShowRationale = false`. `PermissionRequestTracker` persists
+  a one-shot "have we ever launched the request" flag (`SharedPreferences`,
+  not the DataStore prefs layer — this isn't a user-facing setting) to break
+  that tie.
+- The ViewModel is seeded with the initial OS signals via its factory
+  (computed synchronously during first composition, before the `StateFlow`
+  is created) rather than starting from a guessed default and correcting a
+  frame later — avoids a flash of the wrong empty state on cold start.
+
 ## Package layout (package-by-feature, not package-by-layer)
 
 ```
@@ -34,6 +58,7 @@ com.fadhli.sonata/
   MainActivity.kt
   ui/
     theme/          # SonataTheme, color/type — dynamic color on API 31+
+    permission/      # runtime READ_MEDIA_AUDIO/READ_EXTERNAL_STORAGE gate
     home/            # placeholder today, becomes library entry point
     library/         # song/album/artist browsing, search, sort/filter
     nowplaying/      # full Now Playing screen + mini-player

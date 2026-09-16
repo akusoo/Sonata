@@ -31,8 +31,34 @@ item is meant to be roughly one focused Claude Code session/task.
       correct (Settings is always a valid path back), just possibly one
       extra hop; needs real-device confirmation of actual OS behavior for
       that path before deciding if it's worth fixing.
-- [ ] `playback/PlaybackService`: Media3 `MediaSessionService` + `ExoPlayer`,
-      registered in the manifest (see the TODO left there).
+- [x] `playback/PlaybackService`: Media3 `MediaSessionService` + `ExoPlayer`,
+      registered in the manifest (see the TODO left there). ExoPlayer handles
+      audio focus itself (`setAudioAttributes(..., handleAudioFocus = true)`),
+      `onTaskRemoved` stops the service when nothing is actively playing
+      (including a queue that ran to completion — `Player.STATE_ENDED`,
+      matching a known gap in Media3's own sample,
+      https://github.com/androidx/media/issues/1219) and otherwise leaves it
+      running so background playback/the notification survive the task being
+      swiped away. `Track` -> `MediaItem` construction pulled out as a pure
+      `Track.toMediaItem()` extension (`playback/MediaItemFactory.kt`) so
+      it's unit-testable without Robolectric; `onTaskRemoved`'s stop/keep-alive
+      condition likewise pulled out as `shouldStopOnTaskRemoved` (`playback/
+      TaskRemovedPolicy.kt`), taking the `Player` interface so it's testable
+      without Robolectric or a real player. Reviewed by `code-reviewer` twice
+      (once by the implementing subagent, independently again at the top
+      level) — pass both times, two non-blocking findings from the second
+      pass fixed before landing: `onDestroy` now releases the player and
+      session independently rather than gating the player's release on the
+      session's nullness (closes a leak if `onCreate` ever throws mid-setup),
+      and the `onTaskRemoved` condition (which had already had one real bug
+      — a missing `STATE_ENDED` check — caught and fixed during the first
+      review pass) now has regression test coverage. Needs real-device verification
+      (not checkable headlessly): audio focus duck/pause/resume, the actual
+      notification + lockscreen/Bluetooth controls, foreground-service
+      transition on API 33+, and `onTaskRemoved` behavior on a real task
+      swipe. `MediaLibraryService`/`android.media.browse.MediaBrowserService`
+      (for Android Auto browsing) intentionally not added yet — that's
+      Phase 4 scope.
 - [ ] `playback/PlaybackController`: binds a `MediaController` to the
       service, exposes playback state as `Flow` for ViewModels.
 - [ ] Real library screen (replaces the placeholder `HomeScreen`): song list,

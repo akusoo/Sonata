@@ -36,18 +36,14 @@
             </intent-filter>
         </activity>
 
-        <!--
-          TODO (Phase 1 - Playback): register the playback service once it's implemented, e.g.:
-          <service
-              android:name=".playback.PlaybackService"
-              android:foregroundServiceType="mediaPlayback"
-              android:exported="true">
-              <intent-filter>
-                  <action android:name="androidx.media3.session.MediaSessionService" />
-              </intent-filter>
-          </service>
-          See docs/ARCHITECTURE.md for the playback module design.
-        -->
+        <service
+            android:name=".playback.PlaybackService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
 
     </application>
 

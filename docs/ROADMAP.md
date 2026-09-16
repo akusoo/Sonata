@@ -14,8 +14,13 @@ item is meant to be roughly one focused Claude Code session/task.
 
 - [x] `data/library`: MediaStore query layer — `Track`/`Album`/`Artist`
       models, repository exposing `Flow<List<Track>>`, off-main-thread.
-      Landed 2026-09-16 via native Claude Code + subagents; PM review notes
-      in claude.ai Project working-agreement.md decision log.
+      Landed 2026-09-16 (commit e08d594), reviewed against PRD/ARCHITECTURE/
+      CONVENTIONS by `code-reviewer` — pass, no changes required to land.
+      Known follow-ups before Phase 2 UI: `albums()`/`artists()` each
+      re-query MediaStore independently (dedupe with `shareIn` once a
+      screen collects more than one), and album art URI uses the deprecated
+      legacy authority (`data/model/Track.kt` kdoc has the detail Phase 3
+      image loading needs).
 - [ ] Runtime permission flow for `READ_MEDIA_AUDIO` (API 33+) /
       `READ_EXTERNAL_STORAGE` (below 33), with a real empty/denied state.
 - [ ] `playback/PlaybackService`: Media3 `MediaSessionService` + `ExoPlayer`,

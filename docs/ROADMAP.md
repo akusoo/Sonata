@@ -12,8 +12,10 @@ item is meant to be roughly one focused Claude Code session/task.
 
 ## Phase 1 — Library + playback core
 
-- [ ] `data/library`: MediaStore query layer — `Track`/`Album`/`Artist`
+- [x] `data/library`: MediaStore query layer — `Track`/`Album`/`Artist`
       models, repository exposing `Flow<List<Track>>`, off-main-thread.
+      Landed 2026-09-16 via native Claude Code + subagents; PM review notes
+      in claude.ai Project working-agreement.md decision log.
 - [ ] Runtime permission flow for `READ_MEDIA_AUDIO` (API 33+) /
       `READ_EXTERNAL_STORAGE` (below 33), with a real empty/denied state.
 - [ ] `playback/PlaybackService`: Media3 `MediaSessionService` + `ExoPlayer`,

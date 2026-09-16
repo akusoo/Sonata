@@ -1,0 +1,20 @@
+package com.fadhli.sonata.data.model
+
+import android.net.Uri
+
+/**
+ * An album, derived by grouping [Track]s by MediaStore `ALBUM_ID`.
+ *
+ * Deliberately *not* queried independently from `MediaStore.Audio.Albums` —
+ * it's derived from the track list so it can never disagree with what
+ * [Track]s actually exist on the device (see `docs/ARCHITECTURE.md`:
+ * MediaStore is the single source of truth for the library).
+ */
+data class Album(
+    val id: Long,
+    val title: String,
+    val artist: String,
+    val artistId: Long,
+    val trackCount: Int,
+    val albumArtUri: Uri,
+)

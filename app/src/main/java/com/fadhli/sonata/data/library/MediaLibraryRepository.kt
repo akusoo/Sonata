@@ -1,0 +1,189 @@
+package com.fadhli.sonata.data.library
+
+import android.content.ContentResolver
+import android.content.ContentUris
+import android.content.Context
+import android.database.ContentObserver
+import android.database.Cursor
+import android.net.Uri
+import android.provider.MediaStore
+import com.fadhli.sonata.data.model.Album
+import com.fadhli.sonata.data.model.Artist
+import com.fadhli.sonata.data.model.Track
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+
+/**
+ * Reads the device's local music library from [MediaStore].
+ *
+ * `MediaStore` is the single source of truth for what tracks exist — this
+ * repository never hands out a stale cached copy. [tracks] re-queries
+ * whenever the audio media collection changes (via a [ContentObserver]), so
+ * a collector's view of the library converges on what MediaStore currently
+ * reports rather than drifting from it (see `docs/ARCHITECTURE.md`).
+ *
+ * Manual constructor injection, no DI framework — matches
+ * `docs/CONVENTIONS.md`. This class has no interface; it's the only
+ * implementation and is exercised directly in tests.
+ *
+ * Callers are assumed to already hold `READ_MEDIA_AUDIO` /
+ * `READ_EXTERNAL_STORAGE` — this repository does no permission checking.
+ * Without it, [ContentResolver.query] typically throws [SecurityException]
+ * (surfaced by closing the flow with that exception) or returns an empty
+ * cursor, depending on the OS version/OEM. The runtime permission request
+ * flow is a separate roadmap item.
+ */
+class MediaLibraryRepository(
+    private val context: Context,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
+
+    /**
+     * All music tracks on the device. Emits once on subscribe and again
+     * every time MediaStore's external audio collection changes.
+     */
+    fun tracks(): Flow<List<Track>> = callbackFlow {
+        val resolver = context.contentResolver
+
+        val observer = object : ContentObserver(ioDispatcher.asExecutor()) {
+            override fun onChange(selfChange: Boolean) {
+                trySend(queryTracks(resolver))
+            }
+        }
+        resolver.registerContentObserver(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            /* notifyForDescendants = */ true,
+            observer,
+        )
+
+        trySend(queryTracks(resolver))
+
+        awaitClose { resolver.unregisterContentObserver(observer) }
+    }.flowOn(ioDispatcher)
+
+    /** Albums derived from [tracks], grouped by MediaStore `ALBUM_ID`. */
+    fun albums(): Flow<List<Album>> = tracks().map(::deriveAlbums).distinctUntilChanged()
+
+    /** Artists derived from [tracks], grouped by MediaStore `ARTIST_ID`. */
+    fun artists(): Flow<List<Artist>> = tracks().map(::deriveArtists).distinctUntilChanged()
+
+    private fun queryTracks(resolver: ContentResolver): List<Track> {
+        val tracks = mutableListOf<Track>()
+        resolver.query(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            TRACK_PROJECTION,
+            MUSIC_ONLY_SELECTION,
+            null,
+            DEFAULT_SORT_ORDER,
+        )?.use { cursor ->
+            val columns = TrackColumns(cursor)
+            while (cursor.moveToNext()) {
+                tracks += cursor.toTrack(columns)
+            }
+        }
+        return tracks
+    }
+}
+
+// Only actual music files — filters out ringtones/notifications/alarms/podcasts
+// that MediaStore also surfaces through the same table.
+private const val MUSIC_ONLY_SELECTION = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
+
+private const val DEFAULT_SORT_ORDER = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
+
+private val TRACK_PROJECTION = arrayOf(
+    MediaStore.Audio.Media._ID,
+    MediaStore.Audio.Media.TITLE,
+    MediaStore.Audio.Media.ARTIST,
+    MediaStore.Audio.Media.ARTIST_ID,
+    MediaStore.Audio.Media.ALBUM,
+    MediaStore.Audio.Media.ALBUM_ID,
+    MediaStore.Audio.Media.DURATION,
+    MediaStore.Audio.Media.TRACK,
+    MediaStore.Audio.Media.DATE_ADDED,
+)
+
+private val ALBUM_ART_BASE_URI: Uri = Uri.parse("content://media/external/audio/albumart")
+
+internal const val UNKNOWN_TAG = "Unknown"
+
+/** [TRACK_PROJECTION] column indices, resolved once per query rather than once per row. */
+internal class TrackColumns(cursor: Cursor) {
+    val id = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+    val title = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+    val artist = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+    val artistId = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST_ID)
+    val album = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+    val albumId = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+    val duration = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+    val track = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
+    val dateAdded = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
+}
+
+/** Maps the cursor's current row to a [Track]. Internal (not private) so tests can call it directly. */
+internal fun Cursor.toTrack(columns: TrackColumns): Track {
+    val id = getLong(columns.id)
+    val albumId = getLong(columns.albumId)
+    return Track(
+        id = id,
+        title = getString(columns.title) ?: UNKNOWN_TAG,
+        artist = getString(columns.artist) ?: UNKNOWN_TAG,
+        artistId = getLong(columns.artistId),
+        album = getString(columns.album) ?: UNKNOWN_TAG,
+        albumId = albumId,
+        durationMs = getLong(columns.duration),
+        trackNumber = trackNumberFrom(getInt(columns.track)),
+        dateAddedSeconds = getLong(columns.dateAdded),
+        contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id),
+        albumArtUri = albumArtUriFor(albumId),
+    )
+}
+
+/**
+ * MediaStore's `TRACK` column packs disc number and track number together as
+ * `disc * 1000 + track` (when a disc number is tagged at all). Strip the
+ * disc prefix back out; anything non-positive means "not set".
+ */
+internal fun trackNumberFrom(rawTrack: Int): Int? {
+    if (rawTrack <= 0) return null
+    val number = rawTrack % 1000
+    return number.takeIf { it > 0 }
+}
+
+internal fun albumArtUriFor(albumId: Long): Uri = ContentUris.withAppendedId(ALBUM_ART_BASE_URI, albumId)
+
+/** Groups [tracks] into one [Album] per distinct `ALBUM_ID`, sorted by title. */
+internal fun deriveAlbums(tracks: List<Track>): List<Album> =
+    tracks.groupBy { it.albumId }
+        .map { (albumId, tracksInAlbum) ->
+            val first = tracksInAlbum.first()
+            Album(
+                id = albumId,
+                title = first.album,
+                artist = first.artist,
+                artistId = first.artistId,
+                trackCount = tracksInAlbum.size,
+                albumArtUri = first.albumArtUri,
+            )
+        }
+        .sortedBy { it.title.lowercase() }
+
+/** Groups [tracks] into one [Artist] per distinct `ARTIST_ID`, sorted by name. */
+internal fun deriveArtists(tracks: List<Track>): List<Artist> =
+    tracks.groupBy { it.artistId }
+        .map { (artistId, tracksByArtist) ->
+            Artist(
+                id = artistId,
+                name = tracksByArtist.first().artist,
+                trackCount = tracksByArtist.size,
+                albumCount = tracksByArtist.map { it.albumId }.distinct().size,
+            )
+        }
+        .sortedBy { it.name.lowercase() }

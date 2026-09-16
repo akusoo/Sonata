@@ -113,7 +113,37 @@ item is meant to be roughly one focused Claude Code session/task.
       to `WhileSubscribed(5_000)` since the upstream flow holds a live
       `ContentObserver` registration that shouldn't outlive every collector
       once more screens exist.
-- [ ] Now Playing screen: art, transport controls, scrub bar.
+- [x] Now Playing screen: art, transport controls, scrub bar. `ui/nowplaying/
+      NowPlayingScreen.kt` — stateless, takes `PlaybackUiState` + transport
+      callbacks directly (no `ViewModel`/`PlaybackController` import), driven
+      by a separately-built `NowPlayingViewModel` (a thin forwarder: `state`
+      is literally `PlaybackController.state`, not a re-mapped copy, since
+      `PlaybackUiState` is already the screen-agnostic type
+      `docs/ARCHITECTURE.md` describes ViewModels collecting). Album art is a
+      placeholder box (no Coil — Phase 3); `durationMs == C.TIME_UNSET`
+      disables the scrub bar rather than doing bogus position math; seek is
+      sent once on `onValueChangeFinished`, not per drag frame, with local
+      state for live drag feedback; transport buttons are gated on
+      `state.isConnected`, matching `PlaybackController`'s own documented
+      expectation that a Now Playing/mini-player ViewModel would do this.
+      Not reachable from the running app yet — no navigation wiring into
+      `MainActivity`, since that's the next roadmap item (the persistent
+      mini-player), which owns the "tap to expand" entry point into this
+      screen. Reviewed by `code-reviewer` — one real finding fixed before
+      landing: disabled transport buttons had an explicit `tint` override
+      that defeated `IconButton`'s built-in disabled-alpha styling, making
+      a disconnected Play/Skip button look identical to an
+      active-but-toggled-off control (shuffle/repeat, on the same screen)
+      instead of visibly disabled — removed the override so the default
+      disabled styling applies. Also tightened: the artist line under
+      "Nothing playing" no longer reserves a permanently-blank row. Known
+      non-blocking UX note for later polish: releasing the scrub bar can
+      show a brief snap-back to the pre-seek position before jumping to the
+      seeked one, since `PlaybackController.seekTo()` is async and `state`
+      only updates once Media3 confirms the seek — an optimistic local
+      position (hold the released value until `state.currentPositionMs`
+      catches up) would fix it, left for the Phase 3 motion pass rather
+      than fixed opportunistically here.
 - [ ] Persistent mini-player shown across screens, tap to expand.
 
 ## Phase 2 — Organization

@@ -1,0 +1,480 @@
+package com.fadhli.sonata.ui.nowplaying
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.C
+import com.fadhli.sonata.playback.PlaybackUiState
+import com.fadhli.sonata.playback.QueueItem
+import com.fadhli.sonata.playback.RepeatMode
+import com.fadhli.sonata.ui.theme.SonataTheme
+import java.util.Locale
+
+/**
+ * Now Playing screen: displays the currently-playing track, album art
+ * placeholder, transport controls (play/pause, skip), and a scrub bar for
+ * seeking. Fully stateless — takes [PlaybackUiState] and forwards intent
+ * callbacks to the ViewModel.
+ *
+ * Layout (top to bottom):
+ * - Album art placeholder (square, rounded corners, music-note icon)
+ * - Track info (title, artist)
+ * - Scrub bar (position/duration labels, slider)
+ * - Transport controls (previous, play/pause, next)
+ * - Shuffle and repeat toggles
+ */
+@Composable
+fun NowPlayingScreen(
+    state: PlaybackUiState,
+    onPlayPauseClick: () -> Unit,
+    onSkipNextClick: () -> Unit,
+    onSkipPreviousClick: () -> Unit,
+    onSeek: (positionMs: Long) -> Unit,
+    onShuffleClick: () -> Unit,
+    onRepeatClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // Album art placeholder
+        AlbumArtPlaceholder(
+            modifier = Modifier
+                .size(240.dp)
+                .padding(bottom = 32.dp),
+        )
+
+        // Track info
+        TrackInfo(
+            state = state,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 32.dp),
+        )
+
+        // Scrub bar
+        ScrubBar(
+            state = state,
+            onSeek = onSeek,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 32.dp),
+        )
+
+        // Transport controls
+        TransportControls(
+            state = state,
+            onSkipPreviousClick = onSkipPreviousClick,
+            onPlayPauseClick = onPlayPauseClick,
+            onSkipNextClick = onSkipNextClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 24.dp),
+        )
+
+        // Shuffle and repeat buttons
+        ShuffleRepeatControls(
+            state = state,
+            onShuffleClick = onShuffleClick,
+            onRepeatClick = onRepeatClick,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/**
+ * Album art placeholder: a rounded square with a centered music-note icon.
+ * Real album art loading is Phase 3 scope.
+ */
+@Composable
+private fun AlbumArtPlaceholder(
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .background(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(16.dp),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Filled.MusicNote,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(80.dp),
+        )
+    }
+}
+
+/**
+ * Track info: displays title and artist, or "Nothing playing" if no track
+ * is loaded.
+ */
+@Composable
+private fun TrackInfo(
+    state: PlaybackUiState,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = state.currentTrack?.title ?: "Nothing playing",
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        // No second line at all when there's no track, rather than a
+        // permanently-reserved blank one under "Nothing playing".
+        state.currentTrack?.let { track ->
+            Text(
+                text = track.artist,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * Scrub bar: displays current position and duration, with a slider for seeking.
+ * Handles [C.TIME_UNSET] duration by disabling the slider.
+ */
+@Composable
+private fun ScrubBar(
+    state: PlaybackUiState,
+    onSeek: (positionMs: Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val durationMs = state.durationMs
+    val isKnownDuration = durationMs != C.TIME_UNSET
+    val baseSliderValue = if (isKnownDuration && durationMs > 0) {
+        state.currentPositionMs.toFloat() / durationMs.toFloat()
+    } else {
+        0f
+    }
+
+    // Track slider value during dragging for visual feedback
+    val (dragValue, setDragValue) = remember { mutableStateOf<Float?>(null) }
+    // Use dragged value if currently dragging, otherwise use current playback position
+    val displayValue = dragValue ?: baseSliderValue
+
+    Column(
+        modifier = modifier,
+    ) {
+        // Slider
+        Slider(
+            value = displayValue,
+            onValueChange = { newValue ->
+                setDragValue(newValue) // Update visual position during drag
+            },
+            onValueChangeFinished = {
+                if (isKnownDuration && durationMs > 0) {
+                    val positionMs = (displayValue * durationMs).toLong()
+                    onSeek(positionMs)
+                }
+                setDragValue(null) // Reset so slider follows playback position
+            },
+            enabled = isKnownDuration && durationMs > 0,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        // Position and duration labels
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            // Show the dragged position if slider is being dragged, otherwise current position
+            val displayPositionMs = if (isKnownDuration && durationMs > 0) {
+                (displayValue * durationMs).toLong()
+            } else {
+                state.currentPositionMs
+            }
+            Text(
+                text = formatDuration(displayPositionMs),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = if (isKnownDuration) {
+                    formatDuration(durationMs)
+                } else {
+                    "--:--"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * Transport controls: previous, play/pause, next buttons.
+ * Enabled/disabled based on [PlaybackUiState.isConnected].
+ */
+@Composable
+private fun TransportControls(
+    state: PlaybackUiState,
+    onSkipPreviousClick: () -> Unit,
+    onPlayPauseClick: () -> Unit,
+    onSkipNextClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // No explicit `tint` here — IconButton communicates its `enabled`
+        // state by adjusting LocalContentColor's alpha for its content, so
+        // overriding tint per-icon (as ShuffleRepeatControls does further
+        // down, deliberately, for its on/off toggle styling) would make a
+        // disconnected transport button look identical in style to an
+        // active-but-toggled-off control elsewhere on this screen, instead
+        // of visibly disabled.
+        IconButton(
+            onClick = onSkipPreviousClick,
+            enabled = state.isConnected,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.SkipPrevious,
+                contentDescription = "Previous track",
+            )
+        }
+
+        Spacer(modifier = Modifier.size(24.dp))
+
+        IconButton(
+            onClick = onPlayPauseClick,
+            enabled = state.isConnected,
+        ) {
+            Icon(
+                imageVector = if (state.isPlaying) {
+                    Icons.Filled.Pause
+                } else {
+                    Icons.Filled.PlayArrow
+                },
+                contentDescription = if (state.isPlaying) "Pause" else "Play",
+            )
+        }
+
+        Spacer(modifier = Modifier.size(24.dp))
+
+        IconButton(
+            onClick = onSkipNextClick,
+            enabled = state.isConnected,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.SkipNext,
+                contentDescription = "Next track",
+            )
+        }
+    }
+}
+
+/**
+ * Shuffle and repeat buttons with visual state indication.
+ * Shuffle: enabled/disabled via tint.
+ * Repeat: shows OFF (Repeat icon), ALL (Repeat icon), or ONE (RepeatOne icon).
+ */
+@Composable
+private fun ShuffleRepeatControls(
+    state: PlaybackUiState,
+    onShuffleClick: () -> Unit,
+    onRepeatClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Shuffle button
+        IconButton(onClick = onShuffleClick) {
+            Icon(
+                imageVector = Icons.Filled.Shuffle,
+                contentDescription = "Shuffle",
+                tint = if (state.shuffleModeEnabled) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
+
+        Spacer(modifier = Modifier.size(24.dp))
+
+        // Repeat button
+        IconButton(onClick = onRepeatClick) {
+            Icon(
+                imageVector = when (state.repeatMode) {
+                    RepeatMode.ONE -> Icons.Filled.RepeatOne
+                    else -> Icons.Filled.Repeat
+                },
+                contentDescription = "Repeat mode: ${state.repeatMode}",
+                tint = if (state.repeatMode != RepeatMode.OFF) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Formats duration in milliseconds as "m:ss" (e.g., "3:45").
+ * Matches [LibraryScreen]'s pattern with explicit [Locale.US] to avoid
+ * rendering non-ASCII digit glyphs.
+ */
+private fun formatDuration(durationMs: Long): String {
+    val totalSeconds = durationMs / 1000
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+    return String.format(Locale.US, "%d:%02d", minutes, seconds)
+}
+
+// Previews
+
+@Preview(showBackground = true)
+@Composable
+private fun NowPlayingScreenDisconnectedPreview() {
+    SonataTheme {
+        NowPlayingScreen(
+            state = PlaybackUiState.DISCONNECTED,
+            onPlayPauseClick = {},
+            onSkipNextClick = {},
+            onSkipPreviousClick = {},
+            onSeek = {},
+            onShuffleClick = {},
+            onRepeatClick = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun NowPlayingScreenPlayingPreview() {
+    SonataTheme {
+        NowPlayingScreen(
+            state = PlaybackUiState(
+                isConnected = true,
+                currentTrack = QueueItem(
+                    trackId = 1,
+                    title = "Song Title",
+                    artist = "Artist Name",
+                    album = "Album Name",
+                    artworkUri = null,
+                ),
+                isPlaying = true,
+                currentPositionMs = 125000, // 2:05
+                durationMs = 225000, // 3:45
+                shuffleModeEnabled = false,
+                repeatMode = RepeatMode.OFF,
+            ),
+            onPlayPauseClick = {},
+            onSkipNextClick = {},
+            onSkipPreviousClick = {},
+            onSeek = {},
+            onShuffleClick = {},
+            onRepeatClick = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun NowPlayingScreenPausedPreview() {
+    SonataTheme {
+        NowPlayingScreen(
+            state = PlaybackUiState(
+                isConnected = true,
+                currentTrack = QueueItem(
+                    trackId = 1,
+                    title = "Another Track",
+                    artist = "Different Artist",
+                    album = "Different Album",
+                    artworkUri = null,
+                ),
+                isPlaying = false,
+                currentPositionMs = 45000, // 0:45
+                durationMs = 300000, // 5:00
+                shuffleModeEnabled = true,
+                repeatMode = RepeatMode.ALL,
+            ),
+            onPlayPauseClick = {},
+            onSkipNextClick = {},
+            onSkipPreviousClick = {},
+            onSeek = {},
+            onShuffleClick = {},
+            onRepeatClick = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun NowPlayingScreenUnknownDurationPreview() {
+    SonataTheme {
+        NowPlayingScreen(
+            state = PlaybackUiState(
+                isConnected = true,
+                currentTrack = QueueItem(
+                    trackId = 1,
+                    title = "Streaming Track",
+                    artist = "Artist Name",
+                    album = "Album Name",
+                    artworkUri = null,
+                ),
+                isPlaying = true,
+                currentPositionMs = 30000, // 0:30
+                durationMs = C.TIME_UNSET, // Duration not yet known
+                shuffleModeEnabled = false,
+                repeatMode = RepeatMode.ONE,
+            ),
+            onPlayPauseClick = {},
+            onSkipNextClick = {},
+            onSkipPreviousClick = {},
+            onSeek = {},
+            onShuffleClick = {},
+            onRepeatClick = {},
+        )
+    }
+}

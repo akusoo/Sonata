@@ -1,6 +1,7 @@
 package com.fadhli.sonata
 
 import android.app.Application
+import com.fadhli.sonata.data.db.SonataDatabase
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.playback.PlaybackController
 
@@ -22,6 +23,12 @@ import com.fadhli.sonata.playback.PlaybackController
  *    harness, so this deliberately doesn't try to [PlaybackController.release]
  *    — the binding is meant to outlive individual Activities and live with
  *    the process.
+ *  - [database]: the Room database for user-generated data (playlists,
+ *    playlist membership/ordering, favorites) — one connection for the
+ *    process, per Room's own guidance. Nothing reads from it yet (that's
+ *    the next two roadmap items: playlist CRUD screens, favorites); it's
+ *    wired here now so those items don't also have to invent where the
+ *    instance lives.
  */
 class SonataApplication : Application() {
 
@@ -31,6 +38,10 @@ class SonataApplication : Application() {
 
     val playbackController: PlaybackController by lazy {
         PlaybackController(applicationContext)
+    }
+
+    val database: SonataDatabase by lazy {
+        SonataDatabase.build(applicationContext)
     }
 
     override fun onCreate() {

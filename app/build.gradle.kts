@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -52,6 +53,18 @@ kotlin {
     }
 }
 
+ksp {
+    // Room's schema history, committed to the repo — lets Room detect
+    // schema changes between versions and is needed before any real
+    // migration (not needed yet at version 1, but cheap to wire up now
+    // rather than retrofitting it once a migration is actually due).
+    // Configured directly as a KSP processor arg rather than pulling in the
+    // separate `androidx.room` Gradle plugin, which isn't otherwise needed
+    // (that plugin's only job is this DSL + a couple of lint conveniences)
+    // — one fewer new dependency to flag per CLAUDE.md.
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     // Compose
     implementation(platform(libs.androidx.compose.bom))
@@ -81,6 +94,12 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.common)
+
+    // Persistence for user-generated data (playlists, favorites) — Room,
+    // keyed by MediaStore track ID, distinct from the library data itself.
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
 
     // Test
     testImplementation(libs.junit)

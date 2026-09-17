@@ -189,7 +189,61 @@ just code-reviewed. Phase 2 starts from a verified baseline.
 
 ## Phase 2 — Organization
 
-- [ ] Room database: `playlists`, `playlist_tracks`, `favorites` tables.
+- [x] Room database: `playlists`, `playlist_tracks`, `favorites` tables.
+      `data/db/` — `SonataDatabase` (Room, version 1, schema exported to
+      `app/schemas/`), `PlaylistEntity`/`PlaylistTrackEntity`/
+      `FavoriteEntity` matching the spec exactly (`playlist_tracks.trackId`/
+      `favorites.trackId` are plain `Long`s, deliberately **not** Room FKs —
+      tracks live in `MediaStore`, not Room; only `playlist_tracks.playlistId`
+      is a real FK, `ON DELETE CASCADE` so deleting a playlist cleans up its
+      membership rows for free). `PlaylistDao`/`FavoriteDao` cover the CRUD/
+      toggle/query surface from the task; `SonataApplication` gained a
+      `database` `by lazy` property alongside `mediaLibraryRepository`/
+      `playbackController`, same manual service-locator pattern, no DI
+      framework. Room wasn't in `gradle/libs.versions.toml` yet — added
+      **Room 2.8.5** (current stable) + **KSP `2.2.10-2.0.2`** (the only KSP
+      release published against this project's pinned Kotlin `2.2.10`,
+      confirmed against Maven Central's metadata rather than guessed) as a
+      standalone `com.google.devtools.ksp` Gradle plugin; verified it
+      applies cleanly with `./gradlew assembleDebug` *before* any Room code
+      was written, per the task's own smallest-diff-first instruction —
+      clean. Schema export wired via `ksp { arg("room.schemaLocation", ...) }`
+      directly rather than pulling in the separate `androidx.room` Gradle
+      plugin (not otherwise needed — one fewer dependency).
+
+      **Test strategy (explicit choice, option 3 of the three offered)**:
+      this project has no Robolectric, so the DAO layer stays thin (each
+      abstract method is one query; the two `@Transaction` Kotlin default
+      methods — `addTrackToPlaylist`, `reorderPlaylistTrack` — just sequence
+      other DAO calls) and the two places with actual logic
+      (append-position math, reorder-move math) are pulled out as pure
+      top-level functions in `PlaylistTrackOrdering.kt`
+      (`nextAppendPosition`, `reordered`), JVM-unit-tested with Truth
+      (`PlaylistTrackOrderingTest`, 11 cases: empty/gapped/out-of-order
+      input, forward/backward moves, both no-op cases). This matches the
+      precedent `PlaybackStateMapper`/`TaskRemovedPolicy` set in Phase 1.
+      **Not covered by any test, and needs manual/real-device verification**:
+      the actual Room round-trip — does `@Insert`/`@Query` really
+      persist/return the right rows, does the `ON DELETE CASCADE` actually
+      cascade, does the composite primary key actually reject/replace
+      duplicate `(playlistId, trackId)` rows as designed. No Robolectric
+      added (would have been a further new-dependency flag) and no
+      instrumented test added (this headless environment has no
+      SDK/emulator to run one).
+
+      Reviewed by `code-reviewer` — no blocking findings; two nits fixed
+      before landing: a redundant explicit `@Index("playlistId")` removed
+      (the composite primary key already creates a usable leftmost-prefix
+      index, confirmed via the generated schema json), and
+      `PlaylistTrackEntity.position`'s kdoc corrected — it claimed positions
+      stay "0-based and contiguous," which `removeTrackFromPlaylist` (a
+      plain `DELETE`, no renumbering) doesn't actually guarantee; reworded
+      to "monotonic, not necessarily contiguous," matching what the code
+      (and `nextAppendPosition`'s own kdoc) actually does.
+
+      No UI/ViewModels/wiring into any existing screen — out of scope by
+      design, next two roadmap items (playlist CRUD screens, favorites)
+      pick this up.
 - [ ] Playlist CRUD screens (create, rename, delete, reorder tracks).
 - [ ] Favorites: like/unlike from library + Now Playing, a Favorites screen.
 - [ ] Search across the library.

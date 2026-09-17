@@ -13,6 +13,15 @@ coroutines = "1.10.1"
 datastore = "1.1.2"
 # NOTE: verify this is still current when playback work starts (media3 ships frequent releases)
 media3 = "1.5.1"
+# Room's own current stable (2.8.5 as of 2026-09-17). KSP is tied to the
+# Kotlin compiler version, not Room, so this is independent of the room
+# version choice below.
+room = "2.8.5"
+# Format is <kotlin-version>-<ksp-revision> — MUST match this project's
+# pinned Kotlin (2.2.10, see the `kotlin` version above) exactly, or the
+# plugin won't resolve. Confirmed on Maven Central that 2.2.10-2.0.2 is the
+# (only) KSP release published against Kotlin 2.2.10.
+ksp = "2.2.10-2.0.2"
 mockk = "1.14.2"
 turbine = "1.2.1"
 truth = "1.4.4"
@@ -41,6 +50,9 @@ androidx-compose-material-icons-extended = { group = "androidx.compose.material"
 androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
 androidx-media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
 androidx-media3-common = { group = "androidx.media3", name = "media3-common", version.ref = "media3" }
+androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
+androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
+androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 mockk-android = { group = "io.mockk", name = "mockk-android", version.ref = "mockk" }
@@ -51,3 +63,4 @@ truth = { group = "com.google.truth", name = "truth", version.ref = "truth" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

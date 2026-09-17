@@ -47,6 +47,14 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY position ASC")
     fun playlistTracks(playlistId: Long): Flow<List<PlaylistTrackEntity>>
 
+    /**
+     * One-shot lookup of which playlists already contain [trackId] — what
+     * an "add to playlist" bottom sheet needs to render toggle/checkmark
+     * state per playlist when it opens.
+     */
+    @Query("SELECT playlistId FROM playlist_tracks WHERE trackId = :trackId")
+    suspend fun playlistIdsContaining(trackId: Long): List<Long>
+
     /** One-shot read used internally by [addTrackToPlaylist]/[reorderPlaylistTrack] to compute new positions. */
     @Query("SELECT * FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY position ASC")
     suspend fun playlistTracksOnce(playlistId: Long): List<PlaylistTrackEntity>

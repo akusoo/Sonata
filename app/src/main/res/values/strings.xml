@@ -13,4 +13,45 @@
     <string name="permission_permanently_denied_title">Music access is off</string>
     <string name="permission_permanently_denied_body">Turn it on in Settings to let Sonata see your library.</string>
     <string name="permission_permanently_denied_button">Open Settings</string>
+
+    <!-- Playlists list: empty state -->
+    <string name="playlist_empty_title">No playlists yet</string>
+    <string name="playlist_empty_body">Group tracks however you actually listen — by mood, by mix, by whatever. Start with your library and add from there.</string>
+    <string name="playlist_empty_button">New playlist</string>
+
+    <!-- Create/rename playlist dialog (shared name field) -->
+    <string name="playlist_create_dialog_title">New playlist</string>
+    <string name="playlist_rename_dialog_title">Rename playlist</string>
+    <string name="playlist_name_label">Name</string>
+    <string name="playlist_name_placeholder">Late Shift, Sunday Reset, anything</string>
+    <string name="playlist_create_confirm">Create</string>
+    <string name="playlist_rename_confirm">Save</string>
+    <string name="playlist_dialog_cancel">Cancel</string>
+
+    <!-- Delete playlist confirmation -->
+    <string name="playlist_delete_title">Delete \"%1$s\"?</string>
+    <string name="playlist_delete_body">This removes the playlist. The tracks in it stay in your library — untouched.</string>
+    <string name="playlist_delete_confirm">Delete playlist</string>
+    <string name="playlist_delete_cancel">Keep playlist</string>
+
+    <!-- Add-to-playlist bottom sheet, from a track's overflow menu -->
+    <string name="add_to_playlist_title">Add to playlist</string>
+    <string name="add_to_playlist_new">New playlist</string>
+    <string name="add_to_playlist_added_toast">Added to %1$s</string>
+    <string name="add_to_playlist_removed_toast">Removed from %1$s</string>
+
+    <!-- Track overflow menu -->
+    <string name="track_overflow_add_to_playlist">Add to playlist</string>
+    <string name="track_overflow_content_description">Track actions</string>
+
+    <!-- Navigation chrome -->
+    <string name="nav_playlists_content_description">Playlists</string>
+    <string name="nav_back_content_description">Back</string>
+
+    <!-- Playlist row overflow menu -->
+    <string name="playlist_overflow_rename">Rename</string>
+    <string name="playlist_overflow_delete">Delete</string>
+
+    <!-- Playlist detail: empty state -->
+    <string name="playlist_detail_empty">No tracks in this playlist yet</string>
 </resources>

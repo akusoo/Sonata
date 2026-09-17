@@ -3,6 +3,7 @@ package com.fadhli.sonata
 import android.app.Application
 import com.fadhli.sonata.data.db.SonataDatabase
 import com.fadhli.sonata.data.library.MediaLibraryRepository
+import com.fadhli.sonata.data.playlist.PlaylistRepository
 import com.fadhli.sonata.playback.PlaybackController
 
 /**
@@ -25,10 +26,10 @@ import com.fadhli.sonata.playback.PlaybackController
  *    the process.
  *  - [database]: the Room database for user-generated data (playlists,
  *    playlist membership/ordering, favorites) — one connection for the
- *    process, per Room's own guidance. Nothing reads from it yet (that's
- *    the next two roadmap items: playlist CRUD screens, favorites); it's
- *    wired here now so those items don't also have to invent where the
- *    instance lives.
+ *    process, per Room's own guidance.
+ *  - [playlistRepository]: joins [database]'s playlist membership/ordering
+ *    rows with [mediaLibraryRepository]'s live track list — see
+ *    `data/playlist/PlaylistRepository`'s kdoc.
  */
 class SonataApplication : Application() {
 
@@ -42,6 +43,10 @@ class SonataApplication : Application() {
 
     val database: SonataDatabase by lazy {
         SonataDatabase.build(applicationContext)
+    }
+
+    val playlistRepository: PlaylistRepository by lazy {
+        PlaylistRepository(database.playlistDao(), mediaLibraryRepository)
     }
 
     override fun onCreate() {

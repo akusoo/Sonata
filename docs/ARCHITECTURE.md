@@ -77,6 +77,50 @@ Expand/collapse between mini-player and Now Playing is a plain
 `navController.navigate(...)` today, no shared-element transition — that's
 Phase 3 ("Motion pass") scope.
 
+### ViewModels that need a navigation argument
+
+`PlaylistDetailViewModel`/`AddToPlaylistViewModel` (Phase 2) are the first
+ViewModels needing a runtime value from navigation (a playlist ID; a track
+ID) rather than just a fixed repository dependency. Their `Factory` takes
+that value as a plain constructor parameter alongside the repository —
+`MainActivity` reads it (`NavHost`'s `backStackEntry.arguments` for a real
+route argument; a `remember`-held `var` for the add-to-playlist sheet, which
+isn't a `NavHost` destination) and passes it into `viewModel(factory = ...)`.
+
+The one thing this requires that fixed-dependency ViewModels didn't: passing
+an explicit `key` to `viewModel(key = ..., factory = ...)` whenever the same
+screen/call site can be asked for a *different* instance of that argument
+during the `Composable`'s lifetime (e.g. the add-to-playlist sheet re-opened
+for a different track without the hosting composable itself leaving
+composition) — otherwise Compose's default ViewModel caching would keep
+handing back the first track's ViewModel forever. A `NavHost` destination
+doesn't need this: a new route argument means a new back-stack entry, which
+already gets its own `ViewModelStore` for free.
+
+### A modal that spans navigation (the add-to-playlist sheet)
+
+The add-to-playlist bottom sheet isn't a `NavHost` destination — it needs to
+be reachable from a track's overflow menu on *any* screen that lists tracks,
+without losing whatever screen is underneath it. It's hosted directly in the
+`Granted` branch (sibling to the `Scaffold`, not inside it), with its
+visibility driven by a plain `remember`-held nullable track ID rather than a
+route. This is the pattern to follow for any other cross-screen modal
+(future ones, if they come up) — a `NavHost` destination is for "the user is
+now looking at a different screen," not for "a transient overlay on top of
+whatever they're already looking at."
+
+Known trade-off: because this ViewModel is keyed (`"addToPlaylist_$trackId"`)
+against the *Activity*-scoped `ViewModelStoreOwner` (it's outside `NavHost`,
+so there's no backstack entry to scope it to), dismissing the sheet doesn't
+remove that key's entry — only `ViewModelStore.clear()` on Activity
+destruction does. Re-opening the sheet for a different track correctly gets
+a fresh instance (a new key is a cache miss), but the *old* one stays
+retained, mostly idle thanks to `WhileSubscribed(5_000)` tearing down its
+Flow subscription. Small per-instance cost, unbounded over a long session
+opening the sheet for many different tracks — known, not yet worth the
+complexity of a manual `ViewModelStore` eviction for how rarely this sheet
+is likely reopened per session.
+
 ## Package layout (package-by-feature, not package-by-layer)
 
 ```
@@ -97,6 +141,7 @@ com.fadhli.sonata/
   data/
     library/         # MediaStore query layer (the raw device library)
     db/               # Room: playlists, favorites, play history
+    playlist/           # joins Room's playlist membership with live MediaStore tracks
     prefs/             # DataStore: theme choice, sort/filter settings, last played
     model/             # shared domain models (Track, Album, Artist, Playlist)
 ```

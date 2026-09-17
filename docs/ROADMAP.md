@@ -244,7 +244,167 @@ just code-reviewed. Phase 2 starts from a verified baseline.
       No UI/ViewModels/wiring into any existing screen — out of scope by
       design, next two roadmap items (playlist CRUD screens, favorites)
       pick this up.
-- [ ] Playlist CRUD screens (create, rename, delete, reorder tracks).
+- [x] Playlist CRUD screens (create, rename, delete, reorder tracks).
+
+      **Data-layer slice** (repository only — screens/ViewModels documented
+      further below): `data/playlist/
+      PlaylistRepository.kt`, manual constructor injection over `PlaylistDao`
+      + `MediaLibraryRepository`, no interface, matching
+      `MediaLibraryRepository`'s own precedent. `playlists()` is a straight
+      passthrough of `PlaylistDao.playlists()` — deliberately no track-count
+      join, keeps the (name-only, per this item's screen spec) playlists
+      list screen simple. `playlistTracks(playlistId)` is the real join:
+      `Flow.combine`s `PlaylistDao.playlistTracks` (ordered membership rows)
+      with `MediaLibraryRepository.tracks()` (the live library), resolving
+      each row's `trackId` against a `Map` built from the library list. The
+      actual resolve/order-preserve/filter-missing logic is a pure function,
+      `resolveOrderedTracks(entries, tracksById)`, so it's JVM-unit-tested
+      (Truth, no MockK needed) without a real `Flow`/database — 5 cases:
+      normal join preserving playlist order, a deleted-from-disk track
+      silently dropped (not surfaced as null/a placeholder row), empty
+      playlist, order preserved even when the lookup `Map`'s own iteration
+      order disagrees with playlist order, and every referenced track
+      missing. One Turbine test (`PlaylistRepositoryTest`) covers the
+      `Flow.combine` wiring itself end to end with both upstream flows
+      mocked. Mutation methods (`createPlaylist`, `renamePlaylist`,
+      `deletePlaylist`, `addTrackToPlaylist`, `removeTrackFromPlaylist`,
+      `reorderTrack`) are thin `PlaylistDao` pass-throughs — `createPlaylist`
+      reads `System.currentTimeMillis()` at the repository boundary (not
+      inside the DAO/entity), matching `PlaylistEntity.createdAt`'s existing
+      caller-supplied-timestamp design. Added one new `PlaylistDao` query,
+      `playlistIdsContaining(trackId): List<Long>` (a one-shot
+      `SELECT playlistId FROM playlist_tracks WHERE trackId = :trackId`) —
+      not asked for by name in the original Room task, but needed for the
+      planned "add to playlist" bottom sheet to render per-playlist
+      toggle/checkmark state when it opens; exposed from the repository as
+      `playlistIdsContaining(trackId): Set<Long>`. Purely additive — no
+      change to `PlaylistDao`'s existing methods, `PlaylistEntity`,
+      `PlaylistTrackEntity`, or `SonataDatabase`'s entity list/version
+      (stays `1`). `SonataApplication` gained a `playlistRepository` `by
+      lazy` property, same manual service-locator pattern as
+      `mediaLibraryRepository`/`playbackController`/`database`.
+
+      **Screens/ViewModels/navigation slice** (`ui/playlist/`, all built
+      against the repository above): `PlaylistsScreen`/`PlaylistsViewModel`
+      — empty state (icon+headline+body+button, real copy per the exact
+      strings this task specified) or a `LazyColumn` of rows, each with an
+      overflow menu (Rename/Delete). Create/rename dialogs share one name
+      field + the given copy; delete has its own confirmation dialog
+      (`Delete "%1$s"?`, interpolated with the playlist's actual name, not
+      its ID). Dialog open/closed + draft-text state is local/`remember`-held
+      in the screen, not hoisted into the ViewModel — only a confirmed
+      action reaches it. `onCreatePlaylist`/`onRenamePlaylist` guard
+      blank/whitespace-only names (no-op, not a crash or an empty-named
+      row) — tested.
+
+      `PlaylistDetailScreen`/`PlaylistDetailViewModel` — combines
+      `playlists()` (filtered to the one matching `playlistId`, for its
+      name) with `playlistTracks(playlistId)` into one `Loaded` state.
+      Drag-to-reorder via `detectDragGesturesAfterLongPress` (no external
+      library — none was authorized for this task). First ViewModel needing
+      a runtime navigation argument in its `Factory`; see
+      `docs/ARCHITECTURE.md`'s new "ViewModels that need a navigation
+      argument" section for the `key = "playlistDetail_$playlistId"`
+      reasoning.
+
+      `AddToPlaylistSheetContent`/`AddToPlaylistViewModel` — the "add to
+      playlist" bottom sheet opened from a track's overflow menu.
+      `ui/library/LibraryScreen.kt` had **no overflow menu before this
+      task** despite the task's premise that it did — added one
+      (`TrackRow` gained an `IconButton`+`DropdownMenu`, `LibraryScreen`
+      gained `onAddToPlaylistClick(index)`) as part of this work. Sheet
+      shows checkable playlist rows (checked = track already in that
+      playlist, via a one-shot `playlistIdsContaining` lookup) with
+      optimistic toggle updates, a pinned "New playlist" action that
+      creates-and-adds in one step, and Snackbar feedback ("Added to
+      %1$s"/"Removed from %1$s") — implemented as `Snackbar` via
+      `SnackbarHostState`, not an Android `Toast`: the task's wording said
+      "toast," but `Snackbar` is the idiomatic Compose equivalent and
+      composes properly with a `Scaffold`; a raw `Toast` doesn't fit this
+      app's architecture. Hosted outside `NavHost`/`Scaffold` in
+      `MainActivity` (a cross-screen modal, not a destination — see
+      `docs/ARCHITECTURE.md`'s new "A modal that spans navigation" section,
+      including its documented trade-off: this ViewModel is keyed against
+      the *Activity*-scoped `ViewModelStore` since there's no backstack
+      entry to scope it to, so closing the sheet doesn't evict the old
+      instance — small per-instance cost, unbounded over a very long
+      session opening the sheet for many distinct tracks; known, not fixed
+      here).
+
+      `MainActivity` gained `ROUTE_PLAYLISTS`/`ROUTE_PLAYLIST_DETAIL_PATTERN`
+      ("playlistDetail/{playlistId}"), a `TopAppBar` (a "Playlists" action
+      icon on the library screen; a back button on playlists/detail), and
+      the add-to-playlist `ModalBottomSheet` host described above. A
+      malformed/missing `playlistId` nav argument (not currently reachable
+      — the only place that builds this route always supplies one) pops
+      back to the previous screen via `LaunchedEffect` rather than
+      rendering a permanently blank screen.
+
+      Three characters garbled in transit reconstructed before use (visible
+      corruption pattern: literal `$`+`s` rendered as italic math unicode)
+      — `Delete "%1$s"?`, `Added to %1$s`, `Removed from %1$s` — verified
+      against the actual strings.xml output, not just the reconstruction
+      logic.
+
+      Reviewed by `code-reviewer` three times: once per implementing
+      subagent (Playlists list; detail+reorder+add-to-playlist), then once
+      more, independently, over the whole assembled feature together at
+      the top level (the first review of the pieces as a single integrated
+      whole). The comprehensive pass found — and this landed only after
+      fixing — one severe bug and two real gaps:
+      - **Drag-to-reorder never actually fired.** `draggedIndex`/`dragOffset`
+        were destructured from `remember { mutableStateOf(...) }` into
+        plain values, frozen at whatever they were when the long-lived
+        `pointerInput(Unit)` gesture coroutine first started (always
+        null/0f) — every `onDrag` callback compared a live index against
+        that permanently-stale `null`, so `onReorder` was never called from
+        a real drag. Fixed by keeping the `MutableState` objects themselves
+        (not destructured) and reading `.value` at the point of use inside
+        the gesture callbacks, which is always current.
+      - **No test in this project ever calls `Dispatchers.setMain`.**
+        `viewModelScope.launch` was silently running on a real
+        `Dispatchers.Default` background thread in every test, completely
+        disconnected from `runTest`'s virtual scheduler — a `coVerify`
+        right after a launch was racing that real thread, not synchronized
+        with it (this is what caused a genuinely flaky/failing
+        `AddToPlaylistViewModelTest` case mid-task, fixed at the time with
+        `testScheduler.advanceUntilIdle()`, which turned out to only be
+        incidentally helpful, not actually deterministic). Added
+        `MainDispatcherRule` (`app/src/test/java/com/fadhli/sonata/
+        MainDispatcherRule.kt`) — `StandardTestDispatcher`, not
+        `Unconfined`: an earlier attempt with `UnconfinedTestDispatcher`
+        broke the `Loading`→`Loaded` Turbine sequencing tests by draining
+        `stateIn`'s upstream eagerly/synchronously before Turbine could
+        observe the intermediate `Loading` value. `StandardTestDispatcher`
+        must be threaded into every affected test's own
+        `runTest(mainDispatcherRule.dispatcher) { ... }` call (a
+        separately-constructed one, with its own scheduler, would just
+        never advance) — applied to `PlaylistsViewModelTest`,
+        `AddToPlaylistViewModelTest`, `PlaylistDetailViewModelTest`. This
+        gap predates this task (no pre-existing ViewModel test set up a
+        Main dispatcher either) but wasn't caught before because this task
+        is the first place `coVerify`-after-`viewModelScope.launch`
+        assertions were added at all.
+      - Three hardcoded strings outside the task's given list ("Rename"/
+        "Delete" menu items, "No tracks in this playlist yet", "Track
+        actions" content description) — moved to `strings.xml`, matching
+        every other user-facing string in this diff.
+
+      Known, deliberately not fixed here (narrow/low-severity, documented
+      rather than silently left): `PlaylistDetailViewModel` reuses
+      `Loading`'s spinner for "playlist not found," which is not currently
+      reachable (its kdoc now says exactly why and flags what a future
+      feature that adds another delete path would need instead of
+      papering over the gap).
+
+      `./gradlew clean testDebugUnitTest assembleDebug` green — 106 tests,
+      0 failures, re-run 3 consecutive times after the `MainDispatcherRule`
+      fix specifically to confirm it's actually deterministic now, not
+      just passing once. Needs real-device verification (not checkable
+      headlessly): the drag gesture's actual feel/threshold, the
+      `ModalBottomSheet`'s visual behavior, and the underlying Room/
+      MediaStore round-trip this all sits on (already flagged in the
+      Room/repository entries above).
 - [ ] Favorites: like/unlike from library + Now Playing, a Favorites screen.
 - [ ] Search across the library.
 - [ ] Sort (title/artist/album/date added/duration) and basic filtering.

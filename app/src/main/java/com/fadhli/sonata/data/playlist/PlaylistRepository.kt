@@ -1,0 +1,100 @@
+package com.fadhli.sonata.data.playlist
+
+import com.fadhli.sonata.data.db.PlaylistDao
+import com.fadhli.sonata.data.db.PlaylistEntity
+import com.fadhli.sonata.data.db.PlaylistTrackEntity
+import com.fadhli.sonata.data.library.MediaLibraryRepository
+import com.fadhli.sonata.data.model.Track
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+
+/**
+ * Joins Room's playlist membership/ordering data ([PlaylistDao]) with the
+ * live library ([MediaLibraryRepository]) to answer "what tracks are in
+ * this playlist, in order" — [PlaylistTrackEntity] only stores a `trackId`
+ * + `position`, never a copy of track data (see `docs/ARCHITECTURE.md`'s
+ * data layer split), so a playlist detail screen needs this repository to
+ * resolve those IDs against the current library rather than reading track
+ * data out of Room directly.
+ *
+ * Manual constructor injection, no DI framework, no interface — matches
+ * `docs/CONVENTIONS.md` and the precedent set by [MediaLibraryRepository]
+ * (the only implementation, exercised directly in tests).
+ */
+class PlaylistRepository(
+    private val playlistDao: PlaylistDao,
+    private val mediaLibraryRepository: MediaLibraryRepository,
+) {
+
+    /** All playlists, name + metadata only — no track-count join, keeps the playlists list screen simple. */
+    fun playlists(): Flow<List<PlaylistEntity>> = playlistDao.playlists()
+
+    /**
+     * [playlistId]'s tracks, resolved to full [Track] data and in playlist
+     * order. Re-emits whenever either the playlist's membership/ordering
+     * changes or the underlying library changes (a track being deleted from
+     * disk, for instance, drops it from every playlist's emission here
+     * without any explicit cleanup of the Room row — see
+     * [resolveOrderedTracks]).
+     */
+    fun playlistTracks(playlistId: Long): Flow<List<Track>> =
+        combine(
+            playlistDao.playlistTracks(playlistId),
+            mediaLibraryRepository.tracks(),
+        ) { entries, tracks ->
+            resolveOrderedTracks(entries, tracks.associateBy { it.id })
+        }
+
+    /** Creates a playlist named [name], returning its new row ID. */
+    suspend fun createPlaylist(name: String): Long =
+        playlistDao.insertPlaylist(PlaylistEntity(name = name, createdAt = System.currentTimeMillis()))
+
+    suspend fun renamePlaylist(playlistId: Long, name: String) {
+        playlistDao.renamePlaylist(playlistId, name)
+    }
+
+    /** Deletes the playlist; its membership rows cascade with it (see [PlaylistDao.deletePlaylist]). */
+    suspend fun deletePlaylist(playlistId: Long) {
+        playlistDao.deletePlaylist(playlistId)
+    }
+
+    suspend fun addTrackToPlaylist(playlistId: Long, trackId: Long) {
+        playlistDao.addTrackToPlaylist(playlistId, trackId)
+    }
+
+    suspend fun removeTrackFromPlaylist(playlistId: Long, trackId: Long) {
+        playlistDao.removeTrackFromPlaylist(playlistId, trackId)
+    }
+
+    /** Moves the track at [fromIndex] to [toIndex] within [playlistId] — the position math lives in [PlaylistDao]. */
+    suspend fun reorderTrack(playlistId: Long, fromIndex: Int, toIndex: Int) {
+        playlistDao.reorderPlaylistTrack(playlistId, fromIndex, toIndex)
+    }
+
+    /**
+     * Which playlists currently contain [trackId] — a one-shot lookup for
+     * the "add to playlist" bottom sheet to render toggle/checkmark state
+     * per playlist when it opens.
+     */
+    suspend fun playlistIdsContaining(trackId: Long): Set<Long> =
+        playlistDao.playlistIdsContaining(trackId).toSet()
+}
+
+/**
+ * Resolves [entries] (a playlist's ordered membership rows) against
+ * [tracksById] (the current library, keyed by MediaStore track ID),
+ * preserving [entries]' order — not [tracksById]'s iteration order, which
+ * is unspecified for a `Map`.
+ *
+ * A track referenced by [entries] that's missing from [tracksById] (its
+ * file was deleted, or MediaStore otherwise no longer reports it) is
+ * silently dropped rather than surfaced as null/a placeholder row — a
+ * playlist referencing a since-deleted file should just quietly not show
+ * that row.
+ *
+ * Pulled out as a pure function so this join/resolve/filter logic is
+ * unit-testable without a real `Flow`/database, matching the precedent set
+ * by `data/db/PlaylistTrackOrdering.kt`'s pure position-math functions.
+ */
+internal fun resolveOrderedTracks(entries: List<PlaylistTrackEntity>, tracksById: Map<Long, Track>): List<Track> =
+    entries.mapNotNull { tracksById[it.trackId] }

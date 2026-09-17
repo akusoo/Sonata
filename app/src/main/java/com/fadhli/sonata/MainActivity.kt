@@ -12,11 +12,29 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -24,10 +42,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.fadhli.sonata.ui.library.LibraryScreen
 import com.fadhli.sonata.ui.library.LibraryUiState
 import com.fadhli.sonata.ui.library.LibraryViewModel
@@ -39,11 +59,21 @@ import com.fadhli.sonata.ui.permission.LibraryPermissionUiState
 import com.fadhli.sonata.ui.permission.LibraryPermissionViewModel
 import com.fadhli.sonata.ui.permission.SharedPrefsPermissionRequestTracker
 import com.fadhli.sonata.ui.permission.libraryAudioPermission
+import com.fadhli.sonata.ui.playlist.AddToPlaylistEvent
+import com.fadhli.sonata.ui.playlist.AddToPlaylistSheetContent
+import com.fadhli.sonata.ui.playlist.AddToPlaylistViewModel
+import com.fadhli.sonata.ui.playlist.PlaylistDetailScreen
+import com.fadhli.sonata.ui.playlist.PlaylistDetailViewModel
+import com.fadhli.sonata.ui.playlist.PlaylistsScreen
+import com.fadhli.sonata.ui.playlist.PlaylistsViewModel
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 /** Navigation destinations reachable once the library permission is granted. */
 private const val ROUTE_LIBRARY = "library"
 private const val ROUTE_NOW_PLAYING = "nowPlaying"
+private const val ROUTE_PLAYLISTS = "playlists"
+private const val ROUTE_PLAYLIST_DETAIL_PATTERN = "playlistDetail/{playlistId}"
+private fun playlistDetailRoute(playlistId: Long) = "playlistDetail/$playlistId"
 
 /**
  * Whether the persistent mini-player should render in the `Scaffold`'s
@@ -61,6 +91,7 @@ internal fun shouldShowMiniPlayer(currentRoute: String?, hasCurrentTrack: Boolea
     currentRoute != ROUTE_NOW_PLAYING && hasCurrentTrack
 
 class MainActivity : ComponentActivity() {
+    @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -137,7 +168,60 @@ class MainActivity : ComponentActivity() {
                             val currentRoute = navController.currentBackStackEntryAsState()
                                 .value?.destination?.route
 
+                            val snackbarHostState = remember { SnackbarHostState() }
+                            val context = LocalContext.current
+
+                            // Which track's "add to playlist" sheet is open, if any. Lives
+                            // here (not in a nav destination) since the sheet needs to stay
+                            // reachable regardless of which screen is underneath it.
+                            var addToPlaylistTrackId by remember { mutableStateOf<Long?>(null) }
+
                             Scaffold(
+                                topBar = {
+                                    when (currentRoute) {
+                                        ROUTE_LIBRARY -> TopAppBar(
+                                            title = { Text(stringResource(R.string.app_name)) },
+                                            actions = {
+                                                IconButton(onClick = { navController.navigate(ROUTE_PLAYLISTS) }) {
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                                                        contentDescription = stringResource(
+                                                            R.string.nav_playlists_content_description,
+                                                        ),
+                                                    )
+                                                }
+                                            },
+                                        )
+                                        ROUTE_PLAYLISTS -> TopAppBar(
+                                            title = {},
+                                            navigationIcon = {
+                                                IconButton(onClick = { navController.popBackStack() }) {
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                                        contentDescription = stringResource(
+                                                            R.string.nav_back_content_description,
+                                                        ),
+                                                    )
+                                                }
+                                            },
+                                        )
+                                        else -> if (currentRoute?.startsWith("playlistDetail/") == true) {
+                                            TopAppBar(
+                                                title = {},
+                                                navigationIcon = {
+                                                    IconButton(onClick = { navController.popBackStack() }) {
+                                                        Icon(
+                                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                                            contentDescription = stringResource(
+                                                                R.string.nav_back_content_description,
+                                                            ),
+                                                        )
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                },
                                 bottomBar = {
                                     if (shouldShowMiniPlayer(currentRoute, playbackState.currentTrack != null)) {
                                         MiniPlayer(
@@ -151,6 +235,7 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                 },
+                                snackbarHost = { SnackbarHost(snackbarHostState) },
                             ) { innerPadding ->
                                 NavHost(
                                     navController = navController,
@@ -171,6 +256,10 @@ class MainActivity : ComponentActivity() {
                                                     app.playbackController.playQueue(it.tracks, index)
                                                 }
                                             },
+                                            onAddToPlaylistClick = { index ->
+                                                val loaded = libraryState as? LibraryUiState.Loaded
+                                                addToPlaylistTrackId = loaded?.tracks?.getOrNull(index)?.id
+                                            },
                                         )
                                     }
                                     composable(ROUTE_NOW_PLAYING) {
@@ -184,6 +273,91 @@ class MainActivity : ComponentActivity() {
                                             onRepeatClick = nowPlayingViewModel::onRepeatClick,
                                         )
                                     }
+                                    composable(ROUTE_PLAYLISTS) {
+                                        val playlistsViewModel: PlaylistsViewModel = viewModel(
+                                            factory = PlaylistsViewModel.Factory(app.playlistRepository),
+                                        )
+                                        val playlistsState by playlistsViewModel.uiState.collectAsStateWithLifecycle()
+                                        PlaylistsScreen(
+                                            state = playlistsState,
+                                            onPlaylistClick = { playlistId ->
+                                                navController.navigate(playlistDetailRoute(playlistId))
+                                            },
+                                            onCreateConfirm = playlistsViewModel::onCreatePlaylist,
+                                            onRenameConfirm = playlistsViewModel::onRenamePlaylist,
+                                            onDeleteConfirm = playlistsViewModel::onDeletePlaylist,
+                                        )
+                                    }
+                                    composable(
+                                        route = ROUTE_PLAYLIST_DETAIL_PATTERN,
+                                        arguments = listOf(navArgument("playlistId") { type = NavType.LongType }),
+                                    ) { backStackEntry ->
+                                        val playlistId = backStackEntry.arguments?.getLong("playlistId")
+                                        if (playlistId != null) {
+                                            val playlistDetailViewModel: PlaylistDetailViewModel = viewModel(
+                                                key = "playlistDetail_$playlistId",
+                                                factory = PlaylistDetailViewModel.Factory(
+                                                    playlistId,
+                                                    app.playlistRepository,
+                                                ),
+                                            )
+                                            val detailState by playlistDetailViewModel.uiState
+                                                .collectAsStateWithLifecycle()
+                                            PlaylistDetailScreen(
+                                                state = detailState,
+                                                onReorder = playlistDetailViewModel::onReorder,
+                                            )
+                                        } else {
+                                            // Shouldn't happen — playlistDetailRoute() is the
+                                            // only place that builds this route, and it always
+                                            // supplies a Long. Bail to the library rather than
+                                            // leaving a permanently blank screen if it ever does.
+                                            LaunchedEffect(Unit) {
+                                                navController.popBackStack()
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Add-to-playlist sheet — hosted here (spans every screen
+                            // above), not as a NavHost destination, since it's a modal
+                            // overlay a track's overflow menu can open regardless of
+                            // which screen is currently showing underneath it.
+                            val trackId = addToPlaylistTrackId
+                            if (trackId != null) {
+                                val addToPlaylistViewModel: AddToPlaylistViewModel = viewModel(
+                                    key = "addToPlaylist_$trackId",
+                                    factory = AddToPlaylistViewModel.Factory(trackId, app.playlistRepository),
+                                )
+                                val addToPlaylistState by addToPlaylistViewModel.uiState.collectAsStateWithLifecycle()
+                                val sheetState = rememberModalBottomSheetState()
+
+                                LaunchedEffect(addToPlaylistViewModel) {
+                                    addToPlaylistViewModel.events.collect { event ->
+                                        val message = when (event) {
+                                            is AddToPlaylistEvent.Added -> context.getString(
+                                                R.string.add_to_playlist_added_toast,
+                                                event.playlistName,
+                                            )
+                                            is AddToPlaylistEvent.Removed -> context.getString(
+                                                R.string.add_to_playlist_removed_toast,
+                                                event.playlistName,
+                                            )
+                                        }
+                                        snackbarHostState.showSnackbar(message)
+                                    }
+                                }
+
+                                ModalBottomSheet(
+                                    onDismissRequest = { addToPlaylistTrackId = null },
+                                    sheetState = sheetState,
+                                ) {
+                                    AddToPlaylistSheetContent(
+                                        state = addToPlaylistState,
+                                        onToggle = addToPlaylistViewModel::onToggle,
+                                        onCreateAndAdd = addToPlaylistViewModel::onCreateAndAdd,
+                                    )
                                 }
                             }
                         }

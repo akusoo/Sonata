@@ -551,8 +551,12 @@ shell with no top bar/icons, unrelated to the app itself).
   overrides (ink/paper for the buttons, ink thumb + shock active track for
   the slider, since a progress-bar track is exactly the "line" usage the
   token allows). Verified with `assembleDebug` + `testDebugUnitTest` only —
-  no device/emulator available headlessly, so the actual on-screen look is
-  unverified.
+  no device/emulator available headlessly, so the actual on-screen look was
+  unverified at commit time. Merged to `master` (`3d8fcca`) after Fadli built
+  and ran it on device and confirmed the on-screen look. Icon tints on the
+  favorite heart / shuffle / repeat active states still use `colorScheme.primary`
+  (shock) unreviewed by `code-reviewer` — read as a reasonable accent-indicator
+  use (small glyph, not a background), not revisited.
 
 - [ ] Search across the library.
 - [ ] Sort (title/artist/album/date added/duration) and basic filtering.

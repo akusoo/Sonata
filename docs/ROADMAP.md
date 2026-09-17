@@ -174,6 +174,19 @@ item is meant to be roughly one focused Claude Code session/task.
       `NowPlayingScreen.TransportControls`'s pattern — only the comment was
       wrong) — corrected.
 
+## Phase 1 real-device verification (2026-09-17)
+
+Fadli ran the app on a real device and confirmed, across all four checklist
+areas: install + permission flow (grant / soft-deny / permanent-deny +
+Settings round-trip), library + basic playback (list loads, tap to play,
+notification + lockscreen controls), audio focus + backgrounding (duck/
+resume on interruption, survives a task swipe while playing, survives
+backgrounding), and Now Playing + mini-player (expand/collapse, scrub bar,
+correct show/hide behavior). No issues reported. This resolves the
+"needs real-device verification" notes on the `PlaybackService` and
+`PlaybackController` items above — those behaviors are now confirmed, not
+just code-reviewed. Phase 2 starts from a verified baseline.
+
 ## Phase 2 — Organization
 
 - [ ] Room database: `playlists`, `playlist_tracks`, `favorites` tables.

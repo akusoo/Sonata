@@ -17,8 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,6 +63,7 @@ import com.fadhli.sonata.ui.favorites.FavoritesViewModel
 import com.fadhli.sonata.ui.library.LibraryScreen
 import com.fadhli.sonata.ui.library.LibraryUiState
 import com.fadhli.sonata.ui.library.LibraryViewModel
+import com.fadhli.sonata.ui.library.SortOrder
 import com.fadhli.sonata.ui.nowplaying.MiniPlayer
 import com.fadhli.sonata.ui.nowplaying.NowPlayingScreen
 import com.fadhli.sonata.ui.nowplaying.NowPlayingViewModel
@@ -201,6 +205,38 @@ class MainActivity : ComponentActivity() {
                                         ROUTE_LIBRARY -> TopAppBar(
                                             title = { Text(stringResource(R.string.app_name)) },
                                             actions = {
+                                                var showSortMenu by remember { mutableStateOf(false) }
+                                                Box {
+                                                    IconButton(onClick = { showSortMenu = true }) {
+                                                        Icon(
+                                                            imageVector = Icons.AutoMirrored.Filled.Sort,
+                                                            contentDescription = stringResource(
+                                                                R.string.library_sort_content_description,
+                                                            ),
+                                                        )
+                                                    }
+                                                    DropdownMenu(
+                                                        expanded = showSortMenu,
+                                                        onDismissRequest = { showSortMenu = false },
+                                                    ) {
+                                                        val sortOptions = listOf(
+                                                            SortOrder.TITLE to R.string.library_sort_title,
+                                                            SortOrder.ARTIST to R.string.library_sort_artist,
+                                                            SortOrder.ALBUM to R.string.library_sort_album,
+                                                            SortOrder.DATE_ADDED to R.string.library_sort_date_added,
+                                                            SortOrder.DURATION to R.string.library_sort_duration,
+                                                        )
+                                                        sortOptions.forEach { (sortOrder, labelRes) ->
+                                                            DropdownMenuItem(
+                                                                text = { Text(stringResource(labelRes)) },
+                                                                onClick = {
+                                                                    showSortMenu = false
+                                                                    libraryViewModel.onSortOrderChange(sortOrder)
+                                                                },
+                                                            )
+                                                        }
+                                                    }
+                                                }
                                                 IconButton(onClick = { navController.navigate(ROUTE_SEARCH) }) {
                                                     Icon(
                                                         imageVector = Icons.Filled.Search,
@@ -300,6 +336,7 @@ class MainActivity : ComponentActivity() {
                                                     libraryViewModel.onToggleFavorite(trackId)
                                                 }
                                             },
+                                            onFavoritesOnlyChange = libraryViewModel::onFavoritesOnlyChange,
                                         )
                                     }
                                     composable(ROUTE_NOW_PLAYING) {

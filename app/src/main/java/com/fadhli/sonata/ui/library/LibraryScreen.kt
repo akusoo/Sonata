@@ -17,6 +17,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,60 +39,75 @@ import java.util.Locale
 /**
  * Library screen: displays all tracks as a scrollable list. Each row is
  * clickable to trigger playback, with separate heart button for favoriting.
+ * A "Favorites only" filter chip sits just below the top bar, always visible
+ * — it's a filter toggle on the current list, not a navigation action, so it
+ * lives here rather than as another icon in the top bar (that's reserved for
+ * things that navigate elsewhere, like the existing Favorites icon).
  *
  * - [LibraryUiState.Loading]: centered progress indicator.
  * - [LibraryUiState.Loaded] with empty list: centered "No tracks found" text.
  * - [LibraryUiState.Loaded] with tracks: [LazyColumn] of track rows.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     state: LibraryUiState,
     onTrackClick: (index: Int) -> Unit,
     onAddToPlaylistClick: (index: Int) -> Unit = {},
     onToggleFavoriteClick: (index: Int) -> Unit = {},
+    onFavoritesOnlyChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    when (state) {
-        is LibraryUiState.Loading -> {
-            Box(
-                modifier = modifier
-                    .fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator()
-            }
-        }
+    val favoritesOnly = (state as? LibraryUiState.Loaded)?.favoritesOnly ?: false
 
-        is LibraryUiState.Loaded -> {
-            if (state.tracks.isEmpty()) {
+    Column(modifier = modifier.fillMaxSize()) {
+        FilterChip(
+            selected = favoritesOnly,
+            onClick = { onFavoritesOnlyChange(!favoritesOnly) },
+            label = { Text(stringResource(R.string.library_favorites_only_filter_label)) },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+
+        when (state) {
+            is LibraryUiState.Loading -> {
                 Box(
-                    modifier = modifier
-                        .fillMaxSize(),
+                    modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = "No tracks found",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    CircularProgressIndicator()
                 }
-            } else {
-                LazyColumn(
-                    modifier = modifier.fillMaxSize(),
-                ) {
-                    itemsIndexed(
-                        items = state.tracks,
-                        key = { _, track -> track.id },
-                    ) { index, track ->
-                        TrackRow(
-                            track = track,
-                            isFavorited = track.id in state.favoriteTrackIds,
-                            onClick = { onTrackClick(index) },
-                            onAddToPlaylistClick = { onAddToPlaylistClick(index) },
-                            onToggleFavoriteClick = { onToggleFavoriteClick(index) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+            }
+
+            is LibraryUiState.Loaded -> {
+                if (state.tracks.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "No tracks found",
+                            style = MaterialTheme.typography.bodyMedium,
                         )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        itemsIndexed(
+                            items = state.tracks,
+                            key = { _, track -> track.id },
+                        ) { index, track ->
+                            TrackRow(
+                                track = track,
+                                isFavorited = track.id in state.favoriteTrackIds,
+                                onClick = { onTrackClick(index) },
+                                onAddToPlaylistClick = { onAddToPlaylistClick(index) },
+                                onToggleFavoriteClick = { onToggleFavoriteClick(index) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                            )
+                        }
                     }
                 }
             }

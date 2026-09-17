@@ -35,7 +35,7 @@ class LibraryViewModelTest {
         every { Uri.parse(any()) } answers { mockk<Uri>() }
     }
 
-    private fun createFakeTrack(id: Long, title: String): Track {
+    private fun createFakeTrack(id: Long, title: String, durationMs: Long = 180000): Track {
         return Track(
             id = id,
             title = title,
@@ -43,7 +43,7 @@ class LibraryViewModelTest {
             artistId = 10 + id,
             album = "Album $id",
             albumId = 100 + id,
-            durationMs = 180000,
+            durationMs = durationMs,
             trackNumber = id.toInt(),
             dateAddedSeconds = 1234567890 + id * 10,
             contentUri = mockk<Uri>(),
@@ -62,6 +62,7 @@ class LibraryViewModelTest {
         val viewModel = LibraryViewModel(
             mediaLibraryRepository = mediaLibraryRepository,
             favoriteRepository = favoriteRepository,
+            sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -81,6 +82,7 @@ class LibraryViewModelTest {
         val viewModel = LibraryViewModel(
             mediaLibraryRepository = mediaLibraryRepository,
             favoriteRepository = favoriteRepository,
+            sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -105,6 +107,7 @@ class LibraryViewModelTest {
         val viewModel = LibraryViewModel(
             mediaLibraryRepository = mediaLibraryRepository,
             favoriteRepository = favoriteRepository,
+            sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -129,6 +132,7 @@ class LibraryViewModelTest {
         val viewModel = LibraryViewModel(
             mediaLibraryRepository = mediaLibraryRepository,
             favoriteRepository = favoriteRepository,
+            sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -138,4 +142,153 @@ class LibraryViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    // ========== Sort + favorites-only ==========
+
+    @Test
+    fun `initial Loaded state defaults to TITLE sort, favoritesOnly false, and title-sorted tracks`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            // Deliberately NOT in title order already — a bug that skips
+            // sorting would emit them in this (Zeta, Alpha) order instead.
+            val fakeTracks = listOf(
+                createFakeTrack(1, "Zeta"),
+                createFakeTrack(2, "Alpha"),
+            )
+            val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+                every { tracks() } returns flowOf(fakeTracks)
+            }
+            val favoriteRepository = mockk<FavoriteRepository> {
+                every { favoriteTrackIds() } returns flowOf(emptySet())
+            }
+            val viewModel = LibraryViewModel(
+                mediaLibraryRepository = mediaLibraryRepository,
+                favoriteRepository = favoriteRepository,
+                sortDispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            viewModel.uiState.test {
+                assertThat(awaitItem()).isEqualTo(LibraryUiState.Loading)
+                val loaded = awaitItem()
+                assertThat(loaded).isInstanceOf(LibraryUiState.Loaded::class.java)
+                loaded as LibraryUiState.Loaded
+                assertThat(loaded.sortOrder).isEqualTo(SortOrder.TITLE)
+                assertThat(loaded.favoritesOnly).isFalse()
+                assertThat(loaded.tracks.map { it.title }).containsExactly("Alpha", "Zeta").inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `onSortOrderChange re-sorts tracks and updates sortOrder`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val fakeTracks = listOf(
+                createFakeTrack(1, "Alpha", durationMs = 300000),
+                createFakeTrack(2, "Bravo", durationMs = 100000),
+                createFakeTrack(3, "Charlie", durationMs = 200000),
+            )
+            val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+                every { tracks() } returns flowOf(fakeTracks)
+            }
+            val favoriteRepository = mockk<FavoriteRepository> {
+                every { favoriteTrackIds() } returns flowOf(emptySet())
+            }
+            val viewModel = LibraryViewModel(
+                mediaLibraryRepository = mediaLibraryRepository,
+                favoriteRepository = favoriteRepository,
+                sortDispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            viewModel.uiState.test {
+                assertThat(awaitItem()).isEqualTo(LibraryUiState.Loading)
+                awaitItem() // initial Loaded, title-sorted
+
+                viewModel.onSortOrderChange(SortOrder.DURATION)
+
+                val resorted = awaitItem()
+                assertThat(resorted).isInstanceOf(LibraryUiState.Loaded::class.java)
+                resorted as LibraryUiState.Loaded
+                assertThat(resorted.sortOrder).isEqualTo(SortOrder.DURATION)
+                // Shortest first: Bravo (100000), Charlie (200000), Alpha (300000).
+                assertThat(resorted.tracks.map { it.title })
+                    .containsExactly("Bravo", "Charlie", "Alpha").inOrder()
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `onFavoritesOnlyChange true filters tracks to favorites and sets favoritesOnly true`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val fakeTracks = listOf(
+                createFakeTrack(1, "Alpha"),
+                createFakeTrack(2, "Bravo"),
+                createFakeTrack(3, "Charlie"),
+            )
+            val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+                every { tracks() } returns flowOf(fakeTracks)
+            }
+            val favoriteRepository = mockk<FavoriteRepository> {
+                every { favoriteTrackIds() } returns flowOf(setOf(1L, 3L))
+            }
+            val viewModel = LibraryViewModel(
+                mediaLibraryRepository = mediaLibraryRepository,
+                favoriteRepository = favoriteRepository,
+                sortDispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            viewModel.uiState.test {
+                assertThat(awaitItem()).isEqualTo(LibraryUiState.Loading)
+                awaitItem() // initial Loaded, unfiltered
+
+                viewModel.onFavoritesOnlyChange(true)
+
+                val filtered = awaitItem()
+                assertThat(filtered).isInstanceOf(LibraryUiState.Loaded::class.java)
+                filtered as LibraryUiState.Loaded
+                assertThat(filtered.favoritesOnly).isTrue()
+                assertThat(filtered.tracks.map { it.title }).containsExactly("Alpha", "Charlie").inOrder()
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `onFavoritesOnlyChange false after true restores the full sorted list`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val fakeTracks = listOf(
+                createFakeTrack(1, "Alpha"),
+                createFakeTrack(2, "Bravo"),
+                createFakeTrack(3, "Charlie"),
+            )
+            val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+                every { tracks() } returns flowOf(fakeTracks)
+            }
+            val favoriteRepository = mockk<FavoriteRepository> {
+                every { favoriteTrackIds() } returns flowOf(setOf(1L, 3L))
+            }
+            val viewModel = LibraryViewModel(
+                mediaLibraryRepository = mediaLibraryRepository,
+                favoriteRepository = favoriteRepository,
+                sortDispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            viewModel.uiState.test {
+                assertThat(awaitItem()).isEqualTo(LibraryUiState.Loading)
+                awaitItem() // initial Loaded, unfiltered
+
+                viewModel.onFavoritesOnlyChange(true)
+                awaitItem() // filtered down to favorites
+
+                viewModel.onFavoritesOnlyChange(false)
+
+                val restored = awaitItem()
+                assertThat(restored).isInstanceOf(LibraryUiState.Loaded::class.java)
+                restored as LibraryUiState.Loaded
+                assertThat(restored.favoritesOnly).isFalse()
+                assertThat(restored.tracks.map { it.title })
+                    .containsExactly("Alpha", "Bravo", "Charlie").inOrder()
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 }

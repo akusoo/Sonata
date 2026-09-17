@@ -6,9 +6,14 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewModelScope
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
+import com.fadhli.sonata.data.model.Track
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -24,14 +29,33 @@ import kotlinx.coroutines.launch
 class LibraryViewModel(
     private val mediaLibraryRepository: MediaLibraryRepository,
     private val favoriteRepository: FavoriteRepository,
+    // Overridable only so tests can pass the same TestDispatcher backing
+    // MainDispatcherRule — see the flowOn call below and
+    // MainDispatcherRule.kt's doc comment for why a real Dispatchers.Default
+    // here would race a test's virtual-time scheduler and drop emissions.
+    sortDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
+
+    private val sortOrder = MutableStateFlow(SortOrder.TITLE)
+    private val favoritesOnly = MutableStateFlow(false)
 
     val uiState: StateFlow<LibraryUiState> = combine(
         mediaLibraryRepository.tracks(),
         favoriteRepository.favoriteTrackIds(),
-    ) { tracks, favoriteIds ->
-        LibraryUiState.Loaded(tracks, favoriteIds) as LibraryUiState
+        sortOrder,
+        favoritesOnly,
+    ) { tracks, favoriteIds, currentSortOrder, currentFavoritesOnly ->
+        LibraryUiState.Loaded(
+            tracks = sortAndFilterTracks(tracks, favoriteIds, currentSortOrder, currentFavoritesOnly),
+            favoriteTrackIds = favoriteIds,
+            sortOrder = currentSortOrder,
+            favoritesOnly = currentFavoritesOnly,
+        ) as LibraryUiState
     }
+        // Sorting/filtering is CPU work (comparator over the whole library on
+        // every change), not I/O — keep it off Dispatchers.Main.immediate, same
+        // reasoning as SearchViewModel's query filter (see its flowOn call).
+        .flowOn(sortDispatcher)
         .stateIn(
             scope = viewModelScope,
             // WhileSubscribed, not Lazily: the upstream flows hold live
@@ -53,6 +77,14 @@ class LibraryViewModel(
         }
     }
 
+    fun onSortOrderChange(newSortOrder: SortOrder) {
+        sortOrder.value = newSortOrder
+    }
+
+    fun onFavoritesOnlyChange(newFavoritesOnly: Boolean) {
+        favoritesOnly.value = newFavoritesOnly
+    }
+
     class Factory(
         private val mediaLibraryRepository: MediaLibraryRepository,
         private val favoriteRepository: FavoriteRepository,
@@ -65,4 +97,34 @@ class LibraryViewModel(
             ) as T
         }
     }
+}
+
+/**
+ * Sorts [tracks] per [sortOrder] and, if [favoritesOnly], filters down to
+ * only those whose ID is in [favoriteTrackIds] first. Every [SortOrder]
+ * breaks ties on its primary key by ascending [Track.id], so two tracks
+ * with (e.g.) the same title always land in the same relative order rather
+ * than flickering between recompositions with equal-but-unstable input.
+ */
+internal fun sortAndFilterTracks(
+    tracks: List<Track>,
+    favoriteTrackIds: Set<Long>,
+    sortOrder: SortOrder,
+    favoritesOnly: Boolean,
+): List<Track> {
+    val filtered = if (favoritesOnly) {
+        tracks.filter { it.id in favoriteTrackIds }
+    } else {
+        tracks
+    }
+
+    val comparator = when (sortOrder) {
+        SortOrder.TITLE -> compareBy<Track> { it.title.lowercase() }
+        SortOrder.ARTIST -> compareBy<Track> { it.artist.lowercase() }
+        SortOrder.ALBUM -> compareBy<Track> { it.album.lowercase() }
+        SortOrder.DATE_ADDED -> compareByDescending<Track> { it.dateAddedSeconds }
+        SortOrder.DURATION -> compareBy<Track> { it.durationMs }
+    }.thenBy { it.id }
+
+    return filtered.sortedWith(comparator)
 }

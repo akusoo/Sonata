@@ -566,7 +566,17 @@ shell with no top bar/icons, unrelated to the app itself).
       with `assembleDebug` + `testDebugUnitTest` only — no device/emulator
       available headlessly, so the actual on-screen look/keyboard behavior is
       unverified at commit time.
-- [ ] Sort (title/artist/album/date added/duration) and basic filtering.
+- [x] Sort (title/artist/album/date added/duration) and basic filtering.
+      Sort icon + `DropdownMenu` in the Library `TopAppBar`; "Favorites only"
+      `FilterChip` row below it (not another top-bar icon — would collide
+      with the existing Favorites nav icon). No persistence yet by design —
+      resets to Title/off on restart; DataStore-backed persistence is its own
+      item below. `sortAndFilterTracks` pure function is test-driven
+      (`LibrarySortTest.kt`), `flowOn(Dispatchers.Default)` applied per this
+      codebase's established CPU-work-off-Main pattern. Verified with
+      `assembleDebug` + `testDebugUnitTest` only — no device/emulator
+      available headlessly, so the actual on-screen look is unverified at
+      commit time.
 - [ ] Queue management UI: view/reorder queue, play next, shuffle, repeat.
 - [ ] DataStore-backed preferences: theme, sort/filter, last-played state
       restored on app relaunch.

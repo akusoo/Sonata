@@ -54,6 +54,17 @@
     <string name="nav_search_content_description">Search library</string>
     <string name="nav_back_content_description">Back</string>
 
+    <!-- Library screen: sort -->
+    <string name="library_sort_content_description">Sort library</string>
+    <string name="library_sort_title">Title</string>
+    <string name="library_sort_artist">Artist</string>
+    <string name="library_sort_album">Album</string>
+    <string name="library_sort_date_added">Date added</string>
+    <string name="library_sort_duration">Duration</string>
+
+    <!-- Library screen: favorites-only filter -->
+    <string name="library_favorites_only_filter_label">Favorites only</string>
+
     <!-- Playlist row overflow menu -->
     <string name="playlist_overflow_rename">Rename</string>
     <string name="playlist_overflow_delete">Delete</string>

@@ -18,12 +18,16 @@ small enough to actually finish.
 - **Fast**: cold start should feel instant, scrolling a large library must
   stay smooth (no jank on a few thousand tracks), tapping play should respond
   immediately even before art/metadata finishes loading.
-- **Aesthetic**: Material You dynamic color (matches system wallpaper),
-  deliberate — not default — motion (screen transitions, mini-player →
-  now-playing expansion, play/pause morph), real attention to empty states
-  and typography, not just "Material components dropped on a screen."
-  Accessibility is not optional even though there's one user — that's what
-  `design:accessibility-review` is for.
+- **Aesthetic**: always dark, no light mode — one considered visual world
+  instead of two. Editorial, glass-surfaced UI in the neighborhood of Apple
+  Music (blurred/translucent surfaces, serif display type for track titles,
+  a single restrained accent color) but with its own identity, not a clone —
+  reference mockup: https://claude.ai/artifact/HEZasgYLvZTKSw4rrGvbEt. Comfortable,
+  spacious layout over dense lists. Motion is expressive and springy, not a
+  linear fade — most visible in the mini-player → Now Playing expansion.
+  Real attention to empty states and typography, not just "Material
+  components dropped on a screen." Accessibility is not optional even though
+  there's one user — that's what `design:accessibility-review` is for.
 - **Decent feature set, not maximal**: every feature below earns its place
   because it's something the owner will actually use daily. Resist scope
   creep — check here before adding anything not listed.
@@ -40,7 +44,7 @@ small enough to actually finish.
 - Queue management: play next, add to queue, shuffle, repeat (off/one/all).
 - Playlists: create, rename, delete, add/remove tracks, reorder.
 - Favorites/liked songs.
-- Light/dark + Material You dynamic theming.
+- Always-dark theming (no light mode, no Material You dynamic color) — editorial/glass visual identity, see Design principles above.
 - Album art loading with in-memory + disk caching (no jank on scroll).
 
 ## Phase 2+ (post-MVP, roughly in priority order)

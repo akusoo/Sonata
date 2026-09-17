@@ -485,6 +485,48 @@ just code-reviewed. Phase 2 starts from a verified baseline.
       restart (the underlying `FavoriteDao`/Room round-trip itself was
       already flagged as needing this in the earlier Room-database
       roadmap entry — unchanged by this task).
+## Playlist CRUD + Favorites real-device verification (2026-09-17)
+
+Fadli ran a full device pass covering both Phase 2 UI items landed so far
+(rebuilt from current master first — a stale prior install had a broken
+shell with no top bar/icons, unrelated to the app itself).
+
+- **Playlists**: pass. Create/rename/delete all work, copy reads correctly,
+  and the delete confirmation explicitly (and correctly) states tracks stay
+  in the library. Long-press drag-to-reorder tracked cleanly and the new
+  order stuck across navigation — confirms the `MutableState`-read fix from
+  `9198f31` actually works on a real device, not just in the regression test.
+- **Add to playlist**: **one real bug**. Multi-select add/remove and inline
+  "create new playlist" both work correctly, but the `Added to %1$s` /
+  `Removed from %1$s` snackbar confirmation never appears. Root cause,
+  confirmed by reading `MainActivity.kt`: `ModalBottomSheet` renders into
+  its own system window layer, separate from and above the `Scaffold`'s
+  window that hosts `snackbarHostState`'s `SnackbarHost` — so the snackbar
+  composes and times out entirely hidden behind the open sheet. Not caught
+  by `9198f31`'s review or tests since this is a real-device window-layering
+  issue, invisible to a JVM unit test and to code review alone. Needs a fix:
+  host a `SnackbarHost` inside the `ModalBottomSheet`'s own content instead
+  of relying on the Scaffold's, so feedback stays visible while the sheet is
+  still open (matching the original UX intent — immediate feedback while
+  browsing playlists, not only after closing the sheet).
+- **Favorites**: pass. Heart state syncs both directions between the
+  library list and Now Playing, the Favorites screen lists exactly the
+  favorited tracks, and the queue built from tapping a favorite is scoped
+  to just favorites (verified by skipping to the boundary).
+- **Persistence**: pass. Force-stop + cold relaunch — a deleted playlist
+  stayed deleted, a reordered track order came back exactly as left, and
+  favorites came back with hearts filled. **This is the first real
+  confirmation that the Room round-trip actually works** (insert, query,
+  cascade delete, composite-PK replace) — flagged as untested since the
+  Room database commit (`6db8f3e`), now verified end to end on a real
+  device.
+- **Bonus finding, out of scope for this pass but real**: `ui/theme/
+  Theme.kt` still follows `isSystemInDarkTheme()` + Material You dynamic
+  color — the always-dark, no-dynamic-color visual direction locked into
+  `docs/PRD.md` (`41f6998`) has not been implemented yet. Known and
+  already tracked as pending (deliberately held for the visual-direction
+  mockup reaction), not a regression from this pass.
+
 - [ ] Search across the library.
 - [ ] Sort (title/artist/album/date added/duration) and basic filtering.
 - [ ] Queue management UI: view/reorder queue, play next, shuffle, repeat.

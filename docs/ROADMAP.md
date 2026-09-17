@@ -522,10 +522,12 @@ shell with no top bar/icons, unrelated to the app itself).
   device.
 - **Bonus finding, out of scope for this pass but real**: `ui/theme/
   Theme.kt` still follows `isSystemInDarkTheme()` + Material You dynamic
-  color — the always-dark, no-dynamic-color visual direction locked into
-  `docs/PRD.md` (`41f6998`) has not been implemented yet. Known and
-  already tracked as pending (deliberately held for the visual-direction
-  mockup reaction), not a regression from this pass.
+  color. Known and already tracked as pending (deliberately held for the
+  visual-direction mockup reaction), not a regression from this pass.
+  Update: the visual direction is now finalized as Concept C ("Deconstructed",
+  a light ink-on-newsprint identity — see `docs/PRD.md`'s Aesthetic
+  principle, `7eb2d88`) and the `Theme.kt` rework against it has been
+  handed off as a scoped task.
 
 - [ ] Search across the library.
 - [ ] Sort (title/artist/album/date added/duration) and basic filtering.
@@ -537,7 +539,11 @@ shell with no top bar/icons, unrelated to the app itself).
 
 - [ ] Album art loading + caching (Coil), sized thumbnails, no scroll jank.
 - [ ] Motion pass: mini-player ↔ Now Playing shared-element/expand transition,
-      play/pause icon morph, screen transitions.
+      play/pause icon morph, screen transitions. Should read against Concept C's
+      ink-on-newsprint/torn-paper visual language (see `docs/PRD.md`), not
+      generic Material motion — exact character (spring/bounce vs. a more
+      "flip/tear" physicality) still open, to be settled when this item is
+      scoped.
 - [ ] Empty/error states for every screen (no library permission, empty
       playlist, no search results).
 - [ ] Accessibility pass — run `design:accessibility-review` against the

@@ -528,6 +528,25 @@ shell with no top bar/icons, unrelated to the app itself).
   a light ink-on-newsprint identity — see `docs/PRD.md`'s Aesthetic
   principle, `7eb2d88`) and the `Theme.kt` rework against it has been
   handed off as a scoped task.
+  Done: `Theme.kt`/`Color.kt`/`Type.kt` reworked to the single fixed
+  Concept C `ColorScheme` (paper/paper2/ink/ink-soft/shock; `wire` defined
+  but unused — no MVP call site for it) and typography (Archivo Black
+  display/headings, JetBrains Mono everything else, both bundled as
+  `res/font` files, no downloadable-fonts network fetch). `isSystemInDarkTheme()`,
+  `dynamicColor`, and the `LightColors`/`DarkColors` split are gone —
+  `SonataTheme` now takes no theme params. Declarative token work, no real
+  logic — no test written per `CONVENTIONS.md`'s TDD exception; contrast-
+  ratio verification is still Phase 3's accessibility-review pass, not this
+  task. `code-reviewer` caught that Material3's implicit defaults (not just
+  explicit `colorScheme.primary` references) were filling shapes with
+  `shock`: `Button` in `PlaylistsScreen.kt`/`LibraryPermissionScreen.kt`
+  defaults its container to `primary`, and `Slider` in `NowPlayingScreen.kt`
+  defaults its thumb to `primary` — both fixed with explicit `colors =`
+  overrides (ink/paper for the buttons, ink thumb + shock active track for
+  the slider, since a progress-bar track is exactly the "line" usage the
+  token allows). Verified with `assembleDebug` + `testDebugUnitTest` only —
+  no device/emulator available headlessly, so the actual on-screen look is
+  unverified.
 
 - [ ] Search across the library.
 - [ ] Sort (title/artist/album/date added/duration) and basic filtering.

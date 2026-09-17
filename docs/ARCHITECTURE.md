@@ -128,7 +128,7 @@ com.fadhli.sonata/
   SonataApplication.kt
   MainActivity.kt
   ui/
-    theme/          # SonataTheme, color/type — dynamic color on API 31+
+    theme/          # SonataTheme, color/type — fixed Concept C light theme, no dynamic color
     permission/      # runtime READ_MEDIA_AUDIO/READ_EXTERNAL_STORAGE gate
     home/            # HomeScreen — superseded by library/, kept unused for now
     library/         # song/album/artist browsing, search, sort/filter

@@ -12,10 +12,13 @@ sealed interface LibraryUiState {
     data object Loading : LibraryUiState
 
     /**
-     * Loaded state. Contains the full list of tracks from the library.
-     * An empty list indicates no tracks found; this is handled inline with
-     * simple text in the composable (see Phase 3 roadmap item for polished
-     * empty-state design).
+     * Loaded state. Contains the full list of tracks from the library and
+     * the set of favorited track IDs. An empty list indicates no tracks found;
+     * this is handled inline with simple text in the composable (see Phase 3
+     * roadmap item for polished empty-state design).
      */
-    data class Loaded(val tracks: List<Track>) : LibraryUiState
+    data class Loaded(
+        val tracks: List<Track>,
+        val favoriteTrackIds: Set<Long> = emptySet(),
+    ) : LibraryUiState
 }

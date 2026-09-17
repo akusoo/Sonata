@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -30,9 +32,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
+import com.fadhli.sonata.R
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
 import com.fadhli.sonata.playback.RepeatMode
@@ -42,25 +46,26 @@ import java.util.Locale
 /**
  * Now Playing screen: displays the currently-playing track, album art
  * placeholder, transport controls (play/pause, skip), and a scrub bar for
- * seeking. Fully stateless — takes [PlaybackUiState] and forwards intent
+ * seeking. Fully stateless — takes [NowPlayingUiState] and forwards intent
  * callbacks to the ViewModel.
  *
  * Layout (top to bottom):
  * - Album art placeholder (square, rounded corners, music-note icon)
- * - Track info (title, artist)
+ * - Track info (title, artist) with favorite heart toggle
  * - Scrub bar (position/duration labels, slider)
  * - Transport controls (previous, play/pause, next)
  * - Shuffle and repeat toggles
  */
 @Composable
 fun NowPlayingScreen(
-    state: PlaybackUiState,
+    state: NowPlayingUiState,
     onPlayPauseClick: () -> Unit,
     onSkipNextClick: () -> Unit,
     onSkipPreviousClick: () -> Unit,
     onSeek: (positionMs: Long) -> Unit,
     onShuffleClick: () -> Unit,
     onRepeatClick: () -> Unit,
+    onToggleFavoriteClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -77,9 +82,10 @@ fun NowPlayingScreen(
                 .padding(bottom = 32.dp),
         )
 
-        // Track info
-        TrackInfo(
+        // Track info with favorite toggle
+        TrackInfoWithFavorite(
             state = state,
+            onToggleFavoriteClick = onToggleFavoriteClick,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 32.dp),
@@ -87,7 +93,7 @@ fun NowPlayingScreen(
 
         // Scrub bar
         ScrubBar(
-            state = state,
+            state = state.playback,
             onSeek = onSeek,
             modifier = Modifier
                 .fillMaxWidth()
@@ -96,7 +102,7 @@ fun NowPlayingScreen(
 
         // Transport controls
         TransportControls(
-            state = state,
+            state = state.playback,
             onSkipPreviousClick = onSkipPreviousClick,
             onPlayPauseClick = onPlayPauseClick,
             onSkipNextClick = onSkipNextClick,
@@ -107,7 +113,7 @@ fun NowPlayingScreen(
 
         // Shuffle and repeat buttons
         ShuffleRepeatControls(
-            state = state,
+            state = state.playback,
             onShuffleClick = onShuffleClick,
             onRepeatClick = onRepeatClick,
             modifier = Modifier.fillMaxWidth(),
@@ -141,27 +147,56 @@ private fun AlbumArtPlaceholder(
 }
 
 /**
- * Track info: displays title and artist, or "Nothing playing" if no track
- * is loaded.
+ * Track info with favorite toggle: displays title and artist, or "Nothing playing"
+ * if no track is loaded. Includes a heart icon to toggle favorite status.
  */
 @Composable
-private fun TrackInfo(
-    state: PlaybackUiState,
+private fun TrackInfoWithFavorite(
+    state: NowPlayingUiState,
+    onToggleFavoriteClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Heart icon toggle, above track title
+        if (state.playback.currentTrack != null) {
+            IconButton(
+                onClick = onToggleFavoriteClick,
+                modifier = Modifier.padding(bottom = 8.dp),
+            ) {
+                Icon(
+                    imageVector = if (state.isCurrentTrackFavorite) {
+                        Icons.Filled.Favorite
+                    } else {
+                        Icons.Filled.FavoriteBorder
+                    },
+                    contentDescription = stringResource(
+                        if (state.isCurrentTrackFavorite) {
+                            R.string.track_unfavorite_content_description
+                        } else {
+                            R.string.track_favorite_content_description
+                        },
+                    ),
+                    tint = if (state.isCurrentTrackFavorite) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+        }
+
         Text(
-            text = state.currentTrack?.title ?: "Nothing playing",
+            text = state.playback.currentTrack?.title ?: "Nothing playing",
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(bottom = 8.dp),
         )
         // No second line at all when there's no track, rather than a
         // permanently-reserved blank one under "Nothing playing".
-        state.currentTrack?.let { track ->
+        state.playback.currentTrack?.let { track ->
             Text(
                 text = track.artist,
                 style = MaterialTheme.typography.bodyMedium,
@@ -378,13 +413,17 @@ private fun formatDuration(durationMs: Long): String {
 private fun NowPlayingScreenDisconnectedPreview() {
     SonataTheme {
         NowPlayingScreen(
-            state = PlaybackUiState.DISCONNECTED,
+            state = NowPlayingUiState(
+                playback = PlaybackUiState.DISCONNECTED,
+                isCurrentTrackFavorite = false,
+            ),
             onPlayPauseClick = {},
             onSkipNextClick = {},
             onSkipPreviousClick = {},
             onSeek = {},
             onShuffleClick = {},
             onRepeatClick = {},
+            onToggleFavoriteClick = {},
         )
     }
 }
@@ -394,20 +433,23 @@ private fun NowPlayingScreenDisconnectedPreview() {
 private fun NowPlayingScreenPlayingPreview() {
     SonataTheme {
         NowPlayingScreen(
-            state = PlaybackUiState(
-                isConnected = true,
-                currentTrack = QueueItem(
-                    trackId = 1,
-                    title = "Song Title",
-                    artist = "Artist Name",
-                    album = "Album Name",
-                    artworkUri = null,
+            state = NowPlayingUiState(
+                playback = PlaybackUiState(
+                    isConnected = true,
+                    currentTrack = QueueItem(
+                        trackId = 1,
+                        title = "Song Title",
+                        artist = "Artist Name",
+                        album = "Album Name",
+                        artworkUri = null,
+                    ),
+                    isPlaying = true,
+                    currentPositionMs = 125000, // 2:05
+                    durationMs = 225000, // 3:45
+                    shuffleModeEnabled = false,
+                    repeatMode = RepeatMode.OFF,
                 ),
-                isPlaying = true,
-                currentPositionMs = 125000, // 2:05
-                durationMs = 225000, // 3:45
-                shuffleModeEnabled = false,
-                repeatMode = RepeatMode.OFF,
+                isCurrentTrackFavorite = true,
             ),
             onPlayPauseClick = {},
             onSkipNextClick = {},
@@ -415,6 +457,7 @@ private fun NowPlayingScreenPlayingPreview() {
             onSeek = {},
             onShuffleClick = {},
             onRepeatClick = {},
+            onToggleFavoriteClick = {},
         )
     }
 }
@@ -424,20 +467,23 @@ private fun NowPlayingScreenPlayingPreview() {
 private fun NowPlayingScreenPausedPreview() {
     SonataTheme {
         NowPlayingScreen(
-            state = PlaybackUiState(
-                isConnected = true,
-                currentTrack = QueueItem(
-                    trackId = 1,
-                    title = "Another Track",
-                    artist = "Different Artist",
-                    album = "Different Album",
-                    artworkUri = null,
+            state = NowPlayingUiState(
+                playback = PlaybackUiState(
+                    isConnected = true,
+                    currentTrack = QueueItem(
+                        trackId = 1,
+                        title = "Another Track",
+                        artist = "Different Artist",
+                        album = "Different Album",
+                        artworkUri = null,
+                    ),
+                    isPlaying = false,
+                    currentPositionMs = 45000, // 0:45
+                    durationMs = 300000, // 5:00
+                    shuffleModeEnabled = true,
+                    repeatMode = RepeatMode.ALL,
                 ),
-                isPlaying = false,
-                currentPositionMs = 45000, // 0:45
-                durationMs = 300000, // 5:00
-                shuffleModeEnabled = true,
-                repeatMode = RepeatMode.ALL,
+                isCurrentTrackFavorite = false,
             ),
             onPlayPauseClick = {},
             onSkipNextClick = {},
@@ -445,6 +491,7 @@ private fun NowPlayingScreenPausedPreview() {
             onSeek = {},
             onShuffleClick = {},
             onRepeatClick = {},
+            onToggleFavoriteClick = {},
         )
     }
 }
@@ -454,20 +501,23 @@ private fun NowPlayingScreenPausedPreview() {
 private fun NowPlayingScreenUnknownDurationPreview() {
     SonataTheme {
         NowPlayingScreen(
-            state = PlaybackUiState(
-                isConnected = true,
-                currentTrack = QueueItem(
-                    trackId = 1,
-                    title = "Streaming Track",
-                    artist = "Artist Name",
-                    album = "Album Name",
-                    artworkUri = null,
+            state = NowPlayingUiState(
+                playback = PlaybackUiState(
+                    isConnected = true,
+                    currentTrack = QueueItem(
+                        trackId = 1,
+                        title = "Streaming Track",
+                        artist = "Artist Name",
+                        album = "Album Name",
+                        artworkUri = null,
+                    ),
+                    isPlaying = true,
+                    currentPositionMs = 30000, // 0:30
+                    durationMs = C.TIME_UNSET, // Duration not yet known
+                    shuffleModeEnabled = false,
+                    repeatMode = RepeatMode.ONE,
                 ),
-                isPlaying = true,
-                currentPositionMs = 30000, // 0:30
-                durationMs = C.TIME_UNSET, // Duration not yet known
-                shuffleModeEnabled = false,
-                repeatMode = RepeatMode.ONE,
+                isCurrentTrackFavorite = true,
             ),
             onPlayPauseClick = {},
             onSkipNextClick = {},
@@ -475,6 +525,7 @@ private fun NowPlayingScreenUnknownDurationPreview() {
             onSeek = {},
             onShuffleClick = {},
             onRepeatClick = {},
+            onToggleFavoriteClick = {},
         )
     }
 }

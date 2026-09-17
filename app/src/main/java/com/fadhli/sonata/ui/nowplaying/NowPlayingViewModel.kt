@@ -3,29 +3,56 @@ package com.fadhli.sonata.ui.nowplaying
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewModelScope
+import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.playback.PlaybackController
-import com.fadhli.sonata.playback.PlaybackUiState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /**
- * Drives the Now Playing screen. Deliberately thin: [PlaybackController.state]
- * (a [PlaybackUiState]) is already the screen-agnostic playback state
- * `docs/ARCHITECTURE.md` describes ViewModels collecting directly — there's
- * no Now-Playing-specific field this screen needs that isn't already there,
- * so this class doesn't map it into a second, near-identical UI state type.
- * Its only job is forwarding [state] and the transport intents
- * [NowPlayingScreen] raises to the one place per `docs/ARCHITECTURE.md`
- * allowed to call them: [PlaybackController].
+ * Drives the Now Playing screen. Combines [PlaybackController.state] with the
+ * current track's favorite status from [FavoriteRepository]. The screen's
+ * favorite toggle requires knowing whether the track is liked; this ViewModel
+ * reactively switches the favorite flow keyed on the current track's ID so the
+ * toggle always reflects the right track.
  *
- * `playback/` work (connection lifecycle, `MediaController` binding, the
- * state mapping itself) stays [PlaybackController]'s job — this class is UI
- * wiring, not playback logic.
+ * Transport intents ([NowPlayingScreen] raises) forward to [PlaybackController].
+ * `playback/` work (connection lifecycle, `MediaController` binding) stays
+ * [PlaybackController]'s job — this class wires UI state and favorite toggles.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class NowPlayingViewModel(
     private val playbackController: PlaybackController,
+    private val favoriteRepository: FavoriteRepository,
 ) : ViewModel() {
 
-    val uiState: StateFlow<PlaybackUiState> = playbackController.state
+    val uiState: StateFlow<NowPlayingUiState> = playbackController.state
+        .flatMapLatest { playbackState ->
+            // Switch favorite flow whenever the current track changes
+            val currentTrackId = playbackState.currentTrack?.trackId
+            if (currentTrackId == null) {
+                // No track playing — favorite status is false
+                flowOf(NowPlayingUiState(playbackState, false))
+            } else {
+                // Watch the favorite status of the current track
+                favoriteRepository.isFavorite(currentTrackId)
+                    .map { isFavorite -> NowPlayingUiState(playbackState, isFavorite) }
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = NowPlayingUiState(
+                playback = playbackController.state.value,
+                isCurrentTrackFavorite = false,
+            ),
+        )
 
     fun onPlayPauseClick() = playbackController.togglePlayPause()
 
@@ -39,12 +66,29 @@ class NowPlayingViewModel(
 
     fun onRepeatClick() = playbackController.cycleRepeatMode()
 
+    fun onToggleFavoriteClick() {
+        // Reads playbackController.state.value directly, not
+        // uiState.value.playback — uiState is a WhileSubscribed-shared
+        // StateFlow whose .value can lag behind the real playback state
+        // until something is actively collecting it (its initialValue is a
+        // one-time snapshot taken at construction; between collectors, it
+        // doesn't track playbackController.state). playbackController.state
+        // itself has no such staleness window — it's always current.
+        val currentTrackId = playbackController.state.value.currentTrack?.trackId
+        if (currentTrackId != null) {
+            viewModelScope.launch {
+                favoriteRepository.toggleFavorite(currentTrackId)
+            }
+        }
+    }
+
     class Factory(
         private val playbackController: PlaybackController,
+        private val favoriteRepository: FavoriteRepository,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
-            return NowPlayingViewModel(playbackController) as T
+            return NowPlayingViewModel(playbackController, favoriteRepository) as T
         }
     }
 }

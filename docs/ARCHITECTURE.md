@@ -134,6 +134,7 @@ com.fadhli.sonata/
     library/         # song/album/artist browsing, search, sort/filter
     nowplaying/      # full Now Playing screen + mini-player
     playlist/        # playlist CRUD, playlist detail
+    favorites/        # liked-tracks list screen
     settings/
   playback/
     PlaybackService.kt      # Media3 MediaSessionService (foreground service)
@@ -142,6 +143,7 @@ com.fadhli.sonata/
     library/         # MediaStore query layer (the raw device library)
     db/               # Room: playlists, favorites, play history
     playlist/           # joins Room's playlist membership with live MediaStore tracks
+    favorites/           # joins Room's favorites table with live MediaStore tracks
     prefs/             # DataStore: theme choice, sort/filter settings, last played
     model/             # shared domain models (Track, Album, Artist, Playlist)
 ```

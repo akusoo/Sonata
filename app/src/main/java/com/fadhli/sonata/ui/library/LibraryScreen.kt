@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -34,7 +36,7 @@ import java.util.Locale
 
 /**
  * Library screen: displays all tracks as a scrollable list. Each row is
- * clickable to trigger playback.
+ * clickable to trigger playback, with separate heart button for favoriting.
  *
  * - [LibraryUiState.Loading]: centered progress indicator.
  * - [LibraryUiState.Loaded] with empty list: centered "No tracks found" text.
@@ -45,6 +47,7 @@ fun LibraryScreen(
     state: LibraryUiState,
     onTrackClick: (index: Int) -> Unit,
     onAddToPlaylistClick: (index: Int) -> Unit = {},
+    onToggleFavoriteClick: (index: Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     when (state) {
@@ -80,8 +83,10 @@ fun LibraryScreen(
                     ) { index, track ->
                         TrackRow(
                             track = track,
+                            isFavorited = track.id in state.favoriteTrackIds,
                             onClick = { onTrackClick(index) },
                             onAddToPlaylistClick = { onAddToPlaylistClick(index) },
+                            onToggleFavoriteClick = { onToggleFavoriteClick(index) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -94,14 +99,16 @@ fun LibraryScreen(
 }
 
 /**
- * A single track row, showing title, artist, duration, and an overflow menu
- * for actions like "Add to playlist".
+ * A single track row, showing title, artist, duration, a heart button for
+ * favoriting, and an overflow menu for actions like "Add to playlist".
  */
 @Composable
 private fun TrackRow(
     track: Track,
+    isFavorited: Boolean,
     onClick: () -> Unit,
     onAddToPlaylistClick: () -> Unit,
+    onToggleFavoriteClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val (showMenu, setShowMenu) = remember { mutableStateOf(false) }
@@ -131,6 +138,20 @@ private fun TrackRow(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 16.dp),
         )
+
+        IconButton(
+            onClick = onToggleFavoriteClick,
+            modifier = Modifier.padding(start = 8.dp),
+        ) {
+            Icon(
+                imageVector = if (isFavorited) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                contentDescription = stringResource(
+                    if (isFavorited) R.string.track_unfavorite_content_description
+                    else R.string.track_favorite_content_description,
+                ),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
 
         Box(
             modifier = Modifier.padding(start = 8.dp),
@@ -180,6 +201,7 @@ private fun LibraryScreenLoadingPreview() {
             state = LibraryUiState.Loading,
             onTrackClick = {},
             onAddToPlaylistClick = {},
+            onToggleFavoriteClick = {},
         )
     }
 }
@@ -189,9 +211,10 @@ private fun LibraryScreenLoadingPreview() {
 private fun LibraryScreenEmptyPreview() {
     SonataTheme {
         LibraryScreen(
-            state = LibraryUiState.Loaded(emptyList()),
+            state = LibraryUiState.Loaded(emptyList(), emptySet()),
             onTrackClick = {},
             onAddToPlaylistClick = {},
+            onToggleFavoriteClick = {},
         )
     }
 }
@@ -242,9 +265,10 @@ private fun LibraryScreenLoadedPreview() {
             ),
         )
         LibraryScreen(
-            state = LibraryUiState.Loaded(fakeTracks),
+            state = LibraryUiState.Loaded(fakeTracks, favoriteTrackIds = setOf(1L, 3L)),
             onTrackClick = {},
             onAddToPlaylistClick = {},
+            onToggleFavoriteClick = {},
         )
     }
 }

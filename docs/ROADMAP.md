@@ -405,7 +405,86 @@ just code-reviewed. Phase 2 starts from a verified baseline.
       `ModalBottomSheet`'s visual behavior, and the underlying Room/
       MediaStore round-trip this all sits on (already flagged in the
       Room/repository entries above).
-- [ ] Favorites: like/unlike from library + Now Playing, a Favorites screen.
+- [x] Favorites: like/unlike from library + Now Playing, a Favorites screen.
+
+      Data layer: `data/favorites/FavoriteRepository.kt` mirrors
+      `PlaylistRepository`'s precedent exactly — joins `FavoriteDao.
+      favoriteTrackIds()` (liked-at-order) with `MediaLibraryRepository.
+      tracks()` via a pure `resolveFavoriteTracks(trackIds, tracksById)`
+      (order-preserving, silently drops deleted-from-disk tracks),
+      unit-tested the same way `PlaylistRepository`'s equivalent was.
+      Also exposes `isFavorite(trackId): Flow<Boolean>`,
+      `favoriteTrackIds(): Flow<Set<Long>>` (cheap per-row lookup for a
+      screen showing many tracks), `toggleFavorite(trackId)`.
+      `SonataApplication` gained a `favoriteRepository` `by lazy`.
+
+      Library: `LibraryUiState.Loaded` gained a sibling
+      `favoriteTrackIds: Set<Long>` field (not a wrapper type — the
+      existing `tracks` field, and `MainActivity`'s queue-construction
+      call site reading it, stay untouched). `LibraryViewModel` combines
+      `tracks()` + `favoriteTrackIds()`; `LibraryScreen`'s `TrackRow`
+      gained a third independent tap target (heart icon, filled/outline)
+      alongside the existing row-tap-to-play and overflow-menu-open-sheet
+      targets — same nested-`clickable` pattern already proven not to
+      cross-trigger.
+
+      Now Playing: `NowPlayingViewModel` no longer just forwards
+      `PlaybackController.state` — it's the first place this app's "deliberately
+      thin, no Now-Playing-specific state" design (see the class's own
+      prior kdoc) stopped being true, so it now wraps it in a real
+      `NowPlayingUiState(playback, isCurrentTrackFavorite)`, built via
+      `flatMapLatest` keyed on the current track's ID so the favorite flow
+      correctly re-subscribes per track (and reports `false`, not stale,
+      when nothing's playing).
+
+      New `ui/favorites/`: `FavoritesScreen`/`FavoritesViewModel` mirror
+      `LibraryScreen`'s Loading/empty/Loaded shape exactly (empty state:
+      real copy, "No favorites yet" — no button, there's nothing to
+      create). Tap-to-play builds the queue from the favorites list
+      itself, not the library's. `MainActivity` gained `ROUTE_FAVORITES`,
+      reachable from a new heart icon in the library `TopAppBar` next to
+      the existing Playlists icon; `shouldShowMiniPlayer`'s existing
+      route-agnostic logic covers it for free, no change needed there.
+
+      Reviewed by `code-reviewer` four times: once per implementing
+      subagent (repository; library toggle; Now Playing toggle + new
+      screen), then once more independently over the whole assembled
+      feature at the top level. Two real bugs surfaced and fixed between
+      the subagents finishing and the final review — both confirmed fixed
+      by the comprehensive pass, not just asserted:
+      - `NowPlayingViewModel.onToggleFavoriteClick()` read
+        `uiState.value.playback.currentTrack?.trackId` — `uiState` is a
+        `WhileSubscribed(5_000)`-shared `StateFlow` whose `.value` is a
+        one-time snapshot from construction until something actively
+        collects it, so calling the toggle outside active collection could
+        read a stale/wrong track ID. Caught by a real failing unit test
+        ("was not called"), not by reading code. Fixed to read
+        `playbackController.state.value.currentTrack?.trackId` directly —
+        that `StateFlow` has no such staleness window.
+      - Two of the three parallel subagents both touched `MainActivity.kt`
+        and `LibraryViewModelTest.kt` concurrently despite one being told
+        explicitly not to touch `MainActivity.kt` ("wired it to verify the
+        build" — flagged by the agent itself, which is why it was caught).
+        The second edit to the shared test file silently dropped the
+        first's `MainDispatcherRule` addition, reintroducing the exact
+        test-nondeterminism bug the "Playlist CRUD screens" entry above
+        already documents once. Caught again by a real `./gradlew test`
+        failure. Fixed by reapplying the rule; the comprehensive review
+        pass independently confirmed all three affected test files
+        (`LibraryViewModelTest`, `NowPlayingViewModelTest`,
+        `FavoritesViewModelTest`) correctly have it now, not just the one
+        that broke.
+
+      `./gradlew clean testDebugUnitTest assembleDebug` green — 121 tests,
+      0 failures, re-run multiple times (including an independent
+      `--rerun-tasks` pass by the reviewing subagent) to confirm
+      determinism given the dispatcher-clobbering incident above. Needs
+      real-device verification, not checkable headlessly and not claimed
+      as verified anywhere in this diff: how the heart-tap actually feels,
+      and that the Room round-trip persists favorites across an app
+      restart (the underlying `FavoriteDao`/Room round-trip itself was
+      already flagged as needing this in the earlier Room-database
+      roadmap entry — unchanged by this task).
 - [ ] Search across the library.
 - [ ] Sort (title/artist/album/date added/duration) and basic filtering.
 - [ ] Queue management UI: view/reorder queue, play next, shuffle, repeat.

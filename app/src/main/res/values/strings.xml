@@ -44,8 +44,13 @@
     <string name="track_overflow_add_to_playlist">Add to playlist</string>
     <string name="track_overflow_content_description">Track actions</string>
 
+    <!-- Track favorite button -->
+    <string name="track_favorite_content_description">Add to favorites</string>
+    <string name="track_unfavorite_content_description">Remove from favorites</string>
+
     <!-- Navigation chrome -->
     <string name="nav_playlists_content_description">Playlists</string>
+    <string name="nav_favorites_content_description">Favorites</string>
     <string name="nav_back_content_description">Back</string>
 
     <!-- Playlist row overflow menu -->
@@ -54,4 +59,11 @@
 
     <!-- Playlist detail: empty state -->
     <string name="playlist_detail_empty">No tracks in this playlist yet</string>
+
+    <!-- Favorites screen: empty state -->
+    <string name="favorites_empty_title">No favorites yet</string>
+    <string name="favorites_empty_body">Tracks you like will show up here. Heart a track to get started.</string>
+
+    <!-- Favorites screen: unlike action -->
+    <string name="favorites_unlike_content_description">Unlike track</string>
 </resources>

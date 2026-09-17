@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,6 +49,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.fadhli.sonata.ui.favorites.FavoritesScreen
+import com.fadhli.sonata.ui.favorites.FavoritesUiState
+import com.fadhli.sonata.ui.favorites.FavoritesViewModel
 import com.fadhli.sonata.ui.library.LibraryScreen
 import com.fadhli.sonata.ui.library.LibraryUiState
 import com.fadhli.sonata.ui.library.LibraryViewModel
@@ -73,6 +77,7 @@ private const val ROUTE_LIBRARY = "library"
 private const val ROUTE_NOW_PLAYING = "nowPlaying"
 private const val ROUTE_PLAYLISTS = "playlists"
 private const val ROUTE_PLAYLIST_DETAIL_PATTERN = "playlistDetail/{playlistId}"
+private const val ROUTE_FAVORITES = "favorites"
 private fun playlistDetailRoute(playlistId: Long) = "playlistDetail/$playlistId"
 
 /**
@@ -151,7 +156,10 @@ class MainActivity : ComponentActivity() {
                     when (val state = uiState) {
                         LibraryPermissionUiState.Granted -> {
                             val libraryViewModel: LibraryViewModel = viewModel(
-                                factory = LibraryViewModel.Factory(app.mediaLibraryRepository),
+                                factory = LibraryViewModel.Factory(
+                                    app.mediaLibraryRepository,
+                                    app.favoriteRepository,
+                                ),
                             )
                             val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
 
@@ -160,7 +168,10 @@ class MainActivity : ComponentActivity() {
                             // views onto the same PlaybackController.state) — not a
                             // separate ViewModel per screen.
                             val nowPlayingViewModel: NowPlayingViewModel = viewModel(
-                                factory = NowPlayingViewModel.Factory(app.playbackController),
+                                factory = NowPlayingViewModel.Factory(
+                                    app.playbackController,
+                                    app.favoriteRepository,
+                                ),
                             )
                             val playbackState by nowPlayingViewModel.uiState.collectAsStateWithLifecycle()
 
@@ -182,6 +193,14 @@ class MainActivity : ComponentActivity() {
                                         ROUTE_LIBRARY -> TopAppBar(
                                             title = { Text(stringResource(R.string.app_name)) },
                                             actions = {
+                                                IconButton(onClick = { navController.navigate(ROUTE_FAVORITES) }) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.Favorite,
+                                                        contentDescription = stringResource(
+                                                            R.string.nav_favorites_content_description,
+                                                        ),
+                                                    )
+                                                }
                                                 IconButton(onClick = { navController.navigate(ROUTE_PLAYLISTS) }) {
                                                     Icon(
                                                         imageVector = Icons.AutoMirrored.Filled.QueueMusic,
@@ -192,7 +211,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             },
                                         )
-                                        ROUTE_PLAYLISTS -> TopAppBar(
+                                        ROUTE_PLAYLISTS, ROUTE_FAVORITES -> TopAppBar(
                                             title = {},
                                             navigationIcon = {
                                                 IconButton(onClick = { navController.popBackStack() }) {
@@ -223,9 +242,9 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 bottomBar = {
-                                    if (shouldShowMiniPlayer(currentRoute, playbackState.currentTrack != null)) {
+                                    if (shouldShowMiniPlayer(currentRoute, playbackState.playback.currentTrack != null)) {
                                         MiniPlayer(
-                                            state = playbackState,
+                                            state = playbackState.playback,
                                             onPlayPauseClick = nowPlayingViewModel::onPlayPauseClick,
                                             onClick = {
                                                 navController.navigate(ROUTE_NOW_PLAYING) {
@@ -260,6 +279,12 @@ class MainActivity : ComponentActivity() {
                                                 val loaded = libraryState as? LibraryUiState.Loaded
                                                 addToPlaylistTrackId = loaded?.tracks?.getOrNull(index)?.id
                                             },
+                                            onToggleFavoriteClick = { index ->
+                                                val loaded = libraryState as? LibraryUiState.Loaded
+                                                loaded?.tracks?.getOrNull(index)?.id?.let { trackId ->
+                                                    libraryViewModel.onToggleFavorite(trackId)
+                                                }
+                                            },
                                         )
                                     }
                                     composable(ROUTE_NOW_PLAYING) {
@@ -271,6 +296,33 @@ class MainActivity : ComponentActivity() {
                                             onSeek = nowPlayingViewModel::onSeek,
                                             onShuffleClick = nowPlayingViewModel::onShuffleClick,
                                             onRepeatClick = nowPlayingViewModel::onRepeatClick,
+                                            onToggleFavoriteClick = nowPlayingViewModel::onToggleFavoriteClick,
+                                        )
+                                    }
+                                    composable(ROUTE_FAVORITES) {
+                                        val favoritesViewModel: FavoritesViewModel = viewModel(
+                                            factory = FavoritesViewModel.Factory(app.favoriteRepository),
+                                        )
+                                        val favoritesState by favoritesViewModel.uiState.collectAsStateWithLifecycle()
+                                        FavoritesScreen(
+                                            state = favoritesState,
+                                            onTrackClick = { index ->
+                                                // Same "hand the whole tapped list to the
+                                                // controller as the new queue" pattern as the
+                                                // library screen — the favorites list is its
+                                                // own queue source, not a filtered view of the
+                                                // library's.
+                                                val loaded = favoritesState as? FavoritesUiState.Loaded
+                                                loaded?.let {
+                                                    app.playbackController.playQueue(it.tracks, index)
+                                                }
+                                            },
+                                            onToggleFavoriteClick = { index ->
+                                                val loaded = favoritesState as? FavoritesUiState.Loaded
+                                                loaded?.tracks?.getOrNull(index)?.id?.let { trackId ->
+                                                    favoritesViewModel.onToggleFavorite(trackId)
+                                                }
+                                            },
                                         )
                                     }
                                     composable(ROUTE_PLAYLISTS) {

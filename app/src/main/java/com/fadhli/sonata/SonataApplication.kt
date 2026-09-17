@@ -2,6 +2,7 @@ package com.fadhli.sonata
 
 import android.app.Application
 import com.fadhli.sonata.data.db.SonataDatabase
+import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.playlist.PlaylistRepository
 import com.fadhli.sonata.playback.PlaybackController
@@ -30,6 +31,9 @@ import com.fadhli.sonata.playback.PlaybackController
  *  - [playlistRepository]: joins [database]'s playlist membership/ordering
  *    rows with [mediaLibraryRepository]'s live track list — see
  *    `data/playlist/PlaylistRepository`'s kdoc.
+ *  - [favoriteRepository]: joins [database]'s favorited-track IDs with
+ *    [mediaLibraryRepository]'s live track list — see
+ *    `data/favorites/FavoriteRepository`'s kdoc.
  */
 class SonataApplication : Application() {
 
@@ -47,6 +51,10 @@ class SonataApplication : Application() {
 
     val playlistRepository: PlaylistRepository by lazy {
         PlaylistRepository(database.playlistDao(), mediaLibraryRepository)
+    }
+
+    val favoriteRepository: FavoriteRepository by lazy {
+        FavoriteRepository(database.favoriteDao(), mediaLibraryRepository)
     }
 
     override fun onCreate() {

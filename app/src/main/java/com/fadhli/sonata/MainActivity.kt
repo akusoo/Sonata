@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,6 +75,9 @@ import com.fadhli.sonata.ui.playlist.PlaylistDetailScreen
 import com.fadhli.sonata.ui.playlist.PlaylistDetailViewModel
 import com.fadhli.sonata.ui.playlist.PlaylistsScreen
 import com.fadhli.sonata.ui.playlist.PlaylistsViewModel
+import com.fadhli.sonata.ui.search.SearchScreen
+import com.fadhli.sonata.ui.search.SearchUiState
+import com.fadhli.sonata.ui.search.SearchViewModel
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 /** Navigation destinations reachable once the library permission is granted. */
@@ -82,6 +86,7 @@ private const val ROUTE_NOW_PLAYING = "nowPlaying"
 private const val ROUTE_PLAYLISTS = "playlists"
 private const val ROUTE_PLAYLIST_DETAIL_PATTERN = "playlistDetail/{playlistId}"
 private const val ROUTE_FAVORITES = "favorites"
+private const val ROUTE_SEARCH = "search"
 private fun playlistDetailRoute(playlistId: Long) = "playlistDetail/$playlistId"
 
 /**
@@ -196,6 +201,14 @@ class MainActivity : ComponentActivity() {
                                         ROUTE_LIBRARY -> TopAppBar(
                                             title = { Text(stringResource(R.string.app_name)) },
                                             actions = {
+                                                IconButton(onClick = { navController.navigate(ROUTE_SEARCH) }) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.Search,
+                                                        contentDescription = stringResource(
+                                                            R.string.nav_search_content_description,
+                                                        ),
+                                                    )
+                                                }
                                                 IconButton(onClick = { navController.navigate(ROUTE_FAVORITES) }) {
                                                     Icon(
                                                         imageVector = Icons.Filled.Favorite,
@@ -214,7 +227,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             },
                                         )
-                                        ROUTE_PLAYLISTS, ROUTE_FAVORITES -> TopAppBar(
+                                        ROUTE_PLAYLISTS, ROUTE_FAVORITES, ROUTE_SEARCH -> TopAppBar(
                                             title = {},
                                             navigationIcon = {
                                                 IconButton(onClick = { navController.popBackStack() }) {
@@ -323,6 +336,40 @@ class MainActivity : ComponentActivity() {
                                                 val loaded = favoritesState as? FavoritesUiState.Loaded
                                                 loaded?.tracks?.getOrNull(index)?.id?.let { trackId ->
                                                     favoritesViewModel.onToggleFavorite(trackId)
+                                                }
+                                            },
+                                        )
+                                    }
+                                    composable(ROUTE_SEARCH) {
+                                        val searchViewModel: SearchViewModel = viewModel(
+                                            factory = SearchViewModel.Factory(
+                                                app.mediaLibraryRepository,
+                                                app.favoriteRepository,
+                                            ),
+                                        )
+                                        val searchState by searchViewModel.uiState.collectAsStateWithLifecycle()
+                                        SearchScreen(
+                                            state = searchState,
+                                            onQueryChange = searchViewModel::onQueryChange,
+                                            onTrackClick = { index ->
+                                                // Same "hand the whole tapped list to the
+                                                // controller as the new queue" pattern as the
+                                                // library and favorites screens — search
+                                                // results are their own queue source, not a
+                                                // filtered view of the library's.
+                                                val loaded = searchState as? SearchUiState.Loaded
+                                                loaded?.let {
+                                                    app.playbackController.playQueue(it.results, index)
+                                                }
+                                            },
+                                            onAddToPlaylistClick = { index ->
+                                                val loaded = searchState as? SearchUiState.Loaded
+                                                addToPlaylistTrackId = loaded?.results?.getOrNull(index)?.id
+                                            },
+                                            onToggleFavoriteClick = { index ->
+                                                val loaded = searchState as? SearchUiState.Loaded
+                                                loaded?.results?.getOrNull(index)?.id?.let { trackId ->
+                                                    searchViewModel.onToggleFavorite(trackId)
                                                 }
                                             },
                                         )

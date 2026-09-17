@@ -101,9 +101,14 @@ fun LibraryScreen(
 /**
  * A single track row, showing title, artist, duration, a heart button for
  * favoriting, and an overflow menu for actions like "Add to playlist".
+ *
+ * `internal`, not `private`: also used by [com.fadhli.sonata.ui.search.SearchScreen]
+ * so search results render as the same row rather than a duplicate — the same
+ * track shouldn't look like two different things depending on which screen
+ * found it.
  */
 @Composable
-private fun TrackRow(
+internal fun TrackRow(
     track: Track,
     isFavorited: Boolean,
     onClick: () -> Unit,

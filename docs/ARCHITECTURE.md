@@ -131,10 +131,11 @@ com.fadhli.sonata/
     theme/          # SonataTheme, color/type — fixed Concept C light theme, no dynamic color
     permission/      # runtime READ_MEDIA_AUDIO/READ_EXTERNAL_STORAGE gate
     home/            # HomeScreen — superseded by library/, kept unused for now
-    library/         # song/album/artist browsing, search, sort/filter
+    library/         # song/album/artist browsing, sort/filter
     nowplaying/      # full Now Playing screen + mini-player
     playlist/        # playlist CRUD, playlist detail
     favorites/        # liked-tracks list screen
+    search/          # library search — own screen/route, same shape as favorites/
     settings/
   playback/
     PlaybackService.kt      # Media3 MediaSessionService (foreground service)

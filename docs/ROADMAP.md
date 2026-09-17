@@ -558,7 +558,14 @@ shell with no top bar/icons, unrelated to the app itself).
   (shock) unreviewed by `code-reviewer` — read as a reasonable accent-indicator
   use (small glyph, not a background), not revisited.
 
-- [ ] Search across the library.
+- [x] Search across the library. Live-filters as you type (no submit
+      button), case-insensitive substring match on title/artist/album, no
+      fuzzy matching. Own screen/route (`ui/search/`), same nav + back-arrow
+      pattern as Playlists/Favorites, reuses `LibraryScreen`'s `TrackRow`
+      (promoted `private` → `internal`) rather than duplicating it. Verified
+      with `assembleDebug` + `testDebugUnitTest` only — no device/emulator
+      available headlessly, so the actual on-screen look/keyboard behavior is
+      unverified at commit time.
 - [ ] Sort (title/artist/album/date added/duration) and basic filtering.
 - [ ] Queue management UI: view/reorder queue, play next, shuffle, repeat.
 - [ ] DataStore-backed preferences: theme, sort/filter, last-played state

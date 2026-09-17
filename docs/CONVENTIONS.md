@@ -15,6 +15,30 @@
   (Hilt/Koin) unless/until manual wiring in `SonataApplication` genuinely
   gets painful.
 
+## Test-driven development (decided 2026-09-17)
+
+From this point on, every task with real logic (ViewModel state transitions,
+repository/query logic, pure functions like the playlist reorder math) is
+test-driven, not tested-after:
+
+1. Write the test(s) first, from the roadmap item's spec — before the
+   implementation exists.
+2. Run them and confirm they fail for the right reason (missing
+   implementation, not a typo or compile error in the test itself).
+3. Write the minimum implementation to make them pass.
+4. Refactor with the tests as a safety net.
+
+This replaces the "write code, then add tests" order used through Phase 2's
+Room database, playlist CRUD, and favorites work — those aren't being
+retrofitted retroactively, but everything from here forward follows
+red-green-refactor. See `CLAUDE.md`'s "Multi-agent delegation" section for
+how this changes subagent ordering (`test-writer` runs before
+`ui-implementer`/`playback-engineer`, not after).
+
+UI-only composables with no real branching/logic still don't need a test —
+there's nothing to drive with one. The line for what needs a test hasn't
+moved, only the order it's written in.
+
 ## Testing stack
 
 Matches what's already proven on this machine's other Android projects:

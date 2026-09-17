@@ -18,16 +18,29 @@ small enough to actually finish.
 - **Fast**: cold start should feel instant, scrolling a large library must
   stay smooth (no jank on a few thousand tracks), tapping play should respond
   immediately even before art/metadata finishes loading.
-- **Aesthetic**: always dark, no light mode — one considered visual world
-  instead of two. Editorial, glass-surfaced UI in the neighborhood of Apple
-  Music (blurred/translucent surfaces, serif display type for track titles,
-  a single restrained accent color) but with its own identity, not a clone —
-  reference mockup: https://claude.ai/artifact/HEZasgYLvZTKSw4rrGvbEt. Comfortable,
-  spacious layout over dense lists. Motion is expressive and springy, not a
-  linear fade — most visible in the mini-player → Now Playing expansion.
-  Real attention to empty states and typography, not just "Material
-  components dropped on a screen." Accessibility is not optional even though
-  there's one user — that's what `design:accessibility-review` is for.
+- **Aesthetic**: one deliberate, single-mode visual identity — **Concept C
+  ("Deconstructed")**: warm off-white newsprint ground (`#E9E6DF` /
+  `#DEDAD0`) with near-black ink (`#111111`) for type and art, a single
+  shock-pink accent (`#FF2F6B`) spent only as a line, underline, or "tape" —
+  never a fill. Archivo Black for display type, JetBrains Mono for
+  everything else (UI chrome, body text, data/timestamps) — mono-first, not
+  a grotesque/serif pairing. Halftone-dot artwork with torn/cut clip-path
+  edges, oversized low-opacity "ghost type" layered behind headers, print
+  registration marks in the corners, text-underline navigation instead of
+  boxed buttons or cards, no offset drop-shadows — reference:
+  https://claude.ai/artifact/6SKsunGKuqYY31bPp5tM4r. This is a light theme
+  and supersedes the earlier "always dark" direction (Concept A) — decided
+  2026-09-17 after comparing three concepts side by side; no light/dark
+  toggle, this is the one fixed identity. Comfortable, spacious layout over
+  dense lists. Motion is expressive and springy, not a linear fade — most
+  visible in the mini-player → Now Playing expansion; exactly how that
+  reads against paper/ink/torn-edge visuals (spring/bounce vs. a more
+  "flip/tear" physicality) is still open, to be settled in the Phase 3
+  motion pass. Real attention to empty states and typography, not just
+  "Material components dropped on a screen." Accessibility is not optional
+  even though there's one user — that's what `design:accessibility-review`
+  is for (verify shock-pink-on-paper and ink-on-paper contrast on real
+  screens, not just the mockup).
 - **Decent feature set, not maximal**: every feature below earns its place
   because it's something the owner will actually use daily. Resist scope
   creep — check here before adding anything not listed.
@@ -44,7 +57,7 @@ small enough to actually finish.
 - Queue management: play next, add to queue, shuffle, repeat (off/one/all).
 - Playlists: create, rename, delete, add/remove tracks, reorder.
 - Favorites/liked songs.
-- Always-dark theming (no light mode, no Material You dynamic color) — editorial/glass visual identity, see Design principles above.
+- Concept C ("Deconstructed") theming — one fixed light visual identity (no light/dark toggle, no Material You dynamic color): newsprint ground, ink type, shock-pink accent used only as a line/underline. See Design principles above.
 - Album art loading with in-memory + disk caching (no jank on scroll).
 
 ## Phase 2+ (post-MVP, roughly in priority order)

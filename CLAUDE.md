@@ -36,6 +36,18 @@ Read these before touching code, in this order:
   controls, animations), say so explicitly in your summary instead of
   claiming it works.
 
+## Working-tree safety
+
+- Never run a destructive git command (`git checkout .`, `git reset --hard`,
+  `git stash` you don't immediately pop, etc.) without being explicitly
+  asked to. On 2026-09-17 a subagent's working session silently reverted
+  another in-progress task's uncommitted changes this way — no git trace,
+  the work just had to be redone from scratch. If uncommitted work exists
+  that isn't yours, leave it alone.
+- Commit each roadmap item as soon as it's done and reviewed, rather than
+  batching multiple items' uncommitted changes at once — smaller windows
+  for this kind of accident.
+
 ## Non-negotiables
 
 - `minSdk = 26`, `compileSdk`/`targetSdk = 36`. Don't lower minSdk casually —

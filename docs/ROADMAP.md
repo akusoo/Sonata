@@ -496,19 +496,25 @@ shell with no top bar/icons, unrelated to the app itself).
   in the library. Long-press drag-to-reorder tracked cleanly and the new
   order stuck across navigation — confirms the `MutableState`-read fix from
   `9198f31` actually works on a real device, not just in the regression test.
-- **Add to playlist**: **one real bug**. Multi-select add/remove and inline
-  "create new playlist" both work correctly, but the `Added to %1$s` /
-  `Removed from %1$s` snackbar confirmation never appears. Root cause,
-  confirmed by reading `MainActivity.kt`: `ModalBottomSheet` renders into
-  its own system window layer, separate from and above the `Scaffold`'s
-  window that hosts `snackbarHostState`'s `SnackbarHost` — so the snackbar
-  composes and times out entirely hidden behind the open sheet. Not caught
-  by `9198f31`'s review or tests since this is a real-device window-layering
-  issue, invisible to a JVM unit test and to code review alone. Needs a fix:
-  host a `SnackbarHost` inside the `ModalBottomSheet`'s own content instead
-  of relying on the Scaffold's, so feedback stays visible while the sheet is
-  still open (matching the original UX intent — immediate feedback while
-  browsing playlists, not only after closing the sheet).
+- **Add to playlist**: **one real bug, now fixed** (`074858c`). Multi-select
+  add/remove and inline "create new playlist" both work correctly, but the
+  `Added to %1$s` / `Removed from %1$s` snackbar confirmation never
+  appeared. Root cause, confirmed by reading `MainActivity.kt`:
+  `ModalBottomSheet` renders into its own system window layer, separate
+  from and above the `Scaffold`'s window that hosted the old
+  `snackbarHostState`'s `SnackbarHost` — so the snackbar composed and timed
+  out entirely hidden behind the open sheet. Not caught by `9198f31`'s
+  review or tests since this is a real-device window-layering issue,
+  invisible to a JVM unit test and to code review alone. Fixed by giving
+  the add-to-playlist sheet its own `SnackbarHostState`, rendered inside
+  the `ModalBottomSheet`'s own content — feedback now shows while the
+  sheet stays open, matching the original UX intent. No unit test (UI
+  window-layering, not logic — verified live on an emulator instead, per
+  the TDD policy's declarative/non-logic exception). Known, accepted
+  tradeoff noted in the commit: dismissing the sheet before a snackbar
+  finishes cancels it along with the composable subtree, so a very quick
+  toggle-then-dismiss shows no confirmation. Minor and rare enough not to
+  block on; revisit only if it turns out to matter in practice.
 - **Favorites**: pass. Heart state syncs both directions between the
   library list and Now Playing, the Favorites screen lists exactly the
   favorited tracks, and the queue built from tapping a favorite is scoped

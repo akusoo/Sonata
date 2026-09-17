@@ -51,6 +51,7 @@
     <!-- Navigation chrome -->
     <string name="nav_playlists_content_description">Playlists</string>
     <string name="nav_favorites_content_description">Favorites</string>
+    <string name="nav_search_content_description">Search library</string>
     <string name="nav_back_content_description">Back</string>
 
     <!-- Playlist row overflow menu -->
@@ -66,4 +67,9 @@
 
     <!-- Favorites screen: unlike action -->
     <string name="favorites_unlike_content_description">Unlike track</string>
+
+    <!-- Search screen -->
+    <string name="search_field_placeholder">Search songs, artists, albums</string>
+    <string name="search_no_results">No results for \"%1$s\"</string>
+    <string name="search_resting_hint">Search by song title, artist, or album</string>
 </resources>

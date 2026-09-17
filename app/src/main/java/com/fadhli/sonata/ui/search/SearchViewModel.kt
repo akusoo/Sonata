@@ -1,0 +1,100 @@
+package com.fadhli.sonata.ui.search
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewModelScope
+import com.fadhli.sonata.data.favorites.FavoriteRepository
+import com.fadhli.sonata.data.library.MediaLibraryRepository
+import com.fadhli.sonata.data.model.Track
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/**
+ * Drives [SearchUiState]. Collects tracks from [MediaLibraryRepository] and
+ * favorited track IDs from [FavoriteRepository], exposing them as a
+ * [StateFlow<SearchUiState>].
+ *
+ * Seeded with [SearchUiState.Loading] and transitions to
+ * [SearchUiState.Loaded] on the first emission from the repositories,
+ * avoiding a flash of wrong state on cold start. Combines the incoming
+ * tracks with a locally-held query flow, filtering the tracks based on the
+ * current query string.
+ */
+class SearchViewModel(
+    private val mediaLibraryRepository: MediaLibraryRepository,
+    private val favoriteRepository: FavoriteRepository,
+) : ViewModel() {
+
+    private val query = MutableStateFlow("")
+
+    val uiState: StateFlow<SearchUiState> = combine(
+        mediaLibraryRepository.tracks(),
+        favoriteRepository.favoriteTrackIds(),
+        query,
+    ) { tracks, favoriteIds, currentQuery ->
+        SearchUiState.Loaded(
+            query = currentQuery,
+            results = tracks.filter { matchesQuery(it, currentQuery) },
+            favoriteTrackIds = favoriteIds,
+        ) as SearchUiState
+    }
+        .stateIn(
+            scope = viewModelScope,
+            // WhileSubscribed, not Lazily: the upstream flows hold live
+            // registrations (MediaLibraryRepository.tracks() has a
+            // ContentObserver; FavoriteRepository.favoriteTrackIds() has Room
+            // query listeners) that only unregister when collection actually
+            // stops. Lazily would keep these registrations running for the
+            // ViewModel's whole lifetime even with zero active screens
+            // collecting it; WhileSubscribed(5000) tears them down shortly
+            // after the last collector goes away and cheaply re-subscribes
+            // on return.
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = SearchUiState.Loading,
+        )
+
+    fun onQueryChange(newQuery: String) {
+        query.value = newQuery
+    }
+
+    fun onToggleFavorite(trackId: Long) {
+        viewModelScope.launch {
+            favoriteRepository.toggleFavorite(trackId)
+        }
+    }
+
+    class Factory(
+        private val mediaLibraryRepository: MediaLibraryRepository,
+        private val favoriteRepository: FavoriteRepository,
+    ) : ViewModelProvider.Factory {
+        override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
+            @Suppress("UNCHECKED_CAST")
+            return SearchViewModel(mediaLibraryRepository, favoriteRepository) as T
+        }
+    }
+}
+
+/**
+ * True if [track] matches [query] by case-insensitive substring on title,
+ * artist, or album. A blank (or all-whitespace) [query] matches nothing —
+ * "show nothing, not everything" is the resting state, not "no filter."
+ * [query]'s leading/trailing whitespace is trimmed before comparing.
+ */
+internal fun matchesQuery(track: Track, query: String): Boolean {
+    val trimmedQuery = query.trim()
+    if (trimmedQuery.isEmpty()) {
+        return false
+    }
+
+    val lowerQuery = trimmedQuery.lowercase()
+    return (
+        track.title.lowercase().contains(lowerQuery) ||
+            track.artist.lowercase().contains(lowerQuery) ||
+            track.album.lowercase().contains(lowerQuery)
+        )
+}

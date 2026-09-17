@@ -10,7 +10,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -33,9 +35,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -179,7 +183,6 @@ class MainActivity : ComponentActivity() {
                             val currentRoute = navController.currentBackStackEntryAsState()
                                 .value?.destination?.route
 
-                            val snackbarHostState = remember { SnackbarHostState() }
                             val context = LocalContext.current
 
                             // Which track's "add to playlist" sheet is open, if any. Lives
@@ -254,7 +257,6 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                 },
-                                snackbarHost = { SnackbarHost(snackbarHostState) },
                             ) { innerPadding ->
                                 NavHost(
                                     navController = navController,
@@ -384,6 +386,17 @@ class MainActivity : ComponentActivity() {
                                 )
                                 val addToPlaylistState by addToPlaylistViewModel.uiState.collectAsStateWithLifecycle()
                                 val sheetState = rememberModalBottomSheetState()
+                                // ModalBottomSheet renders in its own window, layered
+                                // above the Scaffold — a snackbar shown on the Scaffold's
+                                // SnackbarHost would compose and time out invisibly
+                                // behind the sheet. Give the sheet its own host so
+                                // add/remove feedback is visible while it's still open.
+                                // Scoped to this sheet's own lifetime: dismissing the
+                                // sheet before a snackbar finishes cancels it along with
+                                // this whole composable subtree, so a quick toggle-then-
+                                // dismiss shows no confirmation at all. Accepted tradeoff
+                                // for now — flag if that turns out to matter in practice.
+                                val sheetSnackbarHostState = remember { SnackbarHostState() }
 
                                 LaunchedEffect(addToPlaylistViewModel) {
                                     addToPlaylistViewModel.events.collect { event ->
@@ -397,7 +410,7 @@ class MainActivity : ComponentActivity() {
                                                 event.playlistName,
                                             )
                                         }
-                                        snackbarHostState.showSnackbar(message)
+                                        sheetSnackbarHostState.showSnackbar(message)
                                     }
                                 }
 
@@ -405,11 +418,19 @@ class MainActivity : ComponentActivity() {
                                     onDismissRequest = { addToPlaylistTrackId = null },
                                     sheetState = sheetState,
                                 ) {
-                                    AddToPlaylistSheetContent(
-                                        state = addToPlaylistState,
-                                        onToggle = addToPlaylistViewModel::onToggle,
-                                        onCreateAndAdd = addToPlaylistViewModel::onCreateAndAdd,
-                                    )
+                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                        AddToPlaylistSheetContent(
+                                            state = addToPlaylistState,
+                                            onToggle = addToPlaylistViewModel::onToggle,
+                                            onCreateAndAdd = addToPlaylistViewModel::onCreateAndAdd,
+                                        )
+                                        SnackbarHost(
+                                            hostState = sheetSnackbarHostState,
+                                            modifier = Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .padding(bottom = 16.dp),
+                                        )
+                                    }
                                 }
                             }
                         }

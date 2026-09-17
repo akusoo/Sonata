@@ -2,14 +2,16 @@ package com.fadhli.sonata.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Static fallback palette (Android < 12, no dynamic color available).
-// Real brand exploration happens in Phase 0 design pass — see docs/PRD.md.
-val SonataPrimaryLight = Color(0xFF6750A4)
-val SonataOnPrimaryLight = Color(0xFFFFFFFF)
-val SonataBackgroundLight = Color(0xFFFFFBFE)
-val SonataOnBackgroundLight = Color(0xFF1C1B1F)
+// Concept C ("Deconstructed") — fixed light ink-on-newsprint palette.
+// See docs/PRD.md's Aesthetic principle for the source tokens.
+val SonataPaper = Color(0xFFE9E6DF)
+val SonataPaper2 = Color(0xFFDEDAD0)
+val SonataInk = Color(0xFF111111)
+val SonataInkSoft = Color(0xFF6B665D)
 
-val SonataPrimaryDark = Color(0xFFD0BCFF)
-val SonataOnPrimaryDark = Color(0xFF381E72)
-val SonataBackgroundDark = Color(0xFF1C1B1F)
-val SonataOnBackgroundDark = Color(0xFFE6E1E5)
+// The one accent. Line/underline/"tape" use only — never a shape fill.
+val SonataShock = Color(0xFFFF2F6B)
+
+// Decorative registration-mark/guide-line color. Optional, no MVP screen
+// uses it yet.
+val SonataWire = Color(0xFF1F5EFF)

@@ -194,9 +194,12 @@ need enterprise modularization.
   where it isn't automatically inferred.
 - `LazyColumn`/`LazyGrid` items always get a stable `key` (track/album ID),
   never index.
-- Album art loads through a caching image loader (Coil is the natural choice
-  when this is wired up) sized to the actual thumbnail dimensions — never
-  decode a full-resolution embedded image just to show a 48dp thumbnail.
+- Album art loads through Coil (`ui/common/AlbumArt.kt`), sized to the
+  actual thumbnail dimensions via a custom `AlbumArtFetcher` — never decode
+  a full-resolution embedded image just to show a 48dp thumbnail. Loads from
+  a track's playable `contentUri`, not the legacy `albumArtUri` (see
+  `Track.kt`'s kdoc), falling back from `ContentResolver.loadThumbnail()`
+  (API 29+) to `MediaMetadataRetriever` below that or on failure.
 - Avoid doing any non-trivial work inside composition; hoist it into the
   ViewModel or a `remember`/`LaunchedEffect` with the right keys.
 

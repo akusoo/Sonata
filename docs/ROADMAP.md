@@ -646,7 +646,26 @@ shell with no top bar/icons, unrelated to the app itself).
 
 ## Phase 3 — Polish pass
 
-- [ ] Album art loading + caching (Coil), sized thumbnails, no scroll jank.
+- [x] Album art loading + caching (Coil), sized thumbnails, no scroll jank.
+      `ui/common/AlbumArtFetcher` (custom Coil `Fetcher`/`Keyer`) loads from
+      a track's playable `contentUri`, not the legacy `albumArtUri` (which
+      can fail to resolve even with embedded art present — see `Track.kt`'s
+      kdoc): `ContentResolver.loadThumbnail()` on API 29+, falling back to
+      `MediaMetadataRetriever.embeddedPicture` (downsampled via a tested
+      `calculateInSampleSize` — 5 tests) below that or on failure. Shared
+      `AlbumArt` composable used by every call site (Library/Search/
+      Favorites `TrackRow`, Now Playing, mini-player, Queue) so they all get
+      the fallback chain and Coil's cache for free; `QueueItem.contentUriForArt()`
+      reconstructs the content URI from just a track ID for the three
+      playback-side call sites, verified to match `MediaLibraryRepository`'s
+      own formula exactly. `TrackRow` had no artwork at all before this —
+      net-new, not a placeholder swap. TDD-exception case for the fetcher's
+      `ContentResolver`/`MediaMetadataRetriever` calls themselves (need
+      Robolectric, not in this project's stack) — said so explicitly, only
+      the pure downsampling math is unit-tested. Reviewed in full, no
+      concerns. Landed on `worktree-album-art-coil`, merged `2588b46` after
+      Fadli confirmed on device — smooth scrolling and art resolving
+      correctly across every screen.
 - [ ] Motion pass: mini-player ↔ Now Playing shared-element/expand transition,
       play/pause icon morph, screen transitions. Should read against Concept C's
       ink-on-newsprint/torn-paper visual language (see `docs/PRD.md`), not

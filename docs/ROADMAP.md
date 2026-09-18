@@ -604,8 +604,29 @@ shell with no top bar/icons, unrelated to the app itself).
       with `assembleDebug` + `testDebugUnitTest` and on a real device —
       drag-reorder, play-next, and shuffle+queue-mutation interaction all
       confirmed working.
-- [ ] DataStore-backed preferences: theme, sort/filter, last-played state
-      restored on app relaunch.
+- [x] DataStore-backed preferences: sort/filter, last-played state restored
+      on app relaunch. (Not theme — Concept C has no toggle to persist.)
+      `data/prefs/PreferencesRepository` wraps a Preferences DataStore.
+      `LibraryViewModel` combines directly on its `sortOrder`/`favoritesOnly`
+      Flows rather than local `MutableStateFlow`s. Last-played state (queue
+      track IDs, current index, position, shuffle, repeat) is one bundled
+      atomic write, not five independent keys, so a crash mid-write can't
+      leave a stale `currentIndex` paired with a newer `queueTrackIds` list.
+      Persistence writes on real state-change events (play/pause, skip,
+      seek-settle, queue mutation), not the position ticker, plus an
+      `ON_STOP` safety write. Restore happens once per cold start, into a
+      PAUSED state at the saved position — deliberately no auto-play.
+      `reconcileRestoredQueue` (pure function, 18 tests) reconciles the
+      saved queue against the device's current library: restores in saved
+      order, drops tracks deleted since last session, remaps the
+      current-play index by original-position identity (handles duplicate
+      track IDs in the queue correctly). Reviewed in full — matches and in
+      places exceeds the original scope (the stateful test fake for
+      `PreferencesRepository` in `LibraryViewModelTest`, using real
+      `MutableStateFlow`s to exercise write-through, is a nice touch).
+      Landed `49b36e9`. Verified with `assembleDebug` + `testDebugUnitTest`
+      and on a real device — force-stop + cold relaunch confirmed sort/
+      filter and last-played state both come back correctly.
 - [x] Tech debt: `SearchViewModel` has the same hardcoded
       `flowOn(Dispatchers.Default)` (no injectable dispatcher) that
       `LibraryViewModel`'s sort/filter work just discovered races a test's

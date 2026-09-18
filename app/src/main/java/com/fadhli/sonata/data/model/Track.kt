@@ -24,14 +24,15 @@ import android.net.Uri
  * @property dateAddedSeconds MediaStore `DATE_ADDED`, epoch seconds — used
  *   for "date added" sort (Phase 2).
  * @property contentUri playable content URI, e.g. for handing to ExoPlayer.
- * @property albumArtUri URI to try loading album art from. Built against the
- *   legacy `content://media/external/audio/albumart` authority, which is
- *   deprecated since API 29 and can fail to resolve on modern MediaProvider
- *   implementations *even when the track has embedded art* — not just when
- *   there's genuinely no art to show. The image loader wired up in Phase 3
- *   needs a `ContentResolver.loadThumbnail()` (API 29+) or
- *   `MediaMetadataRetriever` fallback, not just an empty-state placeholder
- *   for this URI failing to load.
+ * @property albumArtUri Legacy `content://media/external/audio/albumart` URI,
+ *   deprecated since API 29 and unreliable even earlier — it can fail to
+ *   resolve *even when the track has embedded art*, not just when there's
+ *   genuinely none. Not used for image loading; see
+ *   `ui/common/AlbumArtFetcher.kt`, which loads art from [contentUri]
+ *   instead (`ContentResolver.loadThumbnail()`/`MediaMetadataRetriever`).
+ *   Kept only because [MediaItemFactory][com.fadhli.sonata.playback.toMediaItem]
+ *   still puts it in [androidx.media3.common.MediaMetadata] for Media3/system
+ *   UI consumers (notification, lock screen) that read artwork by URI.
  */
 data class Track(
     val id: Long,

@@ -95,6 +95,9 @@ dependencies {
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.common)
 
+    // Album art loading/caching, backed by a custom Fetcher (see ui/common/AlbumArtFetcher.kt)
+    implementation(libs.coil.compose)
+
     // Persistence for user-generated data (playlists, favorites) — Room,
     // keyed by MediaStore track ID, distinct from the library data itself.
     implementation(libs.androidx.room.runtime)

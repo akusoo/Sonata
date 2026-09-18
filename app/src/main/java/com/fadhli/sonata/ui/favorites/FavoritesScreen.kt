@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -30,6 +31,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.ui.common.AlbumArt
+import com.fadhli.sonata.ui.library.RowArtworkPlaceholder
 import com.fadhli.sonata.ui.theme.SonataTheme
 import java.util.Locale
 
@@ -138,6 +141,15 @@ private fun FavoriteTrackRow(
         modifier = modifier.clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        AlbumArt(
+            contentUri = track.contentUri,
+            contentDescription = null,
+            modifier = Modifier
+                .size(48.dp)
+                .padding(end = 12.dp),
+            placeholder = { RowArtworkPlaceholder() },
+        )
+
         Column(
             modifier = Modifier.weight(1f),
         ) {

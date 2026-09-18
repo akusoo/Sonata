@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
+import com.fadhli.sonata.ui.common.AlbumArt
+import com.fadhli.sonata.ui.common.contentUriForArt
 import com.fadhli.sonata.ui.theme.SonataTheme
 import kotlin.math.roundToInt
 
@@ -192,11 +194,13 @@ private fun QueueRow(
                 },
         )
 
-        ArtworkPlaceholder(
-            isCurrent = isCurrent,
+        AlbumArt(
+            contentUri = item.contentUriForArt(),
+            contentDescription = null,
             modifier = Modifier
                 .size(40.dp)
                 .padding(end = 12.dp),
+            placeholder = { ArtworkPlaceholder(isCurrent = isCurrent, modifier = Modifier.fillMaxSize()) },
         )
 
         Column(
@@ -226,9 +230,9 @@ private fun QueueRow(
 
 /**
  * Small artwork placeholder, matching `NowPlayingScreen.AlbumArtPlaceholder`'s
- * style at queue-row scale. Real artwork loading needs Coil, which isn't a
- * dependency yet anywhere in this app (see `docs/ARCHITECTURE.md`'s
- * performance-rules note) — not wired up speculatively here either.
+ * style at queue-row scale. Shown underneath
+ * [com.fadhli.sonata.ui.common.AlbumArt]'s async image until/unless art
+ * resolves for the row's track.
  */
 @Composable
 private fun ArtworkPlaceholder(

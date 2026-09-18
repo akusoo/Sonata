@@ -1,12 +1,16 @@
 package com.fadhli.sonata
 
 import android.app.Application
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import com.fadhli.sonata.data.db.SonataDatabase
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.playlist.PlaylistRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.fadhli.sonata.playback.PlaybackController
+import com.fadhli.sonata.ui.common.AlbumArtFetcher
+import com.fadhli.sonata.ui.common.AlbumArtKeyer
 
 /**
  * Application entry point and a minimal manual service locator — per
@@ -70,5 +74,16 @@ class SonataApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         playbackController.connect()
+
+        // Registers AlbumArtFetcher/AlbumArtKeyer on the singleton ImageLoader
+        // that coil-compose's AsyncImage uses by default (see ui/common/AlbumArt.kt).
+        SingletonImageLoader.setSafe { context ->
+            ImageLoader.Builder(context)
+                .components {
+                    add(AlbumArtFetcher.Factory())
+                    add(AlbumArtKeyer())
+                }
+                .build()
+        }
     }
 }

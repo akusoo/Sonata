@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,6 +30,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.theme.SonataTheme
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -37,7 +40,7 @@ import kotlin.math.roundToInt
  * track list.
  *
  * - [PlaylistDetailUiState.Loading]: centered progress indicator.
- * - [PlaylistDetailUiState.Loaded] with empty list: centered "No tracks" text.
+ * - [PlaylistDetailUiState.Loaded] with empty list: [EmptyState].
  * - [PlaylistDetailUiState.Loaded] with tracks: title + [LazyColumn] of
  *   reorderable track rows (long-press to pick up, drag to reorder).
  */
@@ -71,15 +74,11 @@ fun PlaylistDetailScreen(
 
                 // Track list
                 if (state.tracks.isEmpty()) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.playlist_detail_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
+                    EmptyState(
+                        icon = Icons.Filled.PlaylistAdd,
+                        title = stringResource(R.string.playlist_detail_empty_title),
+                        body = stringResource(R.string.playlist_detail_empty_body),
+                    )
                 } else {
                     ReorderableTrackList(
                         tracks = state.tracks,

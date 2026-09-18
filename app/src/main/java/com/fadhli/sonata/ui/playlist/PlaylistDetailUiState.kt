@@ -14,8 +14,8 @@ sealed interface PlaylistDetailUiState {
 
     /**
      * Loaded state. Contains the playlist name and its ordered track list.
-     * An empty track list indicates no tracks in this playlist; this is
-     * handled inline with simple text in the composable.
+     * An empty track list is handled in the composable via
+     * [com.fadhli.sonata.ui.common.EmptyState].
      */
     data class Loaded(
         val playlistName: String,

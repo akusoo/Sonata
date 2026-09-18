@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,12 +33,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.fadhli.sonata.R
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
 import com.fadhli.sonata.ui.common.AlbumArt
+import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.common.contentUriForArt
 import com.fadhli.sonata.ui.theme.SonataTheme
 import kotlin.math.roundToInt
@@ -51,8 +55,7 @@ import kotlin.math.roundToInt
  * and forwards intent callbacks, same shape as
  * [com.fadhli.sonata.ui.nowplaying.NowPlayingScreen].
  *
- * - Empty queue: centered "Queue is empty" text, mirroring
- *   `LibraryScreen`'s "No tracks found" pattern.
+ * - Empty queue: [EmptyState].
  * - Non-empty: [LazyColumn] of rows. The row at
  *   [PlaybackUiState.currentMediaItemIndex] is tinted with
  *   `primaryContainer` to show what's currently playing.
@@ -88,15 +91,12 @@ fun QueueScreen(
     modifier: Modifier = Modifier,
 ) {
     if (state.queue.isEmpty()) {
-        Box(
-            modifier = modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "Queue is empty",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
+        EmptyState(
+            icon = Icons.Filled.QueueMusic,
+            title = stringResource(R.string.queue_empty_title),
+            body = stringResource(R.string.queue_empty_body),
+            modifier = modifier,
+        )
         return
     }
 

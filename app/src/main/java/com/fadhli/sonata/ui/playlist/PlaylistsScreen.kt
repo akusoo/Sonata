@@ -284,7 +284,7 @@ private fun PlaylistRow(
         ) {
             Icon(
                 imageVector = Icons.Filled.MoreVert,
-                contentDescription = null,
+                contentDescription = stringResource(R.string.playlist_overflow_content_description),
             )
         }
 

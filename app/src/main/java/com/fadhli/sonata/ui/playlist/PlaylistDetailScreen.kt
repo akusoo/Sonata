@@ -25,6 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -121,6 +124,9 @@ private fun ReorderableTrackList(
     // Calculate which item should be swapped based on drag offset
     val itemHeights = remember { mutableStateOf<Map<Int, Float>>(emptyMap()) }
 
+    val moveUpLabel = stringResource(R.string.move_up_action_label)
+    val moveDownLabel = stringResource(R.string.move_down_action_label)
+
     LazyColumn(
         modifier = modifier,
     ) {
@@ -134,6 +140,26 @@ private fun ReorderableTrackList(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .semantics(mergeDescendants = true) {
+                        customActions = buildList {
+                            if (index > 0) {
+                                add(
+                                    CustomAccessibilityAction(moveUpLabel) {
+                                        onReorder(index, index - 1)
+                                        true
+                                    },
+                                )
+                            }
+                            if (index < tracks.size - 1) {
+                                add(
+                                    CustomAccessibilityAction(moveDownLabel) {
+                                        onReorder(index, index + 1)
+                                        true
+                                    },
+                                )
+                            }
+                        }
+                    }
                     .let {
                         if (isDragging) {
                             it.offset { IntOffset(0, dragOffsetState.value.roundToInt()) }

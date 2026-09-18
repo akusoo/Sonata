@@ -25,6 +25,10 @@ ksp = "2.2.10-2.0.2"
 mockk = "1.14.2"
 turbine = "1.2.1"
 truth = "1.4.4"
+# Pinned below coil3's latest (3.6.x, which requires kotlin-stdlib 2.4.0+) —
+# this project is on Kotlin 2.2.10, and 3.3.0 is the newest coil3 release
+# whose stdlib requirement (2.2.0) that compiler can actually read.
+coil = "3.3.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -54,6 +58,7 @@ androidx-room-runtime = { group = "androidx.room", name = "room-runtime", versio
 androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
+coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
 mockk-android = { group = "io.mockk", name = "mockk-android", version.ref = "mockk" }
 turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine" }

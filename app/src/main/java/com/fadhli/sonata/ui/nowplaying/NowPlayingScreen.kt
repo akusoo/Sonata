@@ -41,6 +41,8 @@ import com.fadhli.sonata.R
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
 import com.fadhli.sonata.playback.RepeatMode
+import com.fadhli.sonata.ui.common.AlbumArt
+import com.fadhli.sonata.ui.common.contentUriForArt
 import com.fadhli.sonata.ui.theme.SonataTheme
 import java.util.Locale
 
@@ -76,12 +78,24 @@ fun NowPlayingScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Album art placeholder
-        AlbumArtPlaceholder(
-            modifier = Modifier
-                .size(240.dp)
-                .padding(bottom = 32.dp),
-        )
+        // Album art, falling back to a placeholder when there's no track or
+        // no art resolves for it.
+        val currentTrack = state.playback.currentTrack
+        if (currentTrack != null) {
+            AlbumArt(
+                contentUri = currentTrack.contentUriForArt(),
+                modifier = Modifier
+                    .size(240.dp)
+                    .padding(bottom = 32.dp),
+                placeholder = { AlbumArtPlaceholder(modifier = Modifier.fillMaxSize()) },
+            )
+        } else {
+            AlbumArtPlaceholder(
+                modifier = Modifier
+                    .size(240.dp)
+                    .padding(bottom = 32.dp),
+            )
+        }
 
         // Track info with favorite toggle
         TrackInfoWithFavorite(
@@ -124,7 +138,9 @@ fun NowPlayingScreen(
 
 /**
  * Album art placeholder: a rounded square with a centered music-note icon.
- * Real album art loading is Phase 3 scope.
+ * Shown directly when there's no current track, and underneath
+ * [com.fadhli.sonata.ui.common.AlbumArt]'s async image otherwise (visible
+ * until/unless art resolves).
  */
 @Composable
 private fun AlbumArtPlaceholder(

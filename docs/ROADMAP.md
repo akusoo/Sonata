@@ -578,7 +578,32 @@ shell with no top bar/icons, unrelated to the app itself).
       time — see the `flowOn` test-race note below). Verified with
       `assembleDebug` + `testDebugUnitTest` at commit time; Fadli built and
       ran it on device on 2026-09-18 and confirmed it works smoothly.
-- [ ] Queue management UI: view/reorder queue, play next, shuffle, repeat.
+- [x] Queue management UI: view/reorder queue, play next, jump to item.
+      Shuffle/repeat toggles were already wired on the Now Playing screen
+      (`ShuffleRepeatControls`) from an earlier pass; this item was really
+      just the missing view/reorder/play-next surface. `PlaybackController`
+      gained `moveQueueItem`/`removeFromQueue`/`skipToQueueItem`/`playNext`,
+      all operating in play-order index space. Real bug fixed during
+      `code-reviewer`'s pass: the queue and its mutations were built from
+      Media3's raw physical/insertion-order indices, which ignore shuffle
+      order — a tap/drag/delete on a shuffled queue would have hit the
+      wrong track. Fixed with one shared `windowIndicesInPlayOrder()`
+      translation (`PlaybackStateMapper.kt`) reused by the state mapper and
+      all three mutation methods so the two sides can't drift apart.
+      New `ui/queue/` (`QueueViewModel`/`QueueScreen`), reachable via a
+      queue icon on Now Playing's top bar; drag-to-reorder hand-rolled
+      (Compose has no built-in `LazyColumn` reorder). "Play next" added to
+      the existing track row overflow menu across Library/Search/Favorites.
+      Test-driven throughout (index math, the play-order translation, drag
+      math) — also caught and fixed an `onPlayNextClick` test gap that had
+      an incorrect no-real-logic justification. Known non-blocking
+      trade-off: `QueueScreen`'s `LazyColumn` key mixes in list index
+      alongside `trackId` (a track can appear in the queue more than once,
+      so `trackId` alone isn't unique) — acceptable since `onReorder`
+      triggers a full state recompute anyway. Landed `aa57971`. Verified
+      with `assembleDebug` + `testDebugUnitTest` and on a real device —
+      drag-reorder, play-next, and shuffle+queue-mutation interaction all
+      confirmed working.
 - [ ] DataStore-backed preferences: theme, sort/filter, last-played state
       restored on app relaunch.
 - [x] Tech debt: `SearchViewModel` has the same hardcoded

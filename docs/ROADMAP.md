@@ -672,8 +672,21 @@ shell with no top bar/icons, unrelated to the app itself).
       generic Material motion — exact character (spring/bounce vs. a more
       "flip/tear" physicality) still open, to be settled when this item is
       scoped.
-- [ ] Empty/error states for every screen (no library permission, empty
-      playlist, no search results).
+- [x] Empty states polished for Library, Playlist detail, and Queue
+      (24e4be4, merged 9c52795). Scoped to empty-state polish only (no new
+      error-handling infrastructure — nothing in the app currently fails in
+      a way that needs it; permission-denied was already handled in Phase
+      1). Shared `ui/common/EmptyState(icon, title, body, actionLabel?,
+      onAction?)` composable, used by Library (branches on `favoritesOnly`:
+      genuinely-empty-device vs. filter-matches-nothing, the latter with a
+      "Show all tracks" button), Playlist detail (body now points at the
+      overflow menu's "Add to playlist"), and Queue (string finally
+      extracted to `strings.xml`, was hardcoded). Playlists' existing empty
+      state retrofitted onto the shared composable too (pure visual no-op).
+      Favorites' empty state deliberately left as its own hand-rolled
+      composable — different enough layout that forcing it on would be a
+      redesign, not a refactor. Search's existing copy was already solid,
+      left untouched. Real-device confirmed.
 - [ ] Accessibility pass — run `design:accessibility-review` against the
       built screens (contrast, touch targets, screen reader labels).
 - [ ] Design critique pass — `design:design-critique` on the polished flows

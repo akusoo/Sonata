@@ -581,7 +581,7 @@ shell with no top bar/icons, unrelated to the app itself).
 - [ ] Queue management UI: view/reorder queue, play next, shuffle, repeat.
 - [ ] DataStore-backed preferences: theme, sort/filter, last-played state
       restored on app relaunch.
-- [ ] Tech debt: `SearchViewModel` has the same hardcoded
+- [x] Tech debt: `SearchViewModel` has the same hardcoded
       `flowOn(Dispatchers.Default)` (no injectable dispatcher) that
       `LibraryViewModel`'s sort/filter work just discovered races a test's
       virtual-time scheduler and can drop an intermediate emission — fixed
@@ -591,7 +591,12 @@ shell with no top bar/icons, unrelated to the app itself).
       "Testing stack" section and/or `.claude/agents/test-writer.md`,
       alongside its existing `MainDispatcherRule` reminder) so future
       ViewModels combining flows with `flowOn` get this right by default
-      instead of it being caught ad hoc per feature.
+      instead of it being caught ad hoc per feature. Fixed (commit
+      `3fdcaf7`): `SearchViewModel` now takes `filterDispatcher`, tests
+      pin it to `mainDispatcherRule.dispatcher`, and the pattern is
+      written up in both `docs/CONVENTIONS.md` and `test-writer.md`.
+      Verified with a forced `--rerun-tasks` build (not relying on
+      up-to-date caching) — 154/154 tests pass.
 
 ## Phase 3 — Polish pass
 

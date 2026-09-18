@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.common.AlbumArt
+import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.theme.SonataTheme
 import java.util.Locale
 
@@ -50,7 +52,9 @@ import java.util.Locale
  * things that navigate elsewhere, like the existing Favorites icon).
  *
  * - [LibraryUiState.Loading]: centered progress indicator.
- * - [LibraryUiState.Loaded] with empty list: centered "No tracks found" text.
+ * - [LibraryUiState.Loaded] with empty list: [EmptyState], branched on
+ *   [LibraryUiState.Loaded.favoritesOnly] — genuinely no tracks on the
+ *   device vs. the favorites-only filter matching nothing.
  * - [LibraryUiState.Loaded] with tracks: [LazyColumn] of track rows.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -86,13 +90,19 @@ fun LibraryScreen(
 
             is LibraryUiState.Loaded -> {
                 if (state.tracks.isEmpty()) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "No tracks found",
-                            style = MaterialTheme.typography.bodyMedium,
+                    if (state.favoritesOnly) {
+                        EmptyState(
+                            icon = Icons.Filled.FavoriteBorder,
+                            title = stringResource(R.string.library_empty_favorites_title),
+                            body = stringResource(R.string.library_empty_favorites_body),
+                            actionLabel = stringResource(R.string.library_empty_favorites_button),
+                            onAction = { onFavoritesOnlyChange(false) },
+                        )
+                    } else {
+                        EmptyState(
+                            icon = Icons.Filled.MusicOff,
+                            title = stringResource(R.string.library_empty_title),
+                            body = stringResource(R.string.library_empty_body),
                         )
                     }
                 } else {
@@ -284,6 +294,20 @@ private fun LibraryScreenEmptyPreview() {
     SonataTheme {
         LibraryScreen(
             state = LibraryUiState.Loaded(emptyList(), emptySet()),
+            onTrackClick = {},
+            onAddToPlaylistClick = {},
+            onPlayNextClick = {},
+            onToggleFavoriteClick = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun LibraryScreenEmptyFavoritesPreview() {
+    SonataTheme {
+        LibraryScreen(
+            state = LibraryUiState.Loaded(emptyList(), emptySet(), favoritesOnly = true),
             onTrackClick = {},
             onAddToPlaylistClick = {},
             onPlayNextClick = {},

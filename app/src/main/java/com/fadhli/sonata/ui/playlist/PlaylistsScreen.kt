@@ -1,9 +1,7 @@
 package com.fadhli.sonata.ui.playlist
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,8 +11,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -36,6 +32,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.db.PlaylistEntity
+import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 /**
@@ -81,42 +78,14 @@ fun PlaylistsScreen(
 
         is PlaylistsUiState.Loaded -> {
             if (state.playlists.isEmpty()) {
-                // Empty state: icon + headline + body + button
-                Column(
-                    modifier = modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.LibraryMusic,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-
-                    Text(
-                        text = stringResource(R.string.playlist_empty_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                        modifier = Modifier.padding(top = 16.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.playlist_empty_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                    Button(
-                        onClick = { showCreateDialog = true },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.onBackground,
-                            contentColor = MaterialTheme.colorScheme.background,
-                        ),
-                        modifier = Modifier.padding(top = 24.dp),
-                    ) {
-                        Text(stringResource(R.string.playlist_empty_button))
-                    }
-                }
+                EmptyState(
+                    icon = Icons.Filled.LibraryMusic,
+                    title = stringResource(R.string.playlist_empty_title),
+                    body = stringResource(R.string.playlist_empty_body),
+                    actionLabel = stringResource(R.string.playlist_empty_button),
+                    onAction = { showCreateDialog = true },
+                    modifier = modifier,
+                )
             } else {
                 // Playlists list
                 LazyColumn(

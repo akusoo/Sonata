@@ -67,12 +67,22 @@
     <!-- Library screen: favorites-only filter -->
     <string name="library_favorites_only_filter_label">Favorites only</string>
 
+    <!-- Library screen: empty state, no tracks on the device at all -->
+    <string name="library_empty_title">No music on this device</string>
+    <string name="library_empty_body">Sonata reads from your device\'s local files — add some MP3s and they\'ll show up here.</string>
+
+    <!-- Library screen: empty state, favorites-only filter with zero matches -->
+    <string name="library_empty_favorites_title">No favorites yet</string>
+    <string name="library_empty_favorites_body">Heart a track to see it here.</string>
+    <string name="library_empty_favorites_button">Show all tracks</string>
+
     <!-- Playlist row overflow menu -->
     <string name="playlist_overflow_rename">Rename</string>
     <string name="playlist_overflow_delete">Delete</string>
 
     <!-- Playlist detail: empty state -->
-    <string name="playlist_detail_empty">No tracks in this playlist yet</string>
+    <string name="playlist_detail_empty_title">No tracks in this playlist yet</string>
+    <string name="playlist_detail_empty_body">Add tracks from your library — tap ⋮ on any track and choose \"Add to playlist.\"</string>
 
     <!-- Favorites screen: empty state -->
     <string name="favorites_empty_title">No favorites yet</string>
@@ -85,4 +95,8 @@
     <string name="search_field_placeholder">Search songs, artists, albums</string>
     <string name="search_no_results">No results for \"%1$s\"</string>
     <string name="search_resting_hint">Search by song title, artist, or album</string>
+
+    <!-- Queue screen: empty state -->
+    <string name="queue_empty_title">Nothing queued</string>
+    <string name="queue_empty_body">Play a track from your library to start a queue.</string>
 </resources>

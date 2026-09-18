@@ -13,9 +13,10 @@ sealed interface LibraryUiState {
 
     /**
      * Loaded state. Contains the full list of tracks from the library and
-     * the set of favorited track IDs. An empty list indicates no tracks found;
-     * this is handled inline with simple text in the composable (see Phase 3
-     * roadmap item for polished empty-state design).
+     * the set of favorited track IDs. An empty list is handled in the
+     * composable via [com.fadhli.sonata.ui.common.EmptyState], branched on
+     * [favoritesOnly] — genuinely no tracks on the device vs. the
+     * favorites-only filter matching nothing.
      *
      * [tracks] is already sorted/filtered per [sortOrder] and [favoritesOnly]
      * — see `sortAndFilterTracks` in `LibraryViewModel.kt`.

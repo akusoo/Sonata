@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewModelScope
 import com.fadhli.sonata.data.favorites.FavoriteRepository
+import com.fadhli.sonata.playback.PlaybackController
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
  */
 class FavoritesViewModel(
     private val favoriteRepository: FavoriteRepository,
+    private val playbackController: PlaybackController,
 ) : ViewModel() {
 
     val uiState: StateFlow<FavoritesUiState> = favoriteRepository.favorites()
@@ -46,12 +48,25 @@ class FavoritesViewModel(
         }
     }
 
+    fun onPlayNextClick(index: Int) {
+        val state = uiState.value
+        if (state is FavoritesUiState.Loaded) {
+            state.tracks.getOrNull(index)?.let { track ->
+                playbackController.playNext(track)
+            }
+        }
+    }
+
     class Factory(
         private val favoriteRepository: FavoriteRepository,
+        private val playbackController: PlaybackController,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
-            return FavoritesViewModel(favoriteRepository = favoriteRepository) as T
+            return FavoritesViewModel(
+                favoriteRepository = favoriteRepository,
+                playbackController = playbackController,
+            ) as T
         }
     }
 }

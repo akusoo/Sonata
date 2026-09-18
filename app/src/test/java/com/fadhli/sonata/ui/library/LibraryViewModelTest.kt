@@ -6,10 +6,12 @@ import com.fadhli.sonata.MainDispatcherRule
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.playback.PlaybackController
 import com.google.common.truth.Truth.assertThat
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import io.mockk.verify
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -62,6 +64,7 @@ class LibraryViewModelTest {
         val viewModel = LibraryViewModel(
             mediaLibraryRepository = mediaLibraryRepository,
             favoriteRepository = favoriteRepository,
+            playbackController = mockk(relaxed = true),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -82,6 +85,7 @@ class LibraryViewModelTest {
         val viewModel = LibraryViewModel(
             mediaLibraryRepository = mediaLibraryRepository,
             favoriteRepository = favoriteRepository,
+            playbackController = mockk(relaxed = true),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -107,6 +111,7 @@ class LibraryViewModelTest {
         val viewModel = LibraryViewModel(
             mediaLibraryRepository = mediaLibraryRepository,
             favoriteRepository = favoriteRepository,
+            playbackController = mockk(relaxed = true),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -132,6 +137,7 @@ class LibraryViewModelTest {
         val viewModel = LibraryViewModel(
             mediaLibraryRepository = mediaLibraryRepository,
             favoriteRepository = favoriteRepository,
+            playbackController = mockk(relaxed = true),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -163,6 +169,7 @@ class LibraryViewModelTest {
             val viewModel = LibraryViewModel(
                 mediaLibraryRepository = mediaLibraryRepository,
                 favoriteRepository = favoriteRepository,
+                playbackController = mockk(relaxed = true),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -195,6 +202,7 @@ class LibraryViewModelTest {
             val viewModel = LibraryViewModel(
                 mediaLibraryRepository = mediaLibraryRepository,
                 favoriteRepository = favoriteRepository,
+                playbackController = mockk(relaxed = true),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -233,6 +241,7 @@ class LibraryViewModelTest {
             val viewModel = LibraryViewModel(
                 mediaLibraryRepository = mediaLibraryRepository,
                 favoriteRepository = favoriteRepository,
+                playbackController = mockk(relaxed = true),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -269,6 +278,7 @@ class LibraryViewModelTest {
             val viewModel = LibraryViewModel(
                 mediaLibraryRepository = mediaLibraryRepository,
                 favoriteRepository = favoriteRepository,
+                playbackController = mockk(relaxed = true),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -291,4 +301,61 @@ class LibraryViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @Test
+    fun `onPlayNextClick calls playbackController playNext with the track at index`() = runTest(mainDispatcherRule.dispatcher) {
+        val fakeTracks = listOf(createFakeTrack(1, "Song 1"), createFakeTrack(2, "Song 2"))
+        val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+            every { tracks() } returns flowOf(fakeTracks)
+        }
+        val favoriteRepository = mockk<FavoriteRepository> {
+            every { favoriteTrackIds() } returns flowOf(emptySet())
+        }
+        val playbackController = mockk<PlaybackController>(relaxed = true)
+        val viewModel = LibraryViewModel(
+            mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = favoriteRepository,
+            playbackController = playbackController,
+            sortDispatcher = mainDispatcherRule.dispatcher,
+        )
+
+        var loadedTracks: List<Track> = emptyList()
+        viewModel.uiState.test {
+            awaitItem() // Loading
+            val loaded = awaitItem() as LibraryUiState.Loaded
+            loadedTracks = loaded.tracks
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        viewModel.onPlayNextClick(0)
+
+        verify(exactly = 1) { playbackController.playNext(loadedTracks[0]) }
+    }
+
+    @Test
+    fun `onPlayNextClick is a no-op when index is out of bounds`() = runTest(mainDispatcherRule.dispatcher) {
+        val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+            every { tracks() } returns flowOf(listOf(createFakeTrack(1, "Song 1")))
+        }
+        val favoriteRepository = mockk<FavoriteRepository> {
+            every { favoriteTrackIds() } returns flowOf(emptySet())
+        }
+        val playbackController = mockk<PlaybackController>(relaxed = true)
+        val viewModel = LibraryViewModel(
+            mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = favoriteRepository,
+            playbackController = playbackController,
+            sortDispatcher = mainDispatcherRule.dispatcher,
+        )
+
+        viewModel.uiState.test {
+            awaitItem() // Loading
+            awaitItem() // Loaded
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        viewModel.onPlayNextClick(5)
+
+        verify(exactly = 0) { playbackController.playNext(any()) }
+    }
 }

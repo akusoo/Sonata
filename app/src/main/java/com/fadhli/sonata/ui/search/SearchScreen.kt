@@ -40,6 +40,7 @@ fun SearchScreen(
     onQueryChange: (String) -> Unit,
     onTrackClick: (index: Int) -> Unit,
     onAddToPlaylistClick: (index: Int) -> Unit,
+    onPlayNextClick: (index: Int) -> Unit,
     onToggleFavoriteClick: (index: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -98,6 +99,7 @@ fun SearchScreen(
                             isFavorited = track.id in state.favoriteTrackIds,
                             onClick = { onTrackClick(index) },
                             onAddToPlaylistClick = { onAddToPlaylistClick(index) },
+                            onPlayNextClick = { onPlayNextClick(index) },
                             onToggleFavoriteClick = { onToggleFavoriteClick(index) },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -121,6 +123,7 @@ private fun SearchScreenLoadingPreview() {
             onQueryChange = {},
             onTrackClick = {},
             onAddToPlaylistClick = {},
+            onPlayNextClick = {},
             onToggleFavoriteClick = {},
         )
     }
@@ -139,6 +142,7 @@ private fun SearchScreenRestingPreview() {
             onQueryChange = {},
             onTrackClick = {},
             onAddToPlaylistClick = {},
+            onPlayNextClick = {},
             onToggleFavoriteClick = {},
         )
     }
@@ -184,6 +188,7 @@ private fun SearchScreenWithResultsPreview() {
             onQueryChange = {},
             onTrackClick = {},
             onAddToPlaylistClick = {},
+            onPlayNextClick = {},
             onToggleFavoriteClick = {},
         )
     }

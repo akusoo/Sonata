@@ -12,12 +12,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -41,6 +46,7 @@ import java.util.Locale
 fun FavoritesScreen(
     state: FavoritesUiState,
     onTrackClick: (index: Int) -> Unit,
+    onPlayNextClick: (index: Int) -> Unit = {},
     onToggleFavoriteClick: (index: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -69,6 +75,7 @@ fun FavoritesScreen(
                         FavoriteTrackRow(
                             track = track,
                             onClick = { onTrackClick(index) },
+                            onPlayNextClick = { onPlayNextClick(index) },
                             onToggleFavoriteClick = { onToggleFavoriteClick(index) },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -122,9 +129,11 @@ private fun EmptyFavoritesState(
 private fun FavoriteTrackRow(
     track: Track,
     onClick: () -> Unit,
+    onPlayNextClick: () -> Unit,
     onToggleFavoriteClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val (showMenu, setShowMenu) = remember { mutableStateOf(false) }
     Row(
         modifier = modifier.clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
@@ -161,6 +170,32 @@ private fun FavoriteTrackRow(
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
+
+        Box(
+            modifier = Modifier.padding(start = 8.dp),
+        ) {
+            IconButton(
+                onClick = { setShowMenu(true) },
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.MoreVert,
+                    contentDescription = stringResource(R.string.track_overflow_content_description),
+                )
+            }
+
+            DropdownMenu(
+                expanded = showMenu,
+                onDismissRequest = { setShowMenu(false) },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.track_overflow_play_next)) },
+                    onClick = {
+                        setShowMenu(false)
+                        onPlayNextClick()
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -185,6 +220,7 @@ private fun FavoritesScreenLoadingPreview() {
         FavoritesScreen(
             state = FavoritesUiState.Loading,
             onTrackClick = {},
+            onPlayNextClick = {},
             onToggleFavoriteClick = {},
         )
     }
@@ -197,6 +233,7 @@ private fun FavoritesScreenEmptyPreview() {
         FavoritesScreen(
             state = FavoritesUiState.Loaded(emptyList()),
             onTrackClick = {},
+            onPlayNextClick = {},
             onToggleFavoriteClick = {},
         )
     }
@@ -238,6 +275,7 @@ private fun FavoritesScreenWithTracksPreview() {
                 ),
             ),
             onTrackClick = {},
+            onPlayNextClick = {},
             onToggleFavoriteClick = {},
         )
     }

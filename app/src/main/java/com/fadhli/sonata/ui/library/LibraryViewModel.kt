@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.playback.PlaybackController
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,7 @@ import kotlinx.coroutines.launch
 class LibraryViewModel(
     private val mediaLibraryRepository: MediaLibraryRepository,
     private val favoriteRepository: FavoriteRepository,
+    private val playbackController: PlaybackController,
     // Overridable only so tests can pass the same TestDispatcher backing
     // MainDispatcherRule — see the flowOn call below and
     // MainDispatcherRule.kt's doc comment for why a real Dispatchers.Default
@@ -85,15 +87,26 @@ class LibraryViewModel(
         favoritesOnly.value = newFavoritesOnly
     }
 
+    fun onPlayNextClick(index: Int) {
+        val state = uiState.value
+        if (state is LibraryUiState.Loaded) {
+            state.tracks.getOrNull(index)?.let { track ->
+                playbackController.playNext(track)
+            }
+        }
+    }
+
     class Factory(
         private val mediaLibraryRepository: MediaLibraryRepository,
         private val favoriteRepository: FavoriteRepository,
+        private val playbackController: PlaybackController,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
             return LibraryViewModel(
                 mediaLibraryRepository = mediaLibraryRepository,
                 favoriteRepository = favoriteRepository,
+                playbackController = playbackController,
             ) as T
         }
     }

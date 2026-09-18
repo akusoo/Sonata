@@ -54,6 +54,24 @@ class PlaybackControllerTest {
         controller.cycleRepeatMode()
         controller.skipToNext()
         controller.skipToPrevious()
+        controller.moveQueueItem(0, 1)
+        controller.removeFromQueue(0)
+        controller.skipToQueueItem(0)
+        // playNext needs a Track; build a fake one for this test
+        val fakeTrack = com.fadhli.sonata.data.model.Track(
+            id = 1L,
+            title = "Test Track",
+            artist = "Test Artist",
+            artistId = 1L,
+            album = "Test Album",
+            albumId = 1L,
+            durationMs = 180_000L,
+            trackNumber = null,
+            dateAddedSeconds = 0L,
+            contentUri = mockk<android.net.Uri>(relaxed = true),
+            albumArtUri = mockk<android.net.Uri>(relaxed = true),
+        )
+        controller.playNext(fakeTrack)
 
         assertThat(controller.state.value).isEqualTo(PlaybackUiState.DISCONNECTED)
     }

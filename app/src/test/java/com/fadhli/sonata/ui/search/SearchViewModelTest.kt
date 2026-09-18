@@ -6,11 +6,13 @@ import com.fadhli.sonata.MainDispatcherRule
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.playback.PlaybackController
 import com.google.common.truth.Truth.assertThat
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import io.mockk.verify
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -151,6 +153,7 @@ class SearchViewModelTest {
         val viewModel = SearchViewModel(
             mediaLibraryRepository,
             favoriteRepository,
+            playbackController = mockk(relaxed = true),
             filterDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -177,6 +180,7 @@ class SearchViewModelTest {
             val viewModel = SearchViewModel(
                 mediaLibraryRepository,
                 favoriteRepository,
+                playbackController = mockk(relaxed = true),
                 filterDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -206,6 +210,7 @@ class SearchViewModelTest {
             val viewModel = SearchViewModel(
                 mediaLibraryRepository,
                 favoriteRepository,
+                playbackController = mockk(relaxed = true),
                 filterDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -244,6 +249,7 @@ class SearchViewModelTest {
             val viewModel = SearchViewModel(
                 mediaLibraryRepository,
                 favoriteRepository,
+                playbackController = mockk(relaxed = true),
                 filterDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -280,6 +286,7 @@ class SearchViewModelTest {
             val viewModel = SearchViewModel(
                 mediaLibraryRepository,
                 favoriteRepository,
+                playbackController = mockk(relaxed = true),
                 filterDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -304,6 +311,7 @@ class SearchViewModelTest {
             val viewModel = SearchViewModel(
                 mediaLibraryRepository,
                 favoriteRepository,
+                playbackController = mockk(relaxed = true),
                 filterDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -311,5 +319,64 @@ class SearchViewModelTest {
 
             testScheduler.advanceUntilIdle()
             coVerify(exactly = 1) { favoriteRepository.toggleFavorite(123L) }
+        }
+
+    @Test
+    fun `onPlayNextClick calls playbackController playNext with the track at index`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val fakeTracks = listOf(
+                createFakeTrack(1, "Evening Drive"),
+                createFakeTrack(2, "Night Drive"),
+            )
+            val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+                every { tracks() } returns flowOf(fakeTracks)
+            }
+            val favoriteRepository = mockk<FavoriteRepository> {
+                every { favoriteTrackIds() } returns flowOf(emptySet())
+            }
+            val playbackController = mockk<PlaybackController>(relaxed = true)
+            val viewModel = SearchViewModel(
+                mediaLibraryRepository,
+                favoriteRepository,
+                playbackController = playbackController,
+                filterDispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            var loadedResults: List<Track> = emptyList()
+            viewModel.uiState.test {
+                awaitItem() // Loading
+                awaitItem() // Loaded, blank query -> empty results
+                viewModel.onQueryChange("Drive")
+                val loaded = awaitItem() as SearchUiState.Loaded
+                loadedResults = loaded.results
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            viewModel.onPlayNextClick(0)
+
+            verify(exactly = 1) { playbackController.playNext(loadedResults[0]) }
+        }
+
+    @Test
+    fun `onPlayNextClick is a no-op when index is out of bounds`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+                every { tracks() } returns flowOf(emptyList())
+            }
+            val favoriteRepository = mockk<FavoriteRepository> {
+                every { favoriteTrackIds() } returns flowOf(emptySet())
+            }
+            val playbackController = mockk<PlaybackController>(relaxed = true)
+            val viewModel = SearchViewModel(
+                mediaLibraryRepository,
+                favoriteRepository,
+                playbackController = playbackController,
+                filterDispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            viewModel.onPlayNextClick(0)
+
+            testScheduler.advanceUntilIdle()
+            verify(exactly = 0) { playbackController.playNext(any()) }
         }
 }

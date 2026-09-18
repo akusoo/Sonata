@@ -244,6 +244,60 @@ class PlaybackController(
         mediaController.repeatMode = current.next().toPlayerRepeatMode()
     }
 
+    /**
+     * Moves the queue item at play-order [from] to play-order [to] (the same
+     * index space as [PlaybackUiState.queue]) — translated to Media3's
+     * physical window indices via [windowIndicesInPlayOrder] before calling
+     * `moveMediaItem`, since that API (like [Player.getMediaItemAt]) ignores
+     * shuffle order. No-ops if either index is out of bounds.
+     */
+    fun moveQueueItem(from: Int, to: Int) {
+        val mediaController = controller ?: return
+        val windowIndices = windowIndicesInPlayOrder(mediaController)
+        if (!isValidMoveIndices(from, to, windowIndices.size)) return
+        mediaController.moveMediaItem(windowIndices[from], windowIndices[to])
+    }
+
+    /**
+     * Removes the queue item at play-order [index] (see [moveQueueItem]'s
+     * kdoc for the play-order/physical-index translation). No-ops if the
+     * index is out of bounds.
+     */
+    fun removeFromQueue(index: Int) {
+        val mediaController = controller ?: return
+        val windowIndices = windowIndicesInPlayOrder(mediaController)
+        if (!isValidQueueIndex(index, windowIndices.size)) return
+        mediaController.removeMediaItem(windowIndices[index])
+    }
+
+    /**
+     * Jumps playback to the queue item at play-order [index] (see
+     * [moveQueueItem]'s kdoc for the play-order/physical-index translation).
+     * No-ops if the index is out of bounds.
+     */
+    fun skipToQueueItem(index: Int) {
+        val mediaController = controller ?: return
+        val windowIndices = windowIndicesInPlayOrder(mediaController)
+        if (!isValidQueueIndex(index, windowIndices.size)) return
+        mediaController.seekTo(windowIndices[index], 0L)
+    }
+
+    /**
+     * Inserts [track] to play right after the current item, per
+     * `docs/ARCHITECTURE.md`'s queue design. If nothing is loaded yet, starts
+     * a fresh queue with just [track] instead (there's no "after" to insert
+     * into). No-ops if the controller isn't connected yet.
+     */
+    fun playNext(track: Track) {
+        val mediaController = controller ?: return
+        if (mediaController.mediaItemCount == 0) {
+            playQueue(listOf(track))
+            return
+        }
+        val insertIndex = playNextInsertIndex(mediaController.currentMediaItemIndex, mediaController.mediaItemCount)
+        mediaController.addMediaItem(insertIndex, track.toMediaItem())
+    }
+
     private fun restartPositionTicker(isPlaying: Boolean) {
         positionTickerJob?.cancel()
         positionTickerJob = if (isPlaying) {
@@ -279,3 +333,15 @@ class PlaybackController(
  */
 internal fun clampQueueStartIndex(tracks: List<Track>, startIndex: Int): Int =
     startIndex.coerceIn(0, tracks.lastIndex)
+
+/** Index to insert a "play next" track at: right after the current item, or 0 if nothing is playing. */
+internal fun playNextInsertIndex(currentMediaItemIndex: Int, queueSize: Int): Int =
+    if (currentMediaItemIndex == C.INDEX_UNSET || queueSize == 0) 0 else currentMediaItemIndex + 1
+
+/** True iff [index] falls within the queue's valid range `[0, queueSize)`. */
+internal fun isValidQueueIndex(index: Int, queueSize: Int): Boolean =
+    index in 0 until queueSize
+
+/** True iff both [from] and [to] are valid queue indices per [isValidQueueIndex] (same-index is a valid no-op move). */
+internal fun isValidMoveIndices(from: Int, to: Int, queueSize: Int): Boolean =
+    isValidQueueIndex(from, queueSize) && isValidQueueIndex(to, queueSize)

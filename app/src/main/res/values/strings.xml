@@ -42,6 +42,7 @@
 
     <!-- Track overflow menu -->
     <string name="track_overflow_add_to_playlist">Add to playlist</string>
+    <string name="track_overflow_play_next">Play next</string>
     <string name="track_overflow_content_description">Track actions</string>
 
     <!-- Track favorite button -->
@@ -52,6 +53,7 @@
     <string name="nav_playlists_content_description">Playlists</string>
     <string name="nav_favorites_content_description">Favorites</string>
     <string name="nav_search_content_description">Search library</string>
+    <string name="nav_queue_content_description">Queue</string>
     <string name="nav_back_content_description">Back</string>
 
     <!-- Library screen: sort -->

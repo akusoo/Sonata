@@ -54,6 +54,7 @@ fun LibraryScreen(
     state: LibraryUiState,
     onTrackClick: (index: Int) -> Unit,
     onAddToPlaylistClick: (index: Int) -> Unit = {},
+    onPlayNextClick: (index: Int) -> Unit = {},
     onToggleFavoriteClick: (index: Int) -> Unit = {},
     onFavoritesOnlyChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -102,6 +103,7 @@ fun LibraryScreen(
                                 isFavorited = track.id in state.favoriteTrackIds,
                                 onClick = { onTrackClick(index) },
                                 onAddToPlaylistClick = { onAddToPlaylistClick(index) },
+                                onPlayNextClick = { onPlayNextClick(index) },
                                 onToggleFavoriteClick = { onToggleFavoriteClick(index) },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -130,6 +132,7 @@ internal fun TrackRow(
     isFavorited: Boolean,
     onClick: () -> Unit,
     onAddToPlaylistClick: () -> Unit,
+    onPlayNextClick: () -> Unit,
     onToggleFavoriteClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -198,6 +201,13 @@ internal fun TrackRow(
                         onAddToPlaylistClick()
                     },
                 )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.track_overflow_play_next)) },
+                    onClick = {
+                        setShowMenu(false)
+                        onPlayNextClick()
+                    },
+                )
             }
         }
     }
@@ -223,6 +233,7 @@ private fun LibraryScreenLoadingPreview() {
             state = LibraryUiState.Loading,
             onTrackClick = {},
             onAddToPlaylistClick = {},
+            onPlayNextClick = {},
             onToggleFavoriteClick = {},
         )
     }
@@ -236,6 +247,7 @@ private fun LibraryScreenEmptyPreview() {
             state = LibraryUiState.Loaded(emptyList(), emptySet()),
             onTrackClick = {},
             onAddToPlaylistClick = {},
+            onPlayNextClick = {},
             onToggleFavoriteClick = {},
         )
     }
@@ -290,6 +302,7 @@ private fun LibraryScreenLoadedPreview() {
             state = LibraryUiState.Loaded(fakeTracks, favoriteTrackIds = setOf(1L, 3L)),
             onTrackClick = {},
             onAddToPlaylistClick = {},
+            onPlayNextClick = {},
             onToggleFavoriteClick = {},
         )
     }

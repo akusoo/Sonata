@@ -1,11 +1,13 @@
 package com.fadhli.sonata.playback
 
 import android.content.Context
+import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.google.common.truth.Truth.assertThat
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 /**
@@ -26,6 +28,7 @@ class PlaybackControllerTest {
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun newDisconnectedController() = PlaybackController(
         context = mockk<Context>(relaxed = true),
+        preferencesRepository = mockk<PreferencesRepository>(relaxed = true),
         scope = CoroutineScope(UnconfinedTestDispatcher()),
     )
 
@@ -72,6 +75,17 @@ class PlaybackControllerTest {
             albumArtUri = mockk<android.net.Uri>(relaxed = true),
         )
         controller.playNext(fakeTrack)
+        controller.persistStateNow()
+
+        assertThat(controller.state.value).isEqualTo(PlaybackUiState.DISCONNECTED)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `restoreLastPlayedState no-ops safely before connect() is called`() = runTest {
+        val controller = newDisconnectedController()
+
+        controller.restoreLastPlayedState(emptyList())
 
         assertThat(controller.state.value).isEqualTo(PlaybackUiState.DISCONNECTED)
     }

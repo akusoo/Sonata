@@ -177,6 +177,7 @@ class MainActivity : ComponentActivity() {
                                     app.mediaLibraryRepository,
                                     app.favoriteRepository,
                                     app.playbackController,
+                                    app.preferencesRepository,
                                 ),
                             )
                             val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
@@ -198,6 +199,44 @@ class MainActivity : ComponentActivity() {
                                 .value?.destination?.route
 
                             val context = LocalContext.current
+
+                            // One-shot cold-start restore: waits for the controller to
+                            // actually be connected (playQueue/etc. no-op before then) and
+                            // the library's first real MediaStore query to land (so
+                            // restoreLastPlayedState isn't handed an artificially-empty
+                            // track list and wrongly concludes every saved track was
+                            // deleted) — then never runs again for this process, guarded
+                            // by hasRestoredPlayback, so a later ContentObserver-driven
+                            // re-emission of libraryState doesn't re-trigger it.
+                            var hasRestoredPlayback by remember { mutableStateOf(false) }
+                            val isLibraryLoaded = libraryState is LibraryUiState.Loaded
+                            // Keyed on the derived booleans, not playbackState/libraryState
+                            // themselves — those keep changing for the rest of the process's
+                            // life (position ticks, sort/filter changes, ContentObserver
+                            // re-queries), which would otherwise relaunch this effect on every
+                            // one of those instead of just the one transition it cares about.
+                            LaunchedEffect(playbackState.playback.isConnected, isLibraryLoaded) {
+                                val loaded = libraryState as? LibraryUiState.Loaded
+                                if (!hasRestoredPlayback && playbackState.playback.isConnected && loaded != null) {
+                                    app.playbackController.restoreLastPlayedState(loaded.tracks)
+                                    hasRestoredPlayback = true
+                                }
+                            }
+
+                            // Safety-net write on backgrounding, alongside the
+                            // event-driven persistence PlaybackController already does on
+                            // play/pause/skip/seek/queue-mutation — covers the case where
+                            // the process is killed while backgrounded with no such event
+                            // having fired since the last one.
+                            DisposableEffect(lifecycleOwner) {
+                                val observer = LifecycleEventObserver { _, event ->
+                                    if (event == Lifecycle.Event.ON_STOP) {
+                                        app.playbackController.persistStateNow()
+                                    }
+                                }
+                                lifecycleOwner.lifecycle.addObserver(observer)
+                                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                            }
 
                             // Which track's "add to playlist" sheet is open, if any. Lives
                             // here (not in a nav destination) since the sheet needs to stay

@@ -1,0 +1,136 @@
+package com.fadhli.sonata.data.prefs
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.fadhli.sonata.playback.RepeatMode
+import com.fadhli.sonata.ui.library.SortOrder
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+/**
+ * Persists user preferences — library sort/filter choices and the last-played
+ * playback state for cold-start restore — via Jetpack Preferences DataStore.
+ *
+ * Manual constructor injection, no DI framework — matches
+ * `docs/CONVENTIONS.md`. This class has no interface; it's the only
+ * implementation and is exercised directly in tests (see
+ * `PreferencesRepositoryTest`, which drives a real temp-file-backed
+ * `DataStore<Preferences>` rather than a mock).
+ */
+class PreferencesRepository(
+    private val dataStore: DataStore<Preferences>,
+) {
+
+    constructor(context: Context) : this(context.sonataDataStore)
+
+    /** Library sort order, defaulting to [SortOrder.TITLE] until the user changes it. */
+    val sortOrder: Flow<SortOrder> = dataStore.data.map { preferences ->
+        preferences[KEY_SORT_ORDER]
+            ?.let { runCatching { SortOrder.valueOf(it) }.getOrNull() }
+            ?: SortOrder.TITLE
+    }
+
+    suspend fun setSortOrder(sortOrder: SortOrder) {
+        dataStore.edit { preferences -> preferences[KEY_SORT_ORDER] = sortOrder.name }
+    }
+
+    /** Whether the library is currently filtered to favorites only, defaulting to false. */
+    val favoritesOnly: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[KEY_FAVORITES_ONLY] ?: false
+    }
+
+    suspend fun setFavoritesOnly(favoritesOnly: Boolean) {
+        dataStore.edit { preferences -> preferences[KEY_FAVORITES_ONLY] = favoritesOnly }
+    }
+
+    /**
+     * Persists the full playback state needed to restore the queue on cold
+     * start, as one atomic [DataStore.edit] touching every field together.
+     * Splitting this across five independent keys would let a crash/process
+     * kill mid-write land the store with (for example) a new `currentIndex`
+     * read back against the *previous* `queueTrackIds` list — an index that
+     * no longer points at the track it did when it was saved. Bundling the
+     * write in a single `edit {}` transaction means readers only ever see
+     * either the old state or the new one, never a mix of the two.
+     */
+    suspend fun saveLastPlayedState(state: LastPlayedState) {
+        dataStore.edit { preferences ->
+            preferences[KEY_QUEUE_TRACK_IDS] = encodeTrackIds(state.queueTrackIds)
+            preferences[KEY_CURRENT_INDEX] = state.currentIndex.toLong()
+            preferences[KEY_POSITION_MS] = state.positionMs
+            preferences[KEY_SHUFFLE_ENABLED] = state.shuffleEnabled
+            preferences[KEY_REPEAT_MODE] = state.repeatMode.name
+        }
+    }
+
+    /**
+     * One-shot snapshot read of the last-played state for cold-start restore
+     * — not a live collector, since nothing needs to keep observing this
+     * after the app has decided whether/what to restore.
+     *
+     * Returns null both when nothing has ever been saved *and* when the
+     * saved queue is empty: an empty queue has nothing to resume playing, so
+     * it's treated the same as "never saved" rather than restoring into a
+     * player with no tracks.
+     */
+    suspend fun readLastPlayedState(): LastPlayedState? {
+        val preferences = dataStore.data.first()
+        val queueTrackIds = preferences[KEY_QUEUE_TRACK_IDS]?.let(::decodeTrackIds) ?: emptyList()
+        if (queueTrackIds.isEmpty()) return null
+
+        val repeatMode = preferences[KEY_REPEAT_MODE]
+            ?.let { runCatching { RepeatMode.valueOf(it) }.getOrNull() }
+            ?: RepeatMode.OFF
+
+        return LastPlayedState(
+            queueTrackIds = queueTrackIds,
+            currentIndex = preferences[KEY_CURRENT_INDEX]?.toInt() ?: 0,
+            positionMs = preferences[KEY_POSITION_MS] ?: 0L,
+            shuffleEnabled = preferences[KEY_SHUFFLE_ENABLED] ?: false,
+            repeatMode = repeatMode,
+        )
+    }
+}
+
+/**
+ * The playback state needed to restore the queue and transport position on
+ * cold start.
+ */
+data class LastPlayedState(
+    val queueTrackIds: List<Long>,
+    val currentIndex: Int,
+    val positionMs: Long,
+    val shuffleEnabled: Boolean,
+    val repeatMode: RepeatMode,
+)
+
+private val KEY_SORT_ORDER = stringPreferencesKey("sort_order")
+private val KEY_FAVORITES_ONLY = booleanPreferencesKey("favorites_only")
+private val KEY_QUEUE_TRACK_IDS = stringPreferencesKey("last_played_queue_track_ids")
+private val KEY_CURRENT_INDEX = longPreferencesKey("last_played_current_index")
+private val KEY_POSITION_MS = longPreferencesKey("last_played_position_ms")
+private val KEY_SHUFFLE_ENABLED = booleanPreferencesKey("last_played_shuffle_enabled")
+private val KEY_REPEAT_MODE = stringPreferencesKey("last_played_repeat_mode")
+
+// Jetpack Preferences DataStore has no native List<Long> preference type --
+// encode as a delimited string in a stringPreferencesKey and decode back.
+private const val TRACK_ID_DELIMITER = ","
+
+internal fun encodeTrackIds(trackIds: List<Long>): String = trackIds.joinToString(TRACK_ID_DELIMITER)
+
+internal fun decodeTrackIds(encoded: String): List<Long> =
+    if (encoded.isEmpty()) {
+        emptyList()
+    } else {
+        encoded.split(TRACK_ID_DELIMITER).map { it.toLong() }
+    }
+
+/** Production `DataStore<Preferences>`, one instance per process via the property delegate. */
+private val Context.sonataDataStore by preferencesDataStore(name = "sonata_prefs")

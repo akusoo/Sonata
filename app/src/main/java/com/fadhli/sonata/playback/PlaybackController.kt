@@ -8,6 +8,8 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.data.prefs.LastPlayedState
+import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
@@ -89,12 +91,17 @@ import kotlinx.coroutines.launch
  * this limitation — see its kdoc. Connection success/failure, the
  * notification/lockscreen controls actually reflecting [state], and
  * behavior across process death/audio-focus loss/backgrounding all need
- * real-device verification.
+ * real-device verification. Same story for [restoreLastPlayedState]
+ * (cold-start queue restore) — its index-remapping/filtering logic lives in
+ * [reconcileRestoredQueue], which is tested; the method itself, and whether
+ * [persistPlaybackState]'s event-driven writes land at the right moments in
+ * practice, need a real device.
  *
  * Manual constructor injection, no DI framework, per `docs/CONVENTIONS.md`.
  */
 class PlaybackController(
     private val context: Context,
+    private val preferencesRepository: PreferencesRepository,
     // Media3's MediaController must be built and driven from a single
     // Looper-bound thread — the main thread in production. Overridable so
     // a future test could supply a test dispatcher; today's tests don't
@@ -130,6 +137,7 @@ class PlaybackController(
                 )
             ) {
                 _state.value = playerStateToUiState(player, isConnected = true)
+                persistPlaybackState(player)
             }
             if (events.contains(Player.EVENT_IS_PLAYING_CHANGED)) {
                 restartPositionTicker(player.isPlaying)
@@ -298,6 +306,77 @@ class PlaybackController(
         mediaController.addMediaItem(insertIndex, track.toMediaItem())
     }
 
+    /**
+     * Forces an immediate persistence write of the current playback state —
+     * call this from an `ON_STOP` lifecycle hook as a safety net alongside
+     * the event-driven writes in [playerListener]. A UI-layer
+     * `LifecycleEventObserver` calling this on `ON_STOP` is a separate
+     * integration step in `MainActivity.kt`, not this class's concern.
+     */
+    fun persistStateNow() {
+        val mediaController = controller ?: return
+        persistPlaybackState(mediaController)
+    }
+
+    /**
+     * Restores the last-played queue (if any) into a PAUSED state at its
+     * saved position -- deliberately does not call `play()`. No-ops if: the
+     * controller isn't connected; something is already loaded
+     * (`mediaItemCount > 0` -- don't clobber a session that survived an
+     * Activity recreation/config change without process death); nothing was
+     * ever saved; or none of the saved track IDs still exist in
+     * [availableTracks] (deleted from the device since last session).
+     *
+     * Not unit-testable headlessly -- needs a real [MediaController], same
+     * documented limitation as [connect]/[playQueue]/every other method
+     * touching [controller] directly (see the class kdoc's
+     * "Untestable-headlessly parts" section). The pure logic it depends on,
+     * [reconcileRestoredQueue], is what's actually tested.
+     */
+    suspend fun restoreLastPlayedState(availableTracks: List<Track>) {
+        val mediaController = controller ?: return
+        if (mediaController.mediaItemCount > 0) return
+        val saved = preferencesRepository.readLastPlayedState() ?: return
+        val result = reconcileRestoredQueue(saved.queueTrackIds, saved.currentIndex, availableTracks) ?: return
+        // Set shuffle/repeat BEFORE setMediaItems so Media3 computes its
+        // shuffle order against the final flag state in one pass, rather
+        // than reshuffling right after load.
+        mediaController.shuffleModeEnabled = saved.shuffleEnabled
+        mediaController.repeatMode = saved.repeatMode.toPlayerRepeatMode()
+        mediaController.setMediaItems(result.tracks.map { it.toMediaItem() }, result.currentIndex, saved.positionMs)
+        mediaController.prepare()
+        // Deliberately no play() -- restore paused, not auto-playing.
+    }
+
+    /**
+     * Persists playback state at real state-change moments (play/pause,
+     * skip, seek-settle, queue mutation -- the same [Player.Events] filter
+     * [playerListener] already applies), not the 500ms position ticker.
+     * `queueTrackIds`/`currentIndex` here are in Media3's raw
+     * insertion/physical-order index space (same as [playNext]'s walk),
+     * deliberately not the play-order/shuffle-translated space
+     * [windowIndicesInPlayOrder] produces for the queue-mutation methods --
+     * on restore the queue is rebuilt via `setMediaItems` in this same saved
+     * insertion order, with `shuffleEnabled` reapplied as a flag afterward,
+     * so there's no need to persist a specific shuffle ordering.
+     */
+    private fun persistPlaybackState(player: Player) {
+        scope.launch {
+            val mediaIds = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
+            val trackIds = mediaIds.map { it.toLongOrNull() }
+            if (trackIds.any { it == null }) return@launch // malformed mediaId -- don't persist a misaligned queue/index pair
+            preferencesRepository.saveLastPlayedState(
+                LastPlayedState(
+                    queueTrackIds = trackIds.filterNotNull(),
+                    currentIndex = player.currentMediaItemIndex.coerceAtLeast(0),
+                    positionMs = player.currentPosition,
+                    shuffleEnabled = player.shuffleModeEnabled,
+                    repeatMode = RepeatMode.fromPlayerRepeatMode(player.repeatMode),
+                ),
+            )
+        }
+    }
+
     private fun restartPositionTicker(isPlaying: Boolean) {
         positionTickerJob?.cancel()
         positionTickerJob = if (isPlaying) {
@@ -345,3 +424,59 @@ internal fun isValidQueueIndex(index: Int, queueSize: Int): Boolean =
 /** True iff both [from] and [to] are valid queue indices per [isValidQueueIndex] (same-index is a valid no-op move). */
 internal fun isValidMoveIndices(from: Int, to: Int, queueSize: Int): Boolean =
     isValidQueueIndex(from, queueSize) && isValidQueueIndex(to, queueSize)
+
+/** The result of reconciling a saved queue against the device's current library — see [reconcileRestoredQueue]. */
+data class RestoreResult(val tracks: List<Track>, val currentIndex: Int)
+
+/**
+ * Reconciles a saved queue ([savedTrackIds]/[savedIndex], as persisted by
+ * `PreferencesRepository.saveLastPlayedState`) against the tracks that still
+ * exist on the device ([availableTracks]) for cold-start restore. Pulled out
+ * as a pure function (same reasoning as [clampQueueStartIndex]) so this
+ * logic — order preservation, index remapping by track identity, deleted-
+ * track filtering — is unit-testable without a real `MediaController`; see
+ * [PlaybackController.restoreLastPlayedState].
+ *
+ * - Tracks are restored in *saved* order, not [availableTracks] order, and
+ *   any saved ID no longer present in [availableTracks] (deleted from the
+ *   device since last session) is dropped, preserving the relative order of
+ *   survivors. Duplicate saved IDs (the same track queued twice) each get
+ *   their own entry.
+ * - [savedIndex] is remapped by *original-position identity*, not raw index
+ *   arithmetic: it tracks which position in [savedTrackIds] survives to
+ *   which new position, so a saved queue with the same track ID repeated
+ *   (see the duplicate-track tests) still resolves the *specific* occurrence
+ *   that was playing, not just "the first match for that ID".
+ * - Falls back to index 0 when [savedIndex] itself is out of bounds for
+ *   [savedTrackIds], or when the track at that saved position didn't survive
+ *   filtering (deleted since last session).
+ * - Returns null when [savedTrackIds] is empty, or when none of its tracks
+ *   survive filtering (nothing left to restore).
+ */
+internal fun reconcileRestoredQueue(
+    savedTrackIds: List<Long>,
+    savedIndex: Int,
+    availableTracks: List<Track>,
+): RestoreResult? {
+    if (savedTrackIds.isEmpty()) return null
+
+    val availableById = availableTracks.associateBy { it.id }
+    val survivingOriginalIndices = mutableListOf<Int>()
+    val tracks = mutableListOf<Track>()
+    savedTrackIds.forEachIndexed { originalIndex, trackId ->
+        val track = availableById[trackId]
+        if (track != null) {
+            survivingOriginalIndices += originalIndex
+            tracks += track
+        }
+    }
+    if (tracks.isEmpty()) return null
+
+    val currentIndex = if (savedIndex in savedTrackIds.indices) {
+        survivingOriginalIndices.indexOf(savedIndex).takeIf { it != -1 } ?: 0
+    } else {
+        0
+    }
+
+    return RestoreResult(tracks = tracks, currentIndex = currentIndex)
+}

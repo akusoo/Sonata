@@ -7,10 +7,10 @@ import androidx.lifecycle.viewModelScope
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.fadhli.sonata.playback.PlaybackController
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -31,6 +31,7 @@ class LibraryViewModel(
     private val mediaLibraryRepository: MediaLibraryRepository,
     private val favoriteRepository: FavoriteRepository,
     private val playbackController: PlaybackController,
+    private val preferencesRepository: PreferencesRepository,
     // Overridable only so tests can pass the same TestDispatcher backing
     // MainDispatcherRule — see the flowOn call below and
     // MainDispatcherRule.kt's doc comment for why a real Dispatchers.Default
@@ -38,14 +39,11 @@ class LibraryViewModel(
     sortDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
-    private val sortOrder = MutableStateFlow(SortOrder.TITLE)
-    private val favoritesOnly = MutableStateFlow(false)
-
     val uiState: StateFlow<LibraryUiState> = combine(
         mediaLibraryRepository.tracks(),
         favoriteRepository.favoriteTrackIds(),
-        sortOrder,
-        favoritesOnly,
+        preferencesRepository.sortOrder,
+        preferencesRepository.favoritesOnly,
     ) { tracks, favoriteIds, currentSortOrder, currentFavoritesOnly ->
         LibraryUiState.Loaded(
             tracks = sortAndFilterTracks(tracks, favoriteIds, currentSortOrder, currentFavoritesOnly),
@@ -80,11 +78,15 @@ class LibraryViewModel(
     }
 
     fun onSortOrderChange(newSortOrder: SortOrder) {
-        sortOrder.value = newSortOrder
+        viewModelScope.launch {
+            preferencesRepository.setSortOrder(newSortOrder)
+        }
     }
 
     fun onFavoritesOnlyChange(newFavoritesOnly: Boolean) {
-        favoritesOnly.value = newFavoritesOnly
+        viewModelScope.launch {
+            preferencesRepository.setFavoritesOnly(newFavoritesOnly)
+        }
     }
 
     fun onPlayNextClick(index: Int) {
@@ -100,6 +102,7 @@ class LibraryViewModel(
         private val mediaLibraryRepository: MediaLibraryRepository,
         private val favoriteRepository: FavoriteRepository,
         private val playbackController: PlaybackController,
+        private val preferencesRepository: PreferencesRepository,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
@@ -107,6 +110,7 @@ class LibraryViewModel(
                 mediaLibraryRepository = mediaLibraryRepository,
                 favoriteRepository = favoriteRepository,
                 playbackController = playbackController,
+                preferencesRepository = preferencesRepository,
             ) as T
         }
     }

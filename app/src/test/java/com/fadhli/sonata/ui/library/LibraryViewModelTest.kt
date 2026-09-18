@@ -6,12 +6,16 @@ import com.fadhli.sonata.MainDispatcherRule
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.fadhli.sonata.playback.PlaybackController
 import com.google.common.truth.Truth.assertThat
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.verify
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -53,6 +57,29 @@ class LibraryViewModelTest {
         )
     }
 
+    /**
+     * A stateful fake, not a plain mockk stub: [PreferencesRepository.sortOrder]
+     * / [PreferencesRepository.favoritesOnly] are backed by real
+     * [MutableStateFlow]s that [PreferencesRepository.setSortOrder] /
+     * [PreferencesRepository.setFavoritesOnly] actually update, so tests that
+     * exercise write-through (a change persisted via the setter feeding back
+     * into uiState's own combine) work the same way they would against the
+     * real DataStore-backed implementation.
+     */
+    private fun createFakePreferencesRepository(
+        initialSortOrder: SortOrder = SortOrder.TITLE,
+        initialFavoritesOnly: Boolean = false,
+    ): PreferencesRepository {
+        val sortOrderFlow = MutableStateFlow(initialSortOrder)
+        val favoritesOnlyFlow = MutableStateFlow(initialFavoritesOnly)
+        return mockk {
+            every { sortOrder } returns sortOrderFlow
+            every { favoritesOnly } returns favoritesOnlyFlow
+            coEvery { setSortOrder(any()) } answers { sortOrderFlow.value = firstArg() }
+            coEvery { setFavoritesOnly(any()) } answers { favoritesOnlyFlow.value = firstArg() }
+        }
+    }
+
     @Test
     fun `initial uiState is Loading`() = runTest(mainDispatcherRule.dispatcher) {
         val mediaLibraryRepository = mockk<MediaLibraryRepository> {
@@ -65,6 +92,7 @@ class LibraryViewModelTest {
             mediaLibraryRepository = mediaLibraryRepository,
             favoriteRepository = favoriteRepository,
             playbackController = mockk(relaxed = true),
+            preferencesRepository = createFakePreferencesRepository(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -86,6 +114,7 @@ class LibraryViewModelTest {
             mediaLibraryRepository = mediaLibraryRepository,
             favoriteRepository = favoriteRepository,
             playbackController = mockk(relaxed = true),
+            preferencesRepository = createFakePreferencesRepository(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -112,6 +141,7 @@ class LibraryViewModelTest {
             mediaLibraryRepository = mediaLibraryRepository,
             favoriteRepository = favoriteRepository,
             playbackController = mockk(relaxed = true),
+            preferencesRepository = createFakePreferencesRepository(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -138,6 +168,7 @@ class LibraryViewModelTest {
             mediaLibraryRepository = mediaLibraryRepository,
             favoriteRepository = favoriteRepository,
             playbackController = mockk(relaxed = true),
+            preferencesRepository = createFakePreferencesRepository(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -170,6 +201,7 @@ class LibraryViewModelTest {
                 mediaLibraryRepository = mediaLibraryRepository,
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
+                preferencesRepository = createFakePreferencesRepository(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -203,6 +235,7 @@ class LibraryViewModelTest {
                 mediaLibraryRepository = mediaLibraryRepository,
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
+                preferencesRepository = createFakePreferencesRepository(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -242,6 +275,7 @@ class LibraryViewModelTest {
                 mediaLibraryRepository = mediaLibraryRepository,
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
+                preferencesRepository = createFakePreferencesRepository(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -279,6 +313,7 @@ class LibraryViewModelTest {
                 mediaLibraryRepository = mediaLibraryRepository,
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
+                preferencesRepository = createFakePreferencesRepository(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -303,6 +338,95 @@ class LibraryViewModelTest {
         }
 
     @Test
+    fun `initial Loaded state reflects sort order and favoritesOnly already persisted in PreferencesRepository`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            // Deliberately not TITLE/false — a bug that falls back to the old
+            // hardcoded defaults instead of reading PreferencesRepository
+            // would still pass a same-as-default assertion.
+            val fakeTracks = listOf(
+                createFakeTrack(1, "Alpha"),
+                createFakeTrack(2, "Bravo"),
+            )
+            val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+                every { tracks() } returns flowOf(fakeTracks)
+            }
+            val favoriteRepository = mockk<FavoriteRepository> {
+                every { favoriteTrackIds() } returns flowOf(setOf(2L))
+            }
+            val preferencesRepository = createFakePreferencesRepository(
+                initialSortOrder = SortOrder.ARTIST,
+                initialFavoritesOnly = true,
+            )
+            val viewModel = LibraryViewModel(
+                mediaLibraryRepository = mediaLibraryRepository,
+                favoriteRepository = favoriteRepository,
+                playbackController = mockk(relaxed = true),
+                preferencesRepository = preferencesRepository,
+                sortDispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            viewModel.uiState.test {
+                assertThat(awaitItem()).isEqualTo(LibraryUiState.Loading)
+                val loaded = awaitItem()
+                assertThat(loaded).isInstanceOf(LibraryUiState.Loaded::class.java)
+                loaded as LibraryUiState.Loaded
+                assertThat(loaded.sortOrder).isEqualTo(SortOrder.ARTIST)
+                assertThat(loaded.favoritesOnly).isTrue()
+                // favoritesOnly=true filters to the one favorited track.
+                assertThat(loaded.tracks.map { it.title }).containsExactly("Bravo")
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `onSortOrderChange calls preferencesRepository setSortOrder with the new value`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+                every { tracks() } returns flowOf(emptyList())
+            }
+            val favoriteRepository = mockk<FavoriteRepository> {
+                every { favoriteTrackIds() } returns flowOf(emptySet())
+            }
+            val preferencesRepository = createFakePreferencesRepository()
+            val viewModel = LibraryViewModel(
+                mediaLibraryRepository = mediaLibraryRepository,
+                favoriteRepository = favoriteRepository,
+                playbackController = mockk(relaxed = true),
+                preferencesRepository = preferencesRepository,
+                sortDispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            viewModel.onSortOrderChange(SortOrder.ARTIST)
+
+            testScheduler.advanceUntilIdle()
+            coVerify(exactly = 1) { preferencesRepository.setSortOrder(SortOrder.ARTIST) }
+        }
+
+    @Test
+    fun `onFavoritesOnlyChange calls preferencesRepository setFavoritesOnly with the new value`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+                every { tracks() } returns flowOf(emptyList())
+            }
+            val favoriteRepository = mockk<FavoriteRepository> {
+                every { favoriteTrackIds() } returns flowOf(emptySet())
+            }
+            val preferencesRepository = createFakePreferencesRepository()
+            val viewModel = LibraryViewModel(
+                mediaLibraryRepository = mediaLibraryRepository,
+                favoriteRepository = favoriteRepository,
+                playbackController = mockk(relaxed = true),
+                preferencesRepository = preferencesRepository,
+                sortDispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            viewModel.onFavoritesOnlyChange(true)
+
+            testScheduler.advanceUntilIdle()
+            coVerify(exactly = 1) { preferencesRepository.setFavoritesOnly(true) }
+        }
+
+    @Test
     fun `onPlayNextClick calls playbackController playNext with the track at index`() = runTest(mainDispatcherRule.dispatcher) {
         val fakeTracks = listOf(createFakeTrack(1, "Song 1"), createFakeTrack(2, "Song 2"))
         val mediaLibraryRepository = mockk<MediaLibraryRepository> {
@@ -316,6 +440,7 @@ class LibraryViewModelTest {
             mediaLibraryRepository = mediaLibraryRepository,
             favoriteRepository = favoriteRepository,
             playbackController = playbackController,
+            preferencesRepository = createFakePreferencesRepository(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -345,6 +470,7 @@ class LibraryViewModelTest {
             mediaLibraryRepository = mediaLibraryRepository,
             favoriteRepository = favoriteRepository,
             playbackController = playbackController,
+            preferencesRepository = createFakePreferencesRepository(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
 

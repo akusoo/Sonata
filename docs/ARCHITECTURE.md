@@ -145,7 +145,7 @@ com.fadhli.sonata/
     db/               # Room: playlists, favorites, play history
     playlist/           # joins Room's playlist membership with live MediaStore tracks
     favorites/           # joins Room's favorites table with live MediaStore tracks
-    prefs/             # DataStore: theme choice, sort/filter settings, last played
+    prefs/             # DataStore: sort/filter settings, last-played state
     model/             # shared domain models (Track, Album, Artist, Playlist)
 ```
 
@@ -179,8 +179,11 @@ need enterprise modularization.
   from the device's.
 - **User-generated data** — playlists, favorites, custom track metadata
   overrides, play counts — lives in Room, keyed by the `MediaStore` track ID.
-- **Preferences** (theme, sort order, last-played position, shuffle/repeat
-  state) live in Jetpack DataStore (`androidx.datastore.preferences`).
+- **Preferences** (sort order, favorites-only filter, last-played queue/
+  position/shuffle/repeat state) live in Jetpack DataStore
+  (`androidx.datastore.preferences`). No theme toggle exists to persist —
+  Concept C is a fixed light theme (see `ui/theme/`'s module comment), so
+  there's nothing there for this layer to store.
 
 ## Performance rules (this is the whole point of the app)
 

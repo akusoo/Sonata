@@ -5,6 +5,7 @@ import com.fadhli.sonata.data.db.SonataDatabase
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.playlist.PlaylistRepository
+import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.fadhli.sonata.playback.PlaybackController
 
 /**
@@ -34,6 +35,11 @@ import com.fadhli.sonata.playback.PlaybackController
  *  - [favoriteRepository]: joins [database]'s favorited-track IDs with
  *    [mediaLibraryRepository]'s live track list — see
  *    `data/favorites/FavoriteRepository`'s kdoc.
+ *  - [preferencesRepository]: library sort/filter choices and the
+ *    last-played queue/position/shuffle/repeat state, via Jetpack
+ *    DataStore — see `data/prefs/PreferencesRepository`'s kdoc.
+ *    [playbackController] depends on it (for persisting/restoring
+ *    last-played state), so it's constructed first.
  */
 class SonataApplication : Application() {
 
@@ -41,8 +47,12 @@ class SonataApplication : Application() {
         MediaLibraryRepository(applicationContext)
     }
 
+    val preferencesRepository: PreferencesRepository by lazy {
+        PreferencesRepository(applicationContext)
+    }
+
     val playbackController: PlaybackController by lazy {
-        PlaybackController(applicationContext)
+        PlaybackController(applicationContext, preferencesRepository)
     }
 
     val database: SonataDatabase by lazy {

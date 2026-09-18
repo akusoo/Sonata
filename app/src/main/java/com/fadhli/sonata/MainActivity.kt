@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
@@ -26,6 +27,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -44,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -270,13 +274,31 @@ class MainActivity : ComponentActivity() {
                                                             SortOrder.DATE_ADDED to R.string.library_sort_date_added,
                                                             SortOrder.DURATION to R.string.library_sort_duration,
                                                         )
+                                                        val currentSortOrder =
+                                                            (libraryState as? LibraryUiState.Loaded)?.sortOrder
                                                         sortOptions.forEach { (sortOrder, labelRes) ->
+                                                            val isSelected = sortOrder == currentSortOrder
                                                             DropdownMenuItem(
                                                                 text = { Text(stringResource(labelRes)) },
                                                                 onClick = {
                                                                     showSortMenu = false
                                                                     libraryViewModel.onSortOrderChange(sortOrder)
                                                                 },
+                                                                // The check is visual only (null contentDescription,
+                                                                // like AddToPlaylistSheet's); `selected` semantics is
+                                                                // what tells TalkBack which sort is active.
+                                                                trailingIcon = if (isSelected) {
+                                                                    {
+                                                                        Icon(
+                                                                            imageVector = Icons.Filled.Check,
+                                                                            contentDescription = null,
+                                                                            tint = MaterialTheme.colorScheme.primary,
+                                                                        )
+                                                                    }
+                                                                } else {
+                                                                    null
+                                                                },
+                                                                modifier = Modifier.semantics { selected = isSelected },
                                                             )
                                                         }
                                                     }

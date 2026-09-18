@@ -79,6 +79,7 @@
     <!-- Playlist row overflow menu -->
     <string name="playlist_overflow_rename">Rename</string>
     <string name="playlist_overflow_delete">Delete</string>
+    <string name="playlist_overflow_content_description">Playlist actions</string>
 
     <!-- Playlist detail: empty state -->
     <string name="playlist_detail_empty_title">No tracks in this playlist yet</string>
@@ -99,4 +100,23 @@
     <!-- Queue screen: empty state -->
     <string name="queue_empty_title">Nothing queued</string>
     <string name="queue_empty_body">Play a track from your library to start a queue.</string>
+
+    <!-- Queue screen: row controls -->
+    <string name="queue_drag_handle_content_description">Drag to reorder</string>
+    <string name="queue_remove_content_description">Remove from queue</string>
+
+    <!-- Reorderable lists (queue, playlist detail): TalkBack custom actions -->
+    <string name="move_up_action_label">Move up</string>
+    <string name="move_down_action_label">Move down</string>
+
+    <!-- Playback controls (Now Playing + mini-player) -->
+    <string name="playback_play_content_description">Play</string>
+    <string name="playback_pause_content_description">Pause</string>
+    <string name="now_playing_previous_content_description">Previous track</string>
+    <string name="now_playing_next_content_description">Next track</string>
+    <string name="now_playing_shuffle_on_content_description">Shuffle, on</string>
+    <string name="now_playing_shuffle_off_content_description">Shuffle, off</string>
+    <string name="now_playing_repeat_off_content_description">Repeat, off</string>
+    <string name="now_playing_repeat_all_content_description">Repeat all tracks, on</string>
+    <string name="now_playing_repeat_one_content_description">Repeat current track, on</string>
 </resources>

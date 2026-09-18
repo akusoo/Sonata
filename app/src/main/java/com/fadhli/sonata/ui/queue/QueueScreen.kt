@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +35,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -141,6 +145,8 @@ fun QueueScreen(
                     draggedIndex = null
                     dragOffsetPx = 0f
                 },
+                onMoveUp = if (index > 0) ({ onReorder(index, index - 1) }) else null,
+                onMoveDown = if (index < state.queue.lastIndex) ({ onReorder(index, index + 1) }) else null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .onGloballyPositioned { coordinates ->
@@ -164,23 +170,38 @@ private fun QueueRow(
     onDragStart: () -> Unit,
     onDrag: (deltaY: Float) -> Unit,
     onDragEnd: () -> Unit,
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val moveUpLabel = stringResource(R.string.move_up_action_label)
+    val moveDownLabel = stringResource(R.string.move_down_action_label)
+
     Row(
         modifier = modifier
             .background(
                 if (isCurrent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.background,
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .semantics {
+                customActions = buildList {
+                    if (onMoveUp != null) {
+                        add(CustomAccessibilityAction(moveUpLabel) { onMoveUp(); true })
+                    }
+                    if (onMoveDown != null) {
+                        add(CustomAccessibilityAction(moveDownLabel) { onMoveDown(); true })
+                    }
+                }
+            }
+            // Start padding is 4dp, not 16dp: the drag handle below is a 48dp
+            // touch target with the 24dp icon centered in it, so its own 12dp
+            // inset puts the icon back at the same 16dp x-position as before.
+            .padding(start = 4.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = Icons.Filled.DragHandle,
-            contentDescription = "Drag to reorder",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        Box(
             modifier = Modifier
-                .padding(end = 12.dp)
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { onDragStart() },
@@ -192,7 +213,14 @@ private fun QueueRow(
                         onDragCancel = onDragEnd,
                     )
                 },
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.DragHandle,
+                contentDescription = stringResource(R.string.queue_drag_handle_content_description),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
         AlbumArt(
             contentUri = item.contentUriForArt(),
@@ -221,7 +249,7 @@ private fun QueueRow(
         IconButton(onClick = onRemoveClick) {
             Icon(
                 imageVector = Icons.Filled.Close,
-                contentDescription = "Remove from queue",
+                contentDescription = stringResource(R.string.queue_remove_content_description),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

@@ -332,7 +332,7 @@ private fun TransportControls(
         ) {
             Icon(
                 imageVector = Icons.Filled.SkipPrevious,
-                contentDescription = "Previous track",
+                contentDescription = stringResource(R.string.now_playing_previous_content_description),
             )
         }
 
@@ -348,7 +348,13 @@ private fun TransportControls(
                 } else {
                     Icons.Filled.PlayArrow
                 },
-                contentDescription = if (state.isPlaying) "Pause" else "Play",
+                contentDescription = stringResource(
+                    if (state.isPlaying) {
+                        R.string.playback_pause_content_description
+                    } else {
+                        R.string.playback_play_content_description
+                    },
+                ),
             )
         }
 
@@ -360,7 +366,7 @@ private fun TransportControls(
         ) {
             Icon(
                 imageVector = Icons.Filled.SkipNext,
-                contentDescription = "Next track",
+                contentDescription = stringResource(R.string.now_playing_next_content_description),
             )
         }
     }
@@ -387,7 +393,13 @@ private fun ShuffleRepeatControls(
         IconButton(onClick = onShuffleClick) {
             Icon(
                 imageVector = Icons.Filled.Shuffle,
-                contentDescription = "Shuffle",
+                contentDescription = stringResource(
+                    if (state.shuffleModeEnabled) {
+                        R.string.now_playing_shuffle_on_content_description
+                    } else {
+                        R.string.now_playing_shuffle_off_content_description
+                    },
+                ),
                 tint = if (state.shuffleModeEnabled) {
                     MaterialTheme.colorScheme.primary
                 } else {
@@ -405,7 +417,13 @@ private fun ShuffleRepeatControls(
                     RepeatMode.ONE -> Icons.Filled.RepeatOne
                     else -> Icons.Filled.Repeat
                 },
-                contentDescription = "Repeat mode: ${state.repeatMode}",
+                contentDescription = stringResource(
+                    when (state.repeatMode) {
+                        RepeatMode.OFF -> R.string.now_playing_repeat_off_content_description
+                        RepeatMode.ALL -> R.string.now_playing_repeat_all_content_description
+                        RepeatMode.ONE -> R.string.now_playing_repeat_one_content_description
+                    },
+                ),
                 tint = if (state.repeatMode != RepeatMode.OFF) {
                     MaterialTheme.colorScheme.primary
                 } else {

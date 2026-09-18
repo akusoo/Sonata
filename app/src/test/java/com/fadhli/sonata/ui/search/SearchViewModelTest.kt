@@ -148,7 +148,11 @@ class SearchViewModelTest {
         val favoriteRepository = mockk<FavoriteRepository> {
             every { favoriteTrackIds() } returns flowOf(emptySet())
         }
-        val viewModel = SearchViewModel(mediaLibraryRepository, favoriteRepository)
+        val viewModel = SearchViewModel(
+            mediaLibraryRepository,
+            favoriteRepository,
+            filterDispatcher = mainDispatcherRule.dispatcher,
+        )
 
         viewModel.uiState.test {
             assertThat(awaitItem()).isEqualTo(SearchUiState.Loading)
@@ -170,7 +174,11 @@ class SearchViewModelTest {
             val favoriteRepository = mockk<FavoriteRepository> {
                 every { favoriteTrackIds() } returns flowOf(emptySet())
             }
-            val viewModel = SearchViewModel(mediaLibraryRepository, favoriteRepository)
+            val viewModel = SearchViewModel(
+                mediaLibraryRepository,
+                favoriteRepository,
+                filterDispatcher = mainDispatcherRule.dispatcher,
+            )
 
             viewModel.uiState.test {
                 assertThat(awaitItem()).isEqualTo(SearchUiState.Loading)
@@ -195,7 +203,11 @@ class SearchViewModelTest {
             val favoriteRepository = mockk<FavoriteRepository> {
                 every { favoriteTrackIds() } returns flowOf(emptySet())
             }
-            val viewModel = SearchViewModel(mediaLibraryRepository, favoriteRepository)
+            val viewModel = SearchViewModel(
+                mediaLibraryRepository,
+                favoriteRepository,
+                filterDispatcher = mainDispatcherRule.dispatcher,
+            )
 
             viewModel.uiState.test {
                 assertThat(awaitItem()).isEqualTo(SearchUiState.Loading)
@@ -229,7 +241,11 @@ class SearchViewModelTest {
             val favoriteRepository = mockk<FavoriteRepository> {
                 every { favoriteTrackIds() } returns flowOf(emptySet())
             }
-            val viewModel = SearchViewModel(mediaLibraryRepository, favoriteRepository)
+            val viewModel = SearchViewModel(
+                mediaLibraryRepository,
+                favoriteRepository,
+                filterDispatcher = mainDispatcherRule.dispatcher,
+            )
 
             viewModel.uiState.test {
                 assertThat(awaitItem()).isEqualTo(SearchUiState.Loading)
@@ -261,7 +277,11 @@ class SearchViewModelTest {
             val favoriteRepository = mockk<FavoriteRepository> {
                 every { favoriteTrackIds() } returns flowOf(favoritedIds)
             }
-            val viewModel = SearchViewModel(mediaLibraryRepository, favoriteRepository)
+            val viewModel = SearchViewModel(
+                mediaLibraryRepository,
+                favoriteRepository,
+                filterDispatcher = mainDispatcherRule.dispatcher,
+            )
 
             viewModel.uiState.test {
                 assertThat(awaitItem()).isEqualTo(SearchUiState.Loading)
@@ -281,7 +301,11 @@ class SearchViewModelTest {
             val favoriteRepository = mockk<FavoriteRepository>(relaxed = true) {
                 every { favoriteTrackIds() } returns flowOf(emptySet())
             }
-            val viewModel = SearchViewModel(mediaLibraryRepository, favoriteRepository)
+            val viewModel = SearchViewModel(
+                mediaLibraryRepository,
+                favoriteRepository,
+                filterDispatcher = mainDispatcherRule.dispatcher,
+            )
 
             viewModel.onToggleFavorite(123L)
 

@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Track
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,6 +31,11 @@ import kotlinx.coroutines.launch
 class SearchViewModel(
     private val mediaLibraryRepository: MediaLibraryRepository,
     private val favoriteRepository: FavoriteRepository,
+    // Overridable only so tests can pass the same TestDispatcher backing
+    // MainDispatcherRule — see the flowOn call below and
+    // MainDispatcherRule.kt's doc comment for why a real Dispatchers.Default
+    // here would race a test's virtual-time scheduler and drop emissions.
+    filterDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
@@ -50,7 +56,7 @@ class SearchViewModel(
         // run on Dispatchers.Main.immediate on every keystroke — this app's
         // whole premise is speed (see docs/ARCHITECTURE.md's performance
         // rules).
-        .flowOn(Dispatchers.Default)
+        .flowOn(filterDispatcher)
         .stateIn(
             scope = viewModelScope,
             // WhileSubscribed, not Lazily: the upstream flows hold live

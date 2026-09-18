@@ -49,6 +49,15 @@ Matches what's already proven on this machine's other Android projects:
 - `truth` for assertions.
 - `kotlinx-coroutines-test` for coroutine test dispatchers.
 
+Any ViewModel that combines flows with `flowOn` off `Main` takes an
+injectable `CoroutineDispatcher` constructor param, defaulting to the real
+dispatcher (e.g. `Dispatchers.Default`) in production. Tests pin it to
+`mainDispatcherRule.dispatcher` instead of relying on the hardcoded default —
+a real `Dispatchers.Default` there can race a test's virtual-time scheduler
+(`runTest`/`MainDispatcherRule`) and silently drop an intermediate emission.
+See `LibraryViewModel`'s `sortDispatcher` / `SearchViewModel`'s
+`filterDispatcher` for the pattern.
+
 ## Naming
 
 - Packages: lowercase, no underscores, feature-based (see

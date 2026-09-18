@@ -573,13 +573,25 @@ shell with no top bar/icons, unrelated to the app itself).
       resets to Title/off on restart; DataStore-backed persistence is its own
       item below. `sortAndFilterTracks` pure function is test-driven
       (`LibrarySortTest.kt`), `flowOn(Dispatchers.Default)` applied per this
-      codebase's established CPU-work-off-Main pattern. Verified with
-      `assembleDebug` + `testDebugUnitTest` only — no device/emulator
-      available headlessly, so the actual on-screen look is unverified at
-      commit time.
+      codebase's established CPU-work-off-Main pattern (same pattern as
+      `SearchViewModel`, but with an injectable `sortDispatcher` param this
+      time — see the `flowOn` test-race note below). Verified with
+      `assembleDebug` + `testDebugUnitTest` at commit time; Fadli built and
+      ran it on device on 2026-09-18 and confirmed it works smoothly.
 - [ ] Queue management UI: view/reorder queue, play next, shuffle, repeat.
 - [ ] DataStore-backed preferences: theme, sort/filter, last-played state
       restored on app relaunch.
+- [ ] Tech debt: `SearchViewModel` has the same hardcoded
+      `flowOn(Dispatchers.Default)` (no injectable dispatcher) that
+      `LibraryViewModel`'s sort/filter work just discovered races a test's
+      virtual-time scheduler and can drop an intermediate emission — fixed
+      there via an injectable `sortDispatcher` param defaulting to
+      `Dispatchers.Default`. Apply the same fix to `SearchViewModel`, and
+      write the pattern up as a convention (`docs/CONVENTIONS.md`'s
+      "Testing stack" section and/or `.claude/agents/test-writer.md`,
+      alongside its existing `MainDispatcherRule` reminder) so future
+      ViewModels combining flows with `flowOn` get this right by default
+      instead of it being caught ad hoc per feature.
 
 ## Phase 3 — Polish pass
 

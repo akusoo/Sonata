@@ -687,8 +687,43 @@ shell with no top bar/icons, unrelated to the app itself).
       composable — different enough layout that forcing it on would be a
       redesign, not a refactor. Search's existing copy was already solid,
       left untouched. Real-device confirmed.
-- [ ] Accessibility pass — run `design:accessibility-review` against the
-      built screens (contrast, touch targets, screen reader labels).
+- [x] Accessibility pass (85ae005/f239f0e, merged a48d9e7). Audited
+      directly from code (contrast math against the actual theme tokens,
+      `contentDescription` coverage, touch targets, drag-gesture
+      semantics) rather than screenshots — this is native Android/Compose
+      (TalkBack), not a web page. Found and fixed: (1) Critical — Queue's
+      and Playlist detail's drag-to-reorder were both built on raw
+      `pointerInput`/`detectDragGestures[AfterLongPress]` with zero
+      accessibility semantics, completely unreachable via TalkBack; fixed
+      with `Modifier.semantics { customActions = [...] }` ("Move
+      up"/"Move down") on each row, calling the same `onReorder(from, to)`
+      the drag gesture already uses — Playlist detail's row also needed
+      `mergeDescendants = true` since it has no `clickable()` of its own.
+      Queue's drag handle also got a real 48dp touch target (was a bare
+      24dp icon). (2) Major — `shock` (`#FF2F6B`) measured 2.87:1 against
+      paper, below both the 3:1 icon/graphical-object floor and 4.5:1 text
+      floor; shuffle/repeat's on/off state was conveyed by icon color
+      alone with a static/enum-leaking `contentDescription`. Fixed:
+      shuffle/repeat and all other playback contentDescriptions are now
+      state-aware via an exhaustive `when`. The color-token half of this
+      fix is `docs/ROADMAP.md`-tracked separately below (`accentStrong`).
+      (3) Minor — Playlists' overflow button had no `contentDescription`
+      (fixed); several hardcoded English contentDescription literals
+      moved to `strings.xml`. Bundled in the Phase 2 sort-dropdown note:
+      the sort menu now marks the active `SortOrder` with a trailing check
+      plus `Modifier.semantics { selected = isSelected }` (the check icon
+      itself stays non-describing — TalkBack reads the row's `selected`
+      state, not a redundant icon description). Real-device TalkBack pass
+      confirmed: reorder actions and shuffle/repeat state both verified.
+- [ ] `accentStrong` color token (`#CF003C`) — split from `shock`
+      (`#FF2F6B`, kept as-is, decorative-only) per the design chat's
+      2026-09-18 decision in `claude/concept-c-design-spec.md` (Sonata App
+      claude.ai Project), resolving the contrast finding above. `primary`
+      should map to `accentStrong`, not `accent`/`shock` — see that doc's
+      "Implementation note for the native session" for the explicit-token
+      pattern to use (don't let Material3 auto-apply either token to a
+      role by default, same discipline as the shapes-filling-with-shock
+      bug `code-reviewer` caught earlier).
 - [ ] Design critique pass — `design:design-critique` on the polished flows
       before calling Phase 3 done.
 

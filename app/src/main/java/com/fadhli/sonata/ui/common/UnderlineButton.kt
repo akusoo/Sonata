@@ -1,0 +1,90 @@
+package com.fadhli.sonata.ui.common
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+
+enum class UnderlineButtonStyle {
+    /** Dismiss/cancel: muted ink, dashed underline. */
+    Muted,
+
+    /** Confirm with no downside (Create/Rename/Save): ink, solid underline. */
+    Neutral,
+
+    /** Confirm that destroys something: accent, solid underline. */
+    Destructive,
+}
+
+/**
+ * Text-only button whose only chrome is an underline — Concept C's action
+ * device. Disabled drops the underline and mutes the text, so "can't tap
+ * this" reads without relying on color alone.
+ *
+ * The visible target is just the text, but the touch target is at least
+ * 48dp in both dimensions (same expand-with-`sizeIn` approach as the queue
+ * drag handle).
+ */
+@Composable
+fun UnderlineButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    style: UnderlineButtonStyle = UnderlineButtonStyle.Neutral,
+    enabled: Boolean = true,
+) {
+    val colors = MaterialTheme.colorScheme
+    val muted = colors.onSurfaceVariant
+    // `primary` is SonataAccentStrong: the contrast-safe accent, used here as
+    // a real warning color rather than decoration.
+    val color = when {
+        !enabled -> muted
+        style == UnderlineButtonStyle.Muted -> muted
+        style == UnderlineButtonStyle.Neutral -> colors.onBackground
+        else -> colors.primary
+    }
+    val underline = enabled
+
+    Box(
+        modifier = modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = color,
+            modifier = Modifier
+                .drawBehind {
+                    if (underline) {
+                        val stroke = 2.dp.toPx()
+                        val y = size.height - stroke / 2
+                        drawLine(
+                            color = color,
+                            start = Offset(0f, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = stroke,
+                            pathEffect = if (style == UnderlineButtonStyle.Muted) {
+                                PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
+                .padding(bottom = 4.dp),
+        )
+    }
+}

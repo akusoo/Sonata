@@ -11,13 +11,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +25,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.db.PlaylistEntity
+import com.fadhli.sonata.ui.common.ConfirmationDialog
+import com.fadhli.sonata.ui.common.UnderlineTextField
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 /**
@@ -197,38 +196,24 @@ private fun CreatePlaylistDialog(
 ) {
     val (name, setName) = remember { mutableStateOf("") }
 
-    AlertDialog(
+    ConfirmationDialog(
+        title = stringResource(R.string.playlist_create_dialog_title),
+        dismissLabel = stringResource(R.string.playlist_dialog_cancel),
+        confirmLabel = stringResource(R.string.playlist_create_confirm),
         onDismissRequest = onDismiss,
-        title = {
-            Text(stringResource(R.string.playlist_create_dialog_title))
+        onConfirm = {
+            onConfirm(name)
         },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = setName,
-                label = { Text(stringResource(R.string.playlist_name_label)) },
-                placeholder = { Text(stringResource(R.string.playlist_name_placeholder)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-            )
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.playlist_dialog_cancel))
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onConfirm(name)
-                },
-                enabled = name.isNotBlank(),
-            ) {
-                Text(stringResource(R.string.playlist_create_confirm))
-            }
-        },
+        confirmEnabled = name.isNotBlank(),
         modifier = modifier,
-    )
+    ) {
+        UnderlineTextField(
+            value = name,
+            onValueChange = setName,
+            label = stringResource(R.string.playlist_name_label),
+            placeholder = stringResource(R.string.playlist_name_placeholder),
+        )
+    }
 }
 
 @Preview(showBackground = true)

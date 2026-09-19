@@ -29,8 +29,8 @@
     <string name="playlist_dialog_cancel">Cancel</string>
 
     <!-- Delete playlist confirmation -->
-    <string name="playlist_delete_title">Delete \"%1$s\"?</string>
-    <string name="playlist_delete_body">This removes the playlist. The tracks in it stay in your library — untouched.</string>
+    <string name="playlist_delete_title">Delete playlist?</string>
+    <string name="playlist_delete_body">This removes “%1$s”. The tracks in it stay in your library — untouched.</string>
     <string name="playlist_delete_confirm">Delete playlist</string>
     <string name="playlist_delete_cancel">Keep playlist</string>
 

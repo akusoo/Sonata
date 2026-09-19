@@ -10,16 +10,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,7 +29,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.db.PlaylistEntity
+import com.fadhli.sonata.ui.common.ConfirmationDialog
 import com.fadhli.sonata.ui.common.EmptyState
+import com.fadhli.sonata.ui.common.UnderlineTextField
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 /**
@@ -115,136 +114,75 @@ fun PlaylistsScreen(
 
             // Create playlist dialog
             if (showCreateDialog) {
-                AlertDialog(
+                ConfirmationDialog(
+                    title = stringResource(R.string.playlist_create_dialog_title),
+                    dismissLabel = stringResource(R.string.playlist_dialog_cancel),
+                    confirmLabel = stringResource(R.string.playlist_create_confirm),
                     onDismissRequest = {
                         showCreateDialog = false
                         createDialogName = ""
                     },
-                    title = {
-                        Text(stringResource(R.string.playlist_create_dialog_title))
+                    onConfirm = {
+                        onCreateConfirm(createDialogName)
+                        showCreateDialog = false
+                        createDialogName = ""
                     },
-                    text = {
-                        OutlinedTextField(
-                            value = createDialogName,
-                            onValueChange = { createDialogName = it },
-                            label = { Text(stringResource(R.string.playlist_name_label)) },
-                            placeholder = { Text(stringResource(R.string.playlist_name_placeholder)) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp),
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                if (createDialogName.isNotBlank()) {
-                                    onCreateConfirm(createDialogName)
-                                    showCreateDialog = false
-                                    createDialogName = ""
-                                }
-                            },
-                        ) {
-                            Text(stringResource(R.string.playlist_create_confirm))
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(
-                            onClick = {
-                                showCreateDialog = false
-                                createDialogName = ""
-                            },
-                        ) {
-                            Text(stringResource(R.string.playlist_dialog_cancel))
-                        }
-                    },
-                )
+                    confirmEnabled = createDialogName.isNotBlank(),
+                ) {
+                    UnderlineTextField(
+                        value = createDialogName,
+                        onValueChange = { createDialogName = it },
+                        label = stringResource(R.string.playlist_name_label),
+                        placeholder = stringResource(R.string.playlist_name_placeholder),
+                    )
+                }
             }
 
             // Rename playlist dialog
             if (renameTarget != null) {
-                AlertDialog(
+                ConfirmationDialog(
+                    title = stringResource(R.string.playlist_rename_dialog_title),
+                    dismissLabel = stringResource(R.string.playlist_dialog_cancel),
+                    confirmLabel = stringResource(R.string.playlist_rename_confirm),
                     onDismissRequest = {
                         renameTarget = null
                         renameDialogName = ""
                     },
-                    title = {
-                        Text(stringResource(R.string.playlist_rename_dialog_title))
-                    },
-                    text = {
-                        OutlinedTextField(
-                            value = renameDialogName,
-                            onValueChange = { renameDialogName = it },
-                            label = { Text(stringResource(R.string.playlist_name_label)) },
-                            placeholder = { Text(stringResource(R.string.playlist_name_placeholder)) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp),
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                if (renameDialogName.isNotBlank() && renameTarget != null) {
-                                    onRenameConfirm(renameTarget!!.id, renameDialogName)
-                                    renameTarget = null
-                                    renameDialogName = ""
-                                }
-                            },
-                        ) {
-                            Text(stringResource(R.string.playlist_rename_confirm))
+                    onConfirm = {
+                        if (renameTarget != null) {
+                            onRenameConfirm(renameTarget!!.id, renameDialogName)
+                            renameTarget = null
+                            renameDialogName = ""
                         }
                     },
-                    dismissButton = {
-                        TextButton(
-                            onClick = {
-                                renameTarget = null
-                                renameDialogName = ""
-                            },
-                        ) {
-                            Text(stringResource(R.string.playlist_dialog_cancel))
-                        }
-                    },
-                )
+                    confirmEnabled = renameDialogName.isNotBlank(),
+                ) {
+                    UnderlineTextField(
+                        value = renameDialogName,
+                        onValueChange = { renameDialogName = it },
+                        label = stringResource(R.string.playlist_name_label),
+                        placeholder = stringResource(R.string.playlist_name_placeholder),
+                    )
+                }
             }
 
             // Delete playlist dialog
             if (deleteTarget != null) {
-                AlertDialog(
+                ConfirmationDialog(
+                    title = stringResource(R.string.playlist_delete_title),
+                    body = stringResource(R.string.playlist_delete_body, deleteTarget!!.name),
+                    dismissLabel = stringResource(R.string.playlist_delete_cancel),
+                    confirmLabel = stringResource(R.string.playlist_delete_confirm),
                     onDismissRequest = {
                         deleteTarget = null
                     },
-                    title = {
-                        Text(
-                            stringResource(
-                                R.string.playlist_delete_title,
-                                deleteTarget!!.name,
-                            )
-                        )
-                    },
-                    text = {
-                        Text(stringResource(R.string.playlist_delete_body))
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                if (deleteTarget != null) {
-                                    onDeleteConfirm(deleteTarget!!.id)
-                                    deleteTarget = null
-                                }
-                            },
-                        ) {
-                            Text(stringResource(R.string.playlist_delete_confirm))
+                    onConfirm = {
+                        if (deleteTarget != null) {
+                            onDeleteConfirm(deleteTarget!!.id)
+                            deleteTarget = null
                         }
                     },
-                    dismissButton = {
-                        TextButton(
-                            onClick = {
-                                deleteTarget = null
-                            },
-                        ) {
-                            Text(stringResource(R.string.playlist_delete_cancel))
-                        }
-                    },
+                    destructive = true,
                 )
             }
         }

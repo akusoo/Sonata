@@ -731,25 +731,37 @@ shell with no top bar/icons, unrelated to the app itself).
       defaults to `surfaceContainerHigh` (→ `paper2`) with `TextButton`
       text in `primary`, measuring 4.05:1 — under the 4.5:1 AA text floor.
       Tracked as its own item below rather than folded into this one.
-- [ ] Concept-C dialog redesign — replace `PlaylistsScreen.kt`'s three
-      stock `AlertDialog` usages (Create/Rename/Delete) with a custom
-      `Dialog` + `Surface` per `claude/concept-c-design-spec.md` §5
-      "Dialogs / confirmation sheets" (Sonata App claude.ai Project,
-      design chat decision 2026-09-19). Resolves the `paper2` contrast
-      gap above "for free" by building dialogs on `background` (plain
-      paper) instead, where `accentStrong` already clears 4.53:1 — no new
-      hex value needed. Spec covers: `RectangleShape`, zero
-      tonal/shadow elevation, a single 2px `onBackground` rule above the
-      actions row, small `+` registration-mark corner glyphs, underline-
-      button actions (dismiss = `onBackgroundMuted` dashed, neutral
-      confirm = `onBackground` solid, destructive confirm = `accentStrong`
-      solid — the one place shock's dark variant is used as a real
-      contrast-safe warning color, not decoratively), 48dp tap targets
-      via the existing invisible-hit-area pattern, and bottom-border-only
-      text inputs for Create/Rename matching the Search field. Standard
-      Compose `Dialog` semantics should already cover focus-in/scrim
-      dismiss/TalkBack title announcement — confirm explicitly, don't
-      special-case.
+- [x] Concept-C dialog redesign (`6921eee`+`76d5b1b`, merged `77635f2`).
+      New `ui/common/ConfirmationDialog` + `UnderlineButton` +
+      `UnderlineTextField` replace all four stock `AlertDialog` usages
+      (`PlaylistsScreen`'s Create/Rename/Delete, `AddToPlaylistSheet`'s
+      inline Create — a fourth call site with the same bug, found while
+      scoping this, not in the original audit). Built on `background`
+      (plain paper) instead of `paper2`, resolving the contrast gap "for
+      free" — `accentStrong` clears 4.53:1 there vs. 4.05:1 on `paper2`.
+      `RectangleShape`, zero elevation, `+` registration-mark corner
+      glyphs, underline-button actions (dismiss = muted dashed, neutral
+      confirm = ink solid, destructive = `accentStrong` solid — the one
+      non-decorative use of that color), 48dp tap targets. Real-device
+      TalkBack-confirmed: focus lands on the title, tab order is
+      title→field→Cancel→Save, never leaks to the screen behind; holds up
+      at 2x font scale via a scroll-when-short fix the implementer added
+      unprompted (content scrolls, actions stay pinned). Two implementer
+      calls, both routed back through this doc rather than decided
+      unilaterally: (1) two new semantic tokens the spec named but that
+      don't exist in code yet — `onBackgroundMuted` mapped to the
+      existing `onSurfaceVariant` (4.57:1, AA-passing) rather than a new
+      hex, and a 2dp rule thickness — reasonable defaults, not escalated
+      since no new color value was invented; (2) the Delete dialog's
+      title interpolated the playlist name then got `.uppercase()`'d by
+      the shared dialog, shouting real names in caps (`DELETE "IPHONE
+      FAVS"?`) — fixed by moving the name to the (non-transformed) body,
+      title now a static "Delete playlist?" (`76d5b1b`). Known, accepted
+      debt from this pass: `AddToPlaylistSheet`'s Create dialog still
+      duplicates `PlaylistsScreen`'s (pre-existing, not caused here); the
+      Search field still uses `OutlinedTextField` rather than the new
+      `UnderlineTextField` (a small follow-up, not done here since Search
+      wasn't in scope).
 - [ ] Design critique pass — `design:design-critique` on the polished flows
       before calling Phase 3 done.
 

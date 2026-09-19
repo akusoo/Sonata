@@ -1,5 +1,11 @@
 package com.fadhli.sonata.ui.nowplaying
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,10 +35,12 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -42,7 +50,9 @@ import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
 import com.fadhli.sonata.playback.RepeatMode
 import com.fadhli.sonata.ui.common.AlbumArt
+import com.fadhli.sonata.ui.common.EqualizerBars
 import com.fadhli.sonata.ui.common.contentUriForArt
+import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
 import com.fadhli.sonata.ui.theme.SonataTheme
 import java.util.Locale
 
@@ -86,7 +96,8 @@ fun NowPlayingScreen(
                 contentUri = currentTrack.contentUriForArt(),
                 modifier = Modifier
                     .size(240.dp)
-                    .padding(bottom = 32.dp),
+                    .padding(bottom = 32.dp)
+                    .artworkWobble(isPlaying = state.playback.isPlaying),
                 placeholder = { AlbumArtPlaceholder(modifier = Modifier.fillMaxSize()) },
             )
         } else {
@@ -134,6 +145,30 @@ fun NowPlayingScreen(
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+/**
+ * Slow -2 to +2 degree rock (6s each way, ease-in-out, reversing), applied to
+ * the real artwork only. The transition only exists while playing, so pausing
+ * disposes it and the art returns to level; it is also skipped when the user
+ * has turned system animations off. The angle is read inside `graphicsLayer`,
+ * so it animates in the draw phase without recomposing the screen.
+ */
+@Composable
+private fun Modifier.artworkWobble(isPlaying: Boolean): Modifier {
+    val animationsEnabled = rememberAnimationsEnabled()
+    if (!isPlaying || !animationsEnabled) return this
+
+    val angle by rememberInfiniteTransition(label = "artworkWobble").animateFloat(
+        initialValue = -2f,
+        targetValue = 2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 6000, easing = FastOutSlowInEasing),
+            repeatMode = AnimationRepeatMode.Reverse,
+        ),
+        label = "artworkWobbleAngle",
+    )
+    return graphicsLayer { rotationZ = angle }
 }
 
 /**
@@ -205,12 +240,23 @@ private fun TrackInfoWithFavorite(
             }
         }
 
-        Text(
-            text = state.playback.currentTrack?.title ?: "Nothing playing",
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
+        Row(
             modifier = Modifier.padding(bottom = 8.dp),
-        )
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = state.playback.currentTrack?.title ?: "Nothing playing",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                // fill = false: a long title shrinks to leave room for the
+                // bars instead of pushing them off the row.
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (state.playback.currentTrack != null) {
+                EqualizerBars(isPlaying = state.playback.isPlaying, height = 20.dp)
+            }
+        }
         // No second line at all when there's no track, rather than a
         // permanently-reserved blank one under "Nothing playing".
         state.playback.currentTrack?.let { track ->

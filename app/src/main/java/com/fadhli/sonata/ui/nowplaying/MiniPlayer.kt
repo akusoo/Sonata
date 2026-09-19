@@ -30,6 +30,7 @@ import com.fadhli.sonata.R
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
 import com.fadhli.sonata.ui.common.AlbumArt
+import com.fadhli.sonata.ui.common.EqualizerBars
 import com.fadhli.sonata.ui.common.contentUriForArt
 import com.fadhli.sonata.ui.theme.SonataTheme
 
@@ -116,6 +117,8 @@ fun MiniPlayer(
                         maxLines = 1,
                     )
                 }
+
+                EqualizerBars(isPlaying = state.isPlaying, height = 16.dp)
 
                 // Play/pause button — a Row sibling of the track-info Box
                 // above, not nested inside it, so Compose routes a tap here

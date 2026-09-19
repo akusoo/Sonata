@@ -715,15 +715,41 @@ shell with no top bar/icons, unrelated to the app itself).
       itself stays non-describing — TalkBack reads the row's `selected`
       state, not a redundant icon description). Real-device TalkBack pass
       confirmed: reorder actions and shuffle/repeat state both verified.
-- [ ] `accentStrong` color token (`#CF003C`) — split from `shock`
+- [x] `accentStrong` color token (`#CF003C`) — split from `shock`
       (`#FF2F6B`, kept as-is, decorative-only) per the design chat's
       2026-09-18 decision in `claude/concept-c-design-spec.md` (Sonata App
       claude.ai Project), resolving the contrast finding above. `primary`
-      should map to `accentStrong`, not `accent`/`shock` — see that doc's
-      "Implementation note for the native session" for the explicit-token
-      pattern to use (don't let Material3 auto-apply either token to a
-      role by default, same discipline as the shapes-filling-with-shock
-      bug `code-reviewer` caught earlier).
+      mapped to `accentStrong` (9e0317c, merged 2062741). The native
+      session also caught `inversePrimary` still wired to `shock` — same
+      role-fill bug `code-reviewer` flagged earlier — and fixed it
+      unprompted in the same commit. Real-device confirmed on Library
+      hearts, Now Playing shuffle/repeat, and the rename dialog; other
+      `primary`-role call sites (EmptyState icons, permission screen,
+      AddToPlaylistSheet, Favorites, queue current-row tint) weren't
+      individually eyeballed but share the same token so are expected
+      fine. Also surfaced a new, out-of-scope finding: stock `AlertDialog`
+      defaults to `surfaceContainerHigh` (→ `paper2`) with `TextButton`
+      text in `primary`, measuring 4.05:1 — under the 4.5:1 AA text floor.
+      Tracked as its own item below rather than folded into this one.
+- [ ] Concept-C dialog redesign — replace `PlaylistsScreen.kt`'s three
+      stock `AlertDialog` usages (Create/Rename/Delete) with a custom
+      `Dialog` + `Surface` per `claude/concept-c-design-spec.md` §5
+      "Dialogs / confirmation sheets" (Sonata App claude.ai Project,
+      design chat decision 2026-09-19). Resolves the `paper2` contrast
+      gap above "for free" by building dialogs on `background` (plain
+      paper) instead, where `accentStrong` already clears 4.53:1 — no new
+      hex value needed. Spec covers: `RectangleShape`, zero
+      tonal/shadow elevation, a single 2px `onBackground` rule above the
+      actions row, small `+` registration-mark corner glyphs, underline-
+      button actions (dismiss = `onBackgroundMuted` dashed, neutral
+      confirm = `onBackground` solid, destructive confirm = `accentStrong`
+      solid — the one place shock's dark variant is used as a real
+      contrast-safe warning color, not decoratively), 48dp tap targets
+      via the existing invisible-hit-area pattern, and bottom-border-only
+      text inputs for Create/Rename matching the Search field. Standard
+      Compose `Dialog` semantics should already cover focus-in/scrim
+      dismiss/TalkBack title announcement — confirm explicitly, don't
+      special-case.
 - [ ] Design critique pass — `design:design-critique` on the polished flows
       before calling Phase 3 done.
 

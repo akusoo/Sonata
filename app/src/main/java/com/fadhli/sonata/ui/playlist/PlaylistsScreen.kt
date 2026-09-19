@@ -169,11 +169,8 @@ fun PlaylistsScreen(
             // Delete playlist dialog
             if (deleteTarget != null) {
                 ConfirmationDialog(
-                    title = stringResource(
-                        R.string.playlist_delete_title,
-                        deleteTarget!!.name,
-                    ),
-                    body = stringResource(R.string.playlist_delete_body),
+                    title = stringResource(R.string.playlist_delete_title),
+                    body = stringResource(R.string.playlist_delete_body, deleteTarget!!.name),
                     dismissLabel = stringResource(R.string.playlist_delete_cancel),
                     confirmLabel = stringResource(R.string.playlist_delete_confirm),
                     onDismissRequest = {

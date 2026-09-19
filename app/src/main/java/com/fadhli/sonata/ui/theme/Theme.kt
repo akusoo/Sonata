@@ -6,15 +6,16 @@ import androidx.compose.runtime.Composable
 
 // Concept C ("Deconstructed") — one fixed light ink-on-newsprint identity.
 // No light/dark toggle, no Material You dynamic color: see docs/PRD.md's
-// Aesthetic principle. `shock` is mapped to `primary` but is only ever
-// spent as a line/underline/"tape" accent at call sites — never a shape
-// fill/background.
+// Aesthetic principle. `primary` maps to SonataAccentStrong (the
+// contrast-safe accent for icon tint/text), never to SonataShock: shock is
+// a decorative line/underline/"tape" accent and stays out of every
+// Material3 role, so nothing can fill a shape with it by accident.
 private val SonataColorScheme = lightColorScheme(
-    primary = SonataShock,
+    primary = SonataAccentStrong,
     onPrimary = SonataPaper,
     primaryContainer = SonataPaper2,
     onPrimaryContainer = SonataInk,
-    inversePrimary = SonataShock,
+    inversePrimary = SonataAccentStrong,
     secondary = SonataInkSoft,
     onSecondary = SonataPaper,
     background = SonataPaper,

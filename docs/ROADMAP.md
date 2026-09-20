@@ -1059,7 +1059,7 @@ edit already merged.
       transitions (Loading, then Loaded, then NotFound when the playlist
       is deleted). Out of scope: skeleton rows; art-resolving state (the
       placeholder already shows through while art loads).
-- [ ] 3b-4 Scrub line (after 3b-1; parallel with 3b-5). Replaces the
+- [x] 3b-4 Scrub line (after 3b-1; parallel with 3b-5). Replaces the
       `Slider` in `ScrubBar` with a custom-drawn `ScrubLine` in its own
       file: 2px flat line, `accent` fill up to the current position (the
       spec lists progress fill and playhead as decorative uses of
@@ -1093,6 +1093,104 @@ edit already merged.
       column, or sizing the art to the available height capped at 240dp)
       and verify on a 360x640 emulator profile and at a large system font
       scale, not just on a tall phone.
+      **Done 2026-09-20** (branch `worktree-scrub-line`; needs Fadli's real
+      TalkBack run and a look before merge, see the end). Pure logic in
+      `ui/nowplaying/ScrubModel.kt`, written test-first (stubs with `TODO()`,
+      tests confirmed red with `NotImplementedError`, then implemented; 53
+      unit tests in `ScrubModelTest`, in two red-green rounds); drawing,
+      gestures and semantics in `ScrubLine.kt`; `ScrubBar`
+      (`NowPlayingScreen.kt`) wires them through a `ScrubSession` (the drag +
+      release-hold state as one plain, clock-injected object, so it is unit
+      tested rather than buried in a composable). No ViewModel or playback
+      change: `PlaybackController.seekTo` already updates `state` on the seek
+      discontinuity event, so the hold lives entirely in the composable.
+      Constants (all named, `ScrubModel.kt`): `SCRUB_TICK_INTERVALS = 10` (11
+      marks including both ends), `SCRUB_HOLD_TIMEOUT_MS = 2000`,
+      `SCRUB_CATCH_UP_TOLERANCE_MS = 1000`, `SCRUB_STEP_MS = 5000`. Look: 2dp
+      flat line (not device px; `onSurfaceVariant` for the unplayed part,
+      `SonataShock` fill up to the position), 12x9dp filled `SonataShock`
+      triangle playhead sitting on the line, 6dp x 1dp ticks below, no thumb
+      dot. Flag: the theme comment says the accent is "never a shape fill";
+      the playhead triangle is a filled accent shape because this item asked
+      for it (`EqualizerBars` already fills with it too), so say if it should
+      be an outline or ink. Interaction: horizontal drag previews (line and
+      time label follow the finger, nothing seeks), the seek fires once on
+      release; a tap seeks to the tapped point; unknown or zero duration
+      draws an empty line and ignores touch (a drag in flight when the
+      duration goes unknown is dropped); touch target is 48dp tall, full
+      width. **Step size for TalkBack: about 5 seconds.** Compose turns an
+      adjustable swipe (ACTION_SCROLL_FORWARD/BACKWARD, what TalkBack sends)
+      into `setProgress(current ± (max - min) / (steps + 1))`, so
+      `scrubSteps` sets `steps = floor(duration / 5 s) - 1`: a 3:45 track
+      steps by exactly 5 s (44 steps), any track of 10 s or more by 5 s to
+      under 10 s, and under 10 s Compose's own 1/20th applies. Each swipe
+      seeks immediately. A swipe that would not change the position (back at
+      0:00, forward at the end) returns false from `setProgress` and does not
+      seek, so it can't restart or skip the track and TalkBack can give edge
+      feedback. Range info is in milliseconds; `stateDescription` is "1:23 of
+      3:45" (string resources, existing `formatDuration`, now `internal`), or
+      "Duration unknown" plus `disabled()` when there is no duration; the two
+      time labels are hidden from TalkBack so it doesn't stop on them twice.
+      Snap-back: on release the position is held (`ScrubHold`) until
+      `state.currentPositionMs` is within 1 s of it, or 2 s pass; a caught-up
+      hold is dropped for good (`settle`), because playback drifting away
+      would otherwise revive it. Track change starts a new `ScrubSession` and
+      restarts the gesture handling (`gestureKey`), so a drag in flight never
+      seeks the next track. Known, accepted: with repeat-one, seeking to the
+      very end can pin the line at the end for up to the 2 s timeout, because
+      the track id doesn't change. Checked by screen recording (frame by
+      frame playhead position, before and after the `ScrubSession` refactor)
+      on a tap, a short swipe and long swipes while playing: the playhead
+      follows the finger, holds at the release point, then advances; no
+      frame goes back to the pre-seek position. Back-gesture edge: found and
+      fixed. The system back zone is 78px (about 30dp) on each side of the
+      screen; the line starts 24dp in (the screen padding is 24dp, not the
+      22dp this item assumed), so the outer ~6dp at each end of the line was
+      inside the zone and a swipe starting there went back instead of seeking
+      (reproduced at x=68px). The line now has `systemGestureExclusion()`
+      (its own 48dp band only), and the same swipe seeks. A drag that starts
+      on the line and runs out to the screen edge is not taken over by back
+      (dragged to x=3px, pinned to 0:00), and a swipe starting in the outer
+      24dp, left of the line, is still the system back gesture, same as
+      everywhere else. Now Playing short screens: `ArtAndControlsLayout` (a
+      `SubcomposeLayout`) measures the controls first and sizes the art to
+      what is left, capped at 240dp and floored at 96dp; the halftone cell
+      scales with the tile (8dp at 240dp, ~30 dots across at any size). Tall
+      phones are unchanged (art 240dp, content centred, at default and 2.0x
+      font). The whole column is also a vertical scroll, for when the
+      smallest art plus the controls still don't fit. 360x640dp at default
+      font: everything visible, art at the 96dp floor, no scrolling (a bigger
+      art there would mean tightening the 32dp gaps; not done). 360x640 at
+      2.0x font: art at the floor, shuffle/repeat sit ~73dp below the fold
+      and scroll into view; a vertical swipe starting on the scrub line
+      scrolls the page and does not seek, and a horizontal drag on the line
+      does not scroll. Instrumented tests (`androidTest`, 13, all pass):
+      `ScrubLineTest` (11: drag previews but seeks once on release, tap seeks
+      once, overshoot pins to the ends, disabled state, range info / state
+      description / `setProgress` incl. the clamp and the no-change edges,
+      the real platform accessibility tree moving the position by exactly
+      +/-5 s via SCROLL_FORWARD/BACKWARD, and vertical-scroll versus
+      horizontal-drag) and `NowPlayingShortScreenTest` (2: every control on
+      screen at 360x640 default font; reachable by scrolling at 2.0x font).
+      Needed `espressoCore` 3.5.1 -> 3.7.0 in `gradle/libs.versions.toml`
+      (androidTest only): 3.5.1 dies on API 37 with
+      `InputManager.getInstance` `NoSuchMethodException`, so no Compose test
+      could run. Run instrumented tests with `ANDROID_SERIAL` set so they
+      don't land on another job's emulator (the run uninstalls the app); the
+      16 KB-page emulator images put a compatibility dialog over the
+      activity (mockk's agent library), which the accessibility test
+      dismisses. Reviewed by the repo's `code-reviewer`: no blockers; its
+      findings (untested hold wiring -> `ScrubSession`; `setProgress` at the
+      edges; drag stranded when duration goes unknown; missing layout test; a
+      wrong KDoc line) are fixed. Left as is: keyboard/D-pad seeking (the
+      line isn't focusable; `Slider` was), and "1:23 of 3:45" is read as
+      clock-like text rather than spoken units. **Still needs a real TalkBack
+      run by Fadli before merge** (focus the line, swipe up/down, hear "1:23
+      of 3:45", check the 5 s step feels right and that nothing else on the
+      screen is now skipped or announced twice): the accessibility-tree test
+      is not TalkBack itself. The drawing itself has no unit test (declarative,
+      checked on the emulator); screenshots are in
+      `~/Sonata-screenshots/3b-4/`.
 - [ ] 3b-5 Pinned playlists — UI (after 3b-1, 3b-2, 3b-3). A pinned
       section at the top of `PlaylistsScreen`, hidden entirely when
       nothing is pinned (no empty state): each tile is a halftone

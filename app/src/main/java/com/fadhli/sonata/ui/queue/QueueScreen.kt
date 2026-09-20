@@ -13,11 +13,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -38,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -224,11 +224,15 @@ private fun QueueRow(
 
         AlbumArt(
             contentUri = item.contentUriForArt(),
+            shapeKey = item.trackId,
+            cellSize = QUEUE_ART_CELL,
             contentDescription = null,
             modifier = Modifier
-                .size(40.dp)
-                .padding(end = 12.dp),
-            placeholder = { ArtworkPlaceholder(isCurrent = isCurrent, modifier = Modifier.fillMaxSize()) },
+                .padding(end = 12.dp)
+                .size(40.dp),
+            // The old placeholder tinted its music note with the accent for the
+            // current track; the dots carry that same cue now.
+            placeholderDotColor = if (isCurrent) MaterialTheme.colorScheme.primary else Color.Unspecified,
         )
 
         Column(
@@ -238,11 +242,15 @@ private fun QueueRow(
                 text = item.title,
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = item.artist,
                 style = MaterialTheme.typography.bodySmall,
                 color = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -257,32 +265,11 @@ private fun QueueRow(
 }
 
 /**
- * Small artwork placeholder, matching `NowPlayingScreen.AlbumArtPlaceholder`'s
- * style at queue-row scale. Shown underneath
- * [com.fadhli.sonata.ui.common.AlbumArt]'s async image until/unless art
- * resolves for the row's track.
+ * Halftone cell for the 40dp queue-row thumbnails: the 48dp rows' cell scaled
+ * with the tile (4.5dp * 40/48 = 3.75dp, rounded down to 3.5dp) so it keeps
+ * about the same ~11 dots across as the rows.
  */
-@Composable
-private fun ArtworkPlaceholder(
-    isCurrent: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .background(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(6.dp),
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Filled.MusicNote,
-            contentDescription = null,
-            tint = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
-    }
-}
+private val QUEUE_ART_CELL = 3.5.dp
 
 /**
  * Converts a drag's accumulated vertical offset into a target queue index,

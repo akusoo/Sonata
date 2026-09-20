@@ -212,6 +212,38 @@ need enterprise modularization.
   a track's playable `contentUri`, not the legacy `albumArtUri` (see
   `Track.kt`'s kdoc), falling back from `ContentResolver.loadThumbnail()`
   (API 29+) to `MediaMetadataRetriever` below that or on failure.
+- Art tiles (Phase 3b, `ui/common/`): `AlbumArt` renders every album-art
+  thumbnail as a coloured halftone print with torn corners: one dot per grid
+  cell, in that cell's average colour, on paper, at a nearly constant size
+  (radius 80-100% of the largest non-overlapping dot, darker = slightly
+  bigger). The pure math (grid, cell average colour, radius band, torn
+  polygon, crop rect, cache key) is in `HalftoneMath.kt`/`TornShape.kt` and
+  unit-tested; the `android.graphics`/Compose drawing
+  (`HalftoneTransformation.kt`, a Coil `Transformation` that runs once per
+  decode off the main thread and is memory-cached; `HalftonePlaceholder.kt`,
+  constant ink dots for tracks with no art) is verified on-device, not in
+  unit tests (no Robolectric). Rules for anything that draws a tile:
+  - `cellSize` is a required per-call-site parameter in true on-screen tile
+    dp (the transformation converts it to the thumbnail bitmap's pixels, so
+    art and placeholder share one dot pitch), tuned per tile size: ~10 dots
+    across a small tile (`ROW_ART_CELL` = 4.5dp at 48dp, a deliberately
+    coarse print; Now Playing uses 8dp at 240dp). Faces still read there,
+    but a bold dark cover already goes blocky, so 5-6dp on a 48dp tile is
+    mush. Two tiles of the same size share one constant.
+  - **Never `Modifier.clip` a torn shape.** A path clip on every list tile
+    cost ~6x the frame time scrolling Library on the emulator (relative to
+    baseline; the host was loaded, so trust ratios, not absolutes). Bake the
+    shape into the bitmap instead: `tornPolygon` becomes transparent corners
+    in the transformation's output, and a filled path in the placeholder.
+  - Anything that changes the transformation's output must be in its
+    `cacheKey` (cell px, paper colour, shape index, dot band, and
+    `HALFTONE_STYLE_VERSION` for algorithm changes): Coil's memory cache is
+    keyed on it, so a missing parameter serves a bitmap made with other
+    settings.
+  - Don't draw many vector primitives under every list tile per frame — the
+    placeholder's dots are rendered once into a shared `ImageBitmap` cache.
+  - Put the gap to a neighbour *outside* the tile (`padding` before
+    `size`), or the tile stops being square.
 - Avoid doing any non-trivial work inside composition; hoist it into the
   ViewModel or a `remember`/`LaunchedEffect` with the right keys.
 

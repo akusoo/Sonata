@@ -6,9 +6,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,11 +15,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -52,6 +49,7 @@ import com.fadhli.sonata.playback.QueueItem
 import com.fadhli.sonata.playback.RepeatMode
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.EqualizerBars
+import com.fadhli.sonata.ui.common.HalftonePlaceholder
 import com.fadhli.sonata.ui.common.contentUriForArt
 import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
 import com.fadhli.sonata.ui.theme.SonataTheme
@@ -64,7 +62,7 @@ import java.util.Locale
  * callbacks to the ViewModel.
  *
  * Layout (top to bottom):
- * - Album art placeholder (square, rounded corners, music-note icon)
+ * - Album art tile (square, torn edges, halftone art or halftone placeholder)
  * - Track info (title, artist) with favorite heart toggle
  * - Scrub bar (position/duration labels, slider)
  * - Transport controls (previous, play/pause, next)
@@ -95,17 +93,23 @@ fun NowPlayingScreen(
         if (currentTrack != null) {
             AlbumArt(
                 contentUri = currentTrack.contentUriForArt(),
+                shapeKey = currentTrack.trackId,
+                cellSize = NOW_PLAYING_ART_CELL,
+                // padding before size so the tile is a true 240dp square; the
+                // wobble goes last so it rotates the whole tile (the torn shape
+                // is drawn into the tile, not clipped, so nothing fights it).
                 modifier = Modifier
-                    .size(240.dp)
                     .padding(bottom = 32.dp)
+                    .size(240.dp)
                     .artworkWobble(isPlaying = state.playback.isPlaying),
-                placeholder = { AlbumArtPlaceholder(modifier = Modifier.fillMaxSize()) },
             )
         } else {
-            AlbumArtPlaceholder(
+            HalftonePlaceholder(
+                cellSize = NOW_PLAYING_ART_CELL,
+                shapeKey = NO_TRACK_SHAPE_KEY,
                 modifier = Modifier
-                    .size(240.dp)
-                    .padding(bottom = 32.dp),
+                    .padding(bottom = 32.dp)
+                    .size(240.dp),
             )
         }
 
@@ -173,31 +177,14 @@ private fun Modifier.artworkWobble(isPlaying: Boolean): Modifier {
 }
 
 /**
- * Album art placeholder: a rounded square with a centered music-note icon.
- * Shown directly when there's no current track, and underneath
- * [com.fadhli.sonata.ui.common.AlbumArt]'s async image otherwise (visible
- * until/unless art resolves).
+ * Halftone cell for the 240dp Now Playing tile: 8dp, ~30 dots across. Same
+ * coarse colour-print look as the rows; checked on the emulator, a face cover
+ * stays clearly a face and it isn't blocky (the first build used 5.5dp).
  */
-@Composable
-private fun AlbumArtPlaceholder(
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .background(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(16.dp),
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Filled.MusicNote,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(80.dp),
-        )
-    }
-}
+private val NOW_PLAYING_ART_CELL = 8.dp
+
+/** No track means no id to key a torn shape on; every no-track tile uses the first variant. */
+private const val NO_TRACK_SHAPE_KEY = 0L
 
 /**
  * Track info with favorite toggle: displays title and artist, or "Nothing playing"
@@ -209,6 +196,7 @@ private fun TrackInfoWithFavorite(
     onToggleFavoriteClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val animationsEnabled = rememberAnimationsEnabled()
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -253,8 +241,13 @@ private fun TrackInfoWithFavorite(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 // fill = false: a long title shrinks to leave room for the
-                // bars instead of pushing them off the row.
-                modifier = Modifier.weight(1f, fill = false),
+                // bars instead of pushing them off the row. The marquee
+                // scrolls inside that same weighted slot (it clips to its own
+                // bounds), so it never runs under or over the bars; a title
+                // that fits stays static. Animations off: plain ellipsis.
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .then(if (animationsEnabled) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),
             )
             if (state.playback.currentTrack != null) {
                 EqualizerBars(isPlaying = state.playback.isPlaying, height = 20.dp)

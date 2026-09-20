@@ -1,7 +1,6 @@
 package com.fadhli.sonata.ui.library
 
 import android.net.Uri
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,12 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -34,12 +31,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.EmptyState
+import com.fadhli.sonata.ui.common.ROW_ART_CELL
 import com.fadhli.sonata.ui.theme.SonataTheme
 import java.util.Locale
 
@@ -159,11 +158,14 @@ internal fun TrackRow(
     ) {
         AlbumArt(
             contentUri = track.contentUri,
+            shapeKey = track.id,
+            cellSize = ROW_ART_CELL,
             contentDescription = null,
+            // padding before size: the 12dp gap sits outside the 48dp tile, so
+            // the tile is a true square (size-then-padding shrank it to 36x48).
             modifier = Modifier
-                .size(48.dp)
-                .padding(end = 12.dp),
-            placeholder = { RowArtworkPlaceholder() },
+                .padding(end = 12.dp)
+                .size(48.dp),
         )
 
         Column(
@@ -173,11 +175,15 @@ internal fun TrackRow(
                 text = track.title,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = track.artist,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -234,31 +240,6 @@ internal fun TrackRow(
                 )
             }
         }
-    }
-}
-
-/**
- * Row-scale (48dp) album art placeholder, matching
- * `QueueScreen.ArtworkPlaceholder`'s style at a bigger size. `internal`, not
- * `private`, for the same reason as [TrackRow]: also used by
- * [com.fadhli.sonata.ui.favorites.FavoritesScreen]'s row.
- */
-@Composable
-internal fun RowArtworkPlaceholder(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .background(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(6.dp),
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Filled.MusicNote,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp),
-        )
     }
 }
 

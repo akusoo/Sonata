@@ -813,9 +813,9 @@ shell with no top bar/icons, unrelated to the app itself).
       critique pass, 2026-09-20) — query field produces out-of-order
       text (e.g. "aiheaR" for "Radiohead") while typing. Likely a
       `TextFieldValue`/selection-handling issue in the search screen's
-      state management. Confirm the floating hamburger-icon overlay seen
-      in the same screenshots is unrelated (system/tool overlay, not
-      Sonata) before scoping this narrowly to the text bug alone.
+      state management. (The floating hamburger-icon overlay seen in the
+      same screenshots is confirmed emulator-only, not Sonata — fine on
+      a real device, no code change needed.)
 
 ## Phase 4 — Extras (pick based on actual daily use, don't do all of these blindly)
 

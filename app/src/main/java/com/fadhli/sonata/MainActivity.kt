@@ -533,6 +533,8 @@ class MainActivity : ComponentActivity() {
                                             onCreateConfirm = playlistsViewModel::onCreatePlaylist,
                                             onRenameConfirm = playlistsViewModel::onRenamePlaylist,
                                             onDeleteConfirm = playlistsViewModel::onDeletePlaylist,
+                                            onPinClick = playlistsViewModel::onPinClick,
+                                            onUnpinClick = playlistsViewModel::onUnpinClick,
                                         )
                                     }
                                     composable(

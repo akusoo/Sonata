@@ -24,6 +24,13 @@ enum class UnderlineButtonStyle {
 
     /** Confirm that destroys something: accent, solid underline. */
     Destructive,
+
+    /**
+     * A control whose "on" state is showing (the pinned playlists' `unpin`):
+     * strong accent text, solid underline. Looks like [Destructive] but is a
+     * different meaning, so it has its own name.
+     */
+    Active,
 }
 
 /**
@@ -46,12 +53,16 @@ fun UnderlineButton(
     val colors = MaterialTheme.colorScheme
     val muted = colors.onSurfaceVariant
     // `primary` is SonataAccentStrong: the contrast-safe accent, used here as
-    // a real warning color rather than decoration.
-    val color = when {
-        !enabled -> muted
-        style == UnderlineButtonStyle.Muted -> muted
-        style == UnderlineButtonStyle.Neutral -> colors.onBackground
-        else -> colors.primary
+    // real text color (a warning for Destructive, an "on" state for Active)
+    // rather than decoration.
+    val color = if (!enabled) {
+        muted
+    } else {
+        when (style) {
+            UnderlineButtonStyle.Muted -> muted
+            UnderlineButtonStyle.Neutral -> colors.onBackground
+            UnderlineButtonStyle.Destructive, UnderlineButtonStyle.Active -> colors.primary
+        }
     }
     val underline = enabled
 

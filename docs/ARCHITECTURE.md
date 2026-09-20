@@ -229,7 +229,10 @@ need enterprise modularization.
     across a small tile (`ROW_ART_CELL` = 4.5dp at 48dp, a deliberately
     coarse print; Now Playing uses 8dp at 240dp). Faces still read there,
     but a bold dark cover already goes blocky, so 5-6dp on a 48dp tile is
-    mush. Two tiles of the same size share one constant.
+    mush. Two tiles of the same size share one constant. A small tile of
+    another size (the 112dp pinned-playlist tiles) derives its constant with
+    `cellSizeForTile(tileDp)` (`ROW_ART_CELL` scaled by tile size, so the same
+    dot count across) instead of picking a number.
   - **Never `Modifier.clip` a torn shape.** A path clip on every list tile
     cost ~6x the frame time scrolling Library on the emulator (relative to
     baseline; the host was loaded, so trust ratios, not absolutes). Bake the

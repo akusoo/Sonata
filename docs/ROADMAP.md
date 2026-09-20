@@ -916,7 +916,24 @@ edit already merged.
       (unit-tested) from the drawing (verified on emulator screenshots).
       Verification: emulator screenshots with real art and with no art
       at all three sizes, plus a fast scroll through a long Library list.
-- [ ] 3b-2 Pinned playlists — data layer + ViewModel logic. Product
+- [x] 3b-2 Pinned playlists — data layer + ViewModel logic. **Done
+      2026-09-20** (branch `worktree-pinned-playlists-data`). `SonataDatabase`
+      1 → 2 via `@AutoMigration` (one `ALTER TABLE ... ADD COLUMN`; no
+      destructive fallback), `2.json` committed, `1.json` untouched.
+      Migration proof: instrumented `SonataDatabaseMigrationTest`
+      (`MigrationTestHelper`, `room-testing` 2.8.5 added androidTest-only)
+      — seeds v1 from `1.json`, asserts every playlist/track/favorite row
+      survives with `pinnedAt` NULL, FK cascade and AUTOINCREMENT intact,
+      then pin/rename/unpin/delete through the production
+      `SonataDatabase.build()`; 3/3 pass on an API 37 emulator (a separate
+      scratch AVD, so the shared emulator's app data wasn't touched). No
+      on-device upgrade-in-place check was done. Pin persistence across
+      restart is covered by tests only (no UI until 3b-5). `Loaded.pinned`
+      is derived from `playlists` (body property), so no combine/flowOn and
+      no dispatcher injection were needed. androidTest needed two build
+      fixes (LICENSE.md packaging exclude; androidTest-only
+      kotlinx-serialization 1.8.1 pin) — see `app/build.gradle.kts`.
+      Spec follows. Product
       shape: a pinned playlist surfaces as a tile at the top of the
       Playlists screen (UI in 3b-5) and stays in the full list, where its
       control reads "unpin". Data: `PlaylistEntity` gains `pinnedAt: Long?`

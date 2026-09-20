@@ -187,4 +187,131 @@ class PlaylistsViewModelTest {
         testScheduler.advanceUntilIdle()
         coVerify(exactly = 1) { repository.deletePlaylist(1L) }
     }
+
+    // --- pinned playlists ---
+
+    @Test
+    fun `Loaded pinned is empty when nothing is pinned`() = runTest(mainDispatcherRule.dispatcher) {
+        val playlists = listOf(
+            PlaylistEntity(id = 1L, name = "A", createdAt = 1000L),
+            PlaylistEntity(id = 2L, name = "B", createdAt = 2000L),
+        )
+        val repository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(playlists)
+        }
+        val viewModel = PlaylistsViewModel(playlistRepository = repository)
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistsUiState.Loading)
+            val loaded = awaitItem() as PlaylistsUiState.Loaded
+            assertThat(loaded.pinned).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `Loaded pinned lists only pinned playlists, most recently pinned first`() = runTest(mainDispatcherRule.dispatcher) {
+        val unpinned = PlaylistEntity(id = 1L, name = "Unpinned", createdAt = 1000L)
+        val pinnedFirst = PlaylistEntity(id = 2L, name = "Pinned first", createdAt = 2000L, pinnedAt = 5000L)
+        val pinnedLast = PlaylistEntity(id = 3L, name = "Pinned last", createdAt = 3000L, pinnedAt = 9000L)
+        val pinnedMiddle = PlaylistEntity(id = 4L, name = "Pinned middle", createdAt = 500L, pinnedAt = 7000L)
+        val all = listOf(pinnedLast, unpinned, pinnedFirst, pinnedMiddle)
+        val repository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(all)
+        }
+        val viewModel = PlaylistsViewModel(playlistRepository = repository)
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistsUiState.Loading)
+            val loaded = awaitItem() as PlaylistsUiState.Loaded
+            assertThat(loaded.pinned).containsExactly(pinnedLast, pinnedMiddle, pinnedFirst).inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `Loaded playlists still contains pinned playlists in the repository's order`() = runTest(mainDispatcherRule.dispatcher) {
+        val unpinned = PlaylistEntity(id = 1L, name = "Unpinned", createdAt = 3000L)
+        val pinned = PlaylistEntity(id = 2L, name = "Pinned", createdAt = 2000L, pinnedAt = 8000L)
+        val all = listOf(unpinned, pinned)
+        val repository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(all)
+        }
+        val viewModel = PlaylistsViewModel(playlistRepository = repository)
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistsUiState.Loading)
+            val loaded = awaitItem() as PlaylistsUiState.Loaded
+            assertThat(loaded.playlists).containsExactly(unpinned, pinned).inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `Loaded pinned keeps the incoming order for playlists pinned at the same instant`() = runTest(mainDispatcherRule.dispatcher) {
+        val first = PlaylistEntity(id = 1L, name = "First", createdAt = 3000L, pinnedAt = 8000L)
+        val second = PlaylistEntity(id = 2L, name = "Second", createdAt = 2000L, pinnedAt = 8000L)
+        val repository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(listOf(first, second))
+        }
+        val viewModel = PlaylistsViewModel(playlistRepository = repository)
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistsUiState.Loading)
+            val loaded = awaitItem() as PlaylistsUiState.Loaded
+            assertThat(loaded.pinned).containsExactly(first, second).inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `pinned follows repository re-emissions - renamed pin stays, unpinned and deleted playlists drop out`() = runTest(mainDispatcherRule.dispatcher) {
+        val pinnedAt = 8000L
+        val original = PlaylistEntity(id = 1L, name = "Old", createdAt = 1000L, pinnedAt = pinnedAt)
+        val renamed = original.copy(name = "New")
+        val unpinned = renamed.copy(pinnedAt = null)
+        val repository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(listOf(original), listOf(renamed), listOf(unpinned), emptyList())
+        }
+        val viewModel = PlaylistsViewModel(playlistRepository = repository)
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistsUiState.Loading)
+            assertThat((awaitItem() as PlaylistsUiState.Loaded).pinned).containsExactly(original)
+            assertThat((awaitItem() as PlaylistsUiState.Loaded).pinned).containsExactly(renamed)
+            assertThat((awaitItem() as PlaylistsUiState.Loaded).pinned).isEmpty()
+            assertThat((awaitItem() as PlaylistsUiState.Loaded).pinned).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // --- onPinClick / onUnpinClick ---
+
+    @Test
+    fun `onPinClick calls repository pinPlaylist`() = runTest(mainDispatcherRule.dispatcher) {
+        val repository = mockk<PlaylistRepository>(relaxed = true) {
+            every { playlists() } returns flowOf(emptyList())
+        }
+        val viewModel = PlaylistsViewModel(playlistRepository = repository)
+
+        viewModel.onPinClick(7L)
+
+        testScheduler.advanceUntilIdle()
+        coVerify(exactly = 1) { repository.pinPlaylist(7L) }
+        coVerify(exactly = 0) { repository.unpinPlaylist(any()) }
+    }
+
+    @Test
+    fun `onUnpinClick calls repository unpinPlaylist`() = runTest(mainDispatcherRule.dispatcher) {
+        val repository = mockk<PlaylistRepository>(relaxed = true) {
+            every { playlists() } returns flowOf(emptyList())
+        }
+        val viewModel = PlaylistsViewModel(playlistRepository = repository)
+
+        viewModel.onUnpinClick(7L)
+
+        testScheduler.advanceUntilIdle()
+        coVerify(exactly = 1) { repository.unpinPlaylist(7L) }
+        coVerify(exactly = 0) { repository.pinPlaylist(any()) }
+    }
 }

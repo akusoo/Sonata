@@ -7,8 +7,11 @@ import com.fadhli.sonata.data.db.PlaylistTrackEntity
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Track
 import com.google.common.truth.Truth.assertThat
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -17,8 +20,9 @@ import org.junit.Test
  * [resolveOrderedTracks] is the real logic here — a pure function, so these
  * run with plain fixtures, no MockK needed. A single Turbine-backed test at
  * the bottom covers [PlaylistRepository.playlistTracks]'s `Flow.combine`
- * wiring end to end; the mutation methods are thin DAO pass-throughs not
- * worth testing on their own (per `docs/CONVENTIONS.md`/the task brief).
+ * wiring end to end. The mutation methods are thin DAO pass-throughs not
+ * worth testing on their own, except pin/unpin, which pin down what value
+ * (now vs. null) reaches the DAO.
  */
 class PlaylistRepositoryTest {
 
@@ -117,6 +121,34 @@ class PlaylistRepositoryTest {
             assertThat(awaitItem()).containsExactly(trackB, trackA).inOrder()
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    // --- pinPlaylist / unpinPlaylist ---
+
+    @Test
+    fun `pinPlaylist stamps the playlist with the current time`() = runTest {
+        val pinnedAt = slot<Long?>()
+        val playlistDao = mockk<PlaylistDao>()
+        coEvery { playlistDao.setPlaylistPinnedAt(10L, captureNullable(pinnedAt)) } returns Unit
+        val repository = PlaylistRepository(playlistDao, mockk<MediaLibraryRepository>())
+
+        val before = System.currentTimeMillis()
+        repository.pinPlaylist(10L)
+        val after = System.currentTimeMillis()
+
+        assertThat(pinnedAt.captured).isNotNull()
+        assertThat(pinnedAt.captured).isAtLeast(before)
+        assertThat(pinnedAt.captured).isAtMost(after)
+    }
+
+    @Test
+    fun `unpinPlaylist clears the pin`() = runTest {
+        val playlistDao = mockk<PlaylistDao>(relaxed = true)
+        val repository = PlaylistRepository(playlistDao, mockk<MediaLibraryRepository>())
+
+        repository.unpinPlaylist(10L)
+
+        coVerify(exactly = 1) { playlistDao.setPlaylistPinnedAt(10L, null) }
     }
 
     private fun fakeTrack(id: Long): Track = Track(

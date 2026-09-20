@@ -179,6 +179,18 @@ need enterprise modularization.
   from the device's.
 - **User-generated data** — playlists, favorites, custom track metadata
   overrides, play counts — lives in Room, keyed by the `MediaStore` track ID.
+  **Schema changes are migrations, never resets** (rule set with the first
+  one, `SonataDatabase` 1 → 2 in Phase 3b-2): this database holds real
+  playlists, so there is no `fallbackToDestructiveMigration` and there must
+  not be one. Additive changes use `@AutoMigration(from = n, to = n + 1)`;
+  bump `version` *before* building (KSP overwrites the committed
+  `app/schemas/.../<version>.json` for the current version), commit the
+  generated JSON (never hand-edit, never touch an older one — it describes
+  what is installed on the device), and prove row preservation in
+  `SonataDatabaseMigrationTest` (`androidTest`, `MigrationTestHelper`).
+  Anything beyond an additive nullable column (new index/FK, rename,
+  non-null column) needs its own review: it can take Room's table-rebuild
+  path, where `ON DELETE CASCADE` on `playlist_tracks` is the danger.
 - **Preferences** (sort order, favorites-only filter, last-played queue/
   position/shuffle/repeat state) live in Jetpack DataStore
   (`androidx.datastore.preferences`). No theme toggle exists to persist —

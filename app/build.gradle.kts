@@ -35,9 +35,17 @@ android {
     buildFeatures {
         compose = true
     }
+    sourceSets {
+        // Exported Room schemas (app/schemas/) as androidTest assets, so
+        // MigrationTestHelper can create the database at an old version.
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            // mockk-android (androidTest) drags in junit-jupiter jars that each
+            // ship these; androidTest packaging fails on the duplicates.
+            excludes += "/META-INF/{LICENSE.md,LICENSE-notice.md}"
         }
     }
 }
@@ -63,6 +71,19 @@ ksp {
     // (that plugin's only job is this DSL + a couple of lint conveniences)
     // — one fewer new dependency to flag per CLAUDE.md.
     arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+// room-testing -> room-migration is built against kotlinx-serialization 1.8.1,
+// but the androidTest classpath is aligned to the app's own runtime classpath,
+// which resolves 1.7.3 (Navigation/Lifecycle) — MigrationTestHelper then dies
+// with AbstractMethodError in room-migration's schema bundle serializers.
+// Pin androidTest only; the shipped app's classpath is untouched.
+configurations.matching { it.name.contains("AndroidTest", ignoreCase = true) }.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlinx" && requested.name.startsWith("kotlinx-serialization-core")) {
+            useVersion("1.8.1")
+        }
+    }
 }
 
 dependencies {
@@ -115,6 +136,8 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+    // MigrationTestHelper for SonataDatabaseMigrationTest; same version as Room.
+    androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(libs.mockk.android)
     androidTestImplementation(libs.truth)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

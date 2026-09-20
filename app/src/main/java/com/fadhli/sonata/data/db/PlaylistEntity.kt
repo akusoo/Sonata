@@ -13,10 +13,16 @@ import androidx.room.PrimaryKey
  * @property createdAt epoch millis this playlist was created, supplied by
  *   the caller (not read from a clock here) so playlist creation stays
  *   testable without mocking time inside the DAO.
+ * @property pinnedAt epoch millis this playlist was pinned, or null when
+ *   it isn't pinned. Storing the time rather than a boolean means pin order
+ *   (most recently pinned first) needs no second column. Added in database
+ *   version 2 (`@AutoMigration(from = 1, to = 2)`); existing rows migrate
+ *   to null, i.e. unpinned.
  */
 @Entity(tableName = "playlists")
 data class PlaylistEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val name: String,
     val createdAt: Long,
+    val pinnedAt: Long? = null,
 )

@@ -1,0 +1,146 @@
+package com.fadhli.sonata.data.db
+
+import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.test.platform.app.InstrumentationRegistry
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Rule
+import org.junit.Test
+
+/**
+ * Proves the version 1 -> 2 migration (`@AutoMigration`, adds
+ * `playlists.pinnedAt`) preserves every row of a database that already
+ * holds playlists, and that the migrated database behaves correctly.
+ *
+ * The version 1 database is created from the committed `1.json` schema
+ * (`app/schemas`, wired in as androidTest assets in `app/build.gradle.kts`),
+ * seeded with raw SQL because the version-1 DAOs no longer exist, then
+ * migrated by Room exactly as it would be on a user's device.
+ */
+class SonataDatabaseMigrationTest {
+
+    @get:Rule
+    val helper = MigrationTestHelper(
+        InstrumentationRegistry.getInstrumentation(),
+        SonataDatabase::class.java,
+    )
+
+    @Test
+    fun migrate1To2_preservesEveryRowAndLeavesPlaylistsUnpinned() {
+        helper.createDatabase(TEST_DB, 1).use { db ->
+            seedVersion1(db)
+        }
+
+        helper.runMigrationsAndValidate(TEST_DB, 2, true).use { db ->
+            assertThat(db.rows("SELECT id, name, createdAt, pinnedAt FROM playlists ORDER BY id"))
+                .containsExactly(
+                    listOf(1L, "Road trip", 1_000L, null),
+                    listOf(2L, "Gym", 2_000L, null),
+                    listOf(3L, "Sleep", 3_000L, null),
+                ).inOrder()
+            assertThat(db.rows("SELECT playlistId, trackId, position FROM playlist_tracks ORDER BY playlistId, position"))
+                .containsExactly(
+                    listOf(1L, 501L, 0L),
+                    listOf(1L, 502L, 1L),
+                    listOf(1L, 503L, 2L),
+                    listOf(2L, 502L, 0L),
+                    listOf(2L, 504L, 1L),
+                ).inOrder()
+            assertThat(db.rows("SELECT trackId, addedAt FROM favorites ORDER BY trackId"))
+                .containsExactly(
+                    listOf(501L, 9_001L),
+                    listOf(504L, 9_002L),
+                ).inOrder()
+        }
+    }
+
+    @Test
+    fun migrate1To2_keepsForeignKeyCascadeAndAutoincrement() {
+        helper.createDatabase(TEST_DB, 1).use { db -> seedVersion1(db) }
+
+        helper.runMigrationsAndValidate(TEST_DB, 2, true).use { db ->
+            db.setForeignKeyConstraintsEnabled(true)
+            db.execSQL("DELETE FROM playlists WHERE id = 1")
+
+            assertThat(db.rows("SELECT DISTINCT playlistId FROM playlist_tracks"))
+                .containsExactly(listOf(2L))
+            assertThat(db.rows("SELECT COUNT(*) FROM playlist_tracks")).containsExactly(listOf(2L))
+
+            // AUTOINCREMENT high-water mark survives: a new playlist must not reuse a deleted id.
+            db.execSQL("INSERT INTO playlists (name, createdAt) VALUES ('New', 4000)")
+            assertThat(db.rows("SELECT id FROM playlists WHERE name = 'New'")).containsExactly(listOf(4L))
+        }
+    }
+
+    /**
+     * Opens the migrated file through the production [SonataDatabase.build]
+     * (so a destructive fallback added there would wipe the seeded rows and
+     * fail this test) and drives the version-2 DAO
+     * against the migrated rows: pin, rename keeps the pin, unpin, delete.
+     */
+    @Test
+    fun migratedDatabase_supportsPinRenameUnpinAndDelete() = runBlocking {
+        helper.createDatabase(TEST_DB, 1).use { db -> seedVersion1(db) }
+
+        val database = SonataDatabase.build(InstrumentationRegistry.getInstrumentation().targetContext, TEST_DB)
+        try {
+            val dao = database.playlistDao()
+            assertThat(dao.playlists().first().map { it.name to it.pinnedAt })
+                .containsExactly("Sleep" to null, "Gym" to null, "Road trip" to null).inOrder()
+
+            dao.setPlaylistPinnedAt(2L, 7_000L)
+            dao.renamePlaylist(2L, "Gym (renamed)")
+            val renamed = dao.playlist(2L).first()!!
+            assertThat(renamed.name).isEqualTo("Gym (renamed)")
+            assertThat(renamed.pinnedAt).isEqualTo(7_000L)
+
+            dao.setPlaylistPinnedAt(2L, null)
+            assertThat(dao.playlist(2L).first()!!.pinnedAt).isNull()
+
+            dao.setPlaylistPinnedAt(1L, 8_000L)
+            dao.deletePlaylist(1L)
+            assertThat(dao.playlist(1L).first()).isNull()
+            assertThat(dao.playlistTracksOnce(1L)).isEmpty()
+            assertThat(dao.playlistTracksOnce(2L)).hasSize(2)
+        } finally {
+            database.close()
+        }
+    }
+
+    private fun seedVersion1(db: SupportSQLiteDatabase) {
+        db.execSQL("INSERT INTO playlists (id, name, createdAt) VALUES (1, 'Road trip', 1000)")
+        db.execSQL("INSERT INTO playlists (id, name, createdAt) VALUES (2, 'Gym', 2000)")
+        db.execSQL("INSERT INTO playlists (id, name, createdAt) VALUES (3, 'Sleep', 3000)")
+        db.execSQL("INSERT INTO playlist_tracks (playlistId, trackId, position) VALUES (1, 501, 0)")
+        db.execSQL("INSERT INTO playlist_tracks (playlistId, trackId, position) VALUES (1, 502, 1)")
+        db.execSQL("INSERT INTO playlist_tracks (playlistId, trackId, position) VALUES (1, 503, 2)")
+        db.execSQL("INSERT INTO playlist_tracks (playlistId, trackId, position) VALUES (2, 502, 0)")
+        db.execSQL("INSERT INTO playlist_tracks (playlistId, trackId, position) VALUES (2, 504, 1)")
+        db.execSQL("INSERT INTO favorites (trackId, addedAt) VALUES (501, 9001)")
+        db.execSQL("INSERT INTO favorites (trackId, addedAt) VALUES (504, 9002)")
+    }
+
+    /** Every row of [sql] as a list of column values (Long / String / null). */
+    private fun SupportSQLiteDatabase.rows(sql: String): List<List<Any?>> =
+        query(sql).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(
+                        List(cursor.columnCount) { i ->
+                            when (cursor.getType(i)) {
+                                android.database.Cursor.FIELD_TYPE_NULL -> null
+                                android.database.Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(i)
+                                else -> cursor.getString(i)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+    private companion object {
+        const val TEST_DB = "migration-test"
+    }
+}

@@ -1271,6 +1271,53 @@ edit already merged.
       the list, relaunch persists, rename and delete a pinned playlist,
       TalkBack pass over the tiles and rows.
 
+## Known issues and follow-ups (recorded 2026-09-20, after 3b-4)
+
+Nothing here is a known bug blocking use. "Do soon" items are things to
+check or set up; "Known limits" are accepted behaviours, listed so they are
+not rediscovered.
+
+Do soon:
+
+- Build `master` once in Android Studio and run the unit tests. 3b-3 and 3b-4
+  were each verified on their own branch; the merge of the two (`0bcd5ed`)
+  needed a keep-both fix in `strings.xml` and has not been built together.
+- Back up the phone's playlists before installing a build with the Room
+  1 -> 2 migration (3b-2). It preserves rows in the instrumented test but has
+  never run against the real database, and it cannot be downgraded (an older
+  build crashes or needs the app data wiped).
+- The repo has no git remote, so nothing is pushed or backed up off the Mac.
+  Add a private remote.
+- The search-field fix (`7627b27`) was only verified on the emulator. Try fast
+  typing on the real keyboard (Gboard); there is no UI-level test guarding it.
+
+Known limits:
+
+- Album art: pale covers read washed out at row size (near-white dots on the
+  beige paper); the dark bold cover ((Do the) Act Like You Never Met Me) goes
+  blocky at the 4.5dp cell (4.0dp reads better: one constant, `ROW_ART_CELL`).
+  Cropped edge dots and transparent covers giving black dots were reported as
+  pre-existing by the 3b-1 native session.
+- Now Playing on a 360x640dp screen at a large font: the art sits at its 96dp
+  floor and shuffle/repeat can sit below the fold (~73dp at 2.0x font); the
+  screen scrolls to reach them.
+- Scrub line: no keyboard/D-pad seeking (the line isn't focusable); with
+  repeat-one, seeking to the very end can hold the old position for up to the
+  2 s hold timeout; "1:23 of 3:45" is read as clock-like text, not spoken units.
+- 3b-3: the `PlaylistDetail` NotFound state is unreachable in the shipped app
+  (no other delete path). If one is added, the screen can flash "No tracks" for
+  a frame before it pops, and `popBackStack` has no fallback if it returns false.
+  The loader has no progress-bar role. TalkBack speaking "Loading" was seen in
+  the accessibility tree, not heard.
+- The theme comment that says accent is "never a shape fill" is stale (the
+  scrub playhead and progress fill are accent fills, per the spec). Reword it.
+- `NowPlayingViewModelTest` failed once (a Turbine "unconsumed events" error)
+  and then passed four clean full reruns. Probably a timing flake; ignore
+  unless it recurs.
+- Test-only dependency changes: Espresso 3.5.1 -> 3.7.0 (3.5.1 crashes on API 37)
+  and an androidTest-only kotlinx-serialization 1.8.1 pin.
+- `NowPlayingScreen` calls `rememberAnimationsEnabled()` in two places (a nit).
+
 ## Phase 4 — Extras (pick based on actual daily use, don't do all of these blindly)
 
 - [ ] Sleep timer.

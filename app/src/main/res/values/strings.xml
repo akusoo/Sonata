@@ -119,4 +119,7 @@
     <string name="now_playing_repeat_off_content_description">Repeat, off</string>
     <string name="now_playing_repeat_all_content_description">Repeat all tracks, on</string>
     <string name="now_playing_repeat_one_content_description">Repeat current track, on</string>
+
+    <!-- Loading indicator (EQ bars): TalkBack description -->
+    <string name="loading_description">Loading</string>
 </resources>

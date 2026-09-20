@@ -395,7 +395,8 @@ just code-reviewed. Phase 2 starts from a verified baseline.
       `Loading`'s spinner for "playlist not found," which is not currently
       reachable (its kdoc now says exactly why and flags what a future
       feature that adds another delete path would need instead of
-      papering over the gap).
+      papering over the gap). Resolved in 3b-3: `PlaylistDetailUiState.NotFound`
+      plus a pop back to the Playlists list.
 
       `./gradlew clean testDebugUnitTest assembleDebug` green — 106 tests,
       0 failures, re-run 3 consecutive times after the `MainDispatcherRule`
@@ -1044,7 +1045,58 @@ edit already merged.
       the halftone placeholder; possible follow-up). Add a one-line
       pinned-playlists entry to `docs/PRD.md`'s MVP scope (it was not
       listed there).
-- [ ] 3b-3 Loading states (after 3b-1). A `LoadingIndicator` composable
+- [x] 3b-3 Loading states (after 3b-1). **Done 2026-09-20** (branch
+      `worktree-loading-states-notfound`). `ui/common/LoadingIndicator.kt`:
+      `EqualizerBars(isPlaying = true, height = 32.dp)` centered in a `Box`
+      whose size the caller sets (`fillMaxSize()` on the four screens,
+      `fillMaxWidth().padding(16.dp)` in `AddToPlaylistSheet`, which replaced
+      each site's own centering `Box`/`Row`). The container node carries
+      `contentDescription = R.string.loading_description` ("Loading"); the
+      bars stay hidden from accessibility as before. No `EqualizerBars`
+      change was needed for the animations-off case: `isPlaying = true` with
+      system animations off already draws three static bars at 60% height,
+      so the indicator is visible, not blank (paused, `isPlaying = false`,
+      would be flat 30% bars, which is why the indicator never passes false).
+      `PlaylistDetailUiState.NotFound` added and the `PlaylistDetailViewModel`
+      TODO removed: the `combine` only emits once both upstream flows have,
+      so a list without this id is `NotFound` (first emission or a later
+      delete), while "no emission yet" stays `Loading`. No `flowOn` in that
+      pipeline, so no dispatcher was injected (nothing to race the test
+      scheduler). `PlaylistDetailScreen` gained `onNotFound: () -> Unit`;
+      on `NotFound` it draws an empty `Box` (paper, no spinner, no empty-list
+      message) and calls it once (`LaunchedEffect(Unit)` inside the branch),
+      and `MainActivity` passes `navController.popBackStack(ROUTE_PLAYLISTS,
+      inclusive = false)`, so if the user already backed out it is a no-op
+      instead of popping the screen underneath. Tests (written first, red for
+      the right reason: the 3 NotFound tests failed because the VM still
+      emitted `Loading`): 8 new in `PlaylistDetailViewModelTest` (stays
+      Loading while either flow hasn't emitted, Loaded, NotFound on first
+      emission with no match, NotFound on an empty playlists list,
+      Loading -> Loaded -> NotFound on delete, the same delete with the
+      cascaded empty tracks arriving before the playlist row goes (pins the
+      transitional `Loaded`-with-no-tracks frame below), rename stays
+      Loaded), suite 352 passing. The composable and the pop-back are declarative, so they
+      were checked on the emulator, not by tests: each loading site with a
+      temporary 10s delay on the two repository flows (all six sites,
+      screenshots in `~/Sonata-screenshots/3b-3/`), animations off (animator
+      scale 0: static bars, two frames a second apart byte-identical), and a
+      playlist deleted while its detail screen was open (a temporary hack
+      deleted a scratch playlist 6s after opening it; the screen ended on the
+      Playlists list with the other playlists intact, and no frame in a
+      0.4s-interval burst showed a spinner or a blank screen). The delay and
+      delete hacks were never committed. TalkBack: with TalkBack enabled and
+      bound, the accessibility tree exposes the loader as a node with
+      `content-desc="Loading"`; the spoken output itself was not captured
+      (no way to read TalkBack speech headlessly). Deviations: (1)
+      `SearchScreen` had a sixth `CircularProgressIndicator` the item's list
+      of five missed; it got the same swap, since decision 4 is "stock
+      spinners are replaced" (one-line revert if unwanted). (2) Tests were
+      written at the top level, not through `test-writer` (one small ViewModel,
+      the whole job in one context). Known, not fixed: on a delete, the
+      tracks and playlists flows update independently, so the screen can show
+      `Loaded` with an empty track list (the empty-state message) for a frame
+      before `NotFound`; not seen in the burst, and rendering paper only
+      covers `NotFound` itself. Spec follows. A `LoadingIndicator` composable
       built on the existing `EqualizerBars` (already honors the system
       "remove animations" setting), centered, replacing
       `CircularProgressIndicator` at the five current sites: Library,

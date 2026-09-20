@@ -1,7 +1,6 @@
 package com.fadhli.sonata.ui.playlist
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +10,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.db.PlaylistEntity
 import com.fadhli.sonata.ui.common.ConfirmationDialog
+import com.fadhli.sonata.ui.common.LoadingIndicator
 import com.fadhli.sonata.ui.common.UnderlineTextField
 import com.fadhli.sonata.ui.theme.SonataTheme
 
@@ -60,15 +59,11 @@ fun AddToPlaylistSheetContent(
 
         when (state) {
             is AddToPlaylistUiState.Loading -> {
-                // Loading indicator
-                Row(
+                LoadingIndicator(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    CircularProgressIndicator()
-                }
+                )
             }
 
             is AddToPlaylistUiState.Loaded -> {

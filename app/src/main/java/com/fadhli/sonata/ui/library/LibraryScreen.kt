@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicOff
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,6 +37,7 @@ import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.EmptyState
+import com.fadhli.sonata.ui.common.LoadingIndicator
 import com.fadhli.sonata.ui.common.ROW_ART_CELL
 import com.fadhli.sonata.ui.theme.SonataTheme
 import java.util.Locale
@@ -79,12 +79,7 @@ fun LibraryScreen(
 
         when (state) {
             is LibraryUiState.Loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator()
-                }
+                LoadingIndicator(modifier = Modifier.fillMaxSize())
             }
 
             is LibraryUiState.Loaded -> {

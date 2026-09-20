@@ -17,9 +17,12 @@ import kotlinx.coroutines.launch
  * [PlaylistRepository.playlistTracks()], exposing them as a
  * [StateFlow<PlaylistDetailUiState>].
  *
- * Seeded with [Loading] and transitions to [PlaylistDetailUiState.Loaded] on
- * the first emission from both upstream flows, avoiding a flash of wrong state
- * on cold start.
+ * Seeded with [PlaylistDetailUiState.Loading] and transitions on the first
+ * emission from both upstream flows: to [PlaylistDetailUiState.Loaded] when
+ * the playlists list contains [playlistId], to [PlaylistDetailUiState.NotFound]
+ * when it doesn't — including later, if the playlist is deleted while this
+ * screen is collecting. There is no `flowOn` in the pipeline, so no dispatcher
+ * is injected.
  */
 class PlaylistDetailViewModel(
     private val playlistId: Long,
@@ -34,18 +37,9 @@ class PlaylistDetailViewModel(
         if (playlist != null) {
             PlaylistDetailUiState.Loaded(playlist.name, tracks)
         } else {
-            // Not currently reachable: this screen's only entry point is
-            // tapping a row on the Playlists list, and deleting a playlist
-            // only happens from that same list — there's no path today
-            // where this playlist disappears while its detail screen is
-            // on-screen and collecting. NOT a guarantee navigation enforces,
-            // though — if a future feature adds another way to delete a
-            // playlist (e.g. a shortcut, multi-window), this reuses
-            // Loading's spinner for "not found" with no auto-pop and no
-            // error state, which would be a real stuck-screen dead end.
-            // TODO: a dedicated "not found" state (and popping back to the
-            // list) before any such path exists.
-            PlaylistDetailUiState.Loading
+            // combine has emitted, so the playlists flow has too: this is
+            // "loaded, no such playlist", not "not loaded yet".
+            PlaylistDetailUiState.NotFound
         }
     }.stateIn(
         scope = viewModelScope,

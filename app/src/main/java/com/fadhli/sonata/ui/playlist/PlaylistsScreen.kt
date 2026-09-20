@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -31,6 +30,7 @@ import com.fadhli.sonata.R
 import com.fadhli.sonata.data.db.PlaylistEntity
 import com.fadhli.sonata.ui.common.ConfirmationDialog
 import com.fadhli.sonata.ui.common.EmptyState
+import com.fadhli.sonata.ui.common.LoadingIndicator
 import com.fadhli.sonata.ui.common.UnderlineTextField
 import com.fadhli.sonata.ui.theme.SonataTheme
 
@@ -67,12 +67,7 @@ fun PlaylistsScreen(
 
     when (state) {
         is PlaylistsUiState.Loading -> {
-            Box(
-                modifier = modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator()
-            }
+            LoadingIndicator(modifier = modifier.fillMaxSize())
         }
 
         is PlaylistsUiState.Loaded -> {

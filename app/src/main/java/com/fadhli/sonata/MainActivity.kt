@@ -553,6 +553,15 @@ class MainActivity : ComponentActivity() {
                                             PlaylistDetailScreen(
                                                 state = detailState,
                                                 onReorder = playlistDetailViewModel::onReorder,
+                                                // Back to the Playlists list (not a bare pop): if the
+                                                // user already backed out, this is a no-op instead of
+                                                // popping the screen underneath it.
+                                                onNotFound = {
+                                                    navController.popBackStack(
+                                                        ROUTE_PLAYLISTS,
+                                                        inclusive = false,
+                                                    )
+                                                },
                                             )
                                         } else {
                                             // Shouldn't happen — playlistDetailRoute() is the

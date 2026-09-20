@@ -14,12 +14,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlaylistAdd
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -34,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.common.EmptyState
+import com.fadhli.sonata.ui.common.LoadingIndicator
 import com.fadhli.sonata.ui.theme.SonataTheme
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -42,7 +45,11 @@ import kotlin.math.roundToInt
  * Playlist detail screen: displays a single playlist's name and its reorderable
  * track list.
  *
- * - [PlaylistDetailUiState.Loading]: centered progress indicator.
+ * - [PlaylistDetailUiState.Loading]: centered [LoadingIndicator].
+ * - [PlaylistDetailUiState.NotFound]: the playlist is gone (deleted while
+ *   this screen was open). Renders nothing — just paper, so the frames before
+ *   the pop don't flash a spinner or an empty-list message — and calls
+ *   [onNotFound] once so the caller can navigate back.
  * - [PlaylistDetailUiState.Loaded] with empty list: [EmptyState].
  * - [PlaylistDetailUiState.Loaded] with tracks: title + [LazyColumn] of
  *   reorderable track rows (long-press to pick up, drag to reorder).
@@ -51,16 +58,19 @@ import kotlin.math.roundToInt
 fun PlaylistDetailScreen(
     state: PlaylistDetailUiState,
     onReorder: (fromIndex: Int, toIndex: Int) -> Unit,
+    onNotFound: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (state) {
         is PlaylistDetailUiState.Loading -> {
-            Box(
-                modifier = modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator()
-            }
+            LoadingIndicator(modifier = modifier.fillMaxSize())
+        }
+
+        is PlaylistDetailUiState.NotFound -> {
+            // Once per entry into NotFound, not per recomposition.
+            val currentOnNotFound by rememberUpdatedState(onNotFound)
+            LaunchedEffect(Unit) { currentOnNotFound() }
+            Box(modifier = modifier.fillMaxSize())
         }
 
         is PlaylistDetailUiState.Loaded -> {
@@ -290,6 +300,19 @@ private fun PlaylistDetailScreenLoadingPreview() {
         PlaylistDetailScreen(
             state = PlaylistDetailUiState.Loading,
             onReorder = { _, _ -> },
+            onNotFound = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun PlaylistDetailScreenNotFoundPreview() {
+    SonataTheme {
+        PlaylistDetailScreen(
+            state = PlaylistDetailUiState.NotFound,
+            onReorder = { _, _ -> },
+            onNotFound = {},
         )
     }
 }
@@ -301,6 +324,7 @@ private fun PlaylistDetailScreenEmptyPreview() {
         PlaylistDetailScreen(
             state = PlaylistDetailUiState.Loaded("My Playlist", emptyList()),
             onReorder = { _, _ -> },
+            onNotFound = {},
         )
     }
 }
@@ -353,6 +377,7 @@ private fun PlaylistDetailScreenLoadedPreview() {
         PlaylistDetailScreen(
             state = PlaylistDetailUiState.Loaded("My Playlist", fakeTracks),
             onReorder = { _, _ -> },
+            onNotFound = {},
         )
     }
 }

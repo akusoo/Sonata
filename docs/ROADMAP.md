@@ -785,8 +785,37 @@ shell with no top bar/icons, unrelated to the app itself).
       Search field still uses `OutlinedTextField` rather than the new
       `UnderlineTextField` (a small follow-up, not done here since Search
       wasn't in scope).
-- [ ] Design critique pass — `design:design-critique` on the polished flows
-      before calling Phase 3 done.
+- [x] Design critique pass (2026-09-20) — `design:design-critique` run
+      against 7 screenshots (Library, Search resting/results/no-results,
+      Playlists, Now Playing, Delete dialog) gathered on-device by Fadli.
+      No blocking visual findings; three moderate/minor polish notes
+      (Now Playing scrub bar's static accent dot reads like a second
+      position indicator at the far end of the track; Playlists screen's
+      row density/whitespace doesn't match Library/Search's tighter
+      rhythm; stock-Material icons read as less "designed" than the rest
+      of the Concept-C type system) — none blocking, left as future
+      polish, not re-opened as Phase 3 scope. Two real issues surfaced by
+      reviewing the actual screenshots rather than critique fodder:
+      (1) search input scrambles characters while typing — the
+      no-results screenshot shows the query box as "aiheaR" for an
+      apparent "Radiohead" search, confirming this is a real text-field
+      bug (previously flagged as possibly adb-specific and left
+      uninvestigated — this screenshot is from Fadli's own on-device
+      typing, so that explanation no longer holds); (2) a floating
+      circular button with a hamburger icon appears over the track list
+      in both Search screenshots, in the same on-screen position
+      regardless of list content — likely a system/tool overlay rather
+      than part of Sonata's own view hierarchy given it doesn't move
+      with content, but needs a direct check, not assumed either way.
+      **Phase 3 is complete pending the search-input bug fix** — see new
+      item below.
+- [ ] Fix search-input character scramble (found during the design
+      critique pass, 2026-09-20) — query field produces out-of-order
+      text (e.g. "aiheaR" for "Radiohead") while typing. Likely a
+      `TextFieldValue`/selection-handling issue in the search screen's
+      state management. Confirm the floating hamburger-icon overlay seen
+      in the same screenshots is unrelated (system/tool overlay, not
+      Sonata) before scoping this narrowly to the text bug alone.
 
 ## Phase 4 — Extras (pick based on actual daily use, don't do all of these blindly)
 

@@ -57,6 +57,7 @@ small enough to actually finish.
 - Queue management: play next, add to queue, shuffle, repeat (off/one/all).
 - Playlists: create, rename, delete, add/remove tracks, reorder.
 - Favorites/liked songs.
+- Pinned playlists (added 2026-09-20): pin a playlist to surface it as a tile at the top of the Playlists screen; unpin from the tile or the list. Not in the original scope — added at the owner's decision during the Concept C component pass (see `docs/ROADMAP.md`, Phase 3b).
 - Concept C ("Deconstructed") theming — one fixed light visual identity (no light/dark toggle, no Material You dynamic color): newsprint ground, ink type, shock-pink accent used only as a line/underline. See Design principles above.
 - Album art loading with in-memory + disk caching (no jank on scroll).
 

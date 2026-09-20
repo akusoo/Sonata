@@ -853,6 +853,161 @@ shell with no top bar/icons, unrelated to the app itself).
       on a real device, no code change needed.) **Phase 3 fully
       complete.**
 
+## Phase 3b — Concept C component pass (scoped 2026-09-20)
+
+Phase 3 landed the theme, dialog and motion layers of Concept C. This
+pass builds the mockup's remaining component treatments: torn art tiles,
+pinned-playlist tiles, the flat scrub line, and on-brand loading states.
+Scoped against the code rather than the design spec's older framing,
+which turned out to be stale in three places: real album art already
+loads (Coil, cropped, placeholder underneath), seeking already works (a
+Material3 `Slider` with drag-then-seek-on-release), and no "pinned
+playlist" concept exists anywhere (not in the PRD, this roadmap, or the
+code — no `isPinned`, no Room column). Focus order needed no work:
+natural reading order, TalkBack-confirmed during Phase 3.
+
+Decisions (Fadli, 2026-09-20): (1) real album art gets the full halftone
+treatment everywhere, not just the no-art placeholder; (2) pinned
+playlists get built, and pinned tiles carry their own unpin control;
+(3) the scrub bar becomes a custom-drawn flat line (not a restyled
+`Slider`); (4) stock spinners are replaced by an EQ-bars loader and
+`PlaylistDetail` gets a real not-found state.
+
+Sequencing is driven by file overlap — two items only run in parallel
+worktrees when their files are disjoint: 3b-1 and 3b-2 first (in
+parallel), then 3b-3, then 3b-4 and 3b-5 (in parallel). 3b-3 shares
+`LibraryScreen`/`FavoritesScreen` with 3b-1 and `PlaylistsScreen` with
+3b-5; 3b-4 shares `NowPlayingScreen.kt` with 3b-1; 3b-5 needs the tile
+visuals from 3b-1, the data layer from 3b-2, and 3b-3's `PlaylistsScreen`
+edit already merged.
+
+- [ ] 3b-1 Art tile foundation. Five `AlbumArt` call sites (Library row
+      48dp, Favorites row 48dp, Queue row 40dp, mini-player 48dp, Now
+      Playing 240dp). Adds: (a) 3-4 reusable `TornShape`s (irregular
+      corner offsets of a few percent, no rounded corners), assigned by
+      a stable index so a track keeps its shape; (b) one
+      `HalftonePlaceholder` (ink dots on `surfaceRaised`, ~1.3-1.6dp dots
+      in a 5-6dp cell per the spec) replacing today's four divergent
+      placeholders (`RowArtworkPlaceholder`, Now Playing's
+      `AlbumArtPlaceholder`, Queue's `ArtworkPlaceholder(isCurrent)`, the
+      mini-player's inline one) — keep the queue placeholder's
+      current-track cue if it is more than color; (c) a Coil
+      `Transformation` applied inside `AlbumArt` so every call site gets
+      it: luminance-mapped dot radius on a cell grid, ink on paper. It
+      runs once per decode and is memory-cached (cache key includes the
+      cell parameters) — not a real-time filter, but it must run off the
+      main thread and must not regress scrolling (the `coil-compose`
+      skill's guardrail still applies: no `SubcomposeAsyncImage`). Risk
+      to settle on device, not on paper: a fixed 5-6dp cell on a 48dp row
+      thumbnail gives only ~9 dots across, which may read as mush. Cell
+      size is a per-call-site parameter; if rows are illegible, scale the
+      cell with tile size before considering dropping the filter, and do
+      not silently fall back to plain art — report with screenshots at
+      row, mini-player and Now Playing sizes. The mockup only specifies
+      constant-dot placeholders, so luminance-mapped real-art dots are an
+      extension of it; flag for design-chat review if it reads off. Must
+      coexist with the Now Playing wobble (rotation applied outside the
+      clip) and leave art `contentDescription` handling unchanged. TDD:
+      unit-test the pure parts (shape assignment is deterministic and
+      cycles; luminance-to-radius mapping is monotonic; grid dimensions;
+      cache key changes with parameters; output bitmap size equals input
+      size). Stated exception: `Canvas`/`Path` drawing is declarative or
+      needs `android.graphics` (no Robolectric), so split the pure math
+      (unit-tested) from the drawing (verified on emulator screenshots).
+      Verification: emulator screenshots with real art and with no art
+      at all three sizes, plus a fast scroll through a long Library list.
+- [ ] 3b-2 Pinned playlists — data layer + ViewModel logic. Product
+      shape: a pinned playlist surfaces as a tile at the top of the
+      Playlists screen (UI in 3b-5) and stays in the full list, where its
+      control reads "unpin". Data: `PlaylistEntity` gains `pinnedAt: Long?`
+      (null = unpinned; epoch millis when pinned, so pin order needs no
+      second column). This is the first Room migration on a database
+      holding real playlists: `SonataDatabase` goes from version 1 to 2
+      and there is no `fallbackToDestructiveMigration` (verified), so the
+      migration is mandatory and must preserve every existing row. An
+      additive nullable column fits `@AutoMigration(from = 1, to = 2)`;
+      commit the generated `2.json` schema next to the existing one.
+      Prove row preservation with an instrumented `MigrationTestHelper`
+      test (needs `room-testing`; `androidTest` has Compose deps wired
+      but no tests yet) or, at minimum, an emulator upgrade-in-place
+      check with playlists created on the version-1 build first — state
+      which was done. Also: DAO update query + `PlaylistRepository`
+      `pinPlaylist`/`unpinPlaylist` (clock supplied the way
+      `createPlaylist` supplies `createdAt`); `PlaylistsViewModel` exposes
+      pinned playlists (most recently pinned first) alongside the full
+      list, plus `onPinClick`/`onUnpinClick`; rename keeps the pin,
+      delete removes it. TDD with dispatcher injection per
+      `docs/CONVENTIONS.md`. Touches no composables. Out of scope:
+      a cap on pinned count (none), manual reordering of pins (order is
+      most recently pinned first), first-track art on tiles (v1 tiles use
+      the halftone placeholder; possible follow-up). Add a one-line
+      pinned-playlists entry to `docs/PRD.md`'s MVP scope (it was not
+      listed there).
+- [ ] 3b-3 Loading states (after 3b-1). A `LoadingIndicator` composable
+      built on the existing `EqualizerBars` (already honors the system
+      "remove animations" setting), centered, replacing
+      `CircularProgressIndicator` at the five current sites: Library,
+      Playlists, Favorites, PlaylistDetail, `AddToPlaylistSheet`. It gets
+      a TalkBack description ("Loading"). Also closes the existing
+      `PlaylistDetailViewModel` TODO: add `PlaylistDetailUiState.NotFound`
+      (the combine only emits after the playlists flow's first emission,
+      so "loaded but no match" is distinguishable from "not loaded yet"),
+      and have the screen pop back to the Playlists list on `NotFound`
+      instead of spinning forever; render nothing (paper) for any
+      transitional frame, not a spinner. TDD for the ViewModel
+      transitions (Loading, then Loaded, then NotFound when the playlist
+      is deleted). Out of scope: skeleton rows; art-resolving state (the
+      placeholder already shows through while art loads).
+- [ ] 3b-4 Scrub line (after 3b-1; parallel with 3b-5). Replaces the
+      `Slider` in `ScrubBar` with a custom-drawn `ScrubLine` in its own
+      file: 2px flat line, `accent` fill up to the current position (the
+      spec lists progress fill and playhead as decorative uses of
+      `accent`), small filled triangle playhead, tick marks below. Ticks
+      default to 10 equal intervals (the mockup only says "fixed
+      intervals" — an assumption, easy to change). Removing the thumb dot
+      also resolves the design critique's note that the static accent dot
+      reads as a second position indicator. Interaction keeps today's
+      behavior: horizontal drag and tap on the line seek, the time label
+      shows the dragged position while dragging, the seek fires once on
+      release, and the control is disabled when `durationMs ==
+      C.TIME_UNSET`; the touch target is at least 48dp tall around the
+      2px line. Folds in the known snap-back bug (roadmap note from Phase
+      1): hold the released position until `state.currentPositionMs`
+      catches up, with a timeout so a failed seek cannot pin the UI.
+      Accessibility is the real cost of going custom: rebuild what
+      `Slider` gave for free — `progressBarRangeInfo`, a `setProgress`
+      action so TalkBack's adjustable gestures work, and a
+      `stateDescription` like "1:23 of 3:45"; document the step size
+      chosen. Check dragging near the screen edges against the system
+      back-gesture zone (22dp screen padding). TDD: extract the pure
+      logic (fraction to milliseconds and back, clamping, drag/optimistic
+      release hold and timeout, tick positions, step increments) and unit
+      test it; drawing and semantics are verified on emulator plus a
+      TalkBack check by Fadli before merge.
+- [ ] 3b-5 Pinned playlists — UI (after 3b-1, 3b-2, 3b-3). A pinned
+      section at the top of `PlaylistsScreen`, hidden entirely when
+      nothing is pinned (no empty state): each tile is a halftone
+      placeholder (3b-1) in a `TornShape` with a second, fainter offset
+      tile behind it and a small rotated `accent` tape strip (~62%
+      opacity). Tapping the tile opens the playlist (existing
+      navigation). Under the tile: the playlist name and an `unpin` text
+      button (the same underline-button device as list rows: `accent` and
+      solid underline when pinned, 48dp target) — the mockup left the
+      tile's unpin control undefined; this reuses an existing device
+      rather than adding a gesture (long-press is undiscoverable and poor
+      for TalkBack) or making the tape strip a button (too small and
+      ambiguous). Full-list rows get a trailing `pin`/`unpin` text
+      control (unpinned: `onBackgroundMuted` and dashed underline;
+      pinned: `accent` and solid underline), so state is never color
+      alone. Default copy, subject to the usual UX-copy check: section
+      header "pinned"; controls "pin"/"unpin"; content descriptions "Pin
+      %1$s" / "Unpin %1$s"; TalkBack announces the resulting state.
+      Rename/delete stay in the row's overflow menu. Stated TDD
+      exception: composable layout and drawing are declarative (logic
+      was tested in 3b-2). Verification: pin/unpin from both the tile and
+      the list, relaunch persists, rename and delete a pinned playlist,
+      TalkBack pass over the tiles and rows.
+
 ## Phase 4 — Extras (pick based on actual daily use, don't do all of these blindly)
 
 - [ ] Sleep timer.

@@ -266,11 +266,10 @@ private fun QueueRow(
 
 /**
  * Halftone cell for the 40dp queue-row thumbnails: the 48dp rows' cell scaled
- * with the tile (2.75dp * 40/48 ~ 2.25dp) so it keeps the same ~17 dots
- * across. Tuned on the emulator: 2dp was too fine, 2.5dp fused the darkest
- * cover into a slab, 3dp was coarser than the row thumbnails elsewhere.
+ * with the tile (4.5dp * 40/48 = 3.75dp, rounded down to 3.5dp) so it keeps
+ * about the same ~11 dots across as the rows.
  */
-private val QUEUE_ART_CELL = 2.25.dp
+private val QUEUE_ART_CELL = 3.5.dp
 
 /**
  * Converts a drag's accumulated vertical offset into a target queue index,

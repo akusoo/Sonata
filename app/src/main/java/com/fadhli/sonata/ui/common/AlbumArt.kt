@@ -118,8 +118,9 @@ fun QueueItem.contentUriForArt(): Uri =
  * Halftone cell for 48dp tiles: the Library, Favorites and Search rows and the
  * mini-player. One shared value so every 48dp tile keeps the same dot pitch.
  *
- * Tuned on a 420dpi emulator against real covers, in true tile dp: the spec's
- * 5-6dp cell gives ~9 dots across a 48dp tile and turns every cover but a bold
- * silhouette into a blob; 2.75dp gives ~17 across.
+ * Chosen on a 420dpi emulator against real covers, in true tile dp, as a
+ * deliberately coarse colour print: 4.5dp gives ~10 dots across a 48dp tile.
+ * Faces and bold covers still read; finer (2.75dp, ~17 across) was the first
+ * build, and the spec's 5-6dp is where small tiles turn to mush.
  */
-internal val ROW_ART_CELL = 2.75.dp
+internal val ROW_ART_CELL = 4.5.dp

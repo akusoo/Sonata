@@ -177,11 +177,11 @@ private fun Modifier.artworkWobble(isPlaying: Boolean): Modifier {
 }
 
 /**
- * Halftone cell for the 240dp Now Playing tile — the size the spec's 5-6dp cell
- * was written for (~44 dots across). Checked against 3.5 and 4.5dp on the
- * emulator: all three read, 5.5dp is the boldest halftone, so the spec value stays.
+ * Halftone cell for the 240dp Now Playing tile: 8dp, ~30 dots across. Same
+ * coarse colour-print look as the rows; checked on the emulator, a face cover
+ * stays clearly a face and it isn't blocky (the first build used 5.5dp).
  */
-private val NOW_PLAYING_ART_CELL = 5.5.dp
+private val NOW_PLAYING_ART_CELL = 8.dp
 
 /** No track means no id to key a torn shape on; every no-track tile uses the first variant. */
 private const val NO_TRACK_SHAPE_KEY = 0L

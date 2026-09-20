@@ -121,9 +121,10 @@ internal const val DOT_RADIUS_MAX_FRACTION = 1.00f
  * Part of the cache key, so a bitmap memory-cached under an older look is never
  * reused within a process (reinstall or Apply Changes keep the process alive).
  * Bump when the look changes with no other key input changing.
- * 1 = ink dots, luminance-sized, levels-stretched; 2 = colour dots, near-constant size.
+ * 1 = ink dots, luminance-sized, levels-stretched; 2 = colour dots, near-constant size;
+ * 3 = the same, on a coarser grid (bigger, fewer dots).
  */
-internal const val HALFTONE_STYLE_VERSION = 2
+internal const val HALFTONE_STYLE_VERSION = 3
 
 /**
  * A [cellPx] cell measured in destination (on-screen tile) pixels, expressed

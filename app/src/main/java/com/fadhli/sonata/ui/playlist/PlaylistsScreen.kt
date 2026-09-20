@@ -2,8 +2,11 @@ package com.fadhli.sonata.ui.playlist
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,6 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
@@ -31,6 +37,8 @@ import com.fadhli.sonata.data.db.PlaylistEntity
 import com.fadhli.sonata.ui.common.ConfirmationDialog
 import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.common.LoadingIndicator
+import com.fadhli.sonata.ui.common.UnderlineButton
+import com.fadhli.sonata.ui.common.UnderlineButtonStyle
 import com.fadhli.sonata.ui.common.UnderlineTextField
 import com.fadhli.sonata.ui.theme.SonataTheme
 
@@ -40,9 +48,11 @@ import com.fadhli.sonata.ui.theme.SonataTheme
  * - [PlaylistsUiState.Loading]: centered progress indicator.
  * - [PlaylistsUiState.Loaded] with empty list: centered empty state
  *   (icon + headline + body + button to create first playlist).
- * - [PlaylistsUiState.Loaded] with playlists: [LazyColumn] of playlist rows.
- *   Each row shows the playlist name and has an overflow menu (Rename/Delete).
- *   Tapping the row itself navigates to the playlist detail screen.
+ * - [PlaylistsUiState.Loaded] with playlists: [LazyColumn] of playlist rows,
+ *   under a [PinnedPlaylistsSection] when anything is pinned (when not, no
+ *   header, no tiles: just a 1dp spacer item holding the section's place). Each row shows the playlist name, a `pin`/`unpin` control and an
+ *   overflow menu (Rename/Delete). Tapping the row itself navigates to the
+ *   playlist detail screen; pinned playlists stay in the list.
  *
  * Dialog state (create/rename/delete) is local and ephemeral — only confirmed
  * actions call back to the ViewModel.
@@ -54,6 +64,8 @@ fun PlaylistsScreen(
     onCreateConfirm: (name: String) -> Unit,
     onRenameConfirm: (playlistId: Long, name: String) -> Unit,
     onDeleteConfirm: (playlistId: Long) -> Unit,
+    onPinClick: (playlistId: Long) -> Unit,
+    onUnpinClick: (playlistId: Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Dialog state (local, ephemeral)
@@ -85,6 +97,24 @@ fun PlaylistsScreen(
                 LazyColumn(
                     modifier = modifier.fillMaxSize(),
                 ) {
+                    // Always item 0; just a 1dp spacer (no header, no semantics) while
+                    // nothing is pinned. Inserting the item only when the first pin lands
+                    // would let the list's key anchoring keep the old first row in place
+                    // and scroll the new section off the top. It has to be 1dp, not
+                    // empty: a zero-height first item is skipped when the list picks its
+                    // first visible item, so the anchor would land on the row again.
+                    item(key = PINNED_SECTION_KEY) {
+                        if (state.pinned.isNotEmpty()) {
+                            PinnedPlaylistsSection(
+                                pinned = state.pinned,
+                                onPlaylistClick = onPlaylistClick,
+                                onUnpinClick = onUnpinClick,
+                                modifier = Modifier.padding(bottom = 8.dp),
+                            )
+                        } else {
+                            Spacer(Modifier.height(1.dp))
+                        }
+                    }
                     items(
                         items = state.playlists,
                         key = { it.id },
@@ -92,6 +122,8 @@ fun PlaylistsScreen(
                         PlaylistRow(
                             playlist = playlist,
                             onRowClick = { onPlaylistClick(playlist.id) },
+                            onPinClick = { onPinClick(playlist.id) },
+                            onUnpinClick = { onUnpinClick(playlist.id) },
                             onRenameClick = {
                                 renameTarget = playlist
                                 renameDialogName = playlist.name
@@ -185,64 +217,92 @@ fun PlaylistsScreen(
 }
 
 /**
- * A single playlist row, showing the playlist name and an overflow menu.
- * The row itself (when clicked) navigates to the playlist detail screen.
- * The overflow menu provides Rename and Delete actions.
+ * A single playlist row: the name (two lines, ellipsized), a trailing
+ * `pin`/`unpin` control and an overflow menu. The row itself (when clicked)
+ * navigates to the playlist detail screen; the pin control and the overflow
+ * button are their own actions, not part of that click. Rename and Delete live
+ * in the overflow menu.
+ *
+ * The pin control shows state without relying on color: `pin` is muted text
+ * with a dashed underline, `unpin` is strong accent text with a solid one. Its
+ * TalkBack label names the playlist and flips with the state ("Pin X" /
+ * "Unpin X").
  */
 @Composable
 private fun PlaylistRow(
     playlist: PlaylistEntity,
     onRowClick: () -> Unit,
+    onPinClick: () -> Unit,
+    onUnpinClick: () -> Unit,
     onRenameClick: () -> Unit,
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val pinned = playlist.pinnedAt != null
+    val pinDescription = if (pinned) {
+        stringResource(R.string.playlist_unpin_content_description, playlist.name)
+    } else {
+        stringResource(R.string.playlist_pin_content_description, playlist.name)
+    }
 
-    Box(
+    Row(
         modifier = modifier
             .clickable(onClick = onRowClick)
             .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = playlist.name,
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.align(Alignment.CenterStart),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
 
-        IconButton(
-            onClick = { menuExpanded = true },
-            modifier = Modifier.align(Alignment.CenterEnd),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.MoreVert,
-                contentDescription = stringResource(R.string.playlist_overflow_content_description),
-            )
-        }
+        UnderlineButton(
+            text = stringResource(if (pinned) R.string.playlist_unpin else R.string.playlist_pin),
+            onClick = if (pinned) onUnpinClick else onPinClick,
+            style = if (pinned) UnderlineButtonStyle.Active else UnderlineButtonStyle.Muted,
+            modifier = Modifier
+                .padding(start = 8.dp)
+                .semantics { contentDescription = pinDescription },
+        )
 
-        DropdownMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false },
-            modifier = Modifier.align(Alignment.TopEnd),
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.playlist_overflow_rename)) },
-                onClick = {
-                    menuExpanded = false
-                    onRenameClick()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.playlist_overflow_delete)) },
-                onClick = {
-                    menuExpanded = false
-                    onDeleteClick()
-                },
-            )
+        Box {
+            IconButton(onClick = { menuExpanded = true }) {
+                Icon(
+                    imageVector = Icons.Filled.MoreVert,
+                    contentDescription = stringResource(R.string.playlist_overflow_content_description),
+                )
+            }
+
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.playlist_overflow_rename)) },
+                    onClick = {
+                        menuExpanded = false
+                        onRenameClick()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.playlist_overflow_delete)) },
+                    onClick = {
+                        menuExpanded = false
+                        onDeleteClick()
+                    },
+                )
+            }
         }
     }
 }
+
+/** Key of the pinned section's item; a `String` so it can never collide with a playlist's `Long` id. */
+private const val PINNED_SECTION_KEY = "pinned-section"
 
 // --- Previews ---
 
@@ -256,6 +316,8 @@ private fun PlaylistsScreenLoadingPreview() {
             onCreateConfirm = {},
             onRenameConfirm = { _, _ -> },
             onDeleteConfirm = {},
+            onPinClick = {},
+            onUnpinClick = {},
         )
     }
 }
@@ -270,6 +332,8 @@ private fun PlaylistsScreenEmptyPreview() {
             onCreateConfirm = {},
             onRenameConfirm = { _, _ -> },
             onDeleteConfirm = {},
+            onPinClick = {},
+            onUnpinClick = {},
         )
     }
 }
@@ -281,7 +345,7 @@ private fun PlaylistsScreenLoadedPreview() {
         val fakePlaylists = listOf(
             PlaylistEntity(id = 1L, name = "Late Shift", createdAt = 1234567890L),
             PlaylistEntity(id = 2L, name = "Sunday Reset", createdAt = 1234567900L),
-            PlaylistEntity(id = 3L, name = "Focus Sessions", createdAt = 1234567910L),
+            PlaylistEntity(id = 3L, name = "Focus Sessions", createdAt = 1234567910L, pinnedAt = 1234568000L),
         )
         PlaylistsScreen(
             state = PlaylistsUiState.Loaded(fakePlaylists),
@@ -289,6 +353,8 @@ private fun PlaylistsScreenLoadedPreview() {
             onCreateConfirm = {},
             onRenameConfirm = { _, _ -> },
             onDeleteConfirm = {},
+            onPinClick = {},
+            onUnpinClick = {},
         )
     }
 }

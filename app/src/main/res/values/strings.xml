@@ -81,6 +81,13 @@
     <string name="playlist_overflow_delete">Delete</string>
     <string name="playlist_overflow_content_description">Playlist actions</string>
 
+    <!-- Pinned playlists: section header, the row/tile pin controls, and their TalkBack labels -->
+    <string name="playlist_pinned_header">pinned</string>
+    <string name="playlist_pin">pin</string>
+    <string name="playlist_unpin">unpin</string>
+    <string name="playlist_pin_content_description">Pin %1$s</string>
+    <string name="playlist_unpin_content_description">Unpin %1$s</string>
+
     <!-- Playlist detail: empty state -->
     <string name="playlist_detail_empty_title">No tracks in this playlist yet</string>
     <string name="playlist_detail_empty_body">Add tracks from your library — tap ⋮ on any track and choose \"Add to playlist.\"</string>

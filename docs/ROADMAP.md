@@ -1247,7 +1247,72 @@ edit already merged.
       is not TalkBack itself. The drawing itself has no unit test (declarative,
       checked on the emulator); screenshots are in
       `~/Sonata-screenshots/3b-4/`.
-- [ ] 3b-5 Pinned playlists — UI (after 3b-1, 3b-2, 3b-3). A pinned
+- [x] 3b-5 Pinned playlists — UI (after 3b-1, 3b-2, 3b-3). **Done
+      2026-09-20** on branch `worktree-pinned-playlists-ui`, not merged:
+      Fadli's own look and real-TalkBack pass over the tiles and rows are
+      still needed first. What was built: `PinnedPlaylistsSection.kt` (a
+      "pinned" heading over a horizontal `LazyRow`; 112dp square tiles, so
+      about 2.5 show on a 360dp screen and scrolling is implied). Each tile is
+      a `HalftonePlaceholder` (`shapeKey` = playlist id) with a second one at
+      45% alpha, 8dp down/right, using shape `id + 1`, and a 44x14dp
+      `SonataShock` tape strip at 62% alpha rotated -6 degrees. Under it: the
+      name (`minLines = maxLines = 2` with an ellipsis, so every tile's
+      `unpin` sits at the same height) and an `unpin` `UnderlineButton`. The
+      cell is `cellSizeForTile(112dp)` = 10.5dp (a new pure helper in
+      `AlbumArt.kt`, unit-tested first: `ROW_ART_CELL` scaled by tile size, so
+      the same ~10.7 dots across as the rows; documented in ARCHITECTURE). No
+      `Modifier.clip`, no rounded corners, no dot primitives per tile. Tile
+      and name are one clickable (Role.Button) that opens the playlist;
+      `unpin` is its own node with description "Unpin <name>". Rows became a
+      `Row` (name, `pin`/`unpin`, overflow): `pin` is `Muted` (muted text,
+      dashed underline), `unpin` is the new `UnderlineButtonStyle.Active`
+      (`primary` = accentStrong text, solid underline; the underline is also
+      accentStrong rather than `accent`, to keep a 4.5:1 line — the tape is
+      the only `accent` draw). Copy is the roadmap default, in `strings.xml`
+      only: "pinned" / "pin" / "unpin" / "Pin %1$s" / "Unpin %1$s" (a test
+      pins them verbatim). Deviations worth knowing: row names now cap at two
+      lines with an ellipsis (the old overlaid `Box` would have run under the
+      new control); the row's dropdown now anchors to its own overflow
+      button (was the row's top-end); the full list has no header of its own,
+      so once the section shows, the rows simply follow it (an "all" header is
+      a one-line follow-up if it reads as ambiguous); a pinned playlist has
+      two identical "Unpin X" stops on the screen (tile and row), as specced.
+      Two bugs found on the emulator, both now covered by instrumented tests
+      that fail without the fix: (a) the row of tiles anchors its first
+      visible tile by key, so a newly pinned tile (index 0) landed off-screen
+      left when the row was scrolled — fixed by scrolling to the start when
+      the newest pinned id CHANGES (the code review caught that a first
+      version also fired on first composition and threw away the saved scroll
+      position after back-navigation, so the last seen id is saved too); (b)
+      pinning the first playlist from a list longer than the screen left the
+      list anchored on the old first row and the new section scrolled off the
+      top — fixed by always emitting the section's item at index 0, as a 1dp
+      spacer while nothing is pinned (a zero-height first item is skipped when
+      the list picks its first visible item, which an empty item did not
+      fix). Tests: 408 unit (3 new) and 34 instrumented (18 new
+      `PinnedPlaylistsTest`: section hidden/shown, most-recent-first, tile and
+      row callbacks carry the right id and never fire the open action, tile
+      is one merged stop with a separate 48dp `unpin`, header is a heading,
+      the label flips with state, rename/delete stay in the overflow, the two
+      regressions above, and a tap on the unpin button's left edge) on a
+      scratch API 37 AVD (`Sonata_3b5`). By hand on that emulator, screenshots
+      in `~/Sonata-screenshots/3b-5/`: pin and unpin from tile and list;
+      section appears and disappears; several pins newest first; relaunch
+      keeps pins; rename a pinned playlist (tile and row update, order kept);
+      delete one (tile and row go, the rest intact); tile opens the right
+      playlist; long and unbreakable names; 360x640dp; 2.0x font on 360x640dp
+      (tiles stay square, names ellipsize, controls stay reachable);
+      animations off; nothing pinned (no section, no header); empty library.
+      TalkBack: turned on in the emulator and read the accessibility tree —
+      the tile is one focusable node (name, button role), the tape and back
+      tile are text-less unfocusable layout nodes, `unpin` and the row's `pin`
+      are separate nodes with the labels above. NOT observed: what TalkBack
+      speaks after a pin from a row (the intent is that the focused control's
+      own description flips to "Unpin X"), and where focus lands after `unpin`
+      on a tile (the focused node is removed, so it falls back somewhere) —
+      adb key/tap injection would not drive TalkBack focus and the emulator's
+      TTS was not ready. If the flip isn't announced, add `stateDescription` or
+      a polite live region to the control. Spec follows. A pinned
       section at the top of `PlaylistsScreen`, hidden entirely when
       nothing is pinned (no empty state): each tile is a halftone
       placeholder (3b-1) in a `TornShape` with a second, fainter offset

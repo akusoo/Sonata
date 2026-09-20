@@ -124,3 +124,15 @@ fun QueueItem.contentUriForArt(): Uri =
  * build, and the spec's 5-6dp is where small tiles turn to mush.
  */
 internal val ROW_ART_CELL = 4.5.dp
+
+/** The tile size [ROW_ART_CELL] was tuned at. The row call sites pass 48.dp literally; keep them in step. */
+internal val ROW_ART_TILE = 48.dp
+
+/**
+ * The halftone cell for a [tile]-dp art tile that keeps the row tiles' look:
+ * [ROW_ART_CELL] scaled by tile size, so ~10.7 dots across at any size. For
+ * a call site with its own small tile size (the pinned playlist tiles):
+ * define one constant from this, in true tile dp, rather than picking a
+ * number. Not for Now Playing, which is deliberately finer (8dp at 240dp).
+ */
+internal fun cellSizeForTile(tile: Dp): Dp = ROW_ART_CELL * (tile / ROW_ART_TILE)

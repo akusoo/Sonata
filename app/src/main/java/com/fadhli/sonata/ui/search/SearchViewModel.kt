@@ -1,5 +1,8 @@
 package com.fadhli.sonata.ui.search
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
@@ -42,6 +45,23 @@ class SearchViewModel(
 
     private val query = MutableStateFlow("")
 
+    /**
+     * The text the search field displays. Compose snapshot state, set
+     * synchronously inside [onQueryChange], so the field is handed its own
+     * edit back on the very next recomposition.
+     *
+     * This must not be sourced from [uiState]. That flow round-trips through
+     * `combine` + `flowOn(filterDispatcher)` + the substring filter, so it can
+     * lag a keystroke; a text field whose value lags its edit resets the
+     * cursor to position 0, and fast typing comes out scrambled ("Radiohead"
+     * -> "aiheaR"). A `StateFlow` collected with `collectAsState` would still
+     * hop through a coroutine dispatch before the field saw it, so this is
+     * snapshot state rather than a flow. [SearchUiState.Loaded.query] stays for
+     * the results pipeline and the no-results message.
+     */
+    var queryText: String by mutableStateOf("")
+        private set
+
     val uiState: StateFlow<SearchUiState> = combine(
         mediaLibraryRepository.tracks(),
         favoriteRepository.favoriteTrackIds(),
@@ -75,6 +95,7 @@ class SearchViewModel(
         )
 
     fun onQueryChange(newQuery: String) {
+        queryText = newQuery
         query.value = newQuery
     }
 

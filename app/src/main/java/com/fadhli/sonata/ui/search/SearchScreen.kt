@@ -37,6 +37,7 @@ import com.fadhli.sonata.ui.theme.SonataTheme
 @Composable
 fun SearchScreen(
     state: SearchUiState,
+    query: String,
     onQueryChange: (String) -> Unit,
     onTrackClick: (index: Int) -> Unit,
     onAddToPlaylistClick: (index: Int) -> Unit,
@@ -46,7 +47,9 @@ fun SearchScreen(
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         OutlinedTextField(
-            value = (state as? SearchUiState.Loaded)?.query ?: "",
+            // Not state.query: that round-trips through the async filter
+            // pipeline, and a value that lags the keystroke scrambles typing.
+            value = query,
             onValueChange = onQueryChange,
             placeholder = { Text(stringResource(R.string.search_field_placeholder)) },
             singleLine = true,
@@ -120,6 +123,7 @@ private fun SearchScreenLoadingPreview() {
     SonataTheme {
         SearchScreen(
             state = SearchUiState.Loading,
+            query = "",
             onQueryChange = {},
             onTrackClick = {},
             onAddToPlaylistClick = {},
@@ -139,6 +143,7 @@ private fun SearchScreenRestingPreview() {
                 results = emptyList(),
                 favoriteTrackIds = emptySet(),
             ),
+            query = "",
             onQueryChange = {},
             onTrackClick = {},
             onAddToPlaylistClick = {},
@@ -185,6 +190,7 @@ private fun SearchScreenWithResultsPreview() {
                 ),
                 favoriteTrackIds = setOf(1L),
             ),
+            query = "drive",
             onQueryChange = {},
             onTrackClick = {},
             onAddToPlaylistClick = {},

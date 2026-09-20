@@ -122,4 +122,10 @@
 
     <!-- Loading indicator (EQ bars): TalkBack description -->
     <string name="loading_description">Loading</string>
+
+    <!-- Now Playing: scrub line (custom-drawn, so TalkBack text is ours) -->
+    <string name="now_playing_scrub_content_description">Playback position</string>
+    <!-- 1$ = elapsed, 2$ = total, both m:ss, e.g. "1:23 of 3:45" -->
+    <string name="now_playing_scrub_state_description">%1$s of %2$s</string>
+    <string name="now_playing_scrub_unavailable_state_description">Duration unknown</string>
 </resources>

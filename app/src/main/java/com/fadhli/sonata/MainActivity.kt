@@ -494,6 +494,7 @@ class MainActivity : ComponentActivity() {
                                         val searchState by searchViewModel.uiState.collectAsStateWithLifecycle()
                                         SearchScreen(
                                             state = searchState,
+                                            query = searchViewModel.queryText,
                                             onQueryChange = searchViewModel::onQueryChange,
                                             onTrackClick = { index ->
                                                 // Same "hand the whole tapped list to the

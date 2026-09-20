@@ -14,6 +14,7 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -267,6 +268,75 @@ class SearchViewModelTest {
 
                 cancelAndIgnoreRemainingEvents()
             }
+        }
+
+    // ========== Text field source (queryText) ==========
+    //
+    // The search field must display text that updates synchronously with each
+    // keystroke. When its value was echoed back through the async
+    // combine/flowOn pipeline instead, Compose's text field saw a value that
+    // lagged the edit, reset the cursor to position 0, and scrambled fast
+    // typing ("Radiohead" -> "aiheaR"). These tests pin that queryText is
+    // decoupled from that pipeline's latency.
+
+    private fun createViewModel(tracks: List<Track>): SearchViewModel {
+        val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+            every { tracks() } returns flowOf(tracks)
+        }
+        val favoriteRepository = mockk<FavoriteRepository> {
+            every { favoriteTrackIds() } returns flowOf(emptySet())
+        }
+        return SearchViewModel(
+            mediaLibraryRepository,
+            favoriteRepository,
+            playbackController = mockk(relaxed = true),
+            filterDispatcher = mainDispatcherRule.dispatcher,
+        )
+    }
+
+    @Test
+    fun `queryText starts empty`() {
+        val viewModel = createViewModel(emptyList())
+
+        assertThat(viewModel.queryText).isEmpty()
+    }
+
+    @Test
+    fun `queryText updates immediately with no uiState collector running`() {
+        val viewModel = createViewModel(emptyList())
+
+        viewModel.onQueryChange("abc")
+
+        assertThat(viewModel.queryText).isEqualTo("abc")
+    }
+
+    @Test
+    fun `queryText reflects every keystroke immediately while the filter pipeline lags behind`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val viewModel = createViewModel(listOf(createFakeTrack(1, "Radiohead Live")))
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            testScheduler.advanceUntilIdle()
+            assertThat((viewModel.uiState.value as SearchUiState.Loaded).query).isEmpty()
+
+            // Type without ever advancing the scheduler. The filter pipeline is
+            // queued on the test dispatcher and never gets to run between
+            // keystrokes, which stands in for a filter slower than typing.
+            var typed = ""
+            "Radiohead".forEach { char ->
+                typed += char
+                viewModel.onQueryChange(typed)
+
+                assertThat(viewModel.queryText).isEqualTo(typed)
+                // The pipeline is still stale: proof the field does not depend on it.
+                assertThat((viewModel.uiState.value as SearchUiState.Loaded).query).isEmpty()
+            }
+
+            // Once the pipeline runs it catches up to the final text; results are unaffected.
+            testScheduler.advanceUntilIdle()
+            val caughtUp = viewModel.uiState.value as SearchUiState.Loaded
+            assertThat(caughtUp.query).isEqualTo("Radiohead")
+            assertThat(caughtUp.results.map { it.title }).containsExactly("Radiohead Live")
+            assertThat(viewModel.queryText).isEqualTo("Radiohead")
         }
 
     @Test

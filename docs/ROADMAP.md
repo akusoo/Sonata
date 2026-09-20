@@ -866,17 +866,20 @@ playlist" concept exists anywhere (not in the PRD, this roadmap, or the
 code — no `isPinned`, no Room column). Focus order needed no work:
 natural reading order, TalkBack-confirmed during Phase 3.
 
-Decisions (Fadli, 2026-09-20): (1) real album art gets the full halftone
-treatment everywhere, not just the no-art placeholder — **REVERSED the
-same evening after seeing the 3b-1 halftone build on screen: real art
-stays in full color, clipped to the torn corners; the halftone dot
-pattern is only the placeholder for tracks with no embedded art** (the
-halftone `Transformation` and its luminance math are to be removed, not
-left as dead code); (2) pinned playlists get built, and pinned tiles
+Decisions (Fadli, 2026-09-20): (1) real album art gets the halftone
+treatment, but as COLORED dots — **the plain-ink halftone build was
+rejected on screen (dark covers turned to mush, pale covers vanished,
+and a first "full color art" reading of the reversal was itself
+corrected: Fadli wants the dots kept, each dot carrying the color of the
+art underneath it, not black ink and not a plain photo). Real art =
+color halftone dots on paper, clipped to the torn corners; no-art
+placeholder stays the constant ink-dot grid.** The existing halftone
+`Transformation` is adapted (dot color sampled from the source cell,
+not the ink token), not removed; (2) pinned playlists get built, and pinned tiles
 carry their own unpin control; (3) the scrub bar becomes a custom-drawn
 flat line (not a restyled `Slider`); (4) stock spinners are replaced by
 an EQ-bars loader and `PlaylistDetail` gets a real not-found state.
-Also decided with the reversal: track titles in list rows are capped at
+Also decided with the same feedback: track titles in list rows are capped at
 two lines with an ellipsis (rows were wrapping to three), and Now
 Playing's title is a single line that scrolls (marquee) when it doesn't
 fit — respecting the system "remove animations" setting, and without

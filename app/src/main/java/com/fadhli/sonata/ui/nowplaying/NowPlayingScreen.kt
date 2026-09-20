@@ -6,9 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,11 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -52,6 +48,7 @@ import com.fadhli.sonata.playback.QueueItem
 import com.fadhli.sonata.playback.RepeatMode
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.EqualizerBars
+import com.fadhli.sonata.ui.common.HalftonePlaceholder
 import com.fadhli.sonata.ui.common.contentUriForArt
 import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
 import com.fadhli.sonata.ui.theme.SonataTheme
@@ -64,7 +61,7 @@ import java.util.Locale
  * callbacks to the ViewModel.
  *
  * Layout (top to bottom):
- * - Album art placeholder (square, rounded corners, music-note icon)
+ * - Album art tile (square, torn edges, halftone art or halftone placeholder)
  * - Track info (title, artist) with favorite heart toggle
  * - Scrub bar (position/duration labels, slider)
  * - Transport controls (previous, play/pause, next)
@@ -95,17 +92,23 @@ fun NowPlayingScreen(
         if (currentTrack != null) {
             AlbumArt(
                 contentUri = currentTrack.contentUriForArt(),
+                shapeKey = currentTrack.trackId,
+                cellSize = NOW_PLAYING_ART_CELL,
+                // padding before size so the tile is a true 240dp square; the
+                // wobble goes last so it rotates the whole tile (the torn shape
+                // is drawn into the tile, not clipped, so nothing fights it).
                 modifier = Modifier
-                    .size(240.dp)
                     .padding(bottom = 32.dp)
+                    .size(240.dp)
                     .artworkWobble(isPlaying = state.playback.isPlaying),
-                placeholder = { AlbumArtPlaceholder(modifier = Modifier.fillMaxSize()) },
             )
         } else {
-            AlbumArtPlaceholder(
+            HalftonePlaceholder(
+                cellSize = NOW_PLAYING_ART_CELL,
+                shapeKey = NO_TRACK_SHAPE_KEY,
                 modifier = Modifier
-                    .size(240.dp)
-                    .padding(bottom = 32.dp),
+                    .padding(bottom = 32.dp)
+                    .size(240.dp),
             )
         }
 
@@ -173,31 +176,14 @@ private fun Modifier.artworkWobble(isPlaying: Boolean): Modifier {
 }
 
 /**
- * Album art placeholder: a rounded square with a centered music-note icon.
- * Shown directly when there's no current track, and underneath
- * [com.fadhli.sonata.ui.common.AlbumArt]'s async image otherwise (visible
- * until/unless art resolves).
+ * Halftone cell for the 240dp Now Playing tile — the size the spec's 5-6dp cell
+ * was written for (~44 dots across). Checked against 3.5 and 4.5dp on the
+ * emulator: all three read, 5.5dp is the boldest halftone, so the spec value stays.
  */
-@Composable
-private fun AlbumArtPlaceholder(
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier = modifier
-            .background(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(16.dp),
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Filled.MusicNote,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(80.dp),
-        )
-    }
-}
+private val NOW_PLAYING_ART_CELL = 5.5.dp
+
+/** No track means no id to key a torn shape on; every no-track tile uses the first variant. */
+private const val NO_TRACK_SHAPE_KEY = 0L
 
 /**
  * Track info with favorite toggle: displays title and artist, or "Nothing playing"

@@ -881,7 +881,7 @@ parallel), then 3b-3, then 3b-4 and 3b-5 (in parallel). 3b-3 shares
 visuals from 3b-1, the data layer from 3b-2, and 3b-3's `PlaylistsScreen`
 edit already merged.
 
-- [ ] 3b-1 Art tile foundation. Five `AlbumArt` call sites (Library row
+- [x] 3b-1 Art tile foundation. Five `AlbumArt` call sites (Library row
       48dp, Favorites row 48dp, Queue row 40dp, mini-player 48dp, Now
       Playing 240dp). Adds: (a) 3-4 reusable `TornShape`s (irregular
       corner offsets of a few percent, no rounded corners), assigned by
@@ -916,6 +916,41 @@ edit already merged.
       (unit-tested) from the drawing (verified on emulator screenshots).
       Verification: emulator screenshots with real art and with no art
       at all three sizes, plus a fast scroll through a long Library list.
+      **Done 2026-09-20** (branch `worktree-art-tile-foundation`).
+      Pure math in `HalftoneMath.kt`/`TornShape.kt` (unit-tested, written
+      test-first); drawing in `HalftoneTransformation.kt` (Coil
+      `Transformation`) and `HalftonePlaceholder.kt`, verified on the
+      emulator (no-Robolectric exception as stated). Screenshots (real art
+      and no art at Library row, Queue row, mini-player, Now Playing) in
+      `~/Sonata-screenshots/3b-1/`. Cell sizes, in true tile dp, tuned on a
+      420dpi emulator: rows and mini-player 2.75dp (~17 dots across 48dp),
+      queue 2.25dp, Now Playing 5.5dp (spec value). The spec's 5-6dp cell on
+      a 48dp tile is mush; plain-art fallback was not needed. Deviations
+      from the item as written: (1) `surfaceRaised` does not exist in the
+      theme, paper is `surfaceVariant`; (2) art was not actually square
+      (`size(48).padding(end=12)` gave 36x48; Now Playing 240x208), so call
+      sites are now `padding(...).size(...)` — row text shifts 12dp right,
+      Now Playing's art is 32dp taller; (3) dot radius is capped at half a
+      cell and cell luminances get a per-image percentile levels stretch
+      (full-coverage dots fused dark covers into solid slabs); (4) the torn
+      shape is baked into the bitmap / drawn as a path instead of
+      `Modifier.clip` (a per-tile path clip made Library scrolling ~6x
+      slower on the emulator), and the placeholder is rendered once into a
+      cached `ImageBitmap` (drawing ~170 vector dots under every tile per
+      frame was also measurably slower); (5) `AlbumArt` lost its
+      `placeholder` lambda and requires `shapeKey` (track id) and
+      `cellSize`; (6) "3-4 TornShapes" are 4 `TornSpec` polygons, not
+      `Shape` objects. The queue placeholder's current-track cue was
+      color-only (accent tint on the music note) and survives as
+      accent-tinted dots. Scrolling: median frame at parity with the
+      untouched baseline on the loaded emulator (cold 61-89ms vs 65-93ms,
+      warm 69-81ms vs 69-81ms); every build is "janky" by the 16ms measure
+      there, so trust ratios only. **Found, not fixed (3b-4 owns
+      `NowPlayingScreen.kt`):** Now Playing is not scrollable, so on a
+      360x640dp screen the transport and shuffle/repeat controls are
+      pushed off-screen — baseline does the same, this item makes it
+      ~16dp worse. Flag for design-chat review: luminance-mapped real-art
+      dots are an extension of the mockup.
 - [ ] 3b-2 Pinned playlists — data layer + ViewModel logic. Product
       shape: a pinned playlist surfaces as a tile at the top of the
       Playlists screen (UI in 3b-5) and stays in the full list, where its

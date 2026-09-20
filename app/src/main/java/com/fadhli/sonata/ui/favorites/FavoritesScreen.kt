@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.common.AlbumArt
-import com.fadhli.sonata.ui.library.RowArtworkPlaceholder
+import com.fadhli.sonata.ui.library.ROW_ART_CELL
 import com.fadhli.sonata.ui.theme.SonataTheme
 import java.util.Locale
 
@@ -143,11 +143,12 @@ private fun FavoriteTrackRow(
     ) {
         AlbumArt(
             contentUri = track.contentUri,
+            shapeKey = track.id,
+            cellSize = ROW_ART_CELL,
             contentDescription = null,
             modifier = Modifier
-                .size(48.dp)
-                .padding(end = 12.dp),
-            placeholder = { RowArtworkPlaceholder() },
+                .padding(end = 12.dp)
+                .size(48.dp),
         )
 
         Column(

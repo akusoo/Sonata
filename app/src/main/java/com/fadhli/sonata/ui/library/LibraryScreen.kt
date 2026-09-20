@@ -1,7 +1,6 @@
 package com.fadhli.sonata.ui.library
 
 import android.net.Uri
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,12 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -159,11 +156,14 @@ internal fun TrackRow(
     ) {
         AlbumArt(
             contentUri = track.contentUri,
+            shapeKey = track.id,
+            cellSize = ROW_ART_CELL,
             contentDescription = null,
+            // padding before size: the 12dp gap sits outside the 48dp tile, so
+            // the tile is a true square (size-then-padding shrank it to 36x48).
             modifier = Modifier
-                .size(48.dp)
-                .padding(end = 12.dp),
-            placeholder = { RowArtworkPlaceholder() },
+                .padding(end = 12.dp)
+                .size(48.dp),
         )
 
         Column(
@@ -238,29 +238,17 @@ internal fun TrackRow(
 }
 
 /**
- * Row-scale (48dp) album art placeholder, matching
- * `QueueScreen.ArtworkPlaceholder`'s style at a bigger size. `internal`, not
- * `private`, for the same reason as [TrackRow]: also used by
- * [com.fadhli.sonata.ui.favorites.FavoritesScreen]'s row.
+ * Halftone cell for the 48dp row thumbnails (Library and Favorites, and
+ * [com.fadhli.sonata.ui.search.SearchScreen] via [TrackRow]). `internal` so
+ * [com.fadhli.sonata.ui.favorites.FavoritesScreen]'s row shares the one value.
+ *
+ * Tuned on a 420dpi emulator against real covers, in true tile dp: the spec's
+ * 5-6dp cell gives ~9 dots across a 48dp tile and turns every cover but a bold
+ * silhouette into a blob, 4dp is still mostly blobs, and 2.25-2.5dp goes dark
+ * and busy. 2.75dp (~17 across) keeps faces, figures and large lettering
+ * recognizable while the dots stay visible.
  */
-@Composable
-internal fun RowArtworkPlaceholder(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .background(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = RoundedCornerShape(6.dp),
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Filled.MusicNote,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp),
-        )
-    }
-}
+internal val ROW_ART_CELL = 2.75.dp
 
 /**
  * Formats duration in milliseconds as "m:ss" (e.g., "3:45").

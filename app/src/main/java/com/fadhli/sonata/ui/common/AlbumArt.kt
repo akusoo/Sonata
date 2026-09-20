@@ -4,48 +4,96 @@ import android.content.ContentUris
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
+import coil3.request.transformations
 import com.fadhli.sonata.playback.QueueItem
 
 /**
- * Album art for a track, with caching and the [AlbumArtFetcher] fallback
- * chain (see its kdoc) applied for free. Every call site — track rows,
- * Now Playing, the mini-player, the queue — should go through this rather
- * than wiring Coil to [contentUri] directly, so they all get the same
- * fallback behavior and share Coil's memory/disk cache.
+ * Album art tile for a track: ink-on-paper halftone art (or the halftone
+ * placeholder when there is none) with torn corners, with caching and
+ * the [AlbumArtFetcher] fallback chain (see its kdoc) applied for free. Every
+ * call site — track rows, Now Playing, the mini-player, the queue — goes
+ * through this rather than wiring Coil to [contentUri] directly, so they all
+ * get the same fallback behavior, the same look, and share Coil's
+ * memory/disk cache.
  *
- * [placeholder] is drawn underneath the async image and stays visible
+ * [cellSize] is the halftone grid cell and is a required per-call-site
+ * parameter on purpose: a cell tuned for a 240dp tile turns a 48dp row
+ * thumbnail into mush, so each site picks (and documents) its own — there is
+ * no default to quietly fall back to. The placeholder and the real-art
+ * transformation share it, so a tile keeps the same dot grid whether or not
+ * its art has loaded. [shapeKey] is the track's stable id (MediaStore id) and
+ * picks its torn shape ([tornShapeIndex]); it must not be a list position.
+ * [placeholderDotColor] tints only the no-art dots (the queue uses it to mark
+ * the current track); [Color.Unspecified] is the theme ink.
+ *
+ * The placeholder is drawn underneath the async image and stays visible
  * through Coil's whole request lifecycle (loading, and permanently if art
  * never resolves) rather than being swapped out on success/error — Coil
  * renders nothing for a null/failed result, so the placeholder just shows
  * through. Deliberately [AsyncImage] rather than `SubcomposeAsyncImage`:
  * the latter subcomposes per item, and every current call site is either
  * inside a `LazyColumn` row or repeated per queue item (see the
- * `coil-compose` skill's scroll-jank guardrail).
+ * `coil-compose` skill's scroll-jank guardrail). The halftone pass is a Coil
+ * `Transformation` ([HalftoneTransformation]): it runs once per decode off
+ * the main thread and the result is memory-cached with the cell/palette in
+ * its key, so it is not a per-frame filter.
  *
- * Sizing comes from [modifier] — pass an explicit `.size(...)`, as every
- * call site does. Coil infers the target decode size from the resulting
- * layout constraints, so a list-row-scale request never decodes (or asks
- * [AlbumArtFetcher] for) a full-resolution bitmap.
+ * The torn shape is drawn, not clipped: the placeholder fills the polygon and
+ * the transformation bakes it into the bitmap's transparent corners. A
+ * `Modifier.clip` here (the first version) cost ~6x the frame time scrolling a
+ * Library list on the emulator (relative to baseline). Because nothing clips, a `graphicsLayer` rotation a
+ * caller puts in [modifier] (Now Playing's wobble) simply rotates the tile.
+ *
+ * Sizing comes from [modifier] — pass an explicit `.size(...)` on the tile
+ * itself (put any gap to a neighbour *outside* it, as `padding` before
+ * `size`, so the tile stays square). Coil infers the target decode size from
+ * the resulting layout constraints, so a list-row-scale request never decodes
+ * (or asks [AlbumArtFetcher] for) a full-resolution bitmap.
  */
 @Composable
 fun AlbumArt(
     contentUri: Uri,
+    shapeKey: Long,
+    cellSize: Dp,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
-    placeholder: @Composable () -> Unit,
+    placeholderDotColor: Color = Color.Unspecified,
 ) {
+    val cellPx = with(LocalDensity.current) { cellSize.toPx() }
+    val ink = MaterialTheme.colorScheme.onBackground.toArgb()
+    val paper = MaterialTheme.colorScheme.surfaceVariant.toArgb()
+    val context = LocalPlatformContext.current
+    // Remembered so a recomposing list row doesn't rebuild the request (and its
+    // Transformation) every time; keyed on everything that changes the result.
+    val request = remember(context, contentUri, cellPx, ink, paper, shapeKey) {
+        ImageRequest.Builder(context)
+            .data(AlbumArtModel(contentUri))
+            .transformations(HalftoneTransformation(cellPx, ink, paper, tornShapeIndex(shapeKey)))
+            .build()
+    }
+
     Box(modifier = modifier) {
-        placeholder()
+        HalftonePlaceholder(
+            cellSize = cellSize,
+            shapeKey = shapeKey,
+            dotColor = placeholderDotColor,
+            modifier = Modifier.fillMaxSize(),
+        )
         AsyncImage(
-            model = ImageRequest.Builder(LocalPlatformContext.current)
-                .data(AlbumArtModel(contentUri))
-                .build(),
+            model = request,
             contentDescription = contentDescription,
             contentScale = ContentScale.Crop,
             modifier = Modifier.matchParentSize(),

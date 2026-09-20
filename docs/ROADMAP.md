@@ -1001,6 +1001,14 @@ edit already merged.
       release hold and timeout, tick positions, step increments) and unit
       test it; drawing and semantics are verified on emulator plus a
       TalkBack check by Fadli before merge.
+      Also folded in (found during 3b-1, 2026-09-20; this item already
+      restructures the same file): Now Playing is not scrollable, so on a
+      360x640dp screen the transport and shuffle/repeat controls are
+      pushed off-screen — pre-existing (baseline does it too), and 3b-1's
+      true-square art made it ~16dp worse. Fix the layout (a scrollable
+      column, or sizing the art to the available height capped at 240dp)
+      and verify on a 360x640 emulator profile and at a large system font
+      scale, not just on a tall phone.
 - [ ] 3b-5 Pinned playlists — UI (after 3b-1, 3b-2, 3b-3). A pinned
       section at the top of `PlaylistsScreen`, hidden entirely when
       nothing is pinned (no empty state): each tile is a halftone

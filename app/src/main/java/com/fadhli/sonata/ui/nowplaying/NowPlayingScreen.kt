@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
@@ -249,6 +250,8 @@ private fun TrackInfoWithFavorite(
                 text = state.playback.currentTrack?.title ?: "Nothing playing",
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 // fill = false: a long title shrinks to leave room for the
                 // bars instead of pushing them off the row.
                 modifier = Modifier.weight(1f, fill = false),
@@ -264,6 +267,8 @@ private fun TrackInfoWithFavorite(
                 text = track.artist,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

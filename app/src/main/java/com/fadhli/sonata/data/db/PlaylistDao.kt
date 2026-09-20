@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.Flow
  * ([nextAppendPosition], [reordered]). See `docs/ROADMAP.md`'s Phase 2 Room
  * entry: the DAO round-trip itself (does `@Insert`/`@Query` really persist
  * and return the right rows) isn't covered by a JVM test — this project has
- * no Robolectric — and needs manual/real-device verification instead.
+ * no Robolectric. The pin/rename/delete queries are exercised on a real
+ * database by `SonataDatabaseMigrationTest` (`androidTest`); the rest need
+ * manual/real-device verification.
  */
 @Dao
 interface PlaylistDao {
@@ -28,6 +30,14 @@ interface PlaylistDao {
 
     @Query("UPDATE playlists SET name = :name WHERE id = :playlistId")
     suspend fun renamePlaylist(playlistId: Long, name: String)
+
+    /**
+     * Sets [playlistId]'s pin time; null unpins it. Touches only `pinnedAt`,
+     * so renaming (which only writes `name`) keeps a playlist's pin, and
+     * deleting the row removes the pin along with it.
+     */
+    @Query("UPDATE playlists SET pinnedAt = :pinnedAt WHERE id = :playlistId")
+    suspend fun setPlaylistPinnedAt(playlistId: Long, pinnedAt: Long?)
 
     /**
      * Deletes the playlist and, via the `ON DELETE CASCADE` on

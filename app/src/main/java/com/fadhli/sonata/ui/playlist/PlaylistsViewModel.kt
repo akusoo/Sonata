@@ -60,6 +60,20 @@ class PlaylistsViewModel(
         }
     }
 
+    /** Pins the playlist with the given ID; it surfaces in [PlaylistsUiState.Loaded.pinned]. */
+    fun onPinClick(playlistId: Long) {
+        viewModelScope.launch {
+            playlistRepository.pinPlaylist(playlistId)
+        }
+    }
+
+    /** Unpins the playlist with the given ID; it stays in [PlaylistsUiState.Loaded.playlists]. */
+    fun onUnpinClick(playlistId: Long) {
+        viewModelScope.launch {
+            playlistRepository.unpinPlaylist(playlistId)
+        }
+    }
+
     /**
      * Deletes the playlist with the given ID.
      */

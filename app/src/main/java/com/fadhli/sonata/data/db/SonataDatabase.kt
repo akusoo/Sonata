@@ -1,6 +1,7 @@
 package com.fadhli.sonata.data.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -17,7 +18,13 @@ import androidx.room.RoomDatabase
  */
 @Database(
     entities = [PlaylistEntity::class, PlaylistTrackEntity::class, FavoriteEntity::class],
-    version = 1,
+    version = 2,
+    // 1 -> 2: PlaylistEntity.pinnedAt (nullable, additive). Schema history
+    // lives in app/schemas/ (1.json is the shipped v1 baseline, never edit
+    // it). There is deliberately no fallbackToDestructiveMigration in
+    // [build]: this database holds the user's real playlists, so a missing
+    // migration must fail loudly rather than wipe them.
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
     exportSchema = true,
 )
 abstract class SonataDatabase : RoomDatabase() {
@@ -29,8 +36,9 @@ abstract class SonataDatabase : RoomDatabase() {
     companion object {
         private const val DATABASE_NAME = "sonata.db"
 
-        fun build(context: Context): SonataDatabase =
-            Room.databaseBuilder(context.applicationContext, SonataDatabase::class.java, DATABASE_NAME)
+        /** [name] is overridable only so the migration test opens a scratch file through this exact builder. */
+        fun build(context: Context, name: String = DATABASE_NAME): SonataDatabase =
+            Room.databaseBuilder(context.applicationContext, SonataDatabase::class.java, name)
                 .build()
     }
 }

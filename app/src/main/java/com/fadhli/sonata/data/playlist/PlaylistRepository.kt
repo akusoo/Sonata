@@ -53,6 +53,16 @@ class PlaylistRepository(
         playlistDao.renamePlaylist(playlistId, name)
     }
 
+    /** Pins [playlistId], stamped with the current time — pin order is most recently pinned first. */
+    suspend fun pinPlaylist(playlistId: Long) {
+        playlistDao.setPlaylistPinnedAt(playlistId, System.currentTimeMillis())
+    }
+
+    /** Clears [playlistId]'s pin; it drops out of the pinned list but stays in the full list. */
+    suspend fun unpinPlaylist(playlistId: Long) {
+        playlistDao.setPlaylistPinnedAt(playlistId, null)
+    }
+
     /** Deletes the playlist; its membership rows cascade with it (see [PlaylistDao.deletePlaylist]). */
     suspend fun deletePlaylist(playlistId: Long) {
         playlistDao.deletePlaylist(playlistId)

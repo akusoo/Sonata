@@ -4,12 +4,12 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
 /**
- * Unit tests for the pure math behind halftone rendering:
- * grid layout, luminance calculation, dot radius mapping, and cache keys.
+ * Unit tests for the pure math behind halftone rendering: grid layout, luminance,
+ * the per-cell average colour that each dot is drawn in, the near-constant dot
+ * radius band, and cache keys.
  *
  * These tests cover the logic that can be tested without android.graphics
- * (no Canvas, Path, or Bitmap drawing). Grid construction, luminance averaging,
- * and radius calculation are all pure functions and are tested exhaustively.
+ * (no Canvas, Path, or Bitmap drawing). All of it is pure functions.
  *
  * Drawing itself (rendering dots via Canvas/Path) is verified separately on
  * the emulator with screenshots, not unit-tested here per docs/CONVENTIONS.md.
@@ -141,193 +141,173 @@ class HalftoneMathTest {
         assertThat(b).isWithin(0.001f).of(0.0722f)
     }
 
-    // ===== cellLuminance: mean luminance over a cell =====
+    // ===== cellAverageColor: mean colour of the source pixels in a cell =====
+
+    private fun solid(count: Int, argb: Int) = IntArray(count) { argb }
 
     @Test
-    fun `cellLuminance of all-black cell is 0`() {
-        val pixels = IntArray(100) { 0xFF000000.toInt() }
-        val lum = cellLuminance(pixels, width = 10, height = 10, column = 0, row = 0, cellPx = 10f)
-        assertThat(lum).isWithin(0.001f).of(0f)
+    fun `cellAverageColor of a solid cell is that colour`() {
+        val pixels = solid(100, 0xFFCC3366.toInt())
+        assertThat(cellAverageColor(pixels, width = 10, height = 10, column = 0, row = 0, cellPx = 10f))
+            .isEqualTo(0xFFCC3366.toInt())
     }
 
     @Test
-    fun `cellLuminance of all-white cell is 1`() {
-        val pixels = IntArray(100) { 0xFFFFFFFF.toInt() }
-        val lum = cellLuminance(pixels, width = 10, height = 10, column = 0, row = 0, cellPx = 10f)
-        assertThat(lum).isWithin(0.001f).of(1f)
+    fun `cellAverageColor averages each channel independently`() {
+        // Half pure red, half pure blue: R and B land at ~half, G stays 0. A luminance
+        // (gray) average would lose the hue, which is the whole point of the colour dots.
+        val pixels = IntArray(100) { if (it < 50) 0xFFFF0000.toInt() else 0xFF0000FF.toInt() }
+        val avg = cellAverageColor(pixels, width = 10, height = 10, column = 0, row = 0, cellPx = 10f)
+        // 127.5 rounds half up.
+        assertThat(avg.channel(16)).isEqualTo(128)
+        assertThat(avg.channel(8)).isEqualTo(0)
+        assertThat(avg.channel(0)).isEqualTo(128)
     }
 
     @Test
-    fun `cellLuminance of half-black-half-white is around 0_5`() {
-        // 50 black pixels + 50 white pixels
-        val pixels = IntArray(100) { index ->
-            if (index < 50) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
-        }
-        val lum = cellLuminance(pixels, width = 10, height = 10, column = 0, row = 0, cellPx = 10f)
-        assertThat(lum).isWithin(0.01f).of(0.5f)
+    fun `cellAverageColor of black and white halves is mid gray`() {
+        val pixels = IntArray(100) { if (it < 50) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() }
+        val avg = cellAverageColor(pixels, width = 10, height = 10, column = 0, row = 0, cellPx = 10f)
+        for (shift in listOf(16, 8, 0)) assertThat(avg.channel(shift)).isEqualTo(128)
     }
 
     @Test
-    fun `cellLuminance picks the pixels of the requested column`() {
-        // 20x10 bitmap: left 10 columns black, right 10 columns white.
-        val pixels = IntArray(20 * 10) { i -> if (i % 20 < 10) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() }
-        assertThat(cellLuminance(pixels, width = 20, height = 10, column = 0, row = 0, cellPx = 10f))
-            .isWithin(0.001f).of(0f)
-        assertThat(cellLuminance(pixels, width = 20, height = 10, column = 1, row = 0, cellPx = 10f))
-            .isWithin(0.001f).of(1f)
+    fun `cellAverageColor is always opaque and ignores source alpha`() {
+        val pixels = solid(100, 0x40112233)
+        assertThat(cellAverageColor(pixels, width = 10, height = 10, column = 0, row = 0, cellPx = 10f))
+            .isEqualTo(0xFF112233.toInt())
     }
 
     @Test
-    fun `cellLuminance picks the pixels of the requested row`() {
-        // 10x20 bitmap: top 10 rows white, bottom 10 rows black.
-        val pixels = IntArray(10 * 20) { i -> if (i / 10 < 10) 0xFFFFFFFF.toInt() else 0xFF000000.toInt() }
-        assertThat(cellLuminance(pixels, width = 10, height = 20, column = 0, row = 0, cellPx = 10f))
-            .isWithin(0.001f).of(1f)
-        assertThat(cellLuminance(pixels, width = 10, height = 20, column = 0, row = 1, cellPx = 10f))
-            .isWithin(0.001f).of(0f)
+    fun `cellAverageColor of black is opaque black and never collides with NO_CELL_COLOR`() {
+        // NO_CELL_COLOR is transparent black (0); opaque black must stay distinguishable from it,
+        // or the transform loop would skip every black dot.
+        val black = cellAverageColor(solid(100, 0xFF000000.toInt()), width = 10, height = 10, column = 0, row = 0, cellPx = 10f)
+        assertThat(black).isEqualTo(0xFF000000.toInt())
+        assertThat(black).isNotEqualTo(NO_CELL_COLOR)
+        val transparentBlack = cellAverageColor(solid(100, 0), width = 10, height = 10, column = 0, row = 0, cellPx = 10f)
+        assertThat(transparentBlack).isNotEqualTo(NO_CELL_COLOR)
     }
 
     @Test
-    fun `cellLuminance averages only the in-bounds pixels of a partial edge cell`() {
-        // 15x10 bitmap, cell 10: column 1 spans x in [10, 20) but the bitmap ends at 15,
-        // so only the 5 in-bounds columns (all black here) count. An implementation that
-        // wraps past the row edge would pick up the next row's white pixels; one that
-        // averages over the full cell area would dilute the mean.
-        val pixels = IntArray(15 * 10) { i -> if (i % 15 >= 10) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() }
-        val lum = cellLuminance(pixels, width = 15, height = 10, column = 1, row = 0, cellPx = 10f)
-        assertThat(lum).isWithin(0.001f).of(0f)
+    fun `cellAverageColor picks the pixels of the requested column`() {
+        // 20x10 bitmap: left 10 columns red, right 10 columns green.
+        val pixels = IntArray(20 * 10) { i -> if (i % 20 < 10) 0xFFFF0000.toInt() else 0xFF00FF00.toInt() }
+        assertThat(cellAverageColor(pixels, width = 20, height = 10, column = 0, row = 0, cellPx = 10f))
+            .isEqualTo(0xFFFF0000.toInt())
+        assertThat(cellAverageColor(pixels, width = 20, height = 10, column = 1, row = 0, cellPx = 10f))
+            .isEqualTo(0xFF00FF00.toInt())
     }
 
     @Test
-    fun `cellLuminance of a partial cell in both axes stays in range`() {
-        val pixels = IntArray(15 * 15) { 0xFFFFFFFF.toInt() }
-        val lum = cellLuminance(pixels, width = 15, height = 15, column = 1, row = 1, cellPx = 10f)
-        assertThat(lum).isWithin(0.001f).of(1f)
+    fun `cellAverageColor picks the pixels of the requested row`() {
+        // 10x20 bitmap: top 10 rows red, bottom 10 rows blue.
+        val pixels = IntArray(10 * 20) { i -> if (i / 10 < 10) 0xFFFF0000.toInt() else 0xFF0000FF.toInt() }
+        assertThat(cellAverageColor(pixels, width = 10, height = 20, column = 0, row = 0, cellPx = 10f))
+            .isEqualTo(0xFFFF0000.toInt())
+        assertThat(cellAverageColor(pixels, width = 10, height = 20, column = 0, row = 1, cellPx = 10f))
+            .isEqualTo(0xFF0000FF.toInt())
     }
 
     @Test
-    fun `cellLuminance of a cell entirely outside the bitmap is white and does not read out of bounds`() {
-        // All-black bitmap: if any pixel were read the mean would drop below 1.
-        val pixels = IntArray(48 * 48) { 0xFF000000.toInt() }
-        assertThat(cellLuminance(pixels, width = 48, height = 48, column = 100, row = 100, cellPx = 5f)).isEqualTo(1f)
-        assertThat(cellLuminance(pixels, width = 48, height = 48, column = 10, row = 0, cellPx = 5f)).isEqualTo(1f)
-    }
-
-    // ===== halftoneRadius: luminance to radius mapping =====
-
-    @Test
-    fun `halftoneRadius for white (luminance=1) is 0`() {
-        val radius = halftoneRadius(luminance = 1f, cellPx = 10f)
-        assertThat(radius).isWithin(0.01f).of(0f)
+    fun `cellAverageColor averages only the in-bounds pixels of a partial edge cell`() {
+        // 15x10 bitmap, cell 10: column 1 spans x in [10, 20) but the bitmap ends at 15, so only
+        // the 5 in-bounds columns (all blue here) count. Wrapping into the next row would pick
+        // up red; averaging over the full cell area would dilute the blue.
+        val pixels = IntArray(15 * 10) { i -> if (i % 15 >= 10) 0xFF0000FF.toInt() else 0xFFFF0000.toInt() }
+        assertThat(cellAverageColor(pixels, width = 15, height = 10, column = 1, row = 0, cellPx = 10f))
+            .isEqualTo(0xFF0000FF.toInt())
     }
 
     @Test
-    fun `halftoneRadius for black (luminance=0) is half a cell so dots stay dots`() {
-        // Device finding: a full-coverage max radius (cell * sqrt(2)/2) fused dark
-        // covers into solid slabs. Capped at half a cell, the darkest dots are just
-        // tangent to their neighbours — still a dot grid, never a fill.
+    fun `cellAverageColor with a fractional cell shares the rounded edge between neighbours`() {
+        // 5x1 bitmap, cell 2.5: column 0 is x in [0, 3), column 1 is [3, 5) (edge 2.5 rounds up
+        // to 3). Red in 0..2 and blue in 3..4 means each cell is pure: no gap, no double count.
+        val pixels = IntArray(5) { if (it < 3) 0xFFFF0000.toInt() else 0xFF0000FF.toInt() }
+        assertThat(cellAverageColor(pixels, width = 5, height = 1, column = 0, row = 0, cellPx = 2.5f))
+            .isEqualTo(0xFFFF0000.toInt())
+        assertThat(cellAverageColor(pixels, width = 5, height = 1, column = 1, row = 0, cellPx = 2.5f))
+            .isEqualTo(0xFF0000FF.toInt())
+    }
+
+    @Test
+    fun `cellAverageColor of a cell entirely outside the bitmap is NO_CELL_COLOR and does not read out of bounds`() {
+        val pixels = solid(48 * 48, 0xFF112233.toInt())
+        assertThat(cellAverageColor(pixels, width = 48, height = 48, column = 100, row = 100, cellPx = 5f))
+            .isEqualTo(NO_CELL_COLOR)
+        assertThat(cellAverageColor(pixels, width = 48, height = 48, column = 10, row = 0, cellPx = 5f))
+            .isEqualTo(NO_CELL_COLOR)
+    }
+
+    private fun Int.channel(shift: Int) = (this shr shift) and 0xFF
+
+    // ===== halftoneRadius: near-constant dots, luminance only nudges the size =====
+    //
+    // Fadli's call (3b-1 revision): colour carries the image, so dots stay close to full cell size
+    // and darkness only modulates them within a narrow band. The first build's wide 0..max range
+    // made pale covers vanish and dark ones fuse.
+
+    private val maxRadius = { cellPx: Float -> cellPx * 0.5f }
+
+    @Test
+    fun `dot radius band is narrow and sits close to full size`() {
+        assertThat(DOT_RADIUS_MIN_FRACTION).isLessThan(DOT_RADIUS_MAX_FRACTION)
+        assertThat(DOT_RADIUS_MAX_FRACTION).isAtMost(1f)
+        // "Nearly constant": the palest dot is still at least 80% of the boldest.
+        assertThat(DOT_RADIUS_MIN_FRACTION).isAtLeast(0.8f)
+    }
+
+    @Test
+    fun `halftoneRadius for black is the top of the band`() {
         val cellPx = 10f
-        val radius = halftoneRadius(luminance = 0f, cellPx = cellPx)
-        assertThat(radius).isWithin(0.01f).of(cellPx * 0.5f)
+        assertThat(halftoneRadius(luminance = 0f, cellPx = cellPx))
+            .isWithin(0.001f).of(maxRadius(cellPx) * DOT_RADIUS_MAX_FRACTION)
+    }
+
+    @Test
+    fun `halftoneRadius for white is the bottom of the band and not zero`() {
+        // Pale covers stay visible because even the lightest dot is big.
+        val cellPx = 10f
+        val radius = halftoneRadius(luminance = 1f, cellPx = cellPx)
+        assertThat(radius).isWithin(0.001f).of(maxRadius(cellPx) * DOT_RADIUS_MIN_FRACTION)
+        assertThat(radius).isAtLeast(maxRadius(cellPx) * 0.8f)
+    }
+
+    @Test
+    fun `halftoneRadius stays inside the band for every luminance`() {
+        val cellPx = 6f
+        for (i in 0..100) {
+            val radius = halftoneRadius(i / 100f, cellPx)
+            assertThat(radius).isAtLeast(maxRadius(cellPx) * DOT_RADIUS_MIN_FRACTION - 0.0001f)
+            assertThat(radius).isAtMost(maxRadius(cellPx) * DOT_RADIUS_MAX_FRACTION + 0.0001f)
+        }
+    }
+
+    @Test
+    fun `halftoneRadius is strictly decreasing in luminance so dark is slightly bigger`() {
+        val radii = listOf(0f, 0.2f, 0.4f, 0.6f, 0.8f, 1f).map { halftoneRadius(it, cellPx = 5f) }
+        for (i in 1 until radii.size) assertThat(radii[i]).isLessThan(radii[i - 1])
     }
 
     @Test
     fun `halftoneRadius never lets neighbouring dots overlap`() {
         val cellPx = 8f
         for (lum in listOf(0f, 0.05f, 0.5f, 1f)) {
-            // Two dots in adjacent cells have centres cellPx apart; radii sum must not exceed that.
+            // Adjacent dot centres are cellPx apart; the radii sum must not exceed that.
             assertThat(halftoneRadius(lum, cellPx) * 2f).isAtMost(cellPx)
-        }
-    }
-
-    // ===== stretchLuminances: per-image levels =====
-
-    @Test
-    fun `stretchLuminances of a flat image is left alone`() {
-        // No contrast to stretch: amplifying noise would turn a flat cover into speckle.
-        val flat = FloatArray(50) { 0.4f }
-        assertThat(stretchLuminances(flat)).usingTolerance(0.0001).containsExactly(*flat.toTypedArray()).inOrder()
-    }
-
-    @Test
-    fun `stretchLuminances spreads a narrow range over 0 to 1`() {
-        // A dark cover: all cells between 0.1 and 0.3.
-        val dark = FloatArray(101) { 0.1f + 0.2f * it / 100f }
-        val stretched = stretchLuminances(dark)
-        assertThat(stretched.min()).isWithin(0.0001f).of(0f)
-        assertThat(stretched.max()).isWithin(0.0001f).of(1f)
-    }
-
-    @Test
-    fun `stretchLuminances preserves order`() {
-        val input = floatArrayOf(0.9f, 0.1f, 0.5f, 0.3f, 0.7f, 0.2f, 0.8f, 0.4f, 0.6f, 0.15f)
-        val stretched = stretchLuminances(input)
-        for (i in input.indices) {
-            for (j in input.indices) {
-                if (input[i] < input[j]) assertThat(stretched[i]).isAtMost(stretched[j])
-            }
-        }
-    }
-
-    @Test
-    fun `stretchLuminances ignores a lone outlier instead of letting it compress everything`() {
-        // 99 dark cells (0.1..0.3) and one blown-out highlight at 1.0. With a plain
-        // min/max stretch the 0.3 cell would land at ~0.22; the percentile clip keeps it near 1.
-        val input = FloatArray(100) { if (it == 99) 1f else 0.1f + 0.2f * it / 98f }
-        val stretched = stretchLuminances(input)
-        assertThat(stretched[98]).isAtLeast(0.9f)
-    }
-
-    @Test
-    fun `stretchLuminances stays in 0 to 1 keeps its size and does not mutate the input`() {
-        val input = floatArrayOf(0.05f, 0.5f, 0.95f, 0.2f, 0.7f)
-        val copy = input.copyOf()
-        val stretched = stretchLuminances(input)
-        assertThat(stretched.size).isEqualTo(input.size)
-        stretched.forEach {
-            assertThat(it).isAtLeast(0f)
-            assertThat(it).isAtMost(1f)
-        }
-        assertThat(input).isEqualTo(copy)
-    }
-
-    @Test
-    fun `stretchLuminances of empty and single-cell input is safe`() {
-        assertThat(stretchLuminances(FloatArray(0))).isEmpty()
-        assertThat(stretchLuminances(floatArrayOf(0.3f))).usingTolerance(0.0001).containsExactly(0.3f)
-    }
-
-    @Test
-    fun `halftoneRadius is monotonic non-increasing in luminance`() {
-        val cellPx = 5f
-        val luminances = listOf(0f, 0.2f, 0.4f, 0.6f, 0.8f, 1f)
-        val radii = luminances.map { halftoneRadius(it, cellPx) }
-        // Darker -> bigger dot: strictly decreasing across the whole 0..1 range.
-        for (i in 1 until radii.size) {
-            assertThat(radii[i]).isLessThan(radii[i - 1])
         }
     }
 
     @Test
     fun `halftoneRadius scales linearly with cellPx`() {
-        val lum = 0.5f
-        val r1 = halftoneRadius(lum, cellPx = 5f)
-        val r2 = halftoneRadius(lum, cellPx = 10f)
-        // r2 should be 2x r1
-        assertThat(r2).isWithin(0.01f).of(r1 * 2f)
+        assertThat(halftoneRadius(0.5f, cellPx = 10f)).isWithin(0.001f).of(halftoneRadius(0.5f, cellPx = 5f) * 2f)
     }
 
     @Test
     fun `halftoneRadius clamps out-of-range luminance to 0_1`() {
         val cellPx = 5f
-        val r_low = halftoneRadius(-0.5f, cellPx)
-        val r_zero = halftoneRadius(0f, cellPx)
-        val r_high = halftoneRadius(1.5f, cellPx)
-        val r_one = halftoneRadius(1f, cellPx)
-        // Clamped -0.5 should behave like 0 (black)
-        assertThat(r_low).isWithin(0.01f).of(r_zero)
-        // Clamped 1.5 should behave like 1 (white)
-        assertThat(r_high).isWithin(0.01f).of(r_one)
+        assertThat(halftoneRadius(-0.5f, cellPx)).isWithin(0.001f).of(halftoneRadius(0f, cellPx))
+        assertThat(halftoneRadius(1.5f, cellPx)).isWithin(0.001f).of(halftoneRadius(1f, cellPx))
     }
 
     // ===== placeholderDotRadius =====
@@ -390,40 +370,39 @@ class HalftoneMathTest {
 
     // ===== halftoneCacheKey =====
 
+    private fun key(cellPx: Float = 5f, paper: Int = 0xFFFFFFFF.toInt(), shape: Int = 0) =
+        halftoneCacheKey(cellPx = cellPx, paperArgb = paper, shapeIndex = shape)
+
     @Test
     fun `halftoneCacheKey is identical for identical parameters`() {
-        val key1 = halftoneCacheKey(cellPx = 5f, inkArgb = 0xFF000000.toInt(), paperArgb = 0xFFFFFFFF.toInt(), shapeIndex = 0)
-        val key2 = halftoneCacheKey(cellPx = 5f, inkArgb = 0xFF000000.toInt(), paperArgb = 0xFFFFFFFF.toInt(), shapeIndex = 0)
-        assertThat(key1).isEqualTo(key2)
+        assertThat(key()).isEqualTo(key())
     }
 
     @Test
     fun `halftoneCacheKey differs when cellPx changes`() {
-        val key1 = halftoneCacheKey(cellPx = 5f, inkArgb = 0xFF000000.toInt(), paperArgb = 0xFFFFFFFF.toInt(), shapeIndex = 0)
-        val key2 = halftoneCacheKey(cellPx = 5.5f, inkArgb = 0xFF000000.toInt(), paperArgb = 0xFFFFFFFF.toInt(), shapeIndex = 0)
-        assertThat(key1).isNotEqualTo(key2)
-    }
-
-    @Test
-    fun `halftoneCacheKey differs when inkArgb changes`() {
-        val key1 = halftoneCacheKey(cellPx = 5f, inkArgb = 0xFF000000.toInt(), paperArgb = 0xFFFFFFFF.toInt(), shapeIndex = 0)
-        val key2 = halftoneCacheKey(cellPx = 5f, inkArgb = 0xFFFF0000.toInt(), paperArgb = 0xFFFFFFFF.toInt(), shapeIndex = 0)
-        assertThat(key1).isNotEqualTo(key2)
+        assertThat(key(cellPx = 5f)).isNotEqualTo(key(cellPx = 5.5f))
     }
 
     @Test
     fun `halftoneCacheKey differs when paperArgb changes`() {
-        val key1 = halftoneCacheKey(cellPx = 5f, inkArgb = 0xFF000000.toInt(), paperArgb = 0xFFFFFFFF.toInt(), shapeIndex = 0)
-        val key2 = halftoneCacheKey(cellPx = 5f, inkArgb = 0xFF000000.toInt(), paperArgb = 0xFFEEEEEE.toInt(), shapeIndex = 0)
-        assertThat(key1).isNotEqualTo(key2)
+        assertThat(key(paper = 0xFFFFFFFF.toInt())).isNotEqualTo(key(paper = 0xFFEEEEEE.toInt()))
     }
 
     @Test
     fun `halftoneCacheKey differs when shapeIndex changes`() {
         // The torn shape is baked into the bitmap, so two shapes must never share a cache entry.
-        val key1 = halftoneCacheKey(cellPx = 5f, inkArgb = 0xFF000000.toInt(), paperArgb = 0xFFFFFFFF.toInt(), shapeIndex = 0)
-        val key2 = halftoneCacheKey(cellPx = 5f, inkArgb = 0xFF000000.toInt(), paperArgb = 0xFFFFFFFF.toInt(), shapeIndex = 1)
-        assertThat(key1).isNotEqualTo(key2)
+        assertThat(key(shape = 0)).isNotEqualTo(key(shape = 1))
+    }
+
+    @Test
+    fun `halftoneCacheKey covers the dot band and the style version`() {
+        // The band and the algorithm change every pixel of the output without changing any call
+        // parameter, so they have to be in the key or a cached older-style bitmap would be served.
+        // Constants can't vary at runtime, so assert the key text carries them: editing the band
+        // or bumping the version then changes every key.
+        val k = key()
+        assertThat(k).contains("v$HALFTONE_STYLE_VERSION")
+        assertThat(k).contains("band=$DOT_RADIUS_MIN_FRACTION..$DOT_RADIUS_MAX_FRACTION")
     }
 
     // ===== Helper =====

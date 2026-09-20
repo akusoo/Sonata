@@ -26,15 +26,9 @@ import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.EqualizerBars
+import com.fadhli.sonata.ui.common.ROW_ART_CELL
 import com.fadhli.sonata.ui.common.contentUriForArt
 import com.fadhli.sonata.ui.theme.SonataTheme
-
-/**
- * Halftone cell for the mini-player's 48dp thumbnail: same tile size, so the
- * same tuned value as the list rows (`ROW_ART_CELL` in `LibraryScreen.kt`) —
- * keep the two in step.
- */
-private val MINI_PLAYER_ART_CELL = 2.75.dp
 
 /**
  * Persistent mini-player shown in the Scaffold's bottomBar across all screens
@@ -77,7 +71,7 @@ fun MiniPlayer(
                 AlbumArt(
                     contentUri = track.contentUriForArt(),
                     shapeKey = track.trackId,
-                    cellSize = MINI_PLAYER_ART_CELL,
+                    cellSize = ROW_ART_CELL,
                     contentDescription = null,
                     modifier = Modifier.size(48.dp),
                 )

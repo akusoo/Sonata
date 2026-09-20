@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -195,6 +196,7 @@ private fun TrackInfoWithFavorite(
     onToggleFavoriteClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val animationsEnabled = rememberAnimationsEnabled()
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -239,8 +241,13 @@ private fun TrackInfoWithFavorite(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 // fill = false: a long title shrinks to leave room for the
-                // bars instead of pushing them off the row.
-                modifier = Modifier.weight(1f, fill = false),
+                // bars instead of pushing them off the row. The marquee
+                // scrolls inside that same weighted slot (it clips to its own
+                // bounds), so it never runs under or over the bars; a title
+                // that fits stays static. Animations off: plain ellipsis.
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .then(if (animationsEnabled) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),
             )
             if (state.playback.currentTrack != null) {
                 EqualizerBars(isPlaying = state.playback.isPlaying, height = 20.dp)

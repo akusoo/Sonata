@@ -866,12 +866,24 @@ playlist" concept exists anywhere (not in the PRD, this roadmap, or the
 code — no `isPinned`, no Room column). Focus order needed no work:
 natural reading order, TalkBack-confirmed during Phase 3.
 
-Decisions (Fadli, 2026-09-20): (1) real album art gets the full halftone
-treatment everywhere, not just the no-art placeholder; (2) pinned
-playlists get built, and pinned tiles carry their own unpin control;
-(3) the scrub bar becomes a custom-drawn flat line (not a restyled
-`Slider`); (4) stock spinners are replaced by an EQ-bars loader and
-`PlaylistDetail` gets a real not-found state.
+Decisions (Fadli, 2026-09-20): (1) real album art gets the halftone
+treatment, but as COLORED dots — **the plain-ink halftone build was
+rejected on screen (dark covers turned to mush, pale covers vanished,
+and a first "full color art" reading of the reversal was itself
+corrected: Fadli wants the dots kept, each dot carrying the color of the
+art underneath it, not black ink and not a plain photo). Real art =
+color halftone dots on paper, clipped to the torn corners; no-art
+placeholder stays the constant ink-dot grid.** The existing halftone
+`Transformation` is adapted (dot color sampled from the source cell,
+not the ink token), not removed; (2) pinned playlists get built, and pinned tiles
+carry their own unpin control; (3) the scrub bar becomes a custom-drawn
+flat line (not a restyled `Slider`); (4) stock spinners are replaced by
+an EQ-bars loader and `PlaylistDetail` gets a real not-found state.
+Also decided with the same feedback: track titles in list rows are capped at
+two lines with an ellipsis (rows were wrapping to three), and Now
+Playing's title is a single line that scrolls (marquee) when it doesn't
+fit — respecting the system "remove animations" setting, and without
+detaching the EQ bars from the title (the motion-pass title-wrap bug).
 
 Sequencing is driven by file overlap — two items only run in parallel
 worktrees when their files are disjoint: 3b-1 and 3b-2 first (in
@@ -916,41 +928,68 @@ edit already merged.
       (unit-tested) from the drawing (verified on emulator screenshots).
       Verification: emulator screenshots with real art and with no art
       at all three sizes, plus a fast scroll through a long Library list.
-      **Done 2026-09-20** (branch `worktree-art-tile-foundation`).
-      Pure math in `HalftoneMath.kt`/`TornShape.kt` (unit-tested, written
-      test-first); drawing in `HalftoneTransformation.kt` (Coil
-      `Transformation`) and `HalftonePlaceholder.kt`, verified on the
-      emulator (no-Robolectric exception as stated). Screenshots (real art
-      and no art at Library row, Queue row, mini-player, Now Playing) in
-      `~/Sonata-screenshots/3b-1/`. Cell sizes, in true tile dp, tuned on a
-      420dpi emulator: rows and mini-player 2.75dp (~17 dots across 48dp),
-      queue 2.25dp, Now Playing 5.5dp (spec value). The spec's 5-6dp cell on
-      a 48dp tile is mush; plain-art fallback was not needed. Deviations
-      from the item as written: (1) `surfaceRaised` does not exist in the
-      theme, paper is `surfaceVariant`; (2) art was not actually square
-      (`size(48).padding(end=12)` gave 36x48; Now Playing 240x208), so call
-      sites are now `padding(...).size(...)` — row text shifts 12dp right,
-      Now Playing's art is 32dp taller; (3) dot radius is capped at half a
-      cell and cell luminances get a per-image percentile levels stretch
-      (full-coverage dots fused dark covers into solid slabs); (4) the torn
-      shape is baked into the bitmap / drawn as a path instead of
-      `Modifier.clip` (a per-tile path clip made Library scrolling ~6x
-      slower on the emulator), and the placeholder is rendered once into a
-      cached `ImageBitmap` (drawing ~170 vector dots under every tile per
-      frame was also measurably slower); (5) `AlbumArt` lost its
-      `placeholder` lambda and requires `shapeKey` (track id) and
-      `cellSize`; (6) "3-4 TornShapes" are 4 `TornSpec` polygons, not
-      `Shape` objects. The queue placeholder's current-track cue was
-      color-only (accent tint on the music note) and survives as
-      accent-tinted dots. Scrolling: median frame at parity with the
-      untouched baseline on the loaded emulator (cold 61-89ms vs 65-93ms,
-      warm 69-81ms vs 69-81ms); every build is "janky" by the 16ms measure
-      there, so trust ratios only. **Found, not fixed (3b-4 owns
+      **Done 2026-09-20** (branch `worktree-art-tile-foundation`: 86e1236
+      built the ink halftone Fadli rejected on screen; the follow-up commit
+      revises it to the decision above — colored dots, near-constant size —
+      and adds the two-line-title and marquee items). Real art is a
+      colored halftone print: one dot per grid cell, drawn in that cell's
+      average sRGB color (`cellAverageColor`, real RGB) on the `surfaceVariant`
+      paper, torn corners still baked into the bitmap as transparent corners
+      (still no `Modifier.clip`). Dot size is nearly constant: radius is
+      linear in the cell's darkness inside a narrow band of 80% (palest) to
+      100% (darkest) of the largest non-overlapping radius (half a cell),
+      `DOT_RADIUS_MIN_FRACTION` / `DOT_RADIUS_MAX_FRACTION`. The ink build's
+      wide radius range and its per-image levels stretch were deleted. No
+      saturation boost was needed: sampled colors read vivid on paper on the
+      test covers, so none was added. The Coil cache key covers cell px,
+      paper, shape index, the band and `HALFTONE_STYLE_VERSION` (bump it when
+      the look changes with no other key input changing). Cell sizes, in true
+      tile dp, unchanged from the first build and re-checked with color
+      dots: rows and mini-player 2.75dp (one shared `ROW_ART_CELL` in
+      `AlbumArt.kt`; the mini-player's private copy is gone), queue 2.25dp,
+      Now Playing 5.5dp (~44 dots across; the coarse-print look works best
+      there). No-art placeholder unchanged (constant ink dots on
+      `surfaceVariant`, cached bitmap). Pure math (grid, cell average color,
+      radius band, cache key, torn polygon, crop rect, cell size in source
+      px) is unit-tested and was written test-first; the `Bitmap`/`Canvas`
+      drawing, the `Text` line caps and the marquee are declarative or need
+      `android.graphics`, so they were checked on the emulator instead
+      (screenshots in `~/Sonata-screenshots/3b-1b/`, first build in
+      `3b-1/`). Pale covers: the dots stay full size, so a pale cover reads
+      as a light dotted square with its subject visible (10/10, Airbag), but
+      near-white dots on the beige paper are low contrast, so the tile's edge
+      is soft there. Also in this item: list-row titles (Library, Favorites,
+      Search via `TrackRow`, and Queue rows) are `maxLines = 2` with an
+      ellipsis, artist 1 line; Now Playing's title is one line and
+      `basicMarquee` scrolls it only when it overflows, gated on
+      `rememberAnimationsEnabled()` (animations off = one line with an
+      ellipsis). The marquee lives in the same weighted slot as before, so it
+      clips before the EQ bars, which stay attached to the title. Deviations
+      from the item as first written (all kept from the first build):
+      (1) `surfaceRaised` does not exist in the theme, paper is
+      `surfaceVariant`; (2) art was not actually square (`size(48).padding(end=12)`
+      gave 36x48; Now Playing 240x208), so call sites are now
+      `padding(...).size(...)` — row text shifts 12dp right, Now Playing's art
+      is 32dp taller; (3) the torn shape is baked into the bitmap / drawn as
+      a path instead of `Modifier.clip` (a per-tile path clip made Library
+      scrolling ~6x slower on the emulator), and the placeholder is rendered
+      once into a cached `ImageBitmap` (drawing ~170 vector dots under every
+      tile per frame was also measurably slower); (4) `AlbumArt` lost its
+      `placeholder` lambda and requires `shapeKey` (track id) and `cellSize`;
+      (5) "3-4 TornShapes" are 4 `TornSpec` polygons, not `Shape` objects; (6)
+      spec item (c) as written above (luminance-mapped ink dots) is
+      superseded by the colored-dot decision. The queue placeholder's
+      current-track cue was color-only (accent tint on the music note) and
+      survives as accent-tinted dots. Scrolling (Library, fast flings, median
+      frame time over three interleaved rounds against the pre-3b-1 build
+      38df5ac): colored dots are at parity with the baseline and with the
+      first-pass ink build; every build is "janky" by the 16ms measure on this
+      emulator, so trust ratios only. **Found, not fixed (3b-4 owns
       `NowPlayingScreen.kt`):** Now Playing is not scrollable, so on a
       360x640dp screen the transport and shuffle/repeat controls are
       pushed off-screen — baseline does the same, this item makes it
-      ~16dp worse. Flag for design-chat review: luminance-mapped real-art
-      dots are an extension of the mockup.
+      ~16dp worse. Flag for design-chat review: colored real-art dots are an
+      extension of the mockup.
 - [ ] 3b-2 Pinned playlists — data layer + ViewModel logic. Product
       shape: a pinned playlist surfaces as a tile at the top of the
       Playlists screen (UI in 3b-5) and stays in the full list, where its

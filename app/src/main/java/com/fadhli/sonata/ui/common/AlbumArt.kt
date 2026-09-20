@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -21,8 +22,9 @@ import coil3.request.transformations
 import com.fadhli.sonata.playback.QueueItem
 
 /**
- * Album art tile for a track: ink-on-paper halftone art (or the halftone
- * placeholder when there is none) with torn corners, with caching and
+ * Album art tile for a track: a coloured halftone of the cover — one dot per
+ * cell in that cell's average colour, on paper (or the constant-ink halftone
+ * placeholder when there is none) — with torn corners, with caching and
  * the [AlbumArtFetcher] fallback chain (see its kdoc) applied for free. Every
  * call site — track rows, Now Playing, the mini-player, the queue — goes
  * through this rather than wiring Coil to [contentUri] directly, so they all
@@ -48,8 +50,8 @@ import com.fadhli.sonata.playback.QueueItem
  * inside a `LazyColumn` row or repeated per queue item (see the
  * `coil-compose` skill's scroll-jank guardrail). The halftone pass is a Coil
  * `Transformation` ([HalftoneTransformation]): it runs once per decode off
- * the main thread and the result is memory-cached with the cell/palette in
- * its key, so it is not a per-frame filter.
+ * the main thread and the result is memory-cached with the cell size, paper,
+ * shape and dot band in its key, so it is not a per-frame filter.
  *
  * The torn shape is drawn, not clipped: the placeholder fills the polygon and
  * the transformation bakes it into the bitmap's transparent corners. A
@@ -73,15 +75,14 @@ fun AlbumArt(
     placeholderDotColor: Color = Color.Unspecified,
 ) {
     val cellPx = with(LocalDensity.current) { cellSize.toPx() }
-    val ink = MaterialTheme.colorScheme.onBackground.toArgb()
     val paper = MaterialTheme.colorScheme.surfaceVariant.toArgb()
     val context = LocalPlatformContext.current
     // Remembered so a recomposing list row doesn't rebuild the request (and its
     // Transformation) every time; keyed on everything that changes the result.
-    val request = remember(context, contentUri, cellPx, ink, paper, shapeKey) {
+    val request = remember(context, contentUri, cellPx, paper, shapeKey) {
         ImageRequest.Builder(context)
             .data(AlbumArtModel(contentUri))
-            .transformations(HalftoneTransformation(cellPx, ink, paper, tornShapeIndex(shapeKey)))
+            .transformations(HalftoneTransformation(cellPx, paper, tornShapeIndex(shapeKey)))
             .build()
     }
 
@@ -112,3 +113,13 @@ fun AlbumArt(
  */
 fun QueueItem.contentUriForArt(): Uri =
     ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, trackId)
+
+/**
+ * Halftone cell for 48dp tiles: the Library, Favorites and Search rows and the
+ * mini-player. One shared value so every 48dp tile keeps the same dot pitch.
+ *
+ * Tuned on a 420dpi emulator against real covers, in true tile dp: the spec's
+ * 5-6dp cell gives ~9 dots across a 48dp tile and turns every cover but a bold
+ * silhouette into a blob; 2.75dp gives ~17 across.
+ */
+internal val ROW_ART_CELL = 2.75.dp

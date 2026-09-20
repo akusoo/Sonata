@@ -2,11 +2,10 @@ package com.fadhli.sonata.ui.common
 
 import kotlin.math.ceil
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 /*
- * The pure math behind the halftone art tiles: grid layout, luminance -> dot
- * radius, cache key. Kept free of android.graphics so it is unit-tested
+ * The pure math behind the halftone art tiles: grid layout, per-cell average
+ * colour, luminance -> dot radius, cache key. Kept free of android.graphics so it is unit-tested
  * (HalftoneMathTest); the drawing that consumes it lives in
  * HalftoneTransformation.kt (Bitmap/Canvas) and HalftonePlaceholder.kt
  * (Compose DrawScope) and is verified on-device, not in unit tests.
@@ -45,79 +44,86 @@ internal fun luminance(argb: Int): Float {
     return (0.2126f * r + 0.7152f * g + 0.0722f * b) / 255f
 }
 
+/** [cellAverageColor] result for a cell with no pixels in the bitmap: transparent, so nothing is drawn. */
+internal const val NO_CELL_COLOR = 0
+
 /**
- * Mean [luminance] of the pixels in grid cell ([column], [row]). The cell
- * rect is `[column*cellPx, (column+1)*cellPx)` x `[row*cellPx, (row+1)*cellPx)`
- * rounded to pixels and clamped to the bitmap, so neighbouring cells share
- * their rounded edge (no gaps, no double counting) and edge cells are partial.
- * A cell wholly outside the bitmap has no pixels and reads as white (1f):
- * nothing to ink.
+ * Mean colour of the pixels in grid cell ([column], [row]), averaged per sRGB
+ * channel and returned opaque (source alpha is ignored, as in [luminance]).
+ * This is the colour the cell's dot is drawn in. The cell rect is
+ * `[column*cellPx, (column+1)*cellPx)` x `[row*cellPx, (row+1)*cellPx)` rounded
+ * to pixels and clamped to the bitmap, so neighbouring cells share their
+ * rounded edge (no gaps, no double counting) and edge cells are partial. A cell
+ * wholly outside the bitmap has no pixels and reads as [NO_CELL_COLOR].
  *
  * @param pixels row-major, index = y * width + x
  */
-internal fun cellLuminance(
+internal fun cellAverageColor(
     pixels: IntArray,
     width: Int,
     height: Int,
     column: Int,
     row: Int,
     cellPx: Float,
-): Float {
+): Int {
     val x0 = (column * cellPx).roundToInt().coerceIn(0, width)
     val x1 = ((column + 1) * cellPx).roundToInt().coerceIn(0, width)
     val y0 = (row * cellPx).roundToInt().coerceIn(0, height)
     val y1 = ((row + 1) * cellPx).roundToInt().coerceIn(0, height)
-    if (x1 <= x0 || y1 <= y0) return 1f
+    if (x1 <= x0 || y1 <= y0) return NO_CELL_COLOR
 
-    var sum = 0f
+    var red = 0L
+    var green = 0L
+    var blue = 0L
     for (y in y0 until y1) {
         val rowStart = y * width
-        for (x in x0 until x1) sum += luminance(pixels[rowStart + x])
+        for (x in x0 until x1) {
+            val argb = pixels[rowStart + x]
+            red += (argb shr 16) and 0xFF
+            green += (argb shr 8) and 0xFF
+            blue += argb and 0xFF
+        }
     }
-    return sum / ((x1 - x0) * (y1 - y0))
+    val count = ((x1 - x0) * (y1 - y0)).toLong()
+    val r = (red.toFloat() / count).roundToInt()
+    val g = (green.toFloat() / count).roundToInt()
+    val b = (blue.toFloat() / count).roundToInt()
+    return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
 }
 
 /**
- * Dot radius for a cell of luminance [luminance] (clamped to 0..1). Dot *area*
- * tracks darkness (the way print halftones do), so radius goes with
- * sqrt(darkness): white -> 0, black -> half a cell, at which neighbouring dots
- * are just tangent. Capped there on purpose: the textbook full-coverage
- * radius (cell * sqrt(2)/2) fused dark covers into solid black slabs on
- * device, and a tile of ink squares is worse than the plain art it replaces.
- * Strictly decreasing in luminance, linear in [cellPx].
+ * Dot radius for a cell of luminance [luminance] (clamped to 0..1): nearly
+ * constant, with darkness only nudging the size. The dots carry the cover's
+ * colour, so their size doesn't have to carry its tones; keeping them all close
+ * to full size is what stops pale covers vanishing and dark ones reading as
+ * mush (the ink build's wide 0..max range did both). Linear in darkness within
+ * [[DOT_RADIUS_MIN_FRACTION], [DOT_RADIUS_MAX_FRACTION]] of the largest radius
+ * that keeps neighbouring dots from overlapping (half a cell): white -> the
+ * bottom of the band, black -> the top. Strictly decreasing in luminance,
+ * linear in [cellPx].
  */
 internal fun halftoneRadius(luminance: Float, cellPx: Float): Float {
     val darkness = 1f - luminance.coerceIn(0f, 1f)
-    return cellPx * MAX_RADIUS_FRACTION * sqrt(darkness)
+    val fraction = DOT_RADIUS_MIN_FRACTION + (DOT_RADIUS_MAX_FRACTION - DOT_RADIUS_MIN_FRACTION) * darkness
+    return cellPx * MAX_RADIUS_FRACTION * fraction
 }
 
 /** Largest dot radius as a fraction of the cell edge: dots touch, never overlap. */
 private const val MAX_RADIUS_FRACTION = 0.5f
 
-/**
- * Per-image levels for the cell luminances: stretches them so the 2nd
- * percentile maps to 0 and the 98th to 1 (clamped), keeping their order. Most
- * cover art sits in a narrow band (a dark cover is all 0.05-0.3), which
- * without this comes out as one uniform blob of near-max dots; stretching
- * spreads the tones across the whole dot range so the image reads. Percentiles
- * rather than min/max so a lone highlight or speck doesn't compress the rest.
- * A near-flat image (range under [MIN_STRETCH_RANGE]) is returned unchanged:
- * there's no contrast to find, and stretching would only amplify noise.
- * Returns a new array; [luminances] is not modified.
- */
-internal fun stretchLuminances(luminances: FloatArray): FloatArray {
-    if (luminances.isEmpty()) return FloatArray(0)
-    val sorted = luminances.sortedArray()
-    val low = sorted[((sorted.size - 1) * STRETCH_LOW_PERCENTILE).roundToInt()]
-    val high = sorted[((sorted.size - 1) * STRETCH_HIGH_PERCENTILE).roundToInt()]
-    val span = high - low
-    if (span < MIN_STRETCH_RANGE) return luminances.copyOf()
-    return FloatArray(luminances.size) { ((luminances[it] - low) / span).coerceIn(0f, 1f) }
-}
+/** Dot radius for the palest cell, as a fraction of the largest radius. */
+internal const val DOT_RADIUS_MIN_FRACTION = 0.80f
 
-private const val STRETCH_LOW_PERCENTILE = 0.02f
-private const val STRETCH_HIGH_PERCENTILE = 0.98f
-private const val MIN_STRETCH_RANGE = 0.05f
+/** Dot radius for the darkest cell, as a fraction of the largest radius. */
+internal const val DOT_RADIUS_MAX_FRACTION = 1.00f
+
+/**
+ * Part of the cache key, so a bitmap memory-cached under an older look is never
+ * reused within a process (reinstall or Apply Changes keep the process alive).
+ * Bump when the look changes with no other key input changing.
+ * 1 = ink dots, luminance-sized, levels-stretched; 2 = colour dots, near-constant size.
+ */
+internal const val HALFTONE_STYLE_VERSION = 2
 
 /**
  * A [cellPx] cell measured in destination (on-screen tile) pixels, expressed
@@ -138,9 +144,12 @@ internal fun placeholderDotRadius(cellPx: Float): Float = cellPx * 0.27f
 
 /**
  * Coil `Transformation.cacheKey`: Coil folds it into the request's memory
- * cache key, so a different cell size, palette or torn shape ([shapeIndex],
- * baked into the bitmap's transparent corners) can never be served a bitmap
- * halftoned with other parameters.
+ * cache key, so a different cell size, paper colour or torn shape
+ * ([shapeIndex], baked into the bitmap's transparent corners) can never be
+ * served a bitmap halftoned with other parameters. The dot band and
+ * [HALFTONE_STYLE_VERSION] are in it too: they change the output without
+ * changing any call parameter.
  */
-internal fun halftoneCacheKey(cellPx: Float, inkArgb: Int, paperArgb: Int, shapeIndex: Int): String =
-    "halftone-cell=$cellPx-ink=${inkArgb.toUInt().toString(16)}-paper=${paperArgb.toUInt().toString(16)}-shape=$shapeIndex"
+internal fun halftoneCacheKey(cellPx: Float, paperArgb: Int, shapeIndex: Int): String =
+    "halftone-v$HALFTONE_STYLE_VERSION-cell=$cellPx-paper=${paperArgb.toUInt().toString(16)}-shape=$shapeIndex" +
+        "-band=$DOT_RADIUS_MIN_FRACTION..$DOT_RADIUS_MAX_FRACTION"

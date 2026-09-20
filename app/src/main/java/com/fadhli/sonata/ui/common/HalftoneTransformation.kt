@@ -12,11 +12,13 @@ import coil3.size.Size
 import coil3.transform.Transformation
 
 /**
- * Coil [Transformation] that turns album art into an ink-on-paper halftone
- * tile with torn corners: the bitmap is divided into a [cellPx] grid, each
- * cell's mean luminance (levels-stretched per image, see [stretchLuminances])
- * sets the radius of one [inkArgb] dot (darker = bigger, see [halftoneRadius])
- * on [paperArgb], and the tile's corners are cut to the [shapeIndex]th
+ * Coil [Transformation] that turns album art into a coloured halftone print
+ * with torn corners: the bitmap is divided into a [cellPx] grid and each cell
+ * gets one dot in the cell's mean colour ([cellAverageColor], real RGB) on
+ * [paperArgb]. Dots are nearly constant in size — the luminance of the cell
+ * only nudges the radius inside a narrow band ([halftoneRadius]) — so the
+ * colour carries the image and pale covers don't vanish. The tile's corners
+ * are cut to the [shapeIndex]th
  * [TornSpecs] polygon, laid out on the part of the bitmap that
  * `ContentScale.Crop` will actually show.
  *
@@ -45,12 +47,11 @@ import coil3.transform.Transformation
  */
 internal class HalftoneTransformation(
     private val cellPx: Float,
-    @param:ColorInt private val inkArgb: Int,
     @param:ColorInt private val paperArgb: Int,
     private val shapeIndex: Int,
 ) : Transformation() {
 
-    override val cacheKey: String = halftoneCacheKey(cellPx, inkArgb, paperArgb, shapeIndex)
+    override val cacheKey: String = halftoneCacheKey(cellPx, paperArgb, shapeIndex)
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
         val width = input.width
@@ -85,33 +86,20 @@ internal class HalftoneTransformation(
             },
         )
 
-        // Two passes: the levels stretch needs every cell's luminance before any dot's radius is known.
-        val luminances = FloatArray(grid.rows * grid.columns)
-        for (row in 0 until grid.rows) {
-            for (column in 0 until grid.columns) {
-                luminances[row * grid.columns + column] =
-                    cellLuminance(pixels, width, height, column, row, sourceCellPx)
-            }
-        }
-        val stretched = stretchLuminances(luminances)
-
+        // One dot per cell, in the cell's own colour. SRC_ATOP keeps dots off the transparent corners.
         val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = inkArgb
             style = Paint.Style.FILL
             xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
         }
         for (row in 0 until grid.rows) {
             for (column in 0 until grid.columns) {
-                val radius = halftoneRadius(stretched[row * grid.columns + column], sourceCellPx)
-                if (radius < MIN_VISIBLE_RADIUS_PX) continue
+                val color = cellAverageColor(pixels, width, height, column, row, sourceCellPx)
+                if (color == NO_CELL_COLOR) continue
+                dotPaint.color = color
+                val radius = halftoneRadius(luminance(color), sourceCellPx)
                 canvas.drawCircle((column + 0.5f) * sourceCellPx, (row + 0.5f) * sourceCellPx, radius, dotPaint)
             }
         }
         return output
-    }
-
-    private companion object {
-        /** Dots thinner than this render as sub-pixel noise; skip them and let the paper show. */
-        const val MIN_VISIBLE_RADIUS_PX = 0.3f
     }
 }

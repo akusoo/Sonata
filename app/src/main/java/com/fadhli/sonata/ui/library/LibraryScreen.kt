@@ -31,12 +31,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.EmptyState
+import com.fadhli.sonata.ui.common.ROW_ART_CELL
 import com.fadhli.sonata.ui.theme.SonataTheme
 import java.util.Locale
 
@@ -173,11 +175,15 @@ internal fun TrackRow(
                 text = track.title,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = track.artist,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -236,19 +242,6 @@ internal fun TrackRow(
         }
     }
 }
-
-/**
- * Halftone cell for the 48dp row thumbnails (Library and Favorites, and
- * [com.fadhli.sonata.ui.search.SearchScreen] via [TrackRow]). `internal` so
- * [com.fadhli.sonata.ui.favorites.FavoritesScreen]'s row shares the one value.
- *
- * Tuned on a 420dpi emulator against real covers, in true tile dp: the spec's
- * 5-6dp cell gives ~9 dots across a 48dp tile and turns every cover but a bold
- * silhouette into a blob, 4dp is still mostly blobs, and 2.25-2.5dp goes dark
- * and busy. 2.75dp (~17 across) keeps faces, figures and large lettering
- * recognizable while the dots stay visible.
- */
-internal val ROW_ART_CELL = 2.75.dp
 
 /**
  * Formats duration in milliseconds as "m:ss" (e.g., "3:45").

@@ -7,6 +7,16 @@
   One top-level screen composable per file, named `XScreen`.
 - ViewModel per screen, exposes one `StateFlow<XUiState>` (a single sealed/
   data-class state, not a grab-bag of separate `StateFlow`s per field).
+- Text-field input state is the one exception to the single-`UiState`
+  rule: what a `TextField` displays must update synchronously with its own
+  `onValueChange`, so keep it in Compose snapshot state (a local
+  `remember { mutableStateOf(...) }`, or `mutableStateOf` with `private set`
+  in the ViewModel when the ViewModel needs the text too) and feed any async
+  pipeline from it. Never source a field's `value` from a `StateFlow`, a
+  `combine`/`flowOn` result, or a `collectAsState`d flow: a value that lags
+  its own edit resets the cursor and scrambles fast typing (Search showed
+  "aiheaR" for "Radiohead", fixed in `7627b27`). Reference:
+  `SearchViewModel.queryText`.
 - Prefer `sealed interface` for UI events/intents over booleans/enums scattered
   across a ViewModel's public API.
 - No premature abstraction — this is a personal single-developer app. Don't

@@ -807,15 +807,51 @@ shell with no top bar/icons, unrelated to the app itself).
       regardless of list content — likely a system/tool overlay rather
       than part of Sonata's own view hierarchy given it doesn't move
       with content, but needs a direct check, not assumed either way.
-      **Phase 3 is complete pending the search-input bug fix** — see new
-      item below.
-- [ ] Fix search-input character scramble (found during the design
-      critique pass, 2026-09-20) — query field produces out-of-order
-      text (e.g. "aiheaR" for "Radiohead") while typing. Likely a
-      `TextFieldValue`/selection-handling issue in the search screen's
-      state management. (The floating hamburger-icon overlay seen in the
-      same screenshots is confirmed emulator-only, not Sonata — fine on
-      a real device, no code change needed.)
+      **Phase 3 was complete pending the search-input bug fix** — landed
+      as `405ad03`, see the item below.
+- [x] Fix search-input character scramble (found during the design
+      critique pass, 2026-09-20; merged `405ad03`, fix `7627b27`) — the
+      query field produced out-of-order text while typing (e.g. "aiheaR"
+      for "Radiohead"). Root cause: `SearchScreen`'s `OutlinedTextField`
+      took its `value` from `SearchUiState.Loaded.query`, which
+      round-trips through `combine(...).flowOn(filterDispatcher)` + the
+      substring filter, so the value lagged each keystroke; a text field
+      whose value lags its own edit resets the cursor to position 0, so
+      the first character stays put and every later one lands in front
+      of it. Fix: `SearchViewModel.queryText`, Compose snapshot state
+      (`mutableStateOf`, `private set`) written synchronously in
+      `onQueryChange` next to the private `query` MutableStateFlow;
+      `SearchScreen` gained a `query` param that feeds the field (wired
+      in `MainActivity`). Snapshot state rather than a second
+      `StateFlow`: a flow read via `collectAsState` still waits a
+      coroutine hop before the field sees it, which leaves a narrower
+      version of the same race. The `combine`/`flowOn`/`stateIn`
+      pipeline and `matchesQuery` are untouched, and
+      `SearchUiState.Loaded.query` stays for the no-results message.
+      Tests written first (red at compile time, `queryText` did not
+      exist): with the filter dispatcher never advanced, `queryText`
+      equals every keystroke of "Radiohead" while `uiState.query` stays
+      empty, then the pipeline catches up once the scheduler advances.
+      Mutation-checked by the implementing session (sourcing `queryText`
+      from `uiState` again fails the lag test on the first keystroke).
+      Full suite 265 tests green; the `code-reviewer` subagent found no
+      bugs. Verification (native Claude Code session, emulator driven
+      over adb, field text read back from the accessibility tree):
+      "Radiohead" typed one character at a time — the exact case that
+      scrambled — plus "Radiohead", "Red Velvet", "Deftones" and "Banda
+      Neira" all read back correctly, and results still filter. Not
+      covered: a physical device or a real IME (Gboard composition,
+      swipe typing), and there is no UI-level test — `androidTest` has
+      the Compose ui-test dependencies wired but no tests, so the screen
+      wiring (`value = query`) is guarded only by an inline comment and
+      the emulator check. Swept the other text fields (create/rename
+      playlist dialogs, add-to-playlist create dialog): all use
+      synchronous local `remember { mutableStateOf }`, no async
+      pipeline, so this was the only instance. Rule recorded in
+      `docs/CONVENTIONS.md`. (The floating hamburger-icon overlay seen in
+      the same screenshots is confirmed emulator-only, not Sonata — fine
+      on a real device, no code change needed.) **Phase 3 fully
+      complete.**
 
 ## Phase 4 — Extras (pick based on actual daily use, don't do all of these blindly)
 

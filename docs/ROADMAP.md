@@ -666,12 +666,27 @@ shell with no top bar/icons, unrelated to the app itself).
       concerns. Landed on `worktree-album-art-coil`, merged `2588b46` after
       Fadli confirmed on device — smooth scrolling and art resolving
       correctly across every screen.
-- [ ] Motion pass: mini-player ↔ Now Playing shared-element/expand transition,
-      play/pause icon morph, screen transitions. Should read against Concept C's
-      ink-on-newsprint/torn-paper visual language (see `docs/PRD.md`), not
-      generic Material motion — exact character (spring/bounce vs. a more
-      "flip/tear" physicality) still open, to be settled when this item is
-      scoped.
+- [ ] Motion pass (`eff3888` on `worktree-motion-pass`, not yet merged —
+      awaiting real-device feel-check). Scope corrected against the actual
+      Concept C spec (`claude/concept-c-design-spec.md` §6), which only
+      specifies two loops — the mini-player↔Now Playing expand transition
+      and the play/pause icon swap need no new work (existing spring-based
+      transition and standard glyph swap already satisfy the spec; an
+      earlier draft of this line wrongly implied both were still open).
+      New: (1) Now Playing artwork wobble, -2°↔+2°, 6s ease-in-out,
+      reversing, only while playing; (2) `ui/common/EqualizerBars` — 3-bar
+      loop (30%→100%→45%→30%, 0.9s, staggered 0.15s, middle bar `accent`,
+      outer two ink), in the mini-player and next to the Now Playing title.
+      Both skip entirely when the system "remove animations" setting is on
+      (`rememberAnimationsEnabled`, checks `ANIMATOR_DURATION_SCALE` —
+      added unprompted, a real gap: an infinite animation with a zero
+      duration scale otherwise strobes between its end values instead of
+      holding still). Pending before merge: title/artist need
+      `maxLines = 1` + ellipsis in `TrackInfoWithFavorite` (a long/2-line
+      title currently leaves the EQ bars floating away from the text —
+      found in review, fix sent back); and Fadli's own on-device feel
+      check (only sparse emulator screenshots exist so far, confirmed
+      numerically correct but not felt in motion).
 - [x] Empty states polished for Library, Playlist detail, and Queue
       (24e4be4, merged 9c52795). Scoped to empty-state polish only (no new
       error-handling infrastructure — nothing in the app currently fails in

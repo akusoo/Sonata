@@ -1,48 +1,95 @@
 package com.fadhli.sonata.ui.nowplaying
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.EqualizerBars
-import com.fadhli.sonata.ui.common.ROW_ART_CELL
+import com.fadhli.sonata.ui.common.cellSizeForTile
 import com.fadhli.sonata.ui.common.contentUriForArt
+import com.fadhli.sonata.ui.common.tornBarPath
+import com.fadhli.sonata.ui.theme.JetBrainsMono
+import com.fadhli.sonata.ui.theme.SonataInk
+import com.fadhli.sonata.ui.theme.SonataPaper
+import com.fadhli.sonata.ui.theme.SonataShock
 import com.fadhli.sonata.ui.theme.SonataTheme
 
+private val BAR_HEIGHT = 58.dp
+
+/** Depth of the wave along the bar's top edge; the content sits below it. */
+private val WAVE_AMPLITUDE = 6.dp
+
+/** Mean peak-to-peak distance of the wave (design: irregular, roughly 40 to 55dp). */
+private val WAVE_PERIOD = 48.dp
+
+private val SIDE_PADDING = 22.dp
+private val THUMBNAIL_SIZE = 34.dp
+private val TOUCH_TARGET = 48.dp
+private val PLAY_CIRCLE_SIZE = 24.dp
+
+/** Artist line: paper at 70% on ink is about 7.8:1, well over AA for small text. */
+private const val ARTIST_ALPHA = 0.7f
+private const val DISABLED_ALPHA = 0.4f
+
+private val TitleStyle = TextStyle(
+    fontFamily = JetBrainsMono,
+    fontWeight = FontWeight.Bold,
+    fontSize = 12.sp,
+    lineHeight = 15.sp,
+)
+
+private val ArtistStyle = TextStyle(
+    fontFamily = JetBrainsMono,
+    fontWeight = FontWeight.Normal,
+    fontSize = 10.sp,
+    lineHeight = 13.sp,
+)
+
 /**
- * Persistent mini-player shown in the Scaffold's bottomBar across all screens
- * except the Now Playing screen itself. Displays the currently-playing track
- * with play/pause control, and expands to the full Now Playing screen on tap.
+ * Persistent mini-player shown in the Scaffold's bottomBar on every screen
+ * except Now Playing: a dark ink bar with a torn top edge, a halftone
+ * thumbnail, title over artist, the 3-bar EQ and an accent play/pause circle.
  *
- * Layout (left to right):
- * - Small album art placeholder (rounded square, 48dp)
- * - Track title + artist (single-line, ellipsized)
- * - Play/pause button (trailing edge)
+ * Structure and TalkBack: the info area (thumbnail, text, EQ) is ONE clickable
+ * focus stop that opens Now Playing ([onClick]) and reads an explicit
+ * description; the play/pause control is its own sibling focus stop, so a tap
+ * on it never reaches [onClick].
  *
- * Tapping anywhere except the play/pause button calls [onClick] to navigate
- * to the full Now Playing screen. Tapping the play/pause button calls
- * [onPlayPauseClick] and does NOT trigger expand.
+ * The bar body is one filled path (see `TornEdge.kt`), not a clipped shape.
  */
 @Composable
 fun MiniPlayer(
@@ -53,173 +100,223 @@ fun MiniPlayer(
 ) {
     // Only render if there's a current track — the call site in MainActivity
     // checks this, but defend against null anyway.
-    state.currentTrack?.let { track ->
-        Surface(
+    val track = state.currentTrack ?: return
+    val textLines = miniPlayerTextLines(track.title, track.artist)
+    val description = if (track.artist.isNotBlank()) {
+        stringResource(R.string.mini_player_with_artist_content_description, track.title, track.artist)
+    } else {
+        stringResource(R.string.mini_player_content_description, track.title)
+    }
+
+    // Ripple color follows LocalContentColor, which would be ink on the ink bar.
+    CompositionLocalProvider(LocalContentColor provides SonataPaper) {
+        Row(
             modifier = modifier
                 .fillMaxWidth()
-                .clickable(enabled = true, onClick = onClick),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface,
+                .height(BAR_HEIGHT)
+                .tornBarBackground(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Info area: spans the full bar height (the wave strip included) so the
+            // whole bar, bar the play/pause control, opens Now Playing.
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clickable(role = Role.Button, onClick = onClick)
+                    .semantics { contentDescription = description }
+                    .padding(start = SIDE_PADDING, top = WAVE_AMPLITUDE),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AlbumArt(
                     contentUri = track.contentUriForArt(),
                     shapeKey = track.trackId,
-                    cellSize = ROW_ART_CELL,
+                    cellSize = cellSizeForTile(THUMBNAIL_SIZE),
                     contentDescription = null,
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier
+                        .size(THUMBNAIL_SIZE)
+                        .clearAndSetSemantics {},
                 )
+                Spacer(Modifier.width(10.dp))
+                TrackText(
+                    lines = textLines,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clearAndSetSemantics {},
+                )
+                Spacer(Modifier.width(10.dp))
+                EqualizerBars(
+                    isPlaying = state.isPlaying,
+                    height = 14.dp,
+                    baseColor = SonataPaper,
+                )
+                Spacer(Modifier.width(4.dp))
+            }
 
-                // Track info: title and artist, ellipsized on one line. No
-                // clickable of its own — the outer Surface already covers
-                // this whole region with the same onClick; a second
-                // identical clickable here would just duplicate the
-                // accessibility focus stop for no reason.
-                Box(
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(
-                        text = buildString {
-                            append(track.title)
-                            if (track.artist.isNotEmpty()) {
-                                append(" • ")
-                                append(track.artist)
-                            }
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                    )
+            // A sibling of the info area, not nested in it, so its taps never bubble up to
+            // the bar's onClick. The 48dp target puts the 24dp circle 22dp from the edge.
+            PlayPauseButton(
+                isPlaying = state.isPlaying,
+                enabled = state.isConnected,
+                onClick = onPlayPauseClick,
+                modifier = Modifier
+                    .padding(top = WAVE_AMPLITUDE, end = SIDE_PADDING - (TOUCH_TARGET - PLAY_CIRCLE_SIZE) / 2),
+            )
+        }
+    }
+}
+
+/**
+ * Paints the ink bar, with its wave along the top, as one filled path built
+ * once per size. No Modifier.clip: it would cost a clip layer on every frame.
+ */
+private fun Modifier.tornBarBackground(): Modifier = drawWithCache {
+    // A zero-width draw pass (transient during layout) must not reach tornBarPath's require.
+    if (size.width <= 0f) return@drawWithCache onDrawBehind {}
+    val path = tornBarPath(
+        widthPx = size.width,
+        heightPx = size.height,
+        amplitudePx = WAVE_AMPLITUDE.toPx(),
+        basePeriodPx = WAVE_PERIOD.toPx(),
+    )
+    onDrawBehind { drawPath(path, SonataInk) }
+}
+
+@Composable
+private fun TrackText(lines: List<String>, modifier: Modifier = Modifier) {
+    // One line (artist empty) is centered vertically by the parent Row.
+    Column(modifier = modifier) {
+        Text(
+            text = lines[0],
+            style = TitleStyle,
+            color = SonataPaper,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (lines.size > 1) {
+            Text(
+                text = lines[1],
+                style = ArtistStyle,
+                color = SonataPaper.copy(alpha = ARTIST_ALPHA),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * The accent circle with an ink glyph, drawn by hand (no Material icons). A
+ * real button with a 48dp touch target around the 24dp circle; dimmed while
+ * disabled (playback not connected yet).
+ */
+@Composable
+private fun PlayPauseButton(
+    isPlaying: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val description = stringResource(
+        if (isPlaying) R.string.playback_pause_content_description else R.string.playback_play_content_description,
+    )
+    Box(
+        modifier = modifier
+            .size(TOUCH_TARGET)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(PLAY_CIRCLE_SIZE)) {
+            val alpha = if (enabled) 1f else DISABLED_ALPHA
+            drawCircle(color = SonataShock, alpha = alpha)
+            val centerX = size.width / 2f
+            val centerY = size.height / 2f
+            if (isPlaying) {
+                // Two bars, 2dp x 14dp, 5dp apart.
+                val barWidth = 2.dp.toPx()
+                val barHeight = 14.dp.toPx()
+                val gap = 5.dp.toPx()
+                val left = centerX - (barWidth * 2 + gap) / 2f
+                val top = centerY - barHeight / 2f
+                drawRect(SonataInk, Offset(left, top), Size(barWidth, barHeight), alpha = alpha)
+                drawRect(SonataInk, Offset(left + barWidth + gap, top), Size(barWidth, barHeight), alpha = alpha)
+            } else {
+                // Triangle 9dp x 12dp, nudged 1dp right: a triangle's visual weight sits left of its box.
+                val triangleWidth = 9.dp.toPx()
+                val triangleHeight = 12.dp.toPx()
+                val left = centerX - triangleWidth / 2f + 1.dp.toPx()
+                val top = centerY - triangleHeight / 2f
+                val triangle = Path().apply {
+                    moveTo(left, top)
+                    lineTo(left + triangleWidth, centerY)
+                    lineTo(left, top + triangleHeight)
+                    close()
                 }
-
-                EqualizerBars(isPlaying = state.isPlaying, height = 16.dp)
-
-                // Play/pause button — a Row sibling of the track-info Box
-                // above, not nested inside it, so Compose routes a tap here
-                // to this button's own gesture detector and never bubbles
-                // up to the outer Surface's onClick. Disabled while
-                // !isConnected, matching NowPlayingScreen's TransportControls
-                // (same reasoning: don't let the user tap a control that
-                // can't do anything yet). No explicit tint override, so
-                // IconButton's built-in disabled-alpha styling applies —
-                // same fix a real bug in TransportControls needed.
-                IconButton(
-                    onClick = onPlayPauseClick,
-                    enabled = state.isConnected,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(
-                        imageVector = if (state.isPlaying) {
-                            Icons.Filled.Pause
-                        } else {
-                            Icons.Filled.PlayArrow
-                        },
-                        contentDescription = stringResource(
-                            if (state.isPlaying) {
-                                R.string.playback_pause_content_description
-                            } else {
-                                R.string.playback_play_content_description
-                            },
-                        ),
-                    )
-                }
+                drawPath(triangle, SonataInk, alpha = alpha)
             }
         }
     }
 }
 
-// Previews
+/**
+ * The lines of text the bar shows: the title alone when the artist is empty
+ * or blank (the Row centers it), otherwise the title over the artist.
+ */
+internal fun miniPlayerTextLines(title: String, artist: String): List<String> =
+    if (artist.isBlank()) listOf(title) else listOf(title, artist)
 
-@Preview(showBackground = true)
+// Previews: on a paper background so the torn edge shows.
+
 @Composable
-private fun MiniPlayerPlayingPreview() {
+private fun MiniPlayerPreview(
+    title: String,
+    artist: String,
+    isPlaying: Boolean,
+    isConnected: Boolean = true,
+) {
     SonataTheme {
-        MiniPlayer(
-            state = PlaybackUiState(
-                isConnected = true,
-                currentTrack = QueueItem(
-                    trackId = 1,
-                    title = "Song Title",
-                    artist = "Artist Name",
-                    album = "Album Name",
-                    artworkUri = null,
+        Box(Modifier.background(SonataPaper).padding(top = 24.dp)) {
+            MiniPlayer(
+                state = PlaybackUiState(
+                    isConnected = isConnected,
+                    currentTrack = QueueItem(
+                        trackId = 1,
+                        title = title,
+                        artist = artist,
+                        album = "Album",
+                        artworkUri = null,
+                    ),
+                    isPlaying = isPlaying,
                 ),
-                isPlaying = true,
-            ),
-            onPlayPauseClick = {},
-            onClick = {},
-        )
+                onPlayPauseClick = {},
+                onClick = {},
+            )
+        }
     }
 }
 
-@Preview(showBackground = true)
+@Preview(widthDp = 390)
 @Composable
-private fun MiniPlayerPausedPreview() {
-    SonataTheme {
-        MiniPlayer(
-            state = PlaybackUiState(
-                isConnected = true,
-                currentTrack = QueueItem(
-                    trackId = 1,
-                    title = "Another Track",
-                    artist = "Different Artist",
-                    album = "Different Album",
-                    artworkUri = null,
-                ),
-                isPlaying = false,
-            ),
-            onPlayPauseClick = {},
-            onClick = {},
-        )
-    }
-}
+private fun MiniPlayerPlayingPreview() = MiniPlayerPreview("Song Title", "Artist Name", isPlaying = true)
 
-@Preview(showBackground = true)
+@Preview(widthDp = 390)
 @Composable
-private fun MiniPlayerDisconnectedPreview() {
-    SonataTheme {
-        MiniPlayer(
-            state = PlaybackUiState(
-                isConnected = false,
-                currentTrack = QueueItem(
-                    trackId = 1,
-                    title = "Long Track Title That Might Exceed Available Space",
-                    artist = "Very Long Artist Name",
-                    album = "Album",
-                    artworkUri = null,
-                ),
-                isPlaying = true,
-            ),
-            onPlayPauseClick = {},
-            onClick = {},
-        )
-    }
-}
+private fun MiniPlayerPausedPreview() = MiniPlayerPreview("Another Track", "Different Artist", isPlaying = false)
 
-@Preview(showBackground = true)
+@Preview(widthDp = 390)
 @Composable
-private fun MiniPlayerLongTitlePreview() {
-    SonataTheme {
-        MiniPlayer(
-            state = PlaybackUiState(
-                isConnected = true,
-                currentTrack = QueueItem(
-                    trackId = 1,
-                    title = "A Very Long Song Title That Definitely Should Ellipsize",
-                    artist = "Artist",
-                    album = "Album",
-                    artworkUri = null,
-                ),
-                isPlaying = false,
-            ),
-            onPlayPauseClick = {},
-            onClick = {},
-        )
-    }
-}
+private fun MiniPlayerDisconnectedPreview() =
+    MiniPlayerPreview("Song Title", "Artist Name", isPlaying = false, isConnected = false)
+
+@Preview(widthDp = 390)
+@Composable
+private fun MiniPlayerLongTitlePreview() = MiniPlayerPreview(
+    title = "A Very Long Song Title That Definitely Should Ellipsize",
+    artist = "An Artist With A Long Name Too",
+    isPlaying = true,
+)
+
+@Preview(widthDp = 390)
+@Composable
+private fun MiniPlayerEmptyArtistPreview() = MiniPlayerPreview("Song Title", "", isPlaying = true)

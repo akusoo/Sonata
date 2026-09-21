@@ -136,6 +136,9 @@
     <!-- Playback controls (Now Playing + mini-player) -->
     <string name="playback_play_content_description">Play</string>
     <string name="playback_pause_content_description">Pause</string>
+    <!-- Mini-player bar TalkBack description -->
+    <string name="mini_player_content_description">Now playing: %1$s. Open player</string>
+    <string name="mini_player_with_artist_content_description">Now playing: %1$s, %2$s. Open player</string>
     <string name="now_playing_previous_content_description">Previous track</string>
     <string name="now_playing_next_content_description">Next track</string>
     <string name="now_playing_shuffle_on_content_description">Shuffle, on</string>

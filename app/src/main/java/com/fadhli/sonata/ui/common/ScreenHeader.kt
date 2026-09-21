@@ -132,7 +132,7 @@ fun NavLink(
             modifier = Modifier
                 .clearAndSetSemantics {}
                 // drawBehind before padding: draws against the padded box, so the
-                // underline lands on the box's bottom edge, on top of the rule below.
+                // underline lands on the box's bottom edge, just above the rule below.
                 // SonataShock is decorative-only, which an underline is.
                 .drawBehind {
                     if (selected) {
@@ -186,22 +186,26 @@ fun NavHeader(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(TOUCH_TARGET)
-                    .padding(horizontal = SCREEN_SIDE_PADDING)
-                    // Groups the two tabs so TalkBack can say which of how many it is on.
-                    .selectableGroup(),
+                    .padding(horizontal = SCREEN_SIDE_PADDING),
                 verticalAlignment = Alignment.Bottom,
             ) {
-                NavLink(
-                    text = libraryLabel,
-                    selected = activeTab == NavTab.LIBRARY,
-                    onClick = { onTabClick(NavTab.LIBRARY) },
-                )
-                Spacer(Modifier.width(16.dp))
-                NavLink(
-                    text = listsLabel,
-                    selected = activeTab == NavTab.LISTS,
-                    onClick = { onTabClick(NavTab.LISTS) },
-                )
+                // Groups only the two tabs (not the search field) so TalkBack counts them as 1 of 2.
+                Row(
+                    modifier = Modifier.selectableGroup(),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    NavLink(
+                        text = libraryLabel,
+                        selected = activeTab == NavTab.LIBRARY,
+                        onClick = { onTabClick(NavTab.LIBRARY) },
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    NavLink(
+                        text = listsLabel,
+                        selected = activeTab == NavTab.LISTS,
+                        onClick = { onTabClick(NavTab.LISTS) },
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 searchField()
             }

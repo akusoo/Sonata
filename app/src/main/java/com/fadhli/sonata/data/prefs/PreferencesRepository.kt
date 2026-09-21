@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fadhli.sonata.playback.RepeatMode
+import com.fadhli.sonata.ui.library.SortDirection
 import com.fadhli.sonata.ui.library.SortOrder
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -39,6 +40,13 @@ class PreferencesRepository(
 
     suspend fun setSortOrder(sortOrder: SortOrder) {
         dataStore.edit { preferences -> preferences[KEY_SORT_ORDER] = sortOrder.name }
+    }
+
+    /** Sort direction (DEFAULT or REVERSED), defaulting to DEFAULT until the user changes it. */
+    val sortDirection: Flow<SortDirection> get() = TODO("not implemented")
+
+    suspend fun setSortDirection(direction: SortDirection) {
+        TODO("not implemented")
     }
 
     /** Whether the library is currently filtered to favorites only, defaulting to false. */
@@ -112,6 +120,8 @@ data class LastPlayedState(
 )
 
 private val KEY_SORT_ORDER = stringPreferencesKey("sort_order")
+internal val SORT_DIRECTION_KEY = stringPreferencesKey("sort_direction")
+private val KEY_SORT_DIRECTION = SORT_DIRECTION_KEY
 private val KEY_FAVORITES_ONLY = booleanPreferencesKey("favorites_only")
 private val KEY_QUEUE_TRACK_IDS = stringPreferencesKey("last_played_queue_track_ids")
 private val KEY_CURRENT_INDEX = longPreferencesKey("last_played_current_index")

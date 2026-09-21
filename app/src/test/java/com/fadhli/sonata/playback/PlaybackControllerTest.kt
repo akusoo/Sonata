@@ -89,4 +89,153 @@ class PlaybackControllerTest {
 
         assertThat(controller.state.value).isEqualTo(PlaybackUiState.DISCONNECTED)
     }
+
+    // --- addToQueue pure helper ---
+
+    @Test
+    fun `addToQueueInsertIndex returns mediaItemCount when appending to non-empty queue`() {
+        val currentIndex = 2
+        val queueSize = 5
+
+        val insertIndex = addToQueueInsertIndex(currentIndex, queueSize)
+
+        assertThat(insertIndex).isEqualTo(queueSize)
+    }
+
+    @Test
+    fun `addToQueueInsertIndex returns 0 when queue is empty`() {
+        val queueSize = 0
+
+        val insertIndex = addToQueueInsertIndex(0, queueSize)
+
+        assertThat(insertIndex).isEqualTo(0)
+    }
+
+    @Test
+    fun `addToQueueInsertIndex returns mediaItemCount even when at end of queue`() {
+        val currentIndex = 4
+        val queueSize = 5
+
+        val insertIndex = addToQueueInsertIndex(currentIndex, queueSize)
+
+        assertThat(insertIndex).isEqualTo(queueSize)
+    }
+
+    // --- clearQueueRanges pure helper ---
+
+    @Test
+    fun `clearQueueRanges with current at start removes only items after`() {
+        val currentIndex = 0
+        val itemCount = 5
+
+        val ranges = clearQueueRanges(currentIndex, itemCount)
+
+        assertThat(ranges).containsExactly(IntRange(1, 4))
+    }
+
+    @Test
+    fun `clearQueueRanges with current at middle removes after then before`() {
+        val currentIndex = 2
+        val itemCount = 5
+
+        val ranges = clearQueueRanges(currentIndex, itemCount)
+
+        assertThat(ranges).containsExactly(IntRange(3, 4), IntRange(0, 1)).inOrder()
+    }
+
+    @Test
+    fun `clearQueueRanges with current at end removes only items before`() {
+        val currentIndex = 4
+        val itemCount = 5
+
+        val ranges = clearQueueRanges(currentIndex, itemCount)
+
+        assertThat(ranges).containsExactly(IntRange(0, 3))
+    }
+
+    @Test
+    fun `clearQueueRanges with only one item returns empty list`() {
+        val currentIndex = 0
+        val itemCount = 1
+
+        val ranges = clearQueueRanges(currentIndex, itemCount)
+
+        assertThat(ranges).isEmpty()
+    }
+
+    @Test
+    fun `clearQueueRanges with negative current index returns empty list`() {
+        val currentIndex = -1
+        val itemCount = 5
+
+        val ranges = clearQueueRanges(currentIndex, itemCount)
+
+        assertThat(ranges).isEmpty()
+    }
+
+    @Test
+    fun `clearQueueRanges with current index at or beyond itemCount returns empty list`() {
+        val currentIndex = 5
+        val itemCount = 5
+
+        val ranges = clearQueueRanges(currentIndex, itemCount)
+
+        assertThat(ranges).isEmpty()
+    }
+
+    @Test
+    fun `clearQueueRanges with empty queue returns empty list`() {
+        val currentIndex = 0
+        val itemCount = 0
+
+        val ranges = clearQueueRanges(currentIndex, itemCount)
+
+        assertThat(ranges).isEmpty()
+    }
+
+    @Test
+    fun `clearQueueRanges removal order preserves current item when applied sequentially`() {
+        val currentIndex = 2
+        val itemCount = 5
+        val ranges = clearQueueRanges(currentIndex, itemCount)
+
+        // Simulate removing items from a mutable list in order
+        val items = (0 until itemCount).toMutableList()
+        ranges.sortedByDescending { it.first }.forEach { range ->
+            items.removeAll(range.toList())
+        }
+
+        assertThat(items).containsExactly(currentIndex)
+    }
+
+    @Test
+    fun `addToQueue no-ops safely before connect() is called`() {
+        val controller = newDisconnectedController()
+        val fakeTrack = com.fadhli.sonata.data.model.Track(
+            id = 1L,
+            title = "Test Track",
+            artist = "Test Artist",
+            artistId = 1L,
+            album = "Test Album",
+            albumId = 1L,
+            durationMs = 180_000L,
+            trackNumber = null,
+            dateAddedSeconds = 0L,
+            contentUri = mockk<android.net.Uri>(relaxed = true),
+            albumArtUri = mockk<android.net.Uri>(relaxed = true),
+        )
+
+        controller.addToQueue(fakeTrack)
+
+        assertThat(controller.state.value).isEqualTo(PlaybackUiState.DISCONNECTED)
+    }
+
+    @Test
+    fun `clearQueue no-ops safely before connect() is called`() {
+        val controller = newDisconnectedController()
+
+        controller.clearQueue()
+
+        assertThat(controller.state.value).isEqualTo(PlaybackUiState.DISCONNECTED)
+    }
 }

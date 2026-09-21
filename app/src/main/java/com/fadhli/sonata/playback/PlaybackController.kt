@@ -307,6 +307,24 @@ class PlaybackController(
     }
 
     /**
+     * Appends [track] to the end of the queue. If nothing is loaded yet,
+     * starts a fresh queue with just [track] instead. No-ops if the controller
+     * isn't connected yet.
+     */
+    fun addToQueue(track: Track) {
+        TODO("not implemented")
+    }
+
+    /**
+     * Removes every queue item except the current one; the current track keeps
+     * playing and keeps its position. If nothing is loaded or there is no
+     * current item, no-ops.
+     */
+    fun clearQueue() {
+        TODO("not implemented")
+    }
+
+    /**
      * Forces an immediate persistence write of the current playback state —
      * call this from an `ON_STOP` lifecycle hook as a safety net alongside
      * the event-driven writes in [playerListener]. A UI-layer
@@ -416,6 +434,19 @@ internal fun clampQueueStartIndex(tracks: List<Track>, startIndex: Int): Int =
 /** Index to insert a "play next" track at: right after the current item, or 0 if nothing is playing. */
 internal fun playNextInsertIndex(currentMediaItemIndex: Int, queueSize: Int): Int =
     if (currentMediaItemIndex == C.INDEX_UNSET || queueSize == 0) 0 else currentMediaItemIndex + 1
+
+/** Index to append a track to the queue at: always the end (mediaItemCount), or 0 if nothing is loaded. */
+internal fun addToQueueInsertIndex(currentMediaItemIndex: Int, queueSize: Int): Int =
+    TODO("not implemented")
+
+/**
+ * Computes the physical index ranges to remove when clearing the queue:
+ * removes everything after the current index first, then everything before,
+ * so the current index doesn't shift during removal. Returns empty list if
+ * the current index is invalid or there's nothing to remove.
+ */
+internal fun clearQueueRanges(currentIndex: Int, itemCount: Int): List<IntRange> =
+    TODO("not implemented")
 
 /** True iff [index] falls within the queue's valid range `[0, queueSize)`. */
 internal fun isValidQueueIndex(index: Int, queueSize: Int): Boolean =

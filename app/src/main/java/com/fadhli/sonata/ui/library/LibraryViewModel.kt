@@ -122,12 +122,14 @@ class LibraryViewModel(
  * breaks ties on its primary key by ascending [Track.id], so two tracks
  * with (e.g.) the same title always land in the same relative order rather
  * than flickering between recompositions with equal-but-unstable input.
+ * If [direction] is [SortDirection.REVERSED], the sort order is reversed.
  */
 internal fun sortAndFilterTracks(
     tracks: List<Track>,
     favoriteTrackIds: Set<Long>,
     sortOrder: SortOrder,
     favoritesOnly: Boolean,
+    direction: SortDirection = SortDirection.DEFAULT,
 ): List<Track> {
     val filtered = if (favoritesOnly) {
         tracks.filter { it.id in favoriteTrackIds }
@@ -143,5 +145,6 @@ internal fun sortAndFilterTracks(
         SortOrder.DURATION -> compareBy<Track> { it.durationMs }
     }.thenBy { it.id }
 
+    // direction is not applied yet (stub).
     return filtered.sortedWith(comparator)
 }

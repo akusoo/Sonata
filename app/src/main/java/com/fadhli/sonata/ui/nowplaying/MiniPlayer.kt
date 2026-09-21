@@ -223,3 +223,22 @@ private fun MiniPlayerLongTitlePreview() {
         )
     }
 }
+
+// Text formatting
+
+/**
+ * Splits the title and artist into a list of text lines for the mini-player bar.
+ *
+ * Returns:
+ * - A single-element list with just the title if artist is empty or blank
+ * - A two-element list [title, artist] if artist is present and non-blank
+ *
+ * Note: Artist is not trimmed; the blank check uses [String.isBlank].
+ *
+ * @param title the track title
+ * @param artist the track artist
+ * @return a list of text lines: [title] if artist is blank, or [title, artist] otherwise
+ */
+internal fun miniPlayerTextLines(title: String, artist: String): List<String> {
+    TODO("not implemented")
+}

@@ -1,5 +1,7 @@
 package com.fadhli.sonata.data.model
 
+import android.net.Uri
+
 /**
  * An artist, derived by grouping [Track]s by MediaStore `ARTIST_ID`.
  *
@@ -12,4 +14,7 @@ data class Artist(
     val name: String,
     val trackCount: Int,
     val albumCount: Int,
+    val representativeTrackId: Long = 0L,
+    val representativeTrackUri: Uri = Uri.EMPTY,
+    val durationMs: Long = 0L,
 )

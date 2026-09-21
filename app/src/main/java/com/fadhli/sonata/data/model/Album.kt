@@ -17,4 +17,8 @@ data class Album(
     val artistId: Long,
     val trackCount: Int,
     val albumArtUri: Uri,
+    val representativeTrackId: Long = 0L,
+    val representativeTrackUri: Uri = Uri.EMPTY,
+    val durationMs: Long = 0L,
+    val year: Int? = null,
 )

@@ -124,6 +124,7 @@ private val TRACK_PROJECTION = arrayOf(
     MediaStore.Audio.Media.DURATION,
     MediaStore.Audio.Media.TRACK,
     MediaStore.Audio.Media.DATE_ADDED,
+    MediaStore.Audio.Media.YEAR,
 )
 
 private val ALBUM_ART_BASE_URI: Uri = Uri.parse("content://media/external/audio/albumart")
@@ -141,6 +142,7 @@ internal class TrackColumns(cursor: Cursor) {
     val duration = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
     val track = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
     val dateAdded = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
+    val year = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR)
 }
 
 /** Maps the cursor's current row to a [Track]. Internal (not private) so tests can call it directly. */
@@ -159,6 +161,7 @@ internal fun Cursor.toTrack(columns: TrackColumns): Track {
         dateAddedSeconds = getLong(columns.dateAdded),
         contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id),
         albumArtUri = albumArtUriFor(albumId),
+        year = yearOrNull(getInt(columns.year)),
     )
 }
 
@@ -203,3 +206,9 @@ internal fun deriveArtists(tracks: List<Track>): List<Artist> =
             )
         }
         .sortedBy { it.name.lowercase() }
+
+/**
+ * Converts zero or negative year values (from MediaStore) to null.
+ * A value of 0 or less indicates the year tag was not set or is invalid.
+ */
+internal fun yearOrNull(raw: Int): Int? = TODO("not implemented")

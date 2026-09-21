@@ -48,9 +48,9 @@ class MiniPlayerTextTest {
     }
 
     @Test
-    fun `artist with single space is not blank`() {
+    fun `artist that is a single space is blank`() {
         val result = miniPlayerTextLines(title = "Track", artist = " ")
-        assertThat(result).isEqualTo(listOf("Track", " "))
+        assertThat(result).isEqualTo(listOf("Track"))
     }
 
     // ===== Title characteristics =====

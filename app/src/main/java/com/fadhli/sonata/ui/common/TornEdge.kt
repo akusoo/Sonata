@@ -1,23 +1,84 @@
 package com.fadhli.sonata.ui.common
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+
+/*
+ * The gentle irregular wave along the top edge of the mini-player bar. The
+ * 3c-3 bottom sheet frame reuses the same polygon, inverted.
+ *
+ * Draw it as ONE filled path (tornBarPath) via drawWithCache / drawBehind,
+ * never with Modifier.clip: a non-rectangular clip on torn shapes cost ~6x
+ * frame time on lists (see TornShape.kt).
+ */
+
+// Half-period lengths as fractions of basePeriodPx / 2, peak-to-valley and valley-to-peak alternately.
+// Seven entries against the peak/valley alternation and the four-entry depth tables below, so the
+// wave takes many half-periods to repeat and reads as irregular rather than a fixed sawtooth.
+private val HALF_PERIOD_FACTORS = floatArrayOf(0.85f, 1.1f, 0.95f, 1.15f, 0.9f, 1.05f, 1.0f)
+
+// How far each valley drops, and each peak sits below the top, as fractions of the amplitude.
+private val VALLEY_DEPTHS = floatArrayOf(1f, 0.85f, 0.95f, 0.9f)
+private val PEAK_LIFTS = floatArrayOf(0f, 0.1f, 0.04f, 0.12f)
 
 /**
- * Polyline of a gentle irregular wave for the top edge of a bar (y down).
- *
- * Returns a list of points representing the torn/wavy top edge:
- * - First point at x = 0
- * - Last point at x = widthPx
- * - X is monotonically non-decreasing
- * - All y values within 0..amplitudePx (peaks at y=0, valleys near amplitudePx)
- * - Fully deterministic (fixed pattern, no randomness)
- * - Irregular period of roughly 40 to 55 dp-equivalent, so point count grows with width
- *
- * @param widthPx the horizontal extent of the edge in pixels; must be positive
- * @param amplitudePx the vertical swing of the wave (peak to valley) in pixels; must be non-negative
- * @return a list of points forming the wavy polyline
- * @throws IllegalArgumentException if widthPx <= 0 or amplitudePx < 0
+ * Polyline of the torn top edge of a bar of [widthPx], y down: it starts on a
+ * peak at x = 0, swings between peaks near y = 0 and valleys near
+ * [amplitudePx], and ends at x = [widthPx]. Half-periods and depths follow
+ * fixed tables, so the edge is irregular but identical on every call (no
+ * shimmer between recompositions). [basePeriodPx] is the mean peak-to-peak
+ * distance in PIXELS (not dp); callers pass the design's ~48dp converted with the
+ * current density, the default only suits tests and previews at 1x.
  */
-internal fun tornEdgePoints(widthPx: Float, amplitudePx: Float): List<Offset> {
-    TODO("not implemented")
+internal fun tornEdgePoints(
+    widthPx: Float,
+    amplitudePx: Float,
+    basePeriodPx: Float = 48f,
+): List<Offset> {
+    require(widthPx > 0f) { "widthPx must be positive, got $widthPx" }
+    require(amplitudePx >= 0f) { "amplitudePx must not be negative, got $amplitudePx" }
+    // A floor of 1px also keeps x advancing, so the loop below always ends.
+    require(basePeriodPx >= 1f) { "basePeriodPx must be at least 1px, got $basePeriodPx" }
+
+    val points = mutableListOf(Offset(0f, 0f))
+    var x = 0f
+    var step = 0
+    while (true) {
+        x += basePeriodPx / 2f * HALF_PERIOD_FACTORS[step % HALF_PERIOD_FACTORS.size]
+        val isValley = step % 2 == 0
+        val y = amplitudePx * if (isValley) {
+            VALLEY_DEPTHS[(step / 2) % VALLEY_DEPTHS.size]
+        } else {
+            PEAK_LIFTS[(step / 2) % PEAK_LIFTS.size]
+        }
+        if (x >= widthPx) {
+            // Finish on the segment that crosses the right edge, cut at widthPx.
+            val previous = points.last()
+            val t = (widthPx - previous.x) / (x - previous.x)
+            points += Offset(widthPx, previous.y + (y - previous.y) * t)
+            return points
+        }
+        points += Offset(x, y)
+        step++
+    }
+}
+
+/**
+ * The filled outline of a bar [widthPx] x [heightPx] whose top edge is the
+ * wave from [tornEdgePoints]. One closed path, so it costs a single fill.
+ */
+internal fun tornBarPath(
+    widthPx: Float,
+    heightPx: Float,
+    amplitudePx: Float,
+    basePeriodPx: Float,
+): Path {
+    val edge = tornEdgePoints(widthPx, amplitudePx, basePeriodPx)
+    return Path().apply {
+        moveTo(edge.first().x, edge.first().y)
+        for (i in 1 until edge.size) lineTo(edge[i].x, edge[i].y)
+        lineTo(widthPx, heightPx)
+        lineTo(0f, heightPx)
+        close()
+    }
 }

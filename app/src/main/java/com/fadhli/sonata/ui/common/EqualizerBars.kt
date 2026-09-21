@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import com.fadhli.sonata.ui.theme.SonataShock
@@ -26,7 +27,7 @@ private val BAR_START_OFFSETS_MS = listOf(0, 150, 300)
  * Three-bar "now playing" indicator. Each bar loops 30% -> 100% -> 45% -> 30%
  * of [height] over 0.9s with ease-in-out, staggered 0.15s apart. The middle
  * bar is the accent (a decorative fill, so [SonataShock] rather than the
- * contrast-safe `primary`); the outer two are ink.
+ * contrast-safe `primary`); the outer two use [baseColor].
  *
  * The animation only exists while [isPlaying] (and system animations are on):
  * when paused the animated composable leaves composition, so the transition
@@ -34,25 +35,28 @@ private val BAR_START_OFFSETS_MS = listOf(0, 150, 300)
  *
  * Purely decorative, so it is hidden from accessibility; play/pause state is
  * already announced by the transport controls.
+ *
+ * @param baseColor the color for the outer bars (default is ink/onBackground)
  */
 @Composable
 fun EqualizerBars(
     isPlaying: Boolean,
     height: Dp,
     modifier: Modifier = Modifier,
+    baseColor: Color = MaterialTheme.colorScheme.onBackground,
 ) {
     val animate = isPlaying && rememberAnimationsEnabled()
     if (animate) {
-        AnimatedBars(height = height, modifier = modifier)
+        AnimatedBars(height = height, modifier = modifier, baseColor = baseColor)
     } else {
         // Flat and low when paused; mid-height when playing with animations off.
         val resting = if (isPlaying) 0.6f else LOW
-        Bars(height = height, modifier = modifier) { resting }
+        Bars(height = height, modifier = modifier, baseColor = baseColor) { resting }
     }
 }
 
 @Composable
-private fun AnimatedBars(height: Dp, modifier: Modifier) {
+private fun AnimatedBars(height: Dp, modifier: Modifier, baseColor: Color) {
     val transition = rememberInfiniteTransition(label = "equalizer")
     val fractions = BAR_START_OFFSETS_MS.mapIndexed { index, offsetMs ->
         transition.animateFloat(
@@ -73,17 +77,17 @@ private fun AnimatedBars(height: Dp, modifier: Modifier) {
     }
     // Each fraction is read inside the draw block, so animating redraws only
     // and never recomposes.
-    Bars(height = height, modifier = modifier) { index -> fractions[index].value }
+    Bars(height = height, modifier = modifier, baseColor = baseColor) { index -> fractions[index].value }
 }
 
 @Composable
 private fun Bars(
     height: Dp,
     modifier: Modifier,
+    baseColor: Color,
     fractionOf: (barIndex: Int) -> Float,
 ) {
-    val ink = MaterialTheme.colorScheme.onBackground
-    val colors = listOf(ink, SonataShock, ink)
+    val colors = listOf(baseColor, SonataShock, baseColor)
     // Width = 3 bars + 2 half-bar gaps = 4 bar-widths; a bar is height / 5.
     Canvas(
         modifier = modifier

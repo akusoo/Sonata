@@ -268,6 +268,9 @@ need enterprise modularization.
     baseline; the host was loaded, so trust ratios, not absolutes). Bake the
     shape into the bitmap instead: `tornPolygon` becomes transparent corners
     in the transformation's output, and a filled path in the placeholder.
+    The same rule covers the mini-player's torn top edge: `TornEdge.kt`
+    (`tornEdgePoints`, `tornBarPath`) builds one filled path through
+    `drawWithCache`; the 3c-3 bottom sheet frame reuses it inverted.
   - Anything that changes the transformation's output must be in its
     `cacheKey` (cell px, paper colour, shape index, dot band, and
     `HALFTONE_STYLE_VERSION` for algorithm changes): Coil's memory cache is

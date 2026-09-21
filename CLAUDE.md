@@ -13,6 +13,7 @@ Read these before touching code, in this order:
 
 ## How to work a task
 
+- Autonomous or loop runs follow `docs/WORKFLOW.md` instead of "pick the next unchecked item": slices come from `docs/handoffs/`, work happens in a worktree, and only the PM chat ticks `docs/ROADMAP.md` and merges.
 - Pick the next unchecked item from the **current phase** in `docs/ROADMAP.md`
   unless you were told to work on something specific.
 - Keep the change scoped to that task. Don't invent scope beyond `docs/PRD.md`

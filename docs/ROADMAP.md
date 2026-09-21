@@ -1391,6 +1391,8 @@ Known limits:
 
 The design chat finished a much larger Figma pass than the original five screens: new boards for every overlay, state and detail screen, plus revisions to the original five. Specs: `concept-c-screen-plan.md` (every board's layout and component list) and `concept-c-design-spec.md` (Compose-level tokens and components), both in the Sonata App Project. This section is the implementation plan; where it disagrees with those docs about what the code already does, this section is right (it was written from the code).
 
+Working method: slices are run from `docs/handoffs/<slice>-<name>.md` following `docs/WORKFLOW.md` (PM chat owns handoffs, ROADMAP ticks and merges; the Code loop works in worktrees and writes `docs/status/<slice>.md`). A slice's box is ticked only when it is merged to master after Fadli's own look.
+
 ### Code audit findings (2026-09-21) that changed the plan
 
 The first version of this section assumed several things that the code does not support. Corrected:

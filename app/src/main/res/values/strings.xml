@@ -56,6 +56,33 @@
     <string name="nav_queue_content_description">Queue</string>
     <string name="nav_back_content_description">Back</string>
 
+    <!-- Screen headers (3c-0). Titles get a trailing period and are uppercased in code. -->
+    <string name="header_title_library">Library</string>
+    <string name="header_title_playlists">Playlists</string>
+    <string name="header_title_search">Search</string>
+    <string name="header_title_queue">Queue</string>
+
+    <!-- Nav row links (uppercased in code; TalkBack reads these natural-case strings) -->
+    <string name="nav_tab_library">Library</string>
+    <string name="nav_tab_lists">Lists</string>
+
+    <!-- Back links: visible label uses the single-angle glyph; TalkBack label names the destination -->
+    <string name="back_link_now_playing">‹ now playing</string>
+    <string name="back_link_lists">‹ lists</string>
+    <string name="back_link_back">‹ back</string>
+    <string name="nav_back_to_now_playing_content_description">Back to Now Playing</string>
+    <string name="nav_back_to_playlists_content_description">Back to Playlists</string>
+
+    <!-- Search field -->
+    <string name="search_clear_content_description">Clear search</string>
+
+    <!-- Lists: fixed new-playlist link (uppercased in code) -->
+    <string name="playlist_new_link">+ new playlist</string>
+    <string name="playlist_new_link_content_description">New playlist</string>
+
+    <!-- Now Playing: interim queue link (3c-6 replaces it) -->
+    <string name="now_playing_queue_link">queue</string>
+
     <!-- Library screen: sort -->
     <string name="library_sort_content_description">Sort library</string>
     <string name="library_sort_title">Title</string>
@@ -100,7 +127,7 @@
     <string name="favorites_unlike_content_description">Unlike track</string>
 
     <!-- Search screen -->
-    <string name="search_field_placeholder">Search songs, artists, albums</string>
+    <string name="search_field_placeholder">search</string>
     <string name="search_no_results">No results for \"%1$s\"</string>
     <string name="search_resting_hint">Search by song title, artist, or album</string>
 

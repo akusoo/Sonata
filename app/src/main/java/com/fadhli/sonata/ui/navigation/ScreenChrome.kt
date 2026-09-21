@@ -1,0 +1,85 @@
+package com.fadhli.sonata.ui.navigation
+
+/** The two lateral peers in the nav row. Search is neither. */
+enum class NavTab { LIBRARY, LISTS }
+
+/** Big Archivo title of a header; the composable maps it to a string and appends the period. */
+enum class ScreenTitle { LIBRARY, PLAYLISTS, SEARCH, QUEUE }
+
+/** Where a back link goes; the composable maps it to the link label and TalkBack label. */
+enum class BackTarget { NOW_PLAYING, LISTS, BACK }
+
+/** Which header a route gets, and its ghost word / title / back label. */
+sealed interface ScreenHeader {
+    /** Library, Lists, Search: title, nav row, corner Search Field. [activeTab] is null on Search. */
+    data class Nav(
+        val title: ScreenTitle,
+        val ghostWord: String,
+        val activeTab: NavTab?,
+    ) : ScreenHeader
+
+    /** Queue, Playlist detail, Now Playing: back link, optional ghost word and title. */
+    data class Back(
+        val target: BackTarget,
+        val ghostWord: String?,
+        val title: ScreenTitle?,
+    ) : ScreenHeader
+}
+
+/** The header for [route], or null for a route with none (unknown, or null while the first destination settles). */
+fun headerForRoute(route: String?): ScreenHeader? = when {
+    route == ROUTE_LIBRARY -> ScreenHeader.Nav(ScreenTitle.LIBRARY, "STACK", NavTab.LIBRARY)
+    route == ROUTE_PLAYLISTS -> ScreenHeader.Nav(ScreenTitle.PLAYLISTS, "LOOSE", NavTab.LISTS)
+    route == ROUTE_SEARCH -> ScreenHeader.Nav(ScreenTitle.SEARCH, "FIND", activeTab = null)
+    route == ROUTE_QUEUE -> ScreenHeader.Back(BackTarget.NOW_PLAYING, "NEXT", ScreenTitle.QUEUE)
+    route == ROUTE_NOW_PLAYING -> ScreenHeader.Back(BackTarget.BACK, ghostWord = null, title = null)
+    route != null && route.startsWith(ROUTE_PLAYLIST_DETAIL_PREFIX) &&
+        route.length > ROUTE_PLAYLIST_DETAIL_PREFIX.length ->
+        ScreenHeader.Back(BackTarget.LISTS, "ORDER", title = null)
+    else -> null
+}
+
+/** Which nav tab is active on [route]: Library route is LIBRARY, playlists route is LISTS, anything else null. */
+fun activeNavTab(route: String?): NavTab? = (headerForRoute(route) as? ScreenHeader.Nav)?.activeTab
+
+/** What tapping a nav-row link does. Library and Lists are lateral peers: the back stack must never grow. */
+sealed interface NavTabAction {
+    /** Already on that tab. */
+    data object None : NavTabAction
+
+    /** `popBackStack(ROUTE_LIBRARY, inclusive = false)`. */
+    data object PopToLibrary : NavTabAction
+
+    /** `navigate(ROUTE_PLAYLISTS) { launchSingleTop = true }`, plus `popUpTo(ROUTE_LIBRARY)` (non-inclusive) when [popUpToLibrary]. */
+    data class NavigateToLists(val popUpToLibrary: Boolean) : NavTabAction
+}
+
+/** Decides what tapping [target] in the nav row does when the current route is [currentRoute]. */
+fun navTabAction(currentRoute: String?, target: NavTab): NavTabAction = when (currentRoute) {
+    ROUTE_LIBRARY -> when (target) {
+        NavTab.LIBRARY -> NavTabAction.None
+        NavTab.LISTS -> NavTabAction.NavigateToLists(popUpToLibrary = false)
+    }
+    ROUTE_PLAYLISTS -> when (target) {
+        NavTab.LIBRARY -> NavTabAction.PopToLibrary
+        NavTab.LISTS -> NavTabAction.None
+    }
+    ROUTE_SEARCH -> when (target) {
+        NavTab.LIBRARY -> NavTabAction.PopToLibrary
+        NavTab.LISTS -> NavTabAction.NavigateToLists(popUpToLibrary = true)
+    }
+    // The nav row only exists on the three routes above.
+    else -> NavTabAction.None
+}
+
+/** What the Search Field draws. */
+data class SearchFieldDisplay(val showPlaceholder: Boolean, val showClearButton: Boolean)
+
+/**
+ * Placeholder and clear-button visibility. [active] is true on the Search screen (real query shown,
+ * clear button possible), false on Library/Lists (always the placeholder, never a clear button).
+ */
+fun searchFieldDisplay(query: String, active: Boolean): SearchFieldDisplay {
+    val hasQuery = active && query.isNotEmpty()
+    return SearchFieldDisplay(showPlaceholder = !hasQuery, showClearButton = hasQuery)
+}

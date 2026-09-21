@@ -1,0 +1,12 @@
+package com.fadhli.sonata.ui.navigation
+
+/** Navigation destinations reachable once the library permission is granted. */
+internal const val ROUTE_LIBRARY = "library"
+internal const val ROUTE_NOW_PLAYING = "nowPlaying"
+internal const val ROUTE_PLAYLISTS = "playlists"
+internal const val ROUTE_PLAYLIST_DETAIL_PATTERN = "playlistDetail/{playlistId}"
+internal const val ROUTE_PLAYLIST_DETAIL_PREFIX = "playlistDetail/"
+internal const val ROUTE_SEARCH = "search"
+internal const val ROUTE_QUEUE = "queue"
+
+internal fun playlistDetailRoute(playlistId: Long) = "$ROUTE_PLAYLIST_DETAIL_PREFIX$playlistId"

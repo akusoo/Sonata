@@ -2,37 +2,36 @@
     <string name="app_name">Sonata</string>
 
     <!-- Library permission screen strings -->
-    <string name="permission_not_requested_title">Can\'t see your music yet</string>
-    <string name="permission_not_requested_body">Sonata needs permission to read audio files on this device.</string>
-    <string name="permission_not_requested_button">Allow access</string>
+    <string name="permission_not_requested_title">Library access needed</string>
+    <string name="permission_not_requested_body">Sonata reads your device\'s music library to build your collection. Grant access to continue.</string>
+    <string name="permission_not_requested_button">grant access</string>
 
     <string name="permission_rationale_needed_title">Sonata needs to see your music</string>
     <string name="permission_rationale_needed_body">It only reads audio files on this device — nothing leaves your phone.</string>
-    <string name="permission_rationale_needed_button">Allow access</string>
+    <string name="permission_rationale_needed_button">allow access</string>
 
     <string name="permission_permanently_denied_title">Music access is off</string>
     <string name="permission_permanently_denied_body">Turn it on in Settings to let Sonata see your library.</string>
-    <string name="permission_permanently_denied_button">Open Settings</string>
+    <string name="permission_permanently_denied_button">open settings</string>
 
     <!-- Playlists list: empty state -->
     <string name="playlist_empty_title">No playlists yet</string>
-    <string name="playlist_empty_body">Group tracks however you actually listen — by mood, by mix, by whatever. Start with your library and add from there.</string>
-    <string name="playlist_empty_button">New playlist</string>
+    <string name="playlist_empty_body">Create your first playlist to start organizing your library.</string>
+    <string name="playlist_empty_button">new playlist</string>
 
     <!-- Create/rename playlist dialog (shared name field) -->
     <string name="playlist_create_dialog_title">New playlist</string>
-    <string name="playlist_rename_dialog_title">Rename playlist</string>
+    <string name="playlist_rename_dialog_title">Rename list</string>
     <string name="playlist_name_label">Name</string>
     <string name="playlist_name_placeholder">Late Shift, Sunday Reset, anything</string>
-    <string name="playlist_create_confirm">Create</string>
-    <string name="playlist_rename_confirm">Save</string>
-    <string name="playlist_dialog_cancel">Cancel</string>
+    <string name="playlist_create_confirm">create</string>
+    <string name="playlist_rename_confirm">save</string>
+    <string name="playlist_dialog_cancel">cancel</string>
 
     <!-- Delete playlist confirmation -->
     <string name="playlist_delete_title">Delete playlist?</string>
-    <string name="playlist_delete_body">This removes “%1$s”. The tracks in it stay in your library — untouched.</string>
-    <string name="playlist_delete_confirm">Delete playlist</string>
-    <string name="playlist_delete_cancel">Keep playlist</string>
+    <string name="playlist_delete_body">“%1$s” will be removed from your lists. The audio files stay on your device.</string>
+    <string name="playlist_delete_confirm">delete</string>
 
     <!-- Add-to-playlist bottom sheet, from a track's overflow menu -->
     <string name="add_to_playlist_title">Add to playlist</string>
@@ -92,13 +91,13 @@
     <string name="library_favorites_only_filter_label">Favorites only</string>
 
     <!-- Library screen: empty state, no tracks on the device at all -->
-    <string name="library_empty_title">No music on this device</string>
-    <string name="library_empty_body">Sonata reads from your device\'s local files — add some MP3s and they\'ll show up here.</string>
+    <string name="library_empty_title">No tracks found</string>
+    <string name="library_empty_body">We looked, but your library came up empty. Add some audio files to your device and they will show up here.</string>
 
     <!-- Library screen: empty state, favorites-only filter with zero matches -->
     <string name="library_empty_favorites_title">No favorites yet</string>
     <string name="library_empty_favorites_body">Heart a track to see it here.</string>
-    <string name="library_empty_favorites_button">Show all tracks</string>
+    <string name="library_empty_favorites_button">show all tracks</string>
 
     <!-- Playlist row overflow menu -->
     <string name="playlist_overflow_rename">Rename</string>
@@ -113,13 +112,16 @@
     <string name="playlist_unpin_content_description">Unpin %1$s</string>
 
     <!-- Playlist detail: empty state -->
-    <string name="playlist_detail_empty_title">No tracks in this playlist yet</string>
-    <string name="playlist_detail_empty_body">Add tracks from your library — tap ⋮ on any track and choose \"Add to playlist.\"</string>
+    <string name="playlist_detail_empty_title">No tracks in this playlist</string>
+    <string name="playlist_detail_empty_body">Add tracks from your library to start listening.</string>
+    <string name="playlist_detail_empty_button">browse library</string>
 
     <!-- Search screen -->
     <string name="search_field_placeholder">search</string>
-    <string name="search_no_results">No results for \"%1$s\"</string>
-    <string name="search_resting_hint">Search by song title, artist, or album</string>
+    <string name="search_no_results_title">No results</string>
+    <string name="search_no_results_body">Nothing matches “%1$s.” Try a different spelling or search for an artist instead.</string>
+    <string name="search_idle_title">Start typing</string>
+    <string name="search_idle_body">Search your library by song, artist or album.</string>
 
     <!-- Queue screen: empty state -->
     <string name="queue_empty_title">Nothing queued</string>
@@ -149,6 +151,9 @@
 
     <!-- Loading indicator (EQ bars): TalkBack description -->
     <string name="loading_description">Loading</string>
+    <!-- Captions under the loading bars; a caption replaces "Loading" as the TalkBack description. -->
+    <string name="loading_caption">loading…</string>
+    <string name="library_loading_caption">scanning your library…</string>
 
     <!-- Now Playing: scrub line (custom-drawn, so TalkBack text is ours) -->
     <string name="now_playing_scrub_content_description">Playback position</string>

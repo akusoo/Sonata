@@ -58,6 +58,7 @@ import com.fadhli.sonata.ui.navigation.ROUTE_SEARCH
 import com.fadhli.sonata.ui.navigation.RouteHeader
 import com.fadhli.sonata.ui.navigation.navTabAction
 import com.fadhli.sonata.ui.navigation.navigateToSearch
+import com.fadhli.sonata.ui.navigation.NavTabAction
 import com.fadhli.sonata.ui.navigation.performNavTabAction
 import com.fadhli.sonata.ui.navigation.playlistDetailRoute
 import com.fadhli.sonata.ui.nowplaying.MiniPlayer
@@ -426,6 +427,10 @@ class MainActivity : ComponentActivity() {
                                                         ROUTE_PLAYLISTS,
                                                         inclusive = false,
                                                     )
+                                                },
+                                                // Same pop as the Lists -> Library tab, so the back stack never grows.
+                                                onBrowseLibrary = {
+                                                    navController.performNavTabAction(NavTabAction.PopToLibrary)
                                                 },
                                                 header = {
                                                     NavControllerHeader(playlistDetailRoute(playlistId), navController)

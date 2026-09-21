@@ -64,8 +64,8 @@ class TextTruncationTest {
 
     @Test
     fun `multiple trailing spaces are trimmed`() {
-        val result = truncateWithEllipsis("hello    world", 10)
-        // First 10 chars: "hello    w". Trim trailing spaces: "hello". Add ellipsis: "hello…"
+        val result = truncateWithEllipsis("hello     world", 10)
+        // First 10 chars: "hello     " (five spaces). Trim trailing spaces: "hello". Add ellipsis: "hello…"
         assertThat(result).isEqualTo("hello…")
     }
 

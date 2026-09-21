@@ -60,6 +60,7 @@ fun PlaylistDetailScreen(
     state: PlaylistDetailUiState,
     onReorder: (fromIndex: Int, toIndex: Int) -> Unit,
     onNotFound: () -> Unit,
+    onBrowseLibrary: () -> Unit = {},
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -68,7 +69,10 @@ fun PlaylistDetailScreen(
 
         when (state) {
             is PlaylistDetailUiState.Loading -> {
-                LoadingIndicator(modifier = Modifier.fillMaxSize())
+                LoadingIndicator(
+                    modifier = Modifier.fillMaxSize(),
+                    caption = stringResource(R.string.loading_caption),
+                )
             }
 
             is PlaylistDetailUiState.NotFound -> {
@@ -93,6 +97,8 @@ fun PlaylistDetailScreen(
                         icon = Icons.Filled.PlaylistAdd,
                         title = stringResource(R.string.playlist_detail_empty_title),
                         body = stringResource(R.string.playlist_detail_empty_body),
+                        actionLabel = stringResource(R.string.playlist_detail_empty_button),
+                        onAction = onBrowseLibrary,
                     )
                 } else {
                     ReorderableTrackList(
@@ -295,7 +301,7 @@ private fun formatDuration(durationMs: Long): String {
     return String.format(Locale.US, "%d:%02d", minutes, seconds)
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun PlaylistDetailScreenLoadingPreview() {
     SonataTheme {
@@ -307,7 +313,7 @@ private fun PlaylistDetailScreenLoadingPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun PlaylistDetailScreenNotFoundPreview() {
     SonataTheme {
@@ -319,7 +325,7 @@ private fun PlaylistDetailScreenNotFoundPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun PlaylistDetailScreenEmptyPreview() {
     SonataTheme {
@@ -331,7 +337,7 @@ private fun PlaylistDetailScreenEmptyPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun PlaylistDetailScreenLoadedPreview() {
     SonataTheme {

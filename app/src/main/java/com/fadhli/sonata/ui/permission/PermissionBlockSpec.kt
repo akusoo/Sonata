@@ -1,6 +1,7 @@
 package com.fadhli.sonata.ui.permission
 
 import androidx.annotation.StringRes
+import com.fadhli.sonata.R
 
 /**
  * Which action button to show in a permission Empty Block: asking for access
@@ -21,9 +22,9 @@ internal enum class PermissionAction {
  * @param action which button action to take (Allow access or Open Settings)
  */
 internal data class PermissionBlockSpec(
-    @StringRes val titleRes: Int,
-    @StringRes val bodyRes: Int,
-    @StringRes val buttonRes: Int,
+    @param:StringRes val titleRes: Int,
+    @param:StringRes val bodyRes: Int,
+    @param:StringRes val buttonRes: Int,
     val action: PermissionAction,
 )
 
@@ -34,4 +35,23 @@ internal data class PermissionBlockSpec(
  * @param state the permission state variant
  * @return the specification for that variant's block
  */
-internal fun permissionBlockSpec(state: LibraryPermissionUiState.NotGranted): PermissionBlockSpec = TODO("not implemented")
+internal fun permissionBlockSpec(state: LibraryPermissionUiState.NotGranted): PermissionBlockSpec = when (state) {
+    LibraryPermissionUiState.NotGranted.NotRequested -> PermissionBlockSpec(
+        titleRes = R.string.permission_not_requested_title,
+        bodyRes = R.string.permission_not_requested_body,
+        buttonRes = R.string.permission_not_requested_button,
+        action = PermissionAction.ALLOW_ACCESS,
+    )
+    LibraryPermissionUiState.NotGranted.RationaleNeeded -> PermissionBlockSpec(
+        titleRes = R.string.permission_rationale_needed_title,
+        bodyRes = R.string.permission_rationale_needed_body,
+        buttonRes = R.string.permission_rationale_needed_button,
+        action = PermissionAction.ALLOW_ACCESS,
+    )
+    LibraryPermissionUiState.NotGranted.PermanentlyDenied -> PermissionBlockSpec(
+        titleRes = R.string.permission_permanently_denied_title,
+        bodyRes = R.string.permission_permanently_denied_body,
+        buttonRes = R.string.permission_permanently_denied_button,
+        action = PermissionAction.OPEN_SETTINGS,
+    )
+}

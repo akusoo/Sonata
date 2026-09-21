@@ -1,27 +1,32 @@
 package com.fadhli.sonata.ui.search
 
 import android.net.Uri
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.common.LoadingIndicator
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.library.TrackRow
+import com.fadhli.sonata.ui.common.truncateWithEllipsis
 import com.fadhli.sonata.ui.theme.SonataTheme
+
+/** Longest query echoed in the "no results" copy before it is cut with an ellipsis. */
+private const val NO_RESULTS_QUERY_MAX_CHARS = 24
 
 /**
  * Search screen: displays filtered search results as a scrollable list.
@@ -49,35 +54,28 @@ fun SearchScreen(
 
         when (state) {
             is SearchUiState.Loading -> {
-                LoadingIndicator(modifier = Modifier.fillMaxSize())
+                LoadingIndicator(
+                    modifier = Modifier.fillMaxSize(),
+                    caption = stringResource(R.string.loading_caption),
+                )
             }
 
             is SearchUiState.Loaded -> when {
-                state.query.isBlank() -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.search_resting_hint),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                state.query.isBlank() -> EmptyState(
+                    icon = Icons.Filled.Search,
+                    title = stringResource(R.string.search_idle_title),
+                    body = stringResource(R.string.search_idle_body),
+                )
 
-                state.results.isEmpty() -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.search_no_results, state.query),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                state.results.isEmpty() -> EmptyState(
+                    icon = Icons.Filled.SearchOff,
+                    title = stringResource(R.string.search_no_results_title),
+                    // A long query is cut so it cannot blow up the block.
+                    body = stringResource(
+                        R.string.search_no_results_body,
+                        truncateWithEllipsis(state.query, NO_RESULTS_QUERY_MAX_CHARS),
+                    ),
+                )
 
                 else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
                     itemsIndexed(state.results, key = { _, track -> track.id }) { index, track ->
@@ -101,7 +99,7 @@ fun SearchScreen(
 
 // Previews
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun SearchScreenLoadingPreview() {
     SonataTheme {
@@ -116,7 +114,7 @@ private fun SearchScreenLoadingPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun SearchScreenRestingPreview() {
     SonataTheme {
@@ -135,7 +133,26 @@ private fun SearchScreenRestingPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
+@Composable
+private fun SearchScreenNoResultsPreview() {
+    SonataTheme {
+        SearchScreen(
+            state = SearchUiState.Loaded(
+                query = "a query that is much too long to echo back in full",
+                results = emptyList(),
+                favoriteTrackIds = emptySet(),
+            ),
+            onTrackClick = {},
+            onAddToPlaylistClick = {},
+            onPlayNextClick = {},
+            onToggleFavoriteClick = {},
+            header = { Text("Search") },
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun SearchScreenWithResultsPreview() {
     SonataTheme {

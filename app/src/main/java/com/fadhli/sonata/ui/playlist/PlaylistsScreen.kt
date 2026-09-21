@@ -48,8 +48,12 @@ import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.UnderlineButton
 import com.fadhli.sonata.ui.common.UnderlineButtonStyle
 import com.fadhli.sonata.ui.common.UnderlineTextField
+import com.fadhli.sonata.ui.common.truncateWithEllipsis
 import com.fadhli.sonata.ui.theme.SonataShock
 import com.fadhli.sonata.ui.theme.SonataTheme
+
+/** Longest playlist name echoed in the delete dialog's body before it is cut with an ellipsis. */
+private const val DELETE_BODY_NAME_MAX_CHARS = 32
 
 /**
  * Playlists list screen: displays all playlists as a scrollable list.
@@ -94,7 +98,10 @@ fun PlaylistsScreen(
 
         when (state) {
             is PlaylistsUiState.Loading -> {
-                LoadingIndicator(modifier = Modifier.fillMaxSize())
+                LoadingIndicator(
+                    modifier = Modifier.fillMaxSize(),
+                    caption = stringResource(R.string.loading_caption),
+                )
             }
 
             is PlaylistsUiState.Loaded -> {
@@ -226,8 +233,12 @@ fun PlaylistsScreen(
         if (deleteTarget != null) {
             ConfirmationDialog(
                 title = stringResource(R.string.playlist_delete_title),
-                body = stringResource(R.string.playlist_delete_body, deleteTarget!!.name),
-                dismissLabel = stringResource(R.string.playlist_delete_cancel),
+                // A long name is cut so it cannot push the actions off a short dialog.
+                body = stringResource(
+                    R.string.playlist_delete_body,
+                    truncateWithEllipsis(deleteTarget!!.name, DELETE_BODY_NAME_MAX_CHARS),
+                ),
+                dismissLabel = stringResource(R.string.playlist_dialog_cancel),
                 confirmLabel = stringResource(R.string.playlist_delete_confirm),
                 onDismissRequest = {
                     deleteTarget = null
@@ -363,7 +374,7 @@ private const val PINNED_SECTION_KEY = "pinned-section"
 
 // --- Previews ---
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun PlaylistsScreenLoadingPreview() {
     SonataTheme {
@@ -380,7 +391,7 @@ private fun PlaylistsScreenLoadingPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun PlaylistsScreenEmptyPreview() {
     SonataTheme {
@@ -397,7 +408,7 @@ private fun PlaylistsScreenEmptyPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun PlaylistsScreenLoadedPreview() {
     SonataTheme {

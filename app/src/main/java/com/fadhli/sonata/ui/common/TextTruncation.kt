@@ -18,4 +18,13 @@ package com.fadhli.sonata.ui.common
  * @return the truncated text, or the original text if it fits
  * @throws IllegalArgumentException if maxChars < 0
  */
-internal fun truncateWithEllipsis(text: String, maxChars: Int): String = TODO("not implemented")
+internal fun truncateWithEllipsis(text: String, maxChars: Int): String {
+    require(maxChars >= 0) { "maxChars must not be negative, got $maxChars" }
+    if (text.length <= maxChars) return text
+
+    // Cutting between a high and a low surrogate would leave half an emoji.
+    val cut = if (maxChars > 0 && text[maxChars - 1].isHighSurrogate()) maxChars - 1 else maxChars
+    return text.substring(0, cut).trimEnd() + ELLIPSIS
+}
+
+private const val ELLIPSIS = "\u2026"

@@ -530,6 +530,23 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun `sortAndFilterTracks REVERSED flips ARTIST ALBUM and DATE_ADDED too`() {
+        // createFakeTrack: artist and album names grow with the id, and so does dateAddedSeconds.
+        val tracks = listOf(createFakeTrack(2, "B"), createFakeTrack(3, "C"), createFakeTrack(1, "A"))
+
+        fun ids(order: SortOrder, direction: SortDirection) =
+            sortAndFilterTracks(tracks, emptySet(), order, false, direction).map { it.id }
+
+        assertThat(ids(SortOrder.ARTIST, SortDirection.DEFAULT)).containsExactly(1L, 2L, 3L).inOrder()
+        assertThat(ids(SortOrder.ARTIST, SortDirection.REVERSED)).containsExactly(3L, 2L, 1L).inOrder()
+        assertThat(ids(SortOrder.ALBUM, SortDirection.DEFAULT)).containsExactly(1L, 2L, 3L).inOrder()
+        assertThat(ids(SortOrder.ALBUM, SortDirection.REVERSED)).containsExactly(3L, 2L, 1L).inOrder()
+        // DATE_ADDED's natural order is newest first, so REVERSED is oldest first.
+        assertThat(ids(SortOrder.DATE_ADDED, SortDirection.DEFAULT)).containsExactly(3L, 2L, 1L).inOrder()
+        assertThat(ids(SortOrder.DATE_ADDED, SortDirection.REVERSED)).containsExactly(1L, 2L, 3L).inOrder()
+    }
+
+    @Test
     fun `sortAndFilterTracks REVERSED with favoritesOnly filters first then reverses`() {
         val fakeTracks = listOf(
             createFakeTrack(1, "Zeta"),

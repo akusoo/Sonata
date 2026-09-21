@@ -145,6 +145,11 @@ internal fun sortAndFilterTracks(
         SortOrder.DURATION -> compareBy<Track> { it.durationMs }
     }.thenBy { it.id }
 
-    // direction is not applied yet (stub).
-    return filtered.sortedWith(comparator)
+    val finalComparator = if (direction == SortDirection.REVERSED) {
+        comparator.reversed()
+    } else {
+        comparator
+    }
+
+    return filtered.sortedWith(finalComparator)
 }

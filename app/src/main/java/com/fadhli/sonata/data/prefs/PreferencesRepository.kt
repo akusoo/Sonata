@@ -43,10 +43,14 @@ class PreferencesRepository(
     }
 
     /** Sort direction (DEFAULT or REVERSED), defaulting to DEFAULT until the user changes it. */
-    val sortDirection: Flow<SortDirection> get() = TODO("not implemented")
+    val sortDirection: Flow<SortDirection> = dataStore.data.map { preferences ->
+        preferences[KEY_SORT_DIRECTION]
+            ?.let { runCatching { SortDirection.valueOf(it) }.getOrNull() }
+            ?: SortDirection.DEFAULT
+    }
 
     suspend fun setSortDirection(direction: SortDirection) {
-        TODO("not implemented")
+        dataStore.edit { preferences -> preferences[KEY_SORT_DIRECTION] = direction.name }
     }
 
     /** Whether the library is currently filtered to favorites only, defaulting to false. */

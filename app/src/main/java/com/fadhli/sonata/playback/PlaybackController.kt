@@ -437,7 +437,7 @@ internal fun playNextInsertIndex(currentMediaItemIndex: Int, queueSize: Int): In
 
 /** Index to append a track to the queue at: always the end (mediaItemCount), or 0 if nothing is loaded. */
 internal fun addToQueueInsertIndex(currentMediaItemIndex: Int, queueSize: Int): Int =
-    TODO("not implemented")
+    queueSize
 
 /**
  * Computes the physical index ranges to remove when clearing the queue:
@@ -445,8 +445,24 @@ internal fun addToQueueInsertIndex(currentMediaItemIndex: Int, queueSize: Int): 
  * so the current index doesn't shift during removal. Returns empty list if
  * the current index is invalid or there's nothing to remove.
  */
-internal fun clearQueueRanges(currentIndex: Int, itemCount: Int): List<IntRange> =
-    TODO("not implemented")
+internal fun clearQueueRanges(currentIndex: Int, itemCount: Int): List<IntRange> {
+    // Invalid current index or empty queue — nothing to remove
+    if (currentIndex < 0 || currentIndex >= itemCount || itemCount == 0) return emptyList()
+
+    val ranges = mutableListOf<IntRange>()
+
+    // Remove everything after current index first
+    if (currentIndex + 1 < itemCount) {
+        ranges.add(IntRange(currentIndex + 1, itemCount - 1))
+    }
+
+    // Then remove everything before current index
+    if (currentIndex > 0) {
+        ranges.add(IntRange(0, currentIndex - 1))
+    }
+
+    return ranges
+}
 
 /** True iff [index] falls within the queue's valid range `[0, queueSize)`. */
 internal fun isValidQueueIndex(index: Int, queueSize: Int): Boolean =

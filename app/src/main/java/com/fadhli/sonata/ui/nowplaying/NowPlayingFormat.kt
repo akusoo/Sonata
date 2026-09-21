@@ -2,6 +2,7 @@ package com.fadhli.sonata.ui.nowplaying
 
 import androidx.annotation.StringRes
 import com.fadhli.sonata.R
+import java.util.Locale
 
 /**
  * Formats elapsed time labels for the Now Playing screen's scrub line.
@@ -12,7 +13,23 @@ import com.fadhli.sonata.R
  *
  * Negative positions clamp to "00:00".
  */
-internal fun formatElapsedLabel(positionMs: Long): String = TODO("not implemented")
+internal fun formatElapsedLabel(positionMs: Long): String =
+    formatClock(positionMs.coerceAtLeast(0L) / 1000)
+
+/** [totalSeconds] as "MM:SS", or "H:MM:SS" from an hour up. Locale.US so digits are always ASCII. */
+private fun formatClock(totalSeconds: Long): String {
+    val hours = totalSeconds / 3600
+    val minutes = totalSeconds / 60 % 60
+    val seconds = totalSeconds % 60
+    return if (hours > 0) {
+        String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.US, "%02d:%02d", minutes, seconds)
+    }
+}
+
+/** U+2212, a real minus sign (a hyphen-minus is narrower and reads as a dash in the mono face). */
+private const val MINUS = "\u2212"
 
 /**
  * Formats remaining time labels for the Now Playing screen's scrub line.
@@ -29,8 +46,12 @@ internal fun formatElapsedLabel(positionMs: Long): String = TODO("not implemente
  *   - position beyond duration -> "−00:00"
  *   - duration C.TIME_UNSET -> "−--:--"
  */
-internal fun formatRemainingLabel(positionMs: Long, durationMs: Long): String =
-    TODO("not implemented")
+internal fun formatRemainingLabel(positionMs: Long, durationMs: Long): String {
+    if (!isScrubbable(durationMs)) return "$MINUS--:--"
+    // Whole seconds of each, so the elapsed and remaining labels always add up to the total.
+    val remainingSeconds = durationMs / 1000 - positionMs.coerceIn(0L, durationMs) / 1000
+    return MINUS + formatClock(remainingSeconds)
+}
 
 /**
  * State for the save/favorite link on the Now Playing screen.
@@ -55,8 +76,19 @@ internal data class SaveLinkSpec(
  *   - Track and favorite -> SaveLinkSpec(R.string.now_playing_saved_link, ..., true)
  *   - Favorite flag without a track still -> null (favorite without track is meaningless)
  */
-internal fun saveLinkSpec(hasTrack: Boolean, isFavorite: Boolean): SaveLinkSpec? =
-    TODO("not implemented")
+internal fun saveLinkSpec(hasTrack: Boolean, isFavorite: Boolean): SaveLinkSpec? = when {
+    !hasTrack -> null
+    isFavorite -> SaveLinkSpec(
+        labelRes = R.string.now_playing_saved_link,
+        descriptionRes = R.string.track_unfavorite_content_description,
+        isSaved = true,
+    )
+    else -> SaveLinkSpec(
+        labelRes = R.string.now_playing_save_link,
+        descriptionRes = R.string.track_favorite_content_description,
+        isSaved = false,
+    )
+}
 
 /**
  * The two glyphs drawn inside the play/pause circle on the Now Playing screen.
@@ -74,4 +106,5 @@ internal enum class PlayPauseGlyph {
  * - Playing -> PauseBars (pause the track)
  * - Not playing -> PlayTriangle (start the track)
  */
-internal fun playPauseGlyph(isPlaying: Boolean): PlayPauseGlyph = TODO("not implemented")
+internal fun playPauseGlyph(isPlaying: Boolean): PlayPauseGlyph =
+    if (isPlaying) PlayPauseGlyph.PauseBars else PlayPauseGlyph.PlayTriangle

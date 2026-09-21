@@ -1,13 +1,18 @@
 package com.fadhli.sonata.ui.nowplaying
 
 import android.os.SystemClock
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,15 +21,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
@@ -32,23 +37,41 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.C
 import com.fadhli.sonata.R
 import com.fadhli.sonata.playback.PlaybackUiState
@@ -57,11 +80,14 @@ import com.fadhli.sonata.playback.RepeatMode
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.EqualizerBars
 import com.fadhli.sonata.ui.common.HalftonePlaceholder
-import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
-import com.fadhli.sonata.ui.common.UnderlineButton
-import com.fadhli.sonata.ui.common.UnderlineButtonStyle
 import com.fadhli.sonata.ui.common.contentUriForArt
 import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
+import com.fadhli.sonata.ui.theme.ArchivoBlack
+import com.fadhli.sonata.ui.theme.JetBrainsMono
+import com.fadhli.sonata.ui.theme.SonataInk
+import com.fadhli.sonata.ui.theme.SonataInkSoft
+import com.fadhli.sonata.ui.theme.SonataPaper
+import com.fadhli.sonata.ui.theme.SonataShock
 import com.fadhli.sonata.ui.theme.SonataTheme
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -73,16 +99,17 @@ import java.util.Locale
  * callbacks to the ViewModel.
  *
  * Layout (top to bottom):
- * - Album art tile (square, torn edges, halftone art or halftone placeholder)
- * - Track info (title, artist) with favorite heart toggle
- * - Scrub bar (flat scrub line, position/duration labels)
- * - Transport controls (previous, play/pause, next)
- * - Shuffle and repeat toggles
+ * - "< back" link (header slot) and the "NOW PLAYING" eyebrow
+ * - Album art tile (square, torn edges, halftone art or halftone placeholder) with an accent rule under it
+ * - Title (Archivo, up to two lines), artist with the EQ bars, accent divider
+ * - Scrub bar (flat scrub line, elapsed / remaining labels)
+ * - One transport row: shuffle, previous, play/pause, next, repeat
+ * - `queue` and `save` text links
  *
  * Short screens: the art is the flexible part. It stays 240dp (as on a tall
  * phone) when there's room and shrinks to whatever is left once the controls
  * are laid out, down to [NOW_PLAYING_ART_MIN], so the transport and
- * shuffle/repeat stay on screen (see [ArtAndControlsLayout]). The whole thing
+ * the transport row and links stay on screen (see [ArtAndControlsLayout]). The whole thing
  * also scrolls vertically as a last resort, for when even the smallest art
  * doesn't fit (very large system font on a short screen).
  */
@@ -101,20 +128,12 @@ fun NowPlayingScreen(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        // Interim top row: the back link (header slot) top left, a `queue` text link top
-        // right. 3c-6 replaces the queue link with the queue / save / more row.
+        // The "< back" link (header slot) top left. The queue link that 3c-0 put top right
+        // now lives in the queue / save row under the transport controls.
         Box(modifier = Modifier.fillMaxWidth()) {
             header()
-            UnderlineButton(
-                text = stringResource(R.string.now_playing_queue_link),
-                onClick = onQueueClick,
-                style = UnderlineButtonStyle.Muted,
-                // The button pads its label by 8dp; pull back so the text's right edge sits at 22dp.
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = SCREEN_SIDE_PADDING - 8.dp),
-            )
         }
+        Eyebrow()
 
         BoxWithConstraints(modifier = Modifier.weight(1f)) {
             val viewportHeight = maxHeight
@@ -134,23 +153,34 @@ fun NowPlayingScreen(
                         // with the tile so a shrunken tile keeps ~30 dots across.
                         val cellSize = NOW_PLAYING_ART_CELL * (artSize / NOW_PLAYING_ART_MAX)
                         val currentTrack = state.playback.currentTrack
-                        if (currentTrack != null) {
-                            AlbumArt(
-                                contentUri = currentTrack.contentUriForArt(),
-                                shapeKey = currentTrack.trackId,
-                                cellSize = cellSize,
-                                // size before the wobble so it rotates the whole
-                                // tile (the torn shape is drawn into the tile, not
-                                // clipped, so nothing fights it).
-                                modifier = Modifier
-                                    .size(artSize)
-                                    .artworkWobble(isPlaying = state.playback.isPlaying),
-                            )
-                        } else {
-                            HalftonePlaceholder(
-                                cellSize = cellSize,
-                                shapeKey = NO_TRACK_SHAPE_KEY,
-                                modifier = Modifier.size(artSize),
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (currentTrack != null) {
+                                AlbumArt(
+                                    contentUri = currentTrack.contentUriForArt(),
+                                    shapeKey = currentTrack.trackId,
+                                    cellSize = cellSize,
+                                    // size before the wobble so it rotates the whole
+                                    // tile (the torn shape is drawn into the tile, not
+                                    // clipped, so nothing fights it).
+                                    modifier = Modifier
+                                        .size(artSize)
+                                        .artworkWobble(isPlaying = state.playback.isPlaying),
+                                )
+                            } else {
+                                HalftonePlaceholder(
+                                    cellSize = cellSize,
+                                    shapeKey = NO_TRACK_SHAPE_KEY,
+                                    modifier = Modifier.size(artSize),
+                                )
+                            }
+                            // Decorative accent rule under the art (SonataShock is fills and
+                            // rules only). It does not wobble with the tile.
+                            Spacer(Modifier.height(NOW_PLAYING_RULE_GAP))
+                            Box(
+                                Modifier
+                                    .width(artSize * NOW_PLAYING_RULE_WIDTH_FRACTION)
+                                    .height(NOW_PLAYING_RULE_HEIGHT)
+                                    .background(SonataShock),
                             )
                         }
                     },
@@ -159,41 +189,38 @@ fun NowPlayingScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            // Track info with favorite toggle
-                            TrackInfoWithFavorite(
+                            TrackInfo(
                                 state = state,
-                                onToggleFavoriteClick = onToggleFavoriteClick,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 32.dp),
+                                    .padding(bottom = 20.dp),
                             )
 
-                            // Scrub bar
                             ScrubBar(
                                 state = state.playback,
                                 onSeek = onSeek,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 32.dp),
+                                    .padding(bottom = 16.dp),
                             )
 
-                            // Transport controls
-                            TransportControls(
+                            TransportRow(
                                 state = state.playback,
+                                onShuffleClick = onShuffleClick,
                                 onSkipPreviousClick = onSkipPreviousClick,
                                 onPlayPauseClick = onPlayPauseClick,
                                 onSkipNextClick = onSkipNextClick,
+                                onRepeatClick = onRepeatClick,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(bottom = 24.dp),
+                                    .padding(bottom = 8.dp),
                             )
 
-                            // Shuffle and repeat buttons
-                            ShuffleRepeatControls(
-                                state = state.playback,
-                                onShuffleClick = onShuffleClick,
-                                onRepeatClick = onRepeatClick,
-                                modifier = Modifier.fillMaxWidth(),
+                            QueueSaveRow(
+                                hasTrack = state.playback.currentTrack != null,
+                                isFavorite = state.isCurrentTrackFavorite,
+                                onQueueClick = onQueueClick,
+                                onToggleFavoriteClick = onToggleFavoriteClick,
                             )
                         }
                     },
@@ -203,12 +230,38 @@ fun NowPlayingScreen(
     }
 }
 
+/**
+ * "NOW PLAYING" under the back link, centered. The board's second line ("from
+ * library") needs to know where the queue came from, which the app does not
+ * track, so only the first line is drawn. Hidden from TalkBack: the screen and
+ * the back link already say where you are.
+ */
+@Composable
+private fun Eyebrow() {
+    Text(
+        text = stringResource(R.string.now_playing_eyebrow).uppercase(),
+        style = TextStyle(
+            fontFamily = JetBrainsMono,
+            fontWeight = FontWeight.Bold,
+            fontSize = 10.sp,
+            letterSpacing = 0.1.em,
+            textAlign = TextAlign.Center,
+        ),
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp)
+            .clearAndSetSemantics {},
+    )
+}
+
 private enum class NowPlayingSlot { Art, Controls }
 
 /**
  * Lays out the art tile above the controls, vertically centred, with the art
  * sized to whatever height the controls leave: measured controls first, then
- * `art = clamp(available - controls - gap, NOW_PLAYING_ART_MIN, NOW_PLAYING_ART_MAX)`
+ * `art = clamp(available - controls - gap - rule, NOW_PLAYING_ART_MIN, NOW_PLAYING_ART_MAX)`
+ * (the art slot is the tile plus the accent rule under it)
  * (also capped to the width). On a tall phone that is always the full 240dp,
  * so the layout is what it was before; on a 360x640dp screen the art gives up
  * the height the controls need. Needs a subcompose pass because the art's
@@ -231,6 +284,7 @@ private fun ArtAndControlsLayout(
         val width = constraints.maxWidth
         val available = availableHeight.roundToPx()
         val gap = NOW_PLAYING_ART_GAP.roundToPx()
+        val artAccessory = (NOW_PLAYING_RULE_GAP + NOW_PLAYING_RULE_HEIGHT).roundToPx()
 
         val controlPlaceables = subcompose(NowPlayingSlot.Controls, controls).map {
             it.measure(Constraints(minWidth = width, maxWidth = width))
@@ -239,7 +293,7 @@ private fun ArtAndControlsLayout(
 
         val artMax = minOf(NOW_PLAYING_ART_MAX.roundToPx(), width)
         val artMin = minOf(NOW_PLAYING_ART_MIN.roundToPx(), artMax)
-        val artSize = (available - controlsHeight - gap).coerceIn(artMin, artMax)
+        val artSize = (available - controlsHeight - gap - artAccessory).coerceIn(artMin, artMax)
         val artPlaceables = subcompose(NowPlayingSlot.Art) { art(artSize.toDp()) }.map {
             it.measure(Constraints(maxWidth = width))
         }
@@ -263,8 +317,13 @@ private fun ArtAndControlsLayout(
 /** Side/top/bottom padding of the whole screen. */
 private val SCREEN_PADDING = 24.dp
 
-/** Gap between the art tile and the track info below it. */
-private val NOW_PLAYING_ART_GAP = 32.dp
+/** Gap between the art tile's accent rule and the track info below it. */
+private val NOW_PLAYING_ART_GAP = 20.dp
+
+/** The accent rule under the art: 12dp below the tile, 3dp tall, 85% of the tile's width (190 of 224 on the board). */
+private val NOW_PLAYING_RULE_GAP = 12.dp
+private val NOW_PLAYING_RULE_HEIGHT = 3.dp
+private const val NOW_PLAYING_RULE_WIDTH_FRACTION = 0.85f
 
 /** The art tile's size when there's room (every tall phone). */
 private val NOW_PLAYING_ART_MAX = 240.dp
@@ -308,85 +367,89 @@ private val NOW_PLAYING_ART_CELL = 8.dp
 private const val NO_TRACK_SHAPE_KEY = 0L
 
 /**
- * Track info with favorite toggle: displays title and artist, or "Nothing playing"
- * if no track is loaded. Includes a heart icon to toggle favorite status.
+ * Title, artist (with the EQ bars right after the name) and the accent divider,
+ * or "Nothing playing" alone if no track is loaded.
+ *
+ * The title is Archivo Black uppercase, centered, wrapping to at most two
+ * lines. It replaces the old one-line marquee (3c-6 design default, not yet
+ * confirmed by Fadli); the marquee was `Modifier.basicMarquee` on a one-line
+ * Text, so it is easy to put back here.
  */
 @Composable
-private fun TrackInfoWithFavorite(
+private fun TrackInfo(
     state: NowPlayingUiState,
-    onToggleFavoriteClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val animationsEnabled = rememberAnimationsEnabled()
+    val track = state.playback.currentTrack
+    val title = track?.title ?: "Nothing playing"
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Heart icon toggle, above track title
-        if (state.playback.currentTrack != null) {
-            IconButton(
-                onClick = onToggleFavoriteClick,
-                modifier = Modifier.padding(bottom = 8.dp),
-            ) {
-                Icon(
-                    imageVector = if (state.isCurrentTrackFavorite) {
-                        Icons.Filled.Favorite
-                    } else {
-                        Icons.Filled.FavoriteBorder
-                    },
-                    contentDescription = stringResource(
-                        if (state.isCurrentTrackFavorite) {
-                            R.string.track_unfavorite_content_description
-                        } else {
-                            R.string.track_favorite_content_description
-                        },
-                    ),
-                    tint = if (state.isCurrentTrackFavorite) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-        }
+        Text(
+            text = title.uppercase(),
+            style = TitleStyle,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            // TalkBack reads the natural-case string, as a heading (same as the screen headers).
+            modifier = Modifier.semantics {
+                heading()
+                contentDescription = title
+            },
+        )
 
-        Row(
-            modifier = Modifier.padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = state.playback.currentTrack?.title ?: "Nothing playing",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                // fill = false: a long title shrinks to leave room for the
-                // bars instead of pushing them off the row. The marquee
-                // scrolls inside that same weighted slot (it clips to its own
-                // bounds), so it never runs under or over the bars; a title
-                // that fits stays static. Animations off: plain ellipsis.
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .then(if (animationsEnabled) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),
-            )
-            if (state.playback.currentTrack != null) {
-                EqualizerBars(isPlaying = state.playback.isPlaying, height = 20.dp)
+        // No artist row, bars or divider when there's no track, rather than a
+        // permanently reserved blank line under "Nothing playing".
+        if (track != null) {
+            Row(
+                modifier = Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = track.artist.uppercase(),
+                    style = ArtistStyle,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    // fill = false: a long name shrinks to leave room for the bars
+                    // instead of pushing them off the row.
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .semantics { contentDescription = track.artist },
+                )
+                EqualizerBars(isPlaying = state.playback.isPlaying, height = 11.dp)
             }
-        }
-        // No second line at all when there's no track, rather than a
-        // permanently-reserved blank one under "Nothing playing".
-        state.playback.currentTrack?.let { track ->
-            Text(
-                text = track.artist,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+
+            // Decorative accent rule (fills and rules only): 190dp, or the row's width if narrower.
+            Box(
+                Modifier
+                    .padding(top = 16.dp)
+                    .widthIn(max = 190.dp)
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(SonataShock),
             )
         }
     }
 }
+
+private val TitleStyle = TextStyle(
+    fontFamily = ArchivoBlack,
+    fontWeight = FontWeight.Black,
+    fontSize = 28.sp,
+    lineHeight = 26.6.sp, // 0.95 x the font size
+    textAlign = TextAlign.Center,
+)
+
+private val ArtistStyle = TextStyle(
+    fontFamily = JetBrainsMono,
+    fontWeight = FontWeight.Bold,
+    fontSize = 12.5.sp,
+    letterSpacing = 0.04.em,
+    textAlign = TextAlign.Center,
+)
 
 /**
  * Scrub bar: the [ScrubLine] with the position and duration labels under it.
@@ -448,9 +511,9 @@ private fun ScrubBar(
             gestureKey = trackKey,
         )
 
-        // Position and duration labels. The line's own state description
-        // already reads "1:23 of 3:45", so these are hidden from TalkBack
-        // rather than making it stop on them separately.
+        // Elapsed on the left, time remaining (with a minus sign) on the right. The
+        // line's own state description already reads "1:23 of 3:45", so these are
+        // hidden from TalkBack rather than making it stop on them separately.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -458,152 +521,321 @@ private fun ScrubBar(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = formatDuration(if (isKnownDuration) displayedPositionMs else statePositionMs),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = formatElapsedLabel(if (isKnownDuration) displayedPositionMs else statePositionMs),
+                style = TimeLabelStyle,
+                color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
-                text = if (isKnownDuration) {
-                    formatDuration(durationMs)
-                } else {
-                    "--:--"
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = formatRemainingLabel(displayedPositionMs, durationMs),
+                style = TimeLabelStyle,
+                color = MaterialTheme.colorScheme.onBackground,
             )
         }
     }
 }
 
+private val TimeLabelStyle = TextStyle(
+    fontFamily = JetBrainsMono,
+    fontWeight = FontWeight.Bold,
+    fontSize = 10.5.sp,
+)
+
+/** Size of the play/pause circle; it is the whole touch target. */
+private val PLAY_PAUSE_SIZE = 62.dp
+
+/** Side of the square touch target of every other transport control. */
+private val TRANSPORT_TARGET = 48.dp
+
+/** Widest gap between neighbouring controls (about 60 to 67dp between centres); narrower screens shrink it. */
+private val TRANSPORT_GAP = 12.dp
+
+/** Alpha of the play/pause circle and glyph while playback is not connected. */
+private const val DISABLED_ALPHA = 0.4f
+
 /**
- * Transport controls: previous, play/pause, next buttons.
- * Enabled/disabled based on [PlaybackUiState.isConnected].
+ * One row: shuffle, previous, play/pause, next, repeat, centred. The board
+ * puts the five centres only ~39dp apart at the ends, which would overlap the
+ * 48dp targets, so the controls are spread by an equal [TRANSPORT_GAP] (about
+ * 60dp between the outer centres, 67dp around the play button), shrinking on a
+ * screen too narrow for it.
+ *
+ * Shuffle and repeat are ink when off and accentStrong (the theme's primary)
+ * when on; they stay enabled while disconnected, as before. Previous, next and
+ * play/pause follow [PlaybackUiState.isConnected].
  */
 @Composable
-private fun TransportControls(
+private fun TransportRow(
     state: PlaybackUiState,
+    onShuffleClick: () -> Unit,
     onSkipPreviousClick: () -> Unit,
     onPlayPauseClick: () -> Unit,
     onSkipNextClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // No explicit `tint` here — IconButton communicates its `enabled`
-        // state by adjusting LocalContentColor's alpha for its content, so
-        // overriding tint per-icon (as ShuffleRepeatControls does further
-        // down, deliberately, for its on/off toggle styling) would make a
-        // disconnected transport button look identical in style to an
-        // active-but-toggled-off control elsewhere on this screen, instead
-        // of visibly disabled.
-        IconButton(
-            onClick = onSkipPreviousClick,
-            enabled = state.isConnected,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.SkipPrevious,
-                contentDescription = stringResource(R.string.now_playing_previous_content_description),
-            )
-        }
-
-        Spacer(modifier = Modifier.size(24.dp))
-
-        IconButton(
-            onClick = onPlayPauseClick,
-            enabled = state.isConnected,
-        ) {
-            Icon(
-                imageVector = if (state.isPlaying) {
-                    Icons.Filled.Pause
-                } else {
-                    Icons.Filled.PlayArrow
-                },
-                contentDescription = stringResource(
-                    if (state.isPlaying) {
-                        R.string.playback_pause_content_description
-                    } else {
-                        R.string.playback_play_content_description
-                    },
-                ),
-            )
-        }
-
-        Spacer(modifier = Modifier.size(24.dp))
-
-        IconButton(
-            onClick = onSkipNextClick,
-            enabled = state.isConnected,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.SkipNext,
-                contentDescription = stringResource(R.string.now_playing_next_content_description),
-            )
-        }
-    }
-}
-
-/**
- * Shuffle and repeat buttons with visual state indication.
- * Shuffle: enabled/disabled via tint.
- * Repeat: shows OFF (Repeat icon), ALL (Repeat icon), or ONE (RepeatOne icon).
- */
-@Composable
-private fun ShuffleRepeatControls(
-    state: PlaybackUiState,
-    onShuffleClick: () -> Unit,
     onRepeatClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Shuffle button
-        IconButton(onClick = onShuffleClick) {
-            Icon(
-                imageVector = Icons.Filled.Shuffle,
-                contentDescription = stringResource(
+    val colors = MaterialTheme.colorScheme
+    BoxWithConstraints(modifier = modifier) {
+        val controlsWidth = TRANSPORT_TARGET * 4 + PLAY_PAUSE_SIZE
+        val gap = ((maxWidth - controlsWidth) / 4).coerceIn(0.dp, TRANSPORT_GAP)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TransportIconButton(
+                icon = Icons.Filled.Shuffle,
+                iconSize = 22.dp,
+                description = stringResource(
                     if (state.shuffleModeEnabled) {
                         R.string.now_playing_shuffle_on_content_description
                     } else {
                         R.string.now_playing_shuffle_off_content_description
                     },
                 ),
-                tint = if (state.shuffleModeEnabled) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+                tint = if (state.shuffleModeEnabled) colors.primary else colors.onBackground,
+                onClick = onShuffleClick,
             )
-        }
-
-        Spacer(modifier = Modifier.size(24.dp))
-
-        // Repeat button
-        IconButton(onClick = onRepeatClick) {
-            Icon(
-                imageVector = when (state.repeatMode) {
+            TransportIconButton(
+                icon = Icons.Filled.SkipPrevious,
+                iconSize = 26.dp,
+                description = stringResource(R.string.now_playing_previous_content_description),
+                tint = colors.onBackground,
+                enabled = state.isConnected,
+                onClick = onSkipPreviousClick,
+            )
+            PlayPauseButton(
+                isPlaying = state.isPlaying,
+                enabled = state.isConnected,
+                onClick = onPlayPauseClick,
+            )
+            TransportIconButton(
+                icon = Icons.Filled.SkipNext,
+                iconSize = 26.dp,
+                description = stringResource(R.string.now_playing_next_content_description),
+                tint = colors.onBackground,
+                enabled = state.isConnected,
+                onClick = onSkipNextClick,
+            )
+            TransportIconButton(
+                icon = when (state.repeatMode) {
                     RepeatMode.ONE -> Icons.Filled.RepeatOne
                     else -> Icons.Filled.Repeat
                 },
-                contentDescription = stringResource(
+                iconSize = 22.dp,
+                description = stringResource(
                     when (state.repeatMode) {
                         RepeatMode.OFF -> R.string.now_playing_repeat_off_content_description
                         RepeatMode.ALL -> R.string.now_playing_repeat_all_content_description
                         RepeatMode.ONE -> R.string.now_playing_repeat_one_content_description
                     },
                 ),
-                tint = if (state.repeatMode != RepeatMode.OFF) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+                tint = if (state.repeatMode != RepeatMode.OFF) colors.primary else colors.onBackground,
+                onClick = onRepeatClick,
             )
         }
+    }
+}
+
+/**
+ * A 48dp icon control with a plain ink (or accentStrong) glyph. The Material
+ * icons stay until the icon set swap (3c-7). A disabled control dims its glyph
+ * to 38% so it does not read as an "off" toggle.
+ */
+@Composable
+private fun TransportIconButton(
+    icon: ImageVector,
+    iconSize: Dp,
+    description: String,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.size(TRANSPORT_TARGET),
+        colors = IconButtonDefaults.iconButtonColors(
+            contentColor = tint,
+            disabledContentColor = tint.copy(alpha = 0.38f),
+        ),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+/**
+ * The 62dp ink circle with an accent glyph drawn by hand (no Material icons):
+ * two 5x22dp bars 6dp apart while playing, a 19x24dp triangle nudged 4dp right
+ * while paused. The two glyphs crossfade over 120ms (a cut when system
+ * animations are off). The whole circle is the touch target; while playback is
+ * not connected the circle and glyph drop to [DISABLED_ALPHA].
+ */
+@Composable
+private fun PlayPauseButton(
+    isPlaying: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val description = stringResource(
+        if (isPlaying) R.string.playback_pause_content_description else R.string.playback_play_content_description,
+    )
+    val animationsEnabled = rememberAnimationsEnabled()
+    Box(
+        modifier = modifier
+            .size(PLAY_PAUSE_SIZE)
+            .graphicsLayer { alpha = if (enabled) 1f else DISABLED_ALPHA }
+            // The circle is behind the crossfade, so it never dips in opacity mid-fade.
+            .drawBehind { drawCircle(SonataInk) }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                // A round ripple on the ink circle; paper so it shows on ink.
+                indication = ripple(bounded = false, radius = PLAY_PAUSE_SIZE / 2, color = SonataPaper),
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Crossfade(
+            targetState = playPauseGlyph(isPlaying),
+            animationSpec = if (animationsEnabled) tween(durationMillis = 120) else snap(),
+            label = "playPauseGlyph",
+        ) { glyph ->
+            Canvas(Modifier.fillMaxSize()) {
+                val centerX = size.width / 2f
+                val centerY = size.height / 2f
+                when (glyph) {
+                    PlayPauseGlyph.PauseBars -> {
+                        val barWidth = 5.dp.toPx()
+                        val barHeight = 22.dp.toPx()
+                        val gap = 6.dp.toPx()
+                        val left = centerX - (barWidth * 2 + gap) / 2f
+                        val top = centerY - barHeight / 2f
+                        drawRect(SonataShock, Offset(left, top), Size(barWidth, barHeight))
+                        drawRect(SonataShock, Offset(left + barWidth + gap, top), Size(barWidth, barHeight))
+                    }
+                    PlayPauseGlyph.PlayTriangle -> {
+                        val triangleWidth = 19.dp.toPx()
+                        val triangleHeight = 24.dp.toPx()
+                        // Nudged right: a triangle's weight sits left of its box.
+                        val left = centerX - triangleWidth / 2f + 4.dp.toPx()
+                        val top = centerY - triangleHeight / 2f
+                        val triangle = Path().apply {
+                            moveTo(left, top)
+                            lineTo(left + triangleWidth, centerY)
+                            lineTo(left, top + triangleHeight)
+                            close()
+                        }
+                        drawPath(triangle, SonataShock)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The `queue` and `save` text links, centred under the transport row. `more`
+ * is not here: it opens the track overflow sheet, which arrives in 3c-3.
+ * Save is hidden when there is no track (see [saveLinkSpec]).
+ */
+@Composable
+private fun QueueSaveRow(
+    hasTrack: Boolean,
+    isFavorite: Boolean,
+    onQueueClick: () -> Unit,
+    onToggleFavoriteClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val queueLabel = stringResource(R.string.now_playing_queue_link)
+    val save = saveLinkSpec(hasTrack, isFavorite)
+    Row(
+        modifier = modifier,
+        // The links' 48dp boxes add about 12dp of air each side of the text, so 10dp lands near 22dp between the texts.
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        TextLink(
+            text = queueLabel,
+            description = queueLabel,
+            textColor = colors.onBackground,
+            underlineColor = SonataInkSoft,
+            dashed = true,
+            onClick = onQueueClick,
+        )
+        if (save != null) {
+            TextLink(
+                text = stringResource(save.labelRes),
+                description = stringResource(save.descriptionRes),
+                // accentStrong on paper is 4.53:1; the saved state stays on paper, never on paper-2.
+                textColor = if (save.isSaved) colors.primary else colors.onBackground,
+                underlineColor = if (save.isSaved) colors.primary else SonataInkSoft,
+                dashed = !save.isSaved,
+                onClick = onToggleFavoriteClick,
+            )
+        }
+    }
+}
+
+/**
+ * A mono text link with a 1dp underline right under the text (dashed, or solid
+ * for the saved state) and a 48dp minimum touch target. The visible text is
+ * hidden from TalkBack, which reads [description] as a button instead (the
+ * glyphs in "♡ save" would otherwise be spoken).
+ */
+@Composable
+private fun TextLink(
+    text: String,
+    description: String,
+    textColor: Color,
+    underlineColor: Color,
+    dashed: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .widthIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = TextStyle(
+                fontFamily = JetBrainsMono,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+            ),
+            color = textColor,
+            modifier = Modifier
+                .clearAndSetSemantics {}
+                .drawBehind {
+                    val stroke = 1.dp.toPx()
+                    val y = size.height - stroke / 2
+                    drawLine(
+                        color = underlineColor,
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = stroke,
+                        pathEffect = if (dashed) {
+                            PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+                        } else {
+                            null
+                        },
+                    )
+                }
+                .padding(bottom = 3.dp),
+        )
     }
 }
 
@@ -621,7 +853,7 @@ internal fun formatDuration(durationMs: Long): String {
 
 // Previews
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun NowPlayingScreenDisconnectedPreview() {
     SonataTheme {
@@ -641,7 +873,7 @@ private fun NowPlayingScreenDisconnectedPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun NowPlayingScreenPlayingPreview() {
     SonataTheme {
@@ -675,7 +907,7 @@ private fun NowPlayingScreenPlayingPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun NowPlayingScreenPausedPreview() {
     SonataTheme {
@@ -709,7 +941,7 @@ private fun NowPlayingScreenPausedPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun NowPlayingScreenUnknownDurationPreview() {
     SonataTheme {

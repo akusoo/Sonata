@@ -18,9 +18,11 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * The 3b-4 short-screen fix: on a 360x640dp screen the transport and
- * shuffle/repeat controls used to be pushed off-screen. The art now gives up
- * height instead; at a very large font the screen falls back to scrolling.
+ * The 3b-4 short-screen fix: on a 360x640dp screen the transport controls
+ * used to be pushed off-screen. The art now gives up height instead; at a very
+ * large font the screen falls back to scrolling. Since 3c-6 the transport is
+ * one row (shuffle, previous, play/pause, next, repeat) with the queue and
+ * save links under it, so those are checked here too.
  */
 class NowPlayingShortScreenTest {
 
@@ -62,6 +64,8 @@ class NowPlayingShortScreenTest {
         rule.onNodeWithContentDescription("Shuffle, off").assertIsDisplayed()
         rule.onNodeWithContentDescription("Repeat, off").assertIsDisplayed()
         rule.onNodeWithContentDescription("Playback position").assertIsDisplayed()
+        rule.onNodeWithContentDescription("queue").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Add to favorites").assertIsDisplayed()
     }
 
     @Test
@@ -72,5 +76,7 @@ class NowPlayingShortScreenTest {
         rule.onNodeWithContentDescription("Playback position").assertIsDisplayed()
         rule.onNodeWithContentDescription("Shuffle, off").performScrollTo().assertIsDisplayed()
         rule.onNodeWithContentDescription("Repeat, off").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("queue").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("Add to favorites").performScrollTo().assertIsDisplayed()
     }
 }

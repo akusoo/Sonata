@@ -124,8 +124,8 @@ data class LastPlayedState(
 )
 
 private val KEY_SORT_ORDER = stringPreferencesKey("sort_order")
-internal val SORT_DIRECTION_KEY = stringPreferencesKey("sort_direction")
-private val KEY_SORT_DIRECTION = SORT_DIRECTION_KEY
+// internal (not private) so PreferencesRepositoryTest can write an unknown raw value under it.
+internal val KEY_SORT_DIRECTION = stringPreferencesKey("sort_direction")
 private val KEY_FAVORITES_ONLY = booleanPreferencesKey("favorites_only")
 private val KEY_QUEUE_TRACK_IDS = stringPreferencesKey("last_played_queue_track_ids")
 private val KEY_CURRENT_INDEX = longPreferencesKey("last_played_current_index")

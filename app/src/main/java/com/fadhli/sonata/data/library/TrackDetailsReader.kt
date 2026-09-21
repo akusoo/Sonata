@@ -44,9 +44,12 @@ data class TrackDetails(
  * ([joinRelativePathAndDisplayName], [normalizePositiveInt], [assembleTrackDetails]).
  */
 class TrackDetailsReader(
-    private val context: Context,
+    context: Context,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
+    // The application context: this reader may outlive the screen that created it.
+    private val context: Context = context.applicationContext
+
     /**
      * Reads extended metadata for a track. Runs blocking MediaStore/file
      * access on [ioDispatcher]. Never crashes on missing/unreadable files;
@@ -96,14 +99,14 @@ class TrackDetailsReader(
         context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
             if (!cursor.moveToFirst()) return null
             val path = if (useRelativePath) {
-                joinRelativePathAndDisplayName(cursor.stringOrNull(4), cursor.stringOrNull(3))
+                joinRelativePathAndDisplayName(cursor.stringOrNull(COL_PATH), cursor.stringOrNull(COL_DISPLAY_NAME))
             } else {
-                cursor.stringOrNull(4)?.takeIf { it.isNotBlank() }
+                cursor.stringOrNull(COL_PATH)?.takeIf { it.isNotBlank() }
             }
             return MediaStoreRow(
-                mimeType = cursor.stringOrNull(0),
-                sizeBytes = cursor.longOrNull(1),
-                dateAddedSeconds = cursor.longOrNull(2),
+                mimeType = cursor.stringOrNull(COL_MIME_TYPE),
+                sizeBytes = cursor.longOrNull(COL_SIZE),
+                dateAddedSeconds = cursor.longOrNull(COL_DATE_ADDED),
                 path = path,
             )
         }
@@ -141,6 +144,13 @@ class TrackDetailsReader(
 
     private companion object {
         const val TAG = "TrackDetailsReader"
+
+        // Positions in the projection built by queryMediaStoreRow; keep both in step.
+        const val COL_MIME_TYPE = 0
+        const val COL_SIZE = 1
+        const val COL_DATE_ADDED = 2
+        const val COL_DISPLAY_NAME = 3
+        const val COL_PATH = 4
 
         // MediaColumns.DATA is deprecated from API 29 (scoped storage) but is the only
         // way to get a path below that, where RELATIVE_PATH does not exist (minSdk is 26).

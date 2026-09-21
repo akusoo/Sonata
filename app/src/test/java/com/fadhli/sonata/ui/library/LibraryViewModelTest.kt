@@ -8,7 +8,6 @@ import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.fadhli.sonata.playback.PlaybackController
-import com.fadhli.sonata.ui.library.SortDirection
 import com.google.common.truth.Truth.assertThat
 import io.mockk.coEvery
 import io.mockk.coVerify

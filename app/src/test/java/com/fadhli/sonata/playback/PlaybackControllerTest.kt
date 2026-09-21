@@ -199,11 +199,10 @@ class PlaybackControllerTest {
         val itemCount = 5
         val ranges = clearQueueRanges(currentIndex, itemCount)
 
-        // Simulate removing items from a mutable list in order
+        // Apply the ranges by INDEX, in the order they are emitted, like removeMediaItems(from, toExclusive):
+        // an index-shift bug (head removed before tail) would drop the wrong element or throw.
         val items = (0 until itemCount).toMutableList()
-        ranges.sortedByDescending { it.first }.forEach { range ->
-            items.removeAll(range.toList())
-        }
+        ranges.forEach { range -> items.subList(range.first, range.last + 1).clear() }
 
         assertThat(items).containsExactly(currentIndex)
     }

@@ -232,7 +232,7 @@ class PreferencesRepositoryTest {
         val dataStore = createTestDataStore()
         // Manually write an unknown value to the datastore
         dataStore.edit { preferences ->
-            preferences[SORT_DIRECTION_KEY] = "UNKNOWN_VALUE"
+            preferences[KEY_SORT_DIRECTION] = "UNKNOWN_VALUE"
         }
         val repository = PreferencesRepository(dataStore)
 
@@ -248,8 +248,10 @@ class PreferencesRepositoryTest {
         val dataStore = createTestDataStore()
         val repository = PreferencesRepository(dataStore)
 
-        repository.setSortDirection(SortDirection.REVERSED)
+        // Other keys first, direction last: a setSortDirection that clobbered them would show.
         repository.setSortOrder(SortOrder.ARTIST)
+        repository.setFavoritesOnly(true)
+        repository.setSortDirection(SortDirection.REVERSED)
 
         repository.sortDirection.test {
             assertThat(awaitItem()).isEqualTo(SortDirection.REVERSED)
@@ -258,6 +260,11 @@ class PreferencesRepositoryTest {
 
         repository.sortOrder.test {
             assertThat(awaitItem()).isEqualTo(SortOrder.ARTIST)
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        repository.favoritesOnly.test {
+            assertThat(awaitItem()).isTrue()
             cancelAndIgnoreRemainingEvents()
         }
     }

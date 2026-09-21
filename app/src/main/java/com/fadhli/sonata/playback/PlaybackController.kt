@@ -310,6 +310,11 @@ class PlaybackController(
      * Appends [track] to the end of the queue. If nothing is loaded yet,
      * starts a fresh queue with just [track] instead. No-ops if the controller
      * isn't connected yet.
+     *
+     * With shuffle on this is the end of the queue, not of the play order:
+     * Media3's default shuffle order (1.5.1, `DefaultShuffleOrder.cloneAndInsert`)
+     * puts an inserted item at a random play-order position, the same as
+     * [playNext].
      */
     fun addToQueue(track: Track) {
         val mediaController = controller ?: return

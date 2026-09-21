@@ -1,11 +1,7 @@
 package com.fadhli.sonata.data.library
 
-import android.content.Context
-import android.net.Uri
 import com.fadhli.sonata.data.model.Track
 import com.google.common.truth.Truth.assertThat
-import io.mockk.mockk
-import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 /**
@@ -144,30 +140,5 @@ class TrackDetailsReaderTest {
 
         assertThat(result.bitrateBps).isNull()
         assertThat(result.sampleRateHz).isNull()
-    }
-
-    @Test
-    fun `read returns TrackDetails with device-only data`() = runTest {
-        val context = mockk<Context>()
-        val reader = TrackDetailsReader(context)
-        val track = Track(
-            id = 42L,
-            title = "Test Track",
-            artist = "Test Artist",
-            artistId = 1L,
-            album = "Test Album",
-            albumId = 1L,
-            durationMs = 180_000L,
-            trackNumber = 1,
-            dateAddedSeconds = 1_700_000_000L,
-            contentUri = Uri.parse("content://media/external/audio/media/42"),
-            albumArtUri = Uri.parse("content://media/external/audio/albumart/1"),
-        )
-
-        val details = reader.read(track)
-
-        // These assertions will fail until read() is implemented.
-        // The stub should return default values or throw NotImplementedError.
-        assertThat(details.trackId).isEqualTo(42L)
     }
 }

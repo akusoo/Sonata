@@ -312,16 +312,33 @@ class PlaybackController(
      * isn't connected yet.
      */
     fun addToQueue(track: Track) {
-        TODO("not implemented")
+        val mediaController = controller ?: return
+        if (mediaController.mediaItemCount == 0) {
+            playQueue(listOf(track))
+            return
+        }
+        val insertIndex = addToQueueInsertIndex(mediaController.currentMediaItemIndex, mediaController.mediaItemCount)
+        mediaController.addMediaItem(insertIndex, track.toMediaItem())
     }
 
     /**
      * Removes every queue item except the current one; the current track keeps
      * playing and keeps its position. If nothing is loaded or there is no
      * current item, no-ops.
+     *
+     * Ranges are in physical window indices ([clearQueueRanges]), so shuffle
+     * order is irrelevant. Removing only non-current windows does not touch the
+     * playing period: Media3 re-resolves the current window against the new
+     * timeline, so playback and position carry through (no discontinuity, no
+     * re-prepare). The tail goes first so the head range's indices (computed
+     * up front) are not shifted by the first removal.
      */
     fun clearQueue() {
-        TODO("not implemented")
+        val mediaController = controller ?: return
+        val ranges = clearQueueRanges(mediaController.currentMediaItemIndex, mediaController.mediaItemCount)
+        for (range in ranges) {
+            mediaController.removeMediaItems(range.first, range.last + 1)
+        }
     }
 
     /**

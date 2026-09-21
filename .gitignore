@@ -17,3 +17,6 @@ gradle/gradle-daemon-jvm.properties
 
 # Claude Code worktrees
 .claude/worktrees/
+
+# Local release build output
+/app/release/

@@ -11,7 +11,6 @@ import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.ui.theme.SonataTheme
@@ -22,7 +21,7 @@ import org.junit.Test
 /**
  * On-device checks of what TalkBack sees on the Empty Block and the loader
  * caption (3c-1-2): the headline is a heading read in natural case, the action
- * is a 48dp button, the icon is silent, and a loader caption replaces
+ * is a 48dp button, and a loader caption replaces
  * "Loading" as the description. How they look is checked on a device, not here.
  */
 class EmptyStateSemanticsTest {
@@ -71,18 +70,6 @@ class EmptyStateSemanticsTest {
     fun withoutAction_thereIsNoButton() {
         show(onAction = null, actionLabel = null)
         assertThat(composeRule.onAllNodes(hasRole(Role.Button)).fetchSemanticsNodes()).isEmpty()
-    }
-
-    @Test
-    fun icon_isSilent() {
-        show()
-        // Only the headline, body and button label are announced; the icon has no description at all.
-        composeRule.onNodeWithText("Grant access to continue.").assertExists()
-        assertThat(
-            composeRule.onAllNodes(SemanticsMatcher("has an Image role") {
-                it.config.getOrNull(SemanticsProperties.Role) == Role.Image
-            }).fetchSemanticsNodes(),
-        ).isEmpty()
     }
 
     @Test

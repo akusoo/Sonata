@@ -124,7 +124,6 @@ fun PlaylistsScreen(
                         body = stringResource(R.string.playlist_empty_body),
                         actionLabel = stringResource(R.string.playlist_empty_button),
                         onAction = { showCreateDialog = true },
-                        modifier = Modifier.fillMaxSize(),
                     )
                 } else {
                     // Playlists list

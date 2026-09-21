@@ -58,7 +58,7 @@ import java.util.Locale
  * always visible — they're filter toggles on the current list, not navigation
  * actions, so they live here rather than in the top bar.
  *
- * - [LibraryUiState.Loading]: centered progress indicator.
+ * - [LibraryUiState.Loading]: centered [LoadingIndicator] with the "scanning your library…" caption.
  * - [LibraryUiState.Loaded] with empty list: [EmptyState], branched on
  *   [LibraryUiState.Loaded.favoritesOnly] — genuinely no tracks on the
  *   device vs. the favorites-only filter matching nothing.

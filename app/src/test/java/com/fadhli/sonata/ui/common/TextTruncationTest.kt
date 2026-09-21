@@ -91,14 +91,17 @@ class TextTruncationTest {
     @Test
     fun `emoji (surrogate pair) at boundary is not cut in half`() {
         // "😀" is a single emoji but takes 2 chars in Java (high and low surrogate).
-        // If maxChars is 2, we'd normally include both surrogates.
-        // If maxChars is 1, cutting there would split the pair; we should drop the high surrogate instead.
-        val emoji = "😀"
+        // Cutting between the two surrogates would leave half an emoji, so the high surrogate is dropped.
         val text = "abc😀def"
         // At maxChars=4: "abc😀" (3 chars 'a','b','c' + 2 chars emoji = 5 actual chars in UTF-16)
         // But we only want 4, so we can't fit the emoji. Result is "abc" + trim + "…" = "abc…"
         val result = truncateWithEllipsis(text, 4)
         assertThat(result).isEqualTo("abc…")
+    }
+
+    @Test
+    fun `cut landing exactly after a whole emoji keeps it`() {
+        assertThat(truncateWithEllipsis("😀abc", 2)).isEqualTo("😀…")
     }
 
     @Test
@@ -178,6 +181,6 @@ class TextTruncationTest {
         val result = truncateWithEllipsis(query, 24)
         // First 24 chars: "the quick brown fox jump", last char is 'p' (no space), no trim needed
         assertThat(result).endsWith("…")
-        assertThat(result.startsWith("the quick brown fox jump"))
+        assertThat(result).startsWith("the quick brown fox jump")
     }
 }

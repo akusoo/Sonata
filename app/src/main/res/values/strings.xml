@@ -50,10 +50,7 @@
     <string name="track_unfavorite_content_description">Remove from favorites</string>
 
     <!-- Navigation chrome -->
-    <string name="nav_playlists_content_description">Playlists</string>
-    <string name="nav_favorites_content_description">Favorites</string>
     <string name="nav_search_content_description">Search library</string>
-    <string name="nav_queue_content_description">Queue</string>
     <string name="nav_back_content_description">Back</string>
 
     <!-- Screen headers (3c-0). Titles get a trailing period and are uppercased in code. -->
@@ -118,13 +115,6 @@
     <!-- Playlist detail: empty state -->
     <string name="playlist_detail_empty_title">No tracks in this playlist yet</string>
     <string name="playlist_detail_empty_body">Add tracks from your library — tap ⋮ on any track and choose \"Add to playlist.\"</string>
-
-    <!-- Favorites screen: empty state -->
-    <string name="favorites_empty_title">No favorites yet</string>
-    <string name="favorites_empty_body">Tracks you like will show up here. Heart a track to get started.</string>
-
-    <!-- Favorites screen: unlike action -->
-    <string name="favorites_unlike_content_description">Unlike track</string>
 
     <!-- Search screen -->
     <string name="search_field_placeholder">search</string>

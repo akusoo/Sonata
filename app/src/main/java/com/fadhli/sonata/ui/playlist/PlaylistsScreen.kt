@@ -1,12 +1,15 @@
 package com.fadhli.sonata.ui.playlist
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,19 +30,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.db.PlaylistEntity
 import com.fadhli.sonata.ui.common.ConfirmationDialog
 import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.common.LoadingIndicator
+import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.UnderlineButton
 import com.fadhli.sonata.ui.common.UnderlineButtonStyle
 import com.fadhli.sonata.ui.common.UnderlineTextField
+import com.fadhli.sonata.ui.theme.SonataShock
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 /**
@@ -49,10 +58,12 @@ import com.fadhli.sonata.ui.theme.SonataTheme
  * - [PlaylistsUiState.Loaded] with empty list: centered empty state
  *   (icon + headline + body + button to create first playlist).
  * - [PlaylistsUiState.Loaded] with playlists: [LazyColumn] of playlist rows,
- *   under a [PinnedPlaylistsSection] when anything is pinned (when not, no
- *   header, no tiles: just a 1dp spacer item holding the section's place). Each row shows the playlist name, a `pin`/`unpin` control and an
- *   overflow menu (Rename/Delete). Tapping the row itself navigates to the
- *   playlist detail screen; pinned playlists stay in the list.
+ *   preceded by a "new playlist" link (when the list is not empty) and an
+ *   accent rule, then a [PinnedPlaylistsSection] when anything is pinned (when
+ *   not, just a 1dp spacer item holding the section's place). Each row shows
+ *   the playlist name, a `pin`/`unpin` control and an overflow menu
+ *   (Rename/Delete). Tapping the row itself navigates to the playlist detail
+ *   screen; pinned playlists stay in the list.
  *
  * Dialog state (create/rename/delete) is local and ephemeral — only confirmed
  * actions call back to the ViewModel.
@@ -66,6 +77,7 @@ fun PlaylistsScreen(
     onDeleteConfirm: (playlistId: Long) -> Unit,
     onPinClick: (playlistId: Long) -> Unit,
     onUnpinClick: (playlistId: Long) -> Unit,
+    header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Dialog state (local, ephemeral)
@@ -77,142 +89,187 @@ fun PlaylistsScreen(
     var createDialogName by remember { mutableStateOf("") }
     var renameDialogName by remember { mutableStateOf("") }
 
-    when (state) {
-        is PlaylistsUiState.Loading -> {
-            LoadingIndicator(modifier = modifier.fillMaxSize())
-        }
+    Column(modifier = modifier.fillMaxSize()) {
+        header()
 
-        is PlaylistsUiState.Loaded -> {
-            if (state.playlists.isEmpty()) {
-                EmptyState(
-                    icon = Icons.Filled.LibraryMusic,
-                    title = stringResource(R.string.playlist_empty_title),
-                    body = stringResource(R.string.playlist_empty_body),
-                    actionLabel = stringResource(R.string.playlist_empty_button),
-                    onAction = { showCreateDialog = true },
-                    modifier = modifier,
-                )
-            } else {
-                // Playlists list
-                LazyColumn(
-                    modifier = modifier.fillMaxSize(),
-                ) {
-                    // Always item 0; just a 1dp spacer (no header, no semantics) while
-                    // nothing is pinned. Inserting the item only when the first pin lands
-                    // would let the list's key anchoring keep the old first row in place
-                    // and scroll the new section off the top. It has to be 1dp, not
-                    // empty: a zero-height first item is skipped when the list picks its
-                    // first visible item, so the anchor would land on the row again.
-                    item(key = PINNED_SECTION_KEY) {
-                        if (state.pinned.isNotEmpty()) {
-                            PinnedPlaylistsSection(
-                                pinned = state.pinned,
-                                onPlaylistClick = onPlaylistClick,
-                                onUnpinClick = onUnpinClick,
-                                modifier = Modifier.padding(bottom = 8.dp),
-                            )
-                        } else {
-                            Spacer(Modifier.height(1.dp))
-                        }
-                    }
-                    items(
-                        items = state.playlists,
-                        key = { it.id },
-                    ) { playlist ->
-                        PlaylistRow(
-                            playlist = playlist,
-                            onRowClick = { onPlaylistClick(playlist.id) },
-                            onPinClick = { onPinClick(playlist.id) },
-                            onUnpinClick = { onUnpinClick(playlist.id) },
-                            onRenameClick = {
-                                renameTarget = playlist
-                                renameDialogName = playlist.name
-                            },
-                            onDeleteClick = {
-                                deleteTarget = playlist
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                        )
-                    }
-                }
+        when (state) {
+            is PlaylistsUiState.Loading -> {
+                LoadingIndicator(modifier = Modifier.fillMaxSize())
             }
 
-            // Create playlist dialog
-            if (showCreateDialog) {
-                ConfirmationDialog(
-                    title = stringResource(R.string.playlist_create_dialog_title),
-                    dismissLabel = stringResource(R.string.playlist_dialog_cancel),
-                    confirmLabel = stringResource(R.string.playlist_create_confirm),
-                    onDismissRequest = {
-                        showCreateDialog = false
-                        createDialogName = ""
-                    },
-                    onConfirm = {
-                        onCreateConfirm(createDialogName)
-                        showCreateDialog = false
-                        createDialogName = ""
-                    },
-                    confirmEnabled = createDialogName.isNotBlank(),
-                ) {
-                    UnderlineTextField(
-                        value = createDialogName,
-                        onValueChange = { createDialogName = it },
-                        label = stringResource(R.string.playlist_name_label),
-                        placeholder = stringResource(R.string.playlist_name_placeholder),
+            is PlaylistsUiState.Loaded -> {
+                // Fixed above the scrolling list, not a list item: the pinned-section anchor
+                // below has to stay item 0. Empty state has its own button, so no link there.
+                if (shouldShowNewPlaylistLink(state)) {
+                    NewPlaylistLink(onClick = { showCreateDialog = true })
+                    // Decorative accent rule (SonataShock is line/underline use only).
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(2.dp)
+                            .background(SonataShock),
                     )
                 }
+                if (state.playlists.isEmpty()) {
+                    EmptyState(
+                        icon = Icons.Filled.LibraryMusic,
+                        title = stringResource(R.string.playlist_empty_title),
+                        body = stringResource(R.string.playlist_empty_body),
+                        actionLabel = stringResource(R.string.playlist_empty_button),
+                        onAction = { showCreateDialog = true },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    // Playlists list
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        // Always item 0; just a 1dp spacer (no header, no semantics) while
+                        // nothing is pinned. Inserting the item only when the first pin lands
+                        // would let the list's key anchoring keep the old first row in place
+                        // and scroll the new section off the top. It has to be 1dp, not
+                        // empty: a zero-height first item is skipped when the list picks its
+                        // first visible item, so the anchor would land on the row again.
+                        item(key = PINNED_SECTION_KEY) {
+                            if (state.pinned.isNotEmpty()) {
+                                PinnedPlaylistsSection(
+                                    pinned = state.pinned,
+                                    onPlaylistClick = onPlaylistClick,
+                                    onUnpinClick = onUnpinClick,
+                                    modifier = Modifier.padding(bottom = 8.dp),
+                                )
+                            } else {
+                                Spacer(Modifier.height(1.dp))
+                            }
+                        }
+                        items(
+                            items = state.playlists,
+                            key = { it.id },
+                        ) { playlist ->
+                            PlaylistRow(
+                                playlist = playlist,
+                                onRowClick = { onPlaylistClick(playlist.id) },
+                                onPinClick = { onPinClick(playlist.id) },
+                                onUnpinClick = { onUnpinClick(playlist.id) },
+                                onRenameClick = {
+                                    renameTarget = playlist
+                                    renameDialogName = playlist.name
+                                },
+                                onDeleteClick = {
+                                    deleteTarget = playlist
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 12.dp),
+                            )
+                        }
+                    }
+                }
             }
+        }
 
-            // Rename playlist dialog
-            if (renameTarget != null) {
-                ConfirmationDialog(
-                    title = stringResource(R.string.playlist_rename_dialog_title),
-                    dismissLabel = stringResource(R.string.playlist_dialog_cancel),
-                    confirmLabel = stringResource(R.string.playlist_rename_confirm),
-                    onDismissRequest = {
+        // Create playlist dialog
+        if (showCreateDialog) {
+            ConfirmationDialog(
+                title = stringResource(R.string.playlist_create_dialog_title),
+                dismissLabel = stringResource(R.string.playlist_dialog_cancel),
+                confirmLabel = stringResource(R.string.playlist_create_confirm),
+                onDismissRequest = {
+                    showCreateDialog = false
+                    createDialogName = ""
+                },
+                onConfirm = {
+                    onCreateConfirm(createDialogName)
+                    showCreateDialog = false
+                    createDialogName = ""
+                },
+                confirmEnabled = createDialogName.isNotBlank(),
+            ) {
+                UnderlineTextField(
+                    value = createDialogName,
+                    onValueChange = { createDialogName = it },
+                    label = stringResource(R.string.playlist_name_label),
+                    placeholder = stringResource(R.string.playlist_name_placeholder),
+                )
+            }
+        }
+
+        // Rename playlist dialog
+        if (renameTarget != null) {
+            ConfirmationDialog(
+                title = stringResource(R.string.playlist_rename_dialog_title),
+                dismissLabel = stringResource(R.string.playlist_dialog_cancel),
+                confirmLabel = stringResource(R.string.playlist_rename_confirm),
+                onDismissRequest = {
+                    renameTarget = null
+                    renameDialogName = ""
+                },
+                onConfirm = {
+                    if (renameTarget != null) {
+                        onRenameConfirm(renameTarget!!.id, renameDialogName)
                         renameTarget = null
                         renameDialogName = ""
-                    },
-                    onConfirm = {
-                        if (renameTarget != null) {
-                            onRenameConfirm(renameTarget!!.id, renameDialogName)
-                            renameTarget = null
-                            renameDialogName = ""
-                        }
-                    },
-                    confirmEnabled = renameDialogName.isNotBlank(),
-                ) {
-                    UnderlineTextField(
-                        value = renameDialogName,
-                        onValueChange = { renameDialogName = it },
-                        label = stringResource(R.string.playlist_name_label),
-                        placeholder = stringResource(R.string.playlist_name_placeholder),
-                    )
-                }
-            }
-
-            // Delete playlist dialog
-            if (deleteTarget != null) {
-                ConfirmationDialog(
-                    title = stringResource(R.string.playlist_delete_title),
-                    body = stringResource(R.string.playlist_delete_body, deleteTarget!!.name),
-                    dismissLabel = stringResource(R.string.playlist_delete_cancel),
-                    confirmLabel = stringResource(R.string.playlist_delete_confirm),
-                    onDismissRequest = {
-                        deleteTarget = null
-                    },
-                    onConfirm = {
-                        if (deleteTarget != null) {
-                            onDeleteConfirm(deleteTarget!!.id)
-                            deleteTarget = null
-                        }
-                    },
-                    destructive = true,
+                    }
+                },
+                confirmEnabled = renameDialogName.isNotBlank(),
+            ) {
+                UnderlineTextField(
+                    value = renameDialogName,
+                    onValueChange = { renameDialogName = it },
+                    label = stringResource(R.string.playlist_name_label),
+                    placeholder = stringResource(R.string.playlist_name_placeholder),
                 )
             }
         }
+
+        // Delete playlist dialog
+        if (deleteTarget != null) {
+            ConfirmationDialog(
+                title = stringResource(R.string.playlist_delete_title),
+                body = stringResource(R.string.playlist_delete_body, deleteTarget!!.name),
+                dismissLabel = stringResource(R.string.playlist_delete_cancel),
+                confirmLabel = stringResource(R.string.playlist_delete_confirm),
+                onDismissRequest = {
+                    deleteTarget = null
+                },
+                onConfirm = {
+                    if (deleteTarget != null) {
+                        onDeleteConfirm(deleteTarget!!.id)
+                        deleteTarget = null
+                    }
+                },
+                destructive = true,
+            )
+        }
+    }
+}
+
+/**
+ * The "+ NEW PLAYLIST" link fixed under the nav rule (shown only for a non-empty
+ * list, see [shouldShowNewPlaylistLink]). The whole 48dp-tall row is the target;
+ * the visible text is uppercase, TalkBack reads the natural-case description.
+ */
+@Composable
+private fun NewPlaylistLink(onClick: () -> Unit) {
+    val description = stringResource(R.string.playlist_new_link_content_description)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = description }
+            .padding(start = SCREEN_SIDE_PADDING),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            text = stringResource(R.string.playlist_new_link).uppercase(),
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
     }
 }
 
@@ -318,6 +375,7 @@ private fun PlaylistsScreenLoadingPreview() {
             onDeleteConfirm = {},
             onPinClick = {},
             onUnpinClick = {},
+            header = { Text("Playlists") },
         )
     }
 }
@@ -334,6 +392,7 @@ private fun PlaylistsScreenEmptyPreview() {
             onDeleteConfirm = {},
             onPinClick = {},
             onUnpinClick = {},
+            header = { Text("Playlists") },
         )
     }
 }
@@ -355,6 +414,7 @@ private fun PlaylistsScreenLoadedPreview() {
             onDeleteConfirm = {},
             onPinClick = {},
             onUnpinClick = {},
+            header = { Text("Playlists") },
         )
     }
 }

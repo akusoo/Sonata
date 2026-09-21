@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,6 +57,9 @@ import com.fadhli.sonata.playback.RepeatMode
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.EqualizerBars
 import com.fadhli.sonata.ui.common.HalftonePlaceholder
+import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
+import com.fadhli.sonata.ui.common.UnderlineButton
+import com.fadhli.sonata.ui.common.UnderlineButtonStyle
 import com.fadhli.sonata.ui.common.contentUriForArt
 import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
 import com.fadhli.sonata.ui.theme.SonataTheme
@@ -92,90 +96,109 @@ fun NowPlayingScreen(
     onShuffleClick: () -> Unit,
     onRepeatClick: () -> Unit,
     onToggleFavoriteClick: () -> Unit,
+    header: @Composable () -> Unit = {},
+    onQueueClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val viewportHeight = maxHeight
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-        ) {
-            ArtAndControlsLayout(
-                availableHeight = viewportHeight - SCREEN_PADDING * 2,
+    Column(modifier = modifier.fillMaxSize()) {
+        // Interim top row: the back link (header slot) top left, a `queue` text link top
+        // right. 3c-6 replaces the queue link with the queue / save / more row.
+        Box(modifier = Modifier.fillMaxWidth()) {
+            header()
+            UnderlineButton(
+                text = stringResource(R.string.now_playing_queue_link),
+                onClick = onQueueClick,
+                style = UnderlineButtonStyle.Muted,
+                // The button pads its label by 8dp; pull back so the text's right edge sits at 22dp.
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(SCREEN_PADDING),
-                art = { artSize ->
-                    // Album art, falling back to a placeholder when there's no
-                    // track or no art resolves for it. The halftone cell scales
-                    // with the tile so a shrunken tile keeps ~30 dots across.
-                    val cellSize = NOW_PLAYING_ART_CELL * (artSize / NOW_PLAYING_ART_MAX)
-                    val currentTrack = state.playback.currentTrack
-                    if (currentTrack != null) {
-                        AlbumArt(
-                            contentUri = currentTrack.contentUriForArt(),
-                            shapeKey = currentTrack.trackId,
-                            cellSize = cellSize,
-                            // size before the wobble so it rotates the whole
-                            // tile (the torn shape is drawn into the tile, not
-                            // clipped, so nothing fights it).
-                            modifier = Modifier
-                                .size(artSize)
-                                .artworkWobble(isPlaying = state.playback.isPlaying),
-                        )
-                    } else {
-                        HalftonePlaceholder(
-                            cellSize = cellSize,
-                            shapeKey = NO_TRACK_SHAPE_KEY,
-                            modifier = Modifier.size(artSize),
-                        )
-                    }
-                },
-                controls = {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        // Track info with favorite toggle
-                        TrackInfoWithFavorite(
-                            state = state,
-                            onToggleFavoriteClick = onToggleFavoriteClick,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 32.dp),
-                        )
-
-                        // Scrub bar
-                        ScrubBar(
-                            state = state.playback,
-                            onSeek = onSeek,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 32.dp),
-                        )
-
-                        // Transport controls
-                        TransportControls(
-                            state = state.playback,
-                            onSkipPreviousClick = onSkipPreviousClick,
-                            onPlayPauseClick = onPlayPauseClick,
-                            onSkipNextClick = onSkipNextClick,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 24.dp),
-                        )
-
-                        // Shuffle and repeat buttons
-                        ShuffleRepeatControls(
-                            state = state.playback,
-                            onShuffleClick = onShuffleClick,
-                            onRepeatClick = onRepeatClick,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                },
+                    .align(Alignment.TopEnd)
+                    .padding(end = SCREEN_SIDE_PADDING - 8.dp),
             )
+        }
+
+        BoxWithConstraints(modifier = Modifier.weight(1f)) {
+            val viewportHeight = maxHeight
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                ArtAndControlsLayout(
+                    availableHeight = viewportHeight - SCREEN_PADDING * 2,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(SCREEN_PADDING),
+                    art = { artSize ->
+                        // Album art, falling back to a placeholder when there's no
+                        // track or no art resolves for it. The halftone cell scales
+                        // with the tile so a shrunken tile keeps ~30 dots across.
+                        val cellSize = NOW_PLAYING_ART_CELL * (artSize / NOW_PLAYING_ART_MAX)
+                        val currentTrack = state.playback.currentTrack
+                        if (currentTrack != null) {
+                            AlbumArt(
+                                contentUri = currentTrack.contentUriForArt(),
+                                shapeKey = currentTrack.trackId,
+                                cellSize = cellSize,
+                                // size before the wobble so it rotates the whole
+                                // tile (the torn shape is drawn into the tile, not
+                                // clipped, so nothing fights it).
+                                modifier = Modifier
+                                    .size(artSize)
+                                    .artworkWobble(isPlaying = state.playback.isPlaying),
+                            )
+                        } else {
+                            HalftonePlaceholder(
+                                cellSize = cellSize,
+                                shapeKey = NO_TRACK_SHAPE_KEY,
+                                modifier = Modifier.size(artSize),
+                            )
+                        }
+                    },
+                    controls = {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            // Track info with favorite toggle
+                            TrackInfoWithFavorite(
+                                state = state,
+                                onToggleFavoriteClick = onToggleFavoriteClick,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 32.dp),
+                            )
+
+                            // Scrub bar
+                            ScrubBar(
+                                state = state.playback,
+                                onSeek = onSeek,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 32.dp),
+                            )
+
+                            // Transport controls
+                            TransportControls(
+                                state = state.playback,
+                                onSkipPreviousClick = onSkipPreviousClick,
+                                onPlayPauseClick = onPlayPauseClick,
+                                onSkipNextClick = onSkipNextClick,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 24.dp),
+                            )
+
+                            // Shuffle and repeat buttons
+                            ShuffleRepeatControls(
+                                state = state.playback,
+                                onShuffleClick = onShuffleClick,
+                                onRepeatClick = onRepeatClick,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    },
+                )
+            }
         }
     }
 }

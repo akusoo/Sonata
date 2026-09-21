@@ -1,0 +1,55 @@
+Slice: 3c-6
+Worktree: now-playing        (branch worktree-now-playing)
+Depends on: none             (3c-0 and 3c-0m are merged)
+Parallel with: 3c-D, 3c-1-2, if either is still open (they do not touch this slice's files, except strings.xml, see RULES)
+Gate: Fadli's look on his phone + his TalkBack run (the restyled controls, the queue and save links)
+
+3c-6 NOW PLAYING RESTYLE AND PAUSED STATE
+
+SETUP
+Follow docs/WORKFLOW.md. Create a git worktree named now-playing (branch worktree-now-playing) off master. Read CLAUDE.md and the usual docs first. The Phase 3c section of docs/ROADMAP.md is current; this prompt refines the 3c-6 entry and wins where they differ.
+Do NOT edit docs/ROADMAP.md or docs/handoffs/. Your files are ui/nowplaying/NowPlayingScreen.kt (and new small files beside it if you need them) plus strings.xml. Do not touch MiniPlayer.kt, ScrubLine.kt, ScrubModel.kt, EqualizerBars.kt, anything under data/ or playback/, MainActivity.kt, or the other screens. Write docs/status/3c-6.md from the template when you finish.
+
+GOAL
+Restyle Now Playing to the Concept C board and add the paused state. Behavior does not change: same callbacks, same view model, same scrub gesture and TalkBack behavior on the scrub line, same short-screen layout logic (the art shrinks before the screen scrolls). The 3c-0 header (the "< back" link) stays as it is.
+
+DESIGN SOURCE
+Figma file RDaMOTkO1uQpSPbUtbbCsJ. Screens page: Now Playing (5:24). Page "03 - Now Playing & queue": NP / paused. Positions below are measured on a 390-wide board; match by eye on the device. The boards draw a fake status bar; ignore it.
+
+WHAT CHANGES (top to bottom)
+- Interim queue link goes away. The "queue" UnderlineButton that 3c-0 put at the top right of the header row is removed (its job moves to the queue / save row below). Keep the Box/header structure otherwise.
+- Eyebrow: centered under the back link, JetBrains Mono Bold 10sp, letter spacing about 0.1em, uppercase, ink: "NOW PLAYING". The board says "now playing / from library" on two lines; the app does not track where the queue came from, so only the first line for now (flag it in the status file). Decorative-ish text: hide it from TalkBack (the screen and the back link already say where you are).
+- Art: as built (240dp, halftone cell 8dp, wobble while playing). Directly beneath it, an accent rule: 3dp tall, centered, 85% of the art's current width (190 of 224 on the board), color #FF2F6B (decorative). Keep the art-to-controls gap logic; the rule sits inside the gap, roughly 12dp under the art.
+- Title: Archivo Black, uppercase, centered, ink. 28sp, line height about 0.95, at most 2 lines, ellipsis. This replaces the Material headline and the one-line marquee. A wrapped uppercase title is the design's look (the board shows 3 lines); the marquee is dropped for now, which reverses the earlier "title scrolls when too long" call (Fadli approved in advance in the PM chat; keep the animation-off logic untouched elsewhere). Give the title a natural-case contentDescription and mark it as a heading, as the screen headers do. The "Nothing playing" placeholder for no track stays, in the same style.
+- Artist row: artist in JetBrains Mono Bold 12.5sp, uppercase, letter spacing about 0.04em, ink, one line, centered, with the 3-bar EqualizerBars (height about 11dp) sitting right after the name, gap 8dp. The bars move here from beside the title (that is where the board draws them). Bars stay hidden from TalkBack as today. Long artist names ellipsize and never push the bars off the row (same weighted-slot approach as the current title row).
+- Accent divider: a plain 2dp accent (#FF2F6B) rule, centered, 190dp wide (or the art width if the art is narrower), 16dp under the artist row. No text on it (the format/codec line was removed by design call 10; nothing to remove in code, it was never built).
+- Heart above the title: removed. Its job moves to the save link below. Keep the existing favorite and unfavorite content descriptions.
+- Scrub line: untouched (ScrubLine.kt, ScrubModel.kt, gesture, 48dp target, TalkBack adjustable behavior). Only the two time labels under it change: JetBrains Mono Bold 10.5sp, ink. Left label: elapsed, zero-padded, for example "01:58". Right label: time remaining with a leading minus sign (U+2212), zero-padded, for example "-03:14". When the duration is unknown the right label is the minus sign followed by two dashes, colon, two dashes. Keep the labels hidden from TalkBack (the scrub line already announces position). Put the formatting in a pure function beside the screen; do not change formatDuration, which other code uses.
+- Transport row, one row instead of two. Order left to right: shuffle, previous, play/pause, next, repeat. On the board: shuffle and repeat are 16dp ink glyphs, previous and next 18dp ink glyphs, the play/pause is an ink (#111111) circle 62dp across with an accent (#FF2F6B) glyph inside. Keep the current Material icons for shuffle, previous, next and repeat for now (the icon set swap is 3c-7), tinted ink (onBackground), 48dp touch targets, all existing content descriptions. On the board the five centers are only about 39dp apart at the ends; that would overlap the 48dp targets, so spread them wider (about 60 to 70dp between centers, five items centered in the row) and say what you chose in the status file. Shuffle-on and repeat-on/one: keep the accentStrong (#CF003C, theme primary) tint for the active state, ink for off.
+- Play/pause circle: 62dp ink circle, drawn glyph in accent, centered. Playing: two vertical bars, each 5dp wide by 22dp tall, 6dp apart, square ends. Paused: a single triangle pointing right, 19dp wide by 24dp tall, nudged 4dp to the right for optical centering. Draw them yourself (Canvas or Box shapes); no Material icons. The circle is the whole 62dp touch target, keeps the existing play/pause content descriptions, is disabled while !isConnected (circle and glyph at about 40% opacity), and crossfades the two glyphs over about 120ms (skip the fade when system animations are off; use rememberAnimationsEnabled).
+- Queue / save row: under the transport row (board: about 25dp below it), centered, JetBrains Mono Bold 11sp, ink, two text links 22dp apart, each with a 1dp DASHED underline in ink-soft (#6B665D) directly beneath the text (use the existing UnderlineButton in its Muted style if it matches, otherwise the same drawing), 48dp minimum touch height each:
+  - "queue": opens the queue (the onQueueClick callback that already exists). New string for the label if needed (now_playing_queue_link exists). Role.Button.
+  - "♡ save": toggles favorite (onToggleFavoriteClick). When the track is a favorite it reads "♥ saved", in accentStrong (#CF003C) with a solid underline in the same color. Keep the existing favorite / unfavorite content descriptions for TalkBack (the glyph and visible text are hidden from semantics, like the header links). Not shown when there is no track (as the heart was not).
+  - "more" is deliberately NOT built here. It would open the track overflow sheet, which arrives in 3c-3, and would overlap save and queue. 3c-3 adds it. The row is centered with just the two links. Say so in the status file.
+- Paused state (NP / paused board): the play glyph is the triangle, the wobble is stopped at 0 degrees, and the EQ bars rest. All of that already happens except the glyph. Do NOT change EqualizerBars.kt: its paused rest shape (flat, low) stays as is, even though the board draws a frozen mid-cycle silhouette; mention it in the status file for the design chat.
+- Do NOT add the giant ghost word behind the header (the board shows the last word of the title at 150sp). It is undefined for arbitrary titles; ask the design chat what it should be. Flag it.
+
+ACCESSIBILITY (must not regress)
+- Focus order top to bottom: back link, title (heading), artist, the scrub line, shuffle, previous, play/pause, next, repeat, queue, save. No extra stops for decorative pieces (eyebrow, rules, EQ, time labels, drawn glyphs).
+- Every control keeps its current content description and a 48dp target; the queue and save links are Role.Button.
+- Contrast: ink on paper is fine; the active shuffle/repeat and "saved" use accentStrong on paper (4.53:1, allowed for icons and large or bold text; say in the status file that 11sp bold is small text and it is just under AA for text on paper-2 only, so keep it on paper). #FF2F6B is used only for the rules and the glyph inside the ink circle.
+
+RULES
+- Tokens: SonataInk, SonataPaper, SonataInkSoft, SonataShock (decorative only), theme primary for accentStrong, ArchivoBlack, JetBrainsMono. Reuse rememberAnimationsEnabled for reduce-motion. No Modifier.clip on torn shapes (the art is not touched).
+- Keep the short-screen layout working: on a 360x640dp screen everything still fits without the screen scrolling at default font scale, now that the shuffle/repeat row is merged into the transport row and the queue/save row and rules are added. The existing instrumented NowPlayingShortScreenTest must still compile; update its assumptions if the layout changed, and say so.
+- strings.xml is also edited by the 3c-1-2 slice. To avoid a merge conflict, put your new and changed strings in one new block at the end of the file and do not reorder or reformat existing lines.
+- TDD for real logic, written first: the time label formatter (elapsed zero-padded, remaining with the minus sign, unknown duration, rounding at exact second boundaries, tracks over an hour), the save link label rule (saved vs not, hidden without a track), and the play glyph choice if you extract it (playing bars vs paused triangle, disabled). Purely declarative composables are exempt; say so.
+- Update the four existing previews (disconnected, playing, paused, unknown duration) and keep them on a paper background.
+- Use ui-implementer for the composables and run code-reviewer over the whole diff. Run ./gradlew testDebugUnitTest and ./gradlew assembleDebug with JAVA_HOME set to the Android Studio JBR, plus ./gradlew compileDebugAndroidTestKotlin.
+- Commit on the worktree branch only. Do not merge and do not touch master.
+
+REPORT (docs/status/3c-6.md)
+Files changed, tests added, what you verified versus what needs the phone, every deviation from this prompt with the reason (including the transport spacing you chose), adjacent problems. Explicitly list, for the design chat: eyebrow shows only "now playing" (no origin tracking); no ghost word; "more" comes with 3c-3; the title marquee was replaced by a 2-line wrap; the paused EQ silhouette differs from the board.
+
+GATE (Fadli's own)
+His look on his phone with a short title, a very long title, a long artist name, playing and paused, and at a large font size; the transport row spacing; the play/pause glyph swap; the queue link opening the queue and the save link toggling the heart. His TalkBack run: the focus order above, play/pause announced with the right label and disabled state, save and queue as buttons, the scrub line still adjustable. Nothing merges before that.

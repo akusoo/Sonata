@@ -77,6 +77,35 @@ Expand/collapse between mini-player and Now Playing is a plain
 `navController.navigate(...)` today, no shared-element transition — that's
 Phase 3 ("Motion pass") scope.
 
+### Screen headers (3c-0, `ui/navigation/` + `ui/common/ScreenHeader.kt`)
+
+There is no `topBar`: the `Scaffold` has none, so its `innerPadding` carries
+the status-bar inset (headers sit below it exactly once, don't add another).
+Every screen draws its own Concept C header through a
+`header: @Composable () -> Unit` slot, rendered above its content in every
+state so it never disappears; `MainActivity` fills the slot with
+`RouteHeader(route, ...)`. The route constants live in `ui/navigation/Routes.kt`.
+
+- The pure decisions are functions in `ui/navigation/ScreenChrome.kt`, each
+  unit-tested: `headerForRoute` (which header, ghost word, title, back target),
+  `activeNavTab`, `navTabAction` (Library and Lists are lateral peers, so tab
+  taps never grow the back stack; `NavController.performNavTabAction` in
+  `NavTabNavigation.kt` executes the result), `searchFieldDisplay` (placeholder
+  and clear-button visibility). `RouteHeader` is the only place that maps that
+  spec to strings and composables.
+- Two header kinds: `NavHeader` (Library, Lists, Search: ghost word, title,
+  Library/Lists tab row, corner `SearchField`, 1dp rule) and `BackHeader`
+  (Queue, Playlist detail, Now Playing: `‹ origin` link, optional ghost word
+  and title). Elements that use a natural-case string for TalkBack (uppercased
+  visible text) hide the visible text with `clearAndSetSemantics {}` and put the
+  description on the tap target.
+- `SearchField` is idle (one Button that navigates to Search) on Library and
+  Lists and a real `BasicTextField` on Search. Its text is the ViewModel's
+  synchronous snapshot state (`SearchViewModel.queryText`), passed down through
+  the header slot: never a `UiState` value (see CONVENTIONS).
+- Horizontal screen padding is `SCREEN_SIDE_PADDING` (`ui/common/ScreenLayout.kt`,
+  22dp trial), one constant so it can be flipped back in one edit.
+
 ### ViewModels that need a navigation argument
 
 `PlaylistDetailViewModel`/`AddToPlaylistViewModel` (Phase 2) are the first
@@ -130,12 +159,13 @@ com.fadhli.sonata/
   ui/
     theme/          # SonataTheme, color/type — fixed Concept C light theme, no dynamic color
     permission/      # runtime READ_MEDIA_AUDIO/READ_EXTERNAL_STORAGE gate
-    home/            # HomeScreen — superseded by library/, kept unused for now
+    common/          # shared composables: screen headers, search field, art tiles, dialogs
+    navigation/      # route constants, header/tab decisions (pure, tested), RouteHeader
     library/         # song/album/artist browsing, sort/filter
     nowplaying/      # full Now Playing screen + mini-player
     playlist/        # playlist CRUD, playlist detail
-    favorites/        # liked-tracks list screen
-    search/          # library search — own screen/route, same shape as favorites/
+    queue/           # play queue: reorder, remove
+    search/          # library search — own screen/route (its field lives in the header)
     settings/
   playback/
     PlaybackService.kt      # Media3 MediaSessionService (foreground service)

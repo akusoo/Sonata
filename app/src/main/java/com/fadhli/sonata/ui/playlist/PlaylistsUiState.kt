@@ -31,3 +31,10 @@ sealed interface PlaylistsUiState {
             playlists.filter { it.pinnedAt != null }.sortedByDescending { it.pinnedAt }
     }
 }
+
+/**
+ * Whether the fixed `+ new playlist` link shows above the Lists list: only for a loaded, non-empty
+ * list. The empty state has its own "New playlist" button, so no duplicate control there.
+ */
+internal fun shouldShowNewPlaylistLink(state: PlaylistsUiState): Boolean =
+    state is PlaylistsUiState.Loaded && state.playlists.isNotEmpty()

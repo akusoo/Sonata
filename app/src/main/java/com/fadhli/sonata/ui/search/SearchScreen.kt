@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,43 +19,33 @@ import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.common.LoadingIndicator
+import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.library.TrackRow
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 /**
  * Search screen: displays filtered search results as a scrollable list.
- * Users can type to filter the library by song title, artist, or album,
- * with results updating live as they type.
+ * Users can type in the search field (rendered via the header slot) to filter
+ * the library by song title, artist, or album, with results updating live
+ * as they type.
  *
  * - [SearchUiState.Loading]: centered progress indicator.
  * - [SearchUiState.Loaded] with blank query: centered resting-hint text.
  * - [SearchUiState.Loaded] with query but zero results: centered no-results message.
- * - [SearchUiState.Loaded] with results: search field at top followed by
- *   [LazyColumn] of track rows.
+ * - [SearchUiState.Loaded] with results: [LazyColumn] of track rows.
  */
 @Composable
 fun SearchScreen(
     state: SearchUiState,
-    query: String,
-    onQueryChange: (String) -> Unit,
     onTrackClick: (index: Int) -> Unit,
     onAddToPlaylistClick: (index: Int) -> Unit,
     onPlayNextClick: (index: Int) -> Unit,
     onToggleFavoriteClick: (index: Int) -> Unit,
+    header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        OutlinedTextField(
-            // Not state.query: that round-trips through the async filter
-            // pipeline, and a value that lags the keystroke scrambles typing.
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = { Text(stringResource(R.string.search_field_placeholder)) },
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-        )
+        header()
 
         when (state) {
             is SearchUiState.Loading -> {
@@ -101,7 +90,7 @@ fun SearchScreen(
                             onToggleFavoriteClick = { onToggleFavoriteClick(index) },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 12.dp),
                         )
                     }
                 }
@@ -118,12 +107,11 @@ private fun SearchScreenLoadingPreview() {
     SonataTheme {
         SearchScreen(
             state = SearchUiState.Loading,
-            query = "",
-            onQueryChange = {},
             onTrackClick = {},
             onAddToPlaylistClick = {},
             onPlayNextClick = {},
             onToggleFavoriteClick = {},
+            header = { Text("Search") },
         )
     }
 }
@@ -138,12 +126,11 @@ private fun SearchScreenRestingPreview() {
                 results = emptyList(),
                 favoriteTrackIds = emptySet(),
             ),
-            query = "",
-            onQueryChange = {},
             onTrackClick = {},
             onAddToPlaylistClick = {},
             onPlayNextClick = {},
             onToggleFavoriteClick = {},
+            header = { Text("Search") },
         )
     }
 }
@@ -185,12 +172,11 @@ private fun SearchScreenWithResultsPreview() {
                 ),
                 favoriteTrackIds = setOf(1L),
             ),
-            query = "drive",
-            onQueryChange = {},
             onTrackClick = {},
             onAddToPlaylistClick = {},
             onPlayNextClick = {},
             onToggleFavoriteClick = {},
+            header = { Text("Search") },
         )
     }
 }

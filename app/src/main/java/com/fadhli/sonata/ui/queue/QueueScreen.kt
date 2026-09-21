@@ -46,6 +46,7 @@ import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.EmptyState
+import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.contentUriForArt
 import com.fadhli.sonata.ui.theme.SonataTheme
 import kotlin.math.roundToInt
@@ -92,71 +93,76 @@ fun QueueScreen(
     onQueueItemClick: (index: Int) -> Unit,
     onReorder: (from: Int, to: Int) -> Unit,
     onRemove: (index: Int) -> Unit,
+    header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    if (state.queue.isEmpty()) {
-        EmptyState(
-            icon = Icons.Filled.QueueMusic,
-            title = stringResource(R.string.queue_empty_title),
-            body = stringResource(R.string.queue_empty_body),
-            modifier = modifier,
-        )
-        return
-    }
+    Column(modifier = modifier.fillMaxSize()) {
+        header()
 
-    // Drag-to-reorder state. Transient interaction state, not business
-    // state — same pattern as NowPlayingScreen's ScrubBar drag value.
-    var draggedIndex by remember { mutableStateOf<Int?>(null) }
-    var dragOffsetPx by remember { mutableFloatStateOf(0f) }
-    var itemHeightPx by remember { mutableFloatStateOf(0f) }
-
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-    ) {
-        itemsIndexed(
-            items = state.queue,
-            // index folded into the key: a track can be queued more than
-            // once, so `trackId` alone can collide across rows. See the
-            // class kdoc's trade-off note.
-            key = { index, item -> "$index-${item.trackId}" },
-        ) { index, item ->
-            val isDragged = draggedIndex == index
-            QueueRow(
-                item = item,
-                isCurrent = index == state.currentMediaItemIndex,
-                onClick = { onQueueItemClick(index) },
-                onRemoveClick = { onRemove(index) },
-                onDragStart = {
-                    draggedIndex = index
-                    dragOffsetPx = 0f
-                },
-                onDrag = { delta -> dragOffsetPx += delta },
-                onDragEnd = {
-                    val from = draggedIndex
-                    if (from != null) {
-                        val target = dragTargetIndex(
-                            draggedIndex = from,
-                            dragOffsetPx = dragOffsetPx,
-                            itemHeightPx = itemHeightPx,
-                            itemCount = state.queue.size,
-                        )
-                        if (target != from) onReorder(from, target)
-                    }
-                    draggedIndex = null
-                    dragOffsetPx = 0f
-                },
-                onMoveUp = if (index > 0) ({ onReorder(index, index - 1) }) else null,
-                onMoveDown = if (index < state.queue.lastIndex) ({ onReorder(index, index + 1) }) else null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onGloballyPositioned { coordinates ->
-                        itemHeightPx = coordinates.size.height.toFloat()
-                    }
-                    .graphicsLayer {
-                        translationY = if (isDragged) dragOffsetPx else 0f
-                    }
-                    .zIndex(if (isDragged) 1f else 0f),
+        if (state.queue.isEmpty()) {
+            EmptyState(
+                icon = Icons.Filled.QueueMusic,
+                title = stringResource(R.string.queue_empty_title),
+                body = stringResource(R.string.queue_empty_body),
+                modifier = Modifier.weight(1f),
             )
+            return@Column
+        }
+
+        // Drag-to-reorder state. Transient interaction state, not business
+        // state — same pattern as NowPlayingScreen's ScrubBar drag value.
+        var draggedIndex by remember { mutableStateOf<Int?>(null) }
+        var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+        var itemHeightPx by remember { mutableFloatStateOf(0f) }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            itemsIndexed(
+                items = state.queue,
+                // index folded into the key: a track can be queued more than
+                // once, so `trackId` alone can collide across rows. See the
+                // class kdoc's trade-off note.
+                key = { index, item -> "$index-${item.trackId}" },
+            ) { index, item ->
+                val isDragged = draggedIndex == index
+                QueueRow(
+                    item = item,
+                    isCurrent = index == state.currentMediaItemIndex,
+                    onClick = { onQueueItemClick(index) },
+                    onRemoveClick = { onRemove(index) },
+                    onDragStart = {
+                        draggedIndex = index
+                        dragOffsetPx = 0f
+                    },
+                    onDrag = { delta -> dragOffsetPx += delta },
+                    onDragEnd = {
+                        val from = draggedIndex
+                        if (from != null) {
+                            val target = dragTargetIndex(
+                                draggedIndex = from,
+                                dragOffsetPx = dragOffsetPx,
+                                itemHeightPx = itemHeightPx,
+                                itemCount = state.queue.size,
+                            )
+                            if (target != from) onReorder(from, target)
+                        }
+                        draggedIndex = null
+                        dragOffsetPx = 0f
+                    },
+                    onMoveUp = if (index > 0) ({ onReorder(index, index - 1) }) else null,
+                    onMoveDown = if (index < state.queue.lastIndex) ({ onReorder(index, index + 1) }) else null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { coordinates ->
+                            itemHeightPx = coordinates.size.height.toFloat()
+                        }
+                        .graphicsLayer {
+                            translationY = if (isDragged) dragOffsetPx else 0f
+                        }
+                        .zIndex(if (isDragged) 1f else 0f),
+                )
+            }
         }
     }
 }
@@ -193,10 +199,10 @@ private fun QueueRow(
                     }
                 }
             }
-            // Start padding is 4dp, not 16dp: the drag handle below is a 48dp
-            // touch target with the 24dp icon centered in it, so its own 12dp
-            // inset puts the icon back at the same 16dp x-position as before.
-            .padding(start = 4.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+            // Drag handle and remove icon button are 48dp targets with 24dp glyphs
+            // inside (12dp inset). To align both glyphs with the 22dp SCREEN_SIDE_PADDING,
+            // use 10dp (22 - 12) inset on each side.
+            .padding(start = SCREEN_SIDE_PADDING - 12.dp, end = SCREEN_SIDE_PADDING - 12.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(

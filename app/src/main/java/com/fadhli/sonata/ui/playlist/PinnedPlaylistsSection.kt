@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.db.PlaylistEntity
 import com.fadhli.sonata.ui.common.HalftonePlaceholder
+import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.UnderlineButton
 import com.fadhli.sonata.ui.common.UnderlineButtonStyle
 import com.fadhli.sonata.ui.common.cellSizeForTile
@@ -97,7 +98,7 @@ internal fun PinnedPlaylistsSection(
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
+                .padding(start = SCREEN_SIDE_PADDING, end = SCREEN_SIDE_PADDING, top = 8.dp, bottom = 12.dp)
                 .semantics { heading() },
         )
         // Lazy keys anchor the first visible tile, so a playlist pinned while the
@@ -119,7 +120,7 @@ internal fun PinnedPlaylistsSection(
         LazyRow(
             state = rowState,
             modifier = Modifier.testTag(PINNED_SECTION_TAG),
-            contentPadding = PaddingValues(horizontal = 16.dp),
+            contentPadding = PaddingValues(horizontal = SCREEN_SIDE_PADDING),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(items = pinned, key = { it.id }) { playlist ->

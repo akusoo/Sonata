@@ -14,28 +14,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,9 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -56,19 +39,27 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.fadhli.sonata.ui.favorites.FavoritesScreen
-import com.fadhli.sonata.ui.favorites.FavoritesUiState
-import com.fadhli.sonata.ui.favorites.FavoritesViewModel
 import com.fadhli.sonata.ui.library.LibraryScreen
 import com.fadhli.sonata.ui.library.LibraryUiState
 import com.fadhli.sonata.ui.library.LibraryViewModel
-import com.fadhli.sonata.ui.library.SortOrder
+import com.fadhli.sonata.ui.navigation.ROUTE_LIBRARY
+import com.fadhli.sonata.ui.navigation.ROUTE_NOW_PLAYING
+import com.fadhli.sonata.ui.navigation.ROUTE_PLAYLISTS
+import com.fadhli.sonata.ui.navigation.ROUTE_PLAYLIST_DETAIL_PATTERN
+import com.fadhli.sonata.ui.navigation.ROUTE_QUEUE
+import com.fadhli.sonata.ui.navigation.ROUTE_SEARCH
+import com.fadhli.sonata.ui.navigation.RouteHeader
+import com.fadhli.sonata.ui.navigation.navTabAction
+import com.fadhli.sonata.ui.navigation.navigateToSearch
+import com.fadhli.sonata.ui.navigation.performNavTabAction
+import com.fadhli.sonata.ui.navigation.playlistDetailRoute
 import com.fadhli.sonata.ui.nowplaying.MiniPlayer
 import com.fadhli.sonata.ui.nowplaying.NowPlayingScreen
 import com.fadhli.sonata.ui.nowplaying.NowPlayingViewModel
@@ -91,15 +82,30 @@ import com.fadhli.sonata.ui.search.SearchUiState
 import com.fadhli.sonata.ui.search.SearchViewModel
 import com.fadhli.sonata.ui.theme.SonataTheme
 
-/** Navigation destinations reachable once the library permission is granted. */
-private const val ROUTE_LIBRARY = "library"
-private const val ROUTE_NOW_PLAYING = "nowPlaying"
-private const val ROUTE_PLAYLISTS = "playlists"
-private const val ROUTE_PLAYLIST_DETAIL_PATTERN = "playlistDetail/{playlistId}"
-private const val ROUTE_FAVORITES = "favorites"
-private const val ROUTE_SEARCH = "search"
-private const val ROUTE_QUEUE = "queue"
-private fun playlistDetailRoute(playlistId: Long) = "playlistDetail/$playlistId"
+/**
+ * The Concept C header for [route] as a screen's `header` slot, wired to this
+ * NavController. Library and Lists are lateral peers: tab taps go through the
+ * tested [navTabAction] so the back stack never grows. [searchQuery] is only
+ * used on Search (synchronous snapshot state, docs/CONVENTIONS.md).
+ */
+@Composable
+private fun NavControllerHeader(
+    route: String,
+    navController: NavController,
+    searchQuery: String = "",
+    onSearchQueryChange: (String) -> Unit = {},
+) {
+    RouteHeader(
+        route = route,
+        onTabClick = { tab ->
+            navController.performNavTabAction(navTabAction(navController.currentDestination?.route, tab))
+        },
+        onSearchClick = { navController.navigateToSearch() },
+        onBackClick = { navController.popBackStack() },
+        searchQuery = searchQuery,
+        onSearchQueryChange = onSearchQueryChange,
+    )
+}
 
 /**
  * Whether the persistent mini-player should render in the `Scaffold`'s
@@ -247,141 +253,10 @@ class MainActivity : ComponentActivity() {
                             // reachable regardless of which screen is underneath it.
                             var addToPlaylistTrackId by remember { mutableStateOf<Long?>(null) }
 
+                            // No topBar: every screen draws its own Concept C header (RouteHeader)
+                            // through its `header` slot. With no topBar the Scaffold's innerPadding
+                            // carries the status-bar inset, so the headers sit below it exactly once.
                             Scaffold(
-                                topBar = {
-                                    when (currentRoute) {
-                                        ROUTE_LIBRARY -> TopAppBar(
-                                            title = { Text(stringResource(R.string.app_name)) },
-                                            actions = {
-                                                var showSortMenu by remember { mutableStateOf(false) }
-                                                Box {
-                                                    IconButton(onClick = { showSortMenu = true }) {
-                                                        Icon(
-                                                            imageVector = Icons.AutoMirrored.Filled.Sort,
-                                                            contentDescription = stringResource(
-                                                                R.string.library_sort_content_description,
-                                                            ),
-                                                        )
-                                                    }
-                                                    DropdownMenu(
-                                                        expanded = showSortMenu,
-                                                        onDismissRequest = { showSortMenu = false },
-                                                    ) {
-                                                        val sortOptions = listOf(
-                                                            SortOrder.TITLE to R.string.library_sort_title,
-                                                            SortOrder.ARTIST to R.string.library_sort_artist,
-                                                            SortOrder.ALBUM to R.string.library_sort_album,
-                                                            SortOrder.DATE_ADDED to R.string.library_sort_date_added,
-                                                            SortOrder.DURATION to R.string.library_sort_duration,
-                                                        )
-                                                        val currentSortOrder =
-                                                            (libraryState as? LibraryUiState.Loaded)?.sortOrder
-                                                        sortOptions.forEach { (sortOrder, labelRes) ->
-                                                            val isSelected = sortOrder == currentSortOrder
-                                                            DropdownMenuItem(
-                                                                text = { Text(stringResource(labelRes)) },
-                                                                onClick = {
-                                                                    showSortMenu = false
-                                                                    libraryViewModel.onSortOrderChange(sortOrder)
-                                                                },
-                                                                // The check is visual only (null contentDescription,
-                                                                // like AddToPlaylistSheet's); `selected` semantics is
-                                                                // what tells TalkBack which sort is active.
-                                                                trailingIcon = if (isSelected) {
-                                                                    {
-                                                                        Icon(
-                                                                            imageVector = Icons.Filled.Check,
-                                                                            contentDescription = null,
-                                                                            tint = MaterialTheme.colorScheme.primary,
-                                                                        )
-                                                                    }
-                                                                } else {
-                                                                    null
-                                                                },
-                                                                modifier = Modifier.semantics { selected = isSelected },
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                                IconButton(onClick = { navController.navigate(ROUTE_SEARCH) }) {
-                                                    Icon(
-                                                        imageVector = Icons.Filled.Search,
-                                                        contentDescription = stringResource(
-                                                            R.string.nav_search_content_description,
-                                                        ),
-                                                    )
-                                                }
-                                                IconButton(onClick = { navController.navigate(ROUTE_FAVORITES) }) {
-                                                    Icon(
-                                                        imageVector = Icons.Filled.Favorite,
-                                                        contentDescription = stringResource(
-                                                            R.string.nav_favorites_content_description,
-                                                        ),
-                                                    )
-                                                }
-                                                IconButton(onClick = { navController.navigate(ROUTE_PLAYLISTS) }) {
-                                                    Icon(
-                                                        imageVector = Icons.AutoMirrored.Filled.QueueMusic,
-                                                        contentDescription = stringResource(
-                                                            R.string.nav_playlists_content_description,
-                                                        ),
-                                                    )
-                                                }
-                                            },
-                                        )
-                                        ROUTE_PLAYLISTS, ROUTE_FAVORITES, ROUTE_SEARCH, ROUTE_QUEUE -> TopAppBar(
-                                            title = {},
-                                            navigationIcon = {
-                                                IconButton(onClick = { navController.popBackStack() }) {
-                                                    Icon(
-                                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                                        contentDescription = stringResource(
-                                                            R.string.nav_back_content_description,
-                                                        ),
-                                                    )
-                                                }
-                                            },
-                                        )
-                                        ROUTE_NOW_PLAYING -> TopAppBar(
-                                            title = {},
-                                            navigationIcon = {
-                                                IconButton(onClick = { navController.popBackStack() }) {
-                                                    Icon(
-                                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                                        contentDescription = stringResource(
-                                                            R.string.nav_back_content_description,
-                                                        ),
-                                                    )
-                                                }
-                                            },
-                                            actions = {
-                                                IconButton(onClick = { navController.navigate(ROUTE_QUEUE) }) {
-                                                    Icon(
-                                                        imageVector = Icons.AutoMirrored.Filled.PlaylistPlay,
-                                                        contentDescription = stringResource(
-                                                            R.string.nav_queue_content_description,
-                                                        ),
-                                                    )
-                                                }
-                                            },
-                                        )
-                                        else -> if (currentRoute?.startsWith("playlistDetail/") == true) {
-                                            TopAppBar(
-                                                title = {},
-                                                navigationIcon = {
-                                                    IconButton(onClick = { navController.popBackStack() }) {
-                                                        Icon(
-                                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                                            contentDescription = stringResource(
-                                                                R.string.nav_back_content_description,
-                                                            ),
-                                                        )
-                                                    }
-                                                },
-                                            )
-                                        }
-                                    }
-                                },
                                 bottomBar = {
                                     if (shouldShowMiniPlayer(currentRoute, playbackState.playback.currentTrack != null)) {
                                         MiniPlayer(
@@ -404,6 +279,8 @@ class MainActivity : ComponentActivity() {
                                     composable(ROUTE_LIBRARY) {
                                         LibraryScreen(
                                             state = libraryState,
+                                            sortOrder = (libraryState as? LibraryUiState.Loaded)?.sortOrder,
+                                            onSortOrderChange = libraryViewModel::onSortOrderChange,
                                             onTrackClick = { index ->
                                                 // playQueue hands the whole tapped list to
                                                 // the controller as the new queue, starting
@@ -427,6 +304,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             },
                                             onFavoritesOnlyChange = libraryViewModel::onFavoritesOnlyChange,
+                                            header = { NavControllerHeader(ROUTE_LIBRARY, navController) },
                                         )
                                     }
                                     composable(ROUTE_NOW_PLAYING) {
@@ -439,6 +317,11 @@ class MainActivity : ComponentActivity() {
                                             onShuffleClick = nowPlayingViewModel::onShuffleClick,
                                             onRepeatClick = nowPlayingViewModel::onRepeatClick,
                                             onToggleFavoriteClick = nowPlayingViewModel::onToggleFavoriteClick,
+                                            header = { NavControllerHeader(ROUTE_NOW_PLAYING, navController) },
+                                            // Interim: 3c-6 replaces this with the queue / save / more row.
+                                            onQueueClick = {
+                                                navController.navigate(ROUTE_QUEUE) { launchSingleTop = true }
+                                            },
                                         )
                                     }
                                     composable(ROUTE_QUEUE) {
@@ -451,36 +334,7 @@ class MainActivity : ComponentActivity() {
                                             onQueueItemClick = queueViewModel::onQueueItemClick,
                                             onReorder = queueViewModel::onReorder,
                                             onRemove = queueViewModel::onRemove,
-                                        )
-                                    }
-                                    composable(ROUTE_FAVORITES) {
-                                        val favoritesViewModel: FavoritesViewModel = viewModel(
-                                            factory = FavoritesViewModel.Factory(
-                                                app.favoriteRepository,
-                                                app.playbackController,
-                                            ),
-                                        )
-                                        val favoritesState by favoritesViewModel.uiState.collectAsStateWithLifecycle()
-                                        FavoritesScreen(
-                                            state = favoritesState,
-                                            onTrackClick = { index ->
-                                                // Same "hand the whole tapped list to the
-                                                // controller as the new queue" pattern as the
-                                                // library screen — the favorites list is its
-                                                // own queue source, not a filtered view of the
-                                                // library's.
-                                                val loaded = favoritesState as? FavoritesUiState.Loaded
-                                                loaded?.let {
-                                                    app.playbackController.playQueue(it.tracks, index)
-                                                }
-                                            },
-                                            onPlayNextClick = favoritesViewModel::onPlayNextClick,
-                                            onToggleFavoriteClick = { index ->
-                                                val loaded = favoritesState as? FavoritesUiState.Loaded
-                                                loaded?.tracks?.getOrNull(index)?.id?.let { trackId ->
-                                                    favoritesViewModel.onToggleFavorite(trackId)
-                                                }
-                                            },
+                                            header = { NavControllerHeader(ROUTE_QUEUE, navController) },
                                         )
                                     }
                                     composable(ROUTE_SEARCH) {
@@ -494,14 +348,12 @@ class MainActivity : ComponentActivity() {
                                         val searchState by searchViewModel.uiState.collectAsStateWithLifecycle()
                                         SearchScreen(
                                             state = searchState,
-                                            query = searchViewModel.queryText,
-                                            onQueryChange = searchViewModel::onQueryChange,
                                             onTrackClick = { index ->
                                                 // Same "hand the whole tapped list to the
                                                 // controller as the new queue" pattern as the
-                                                // library and favorites screens — search
-                                                // results are their own queue source, not a
-                                                // filtered view of the library's.
+                                                // library screen — search results are their
+                                                // own queue source, not a filtered view of
+                                                // the library's.
                                                 val loaded = searchState as? SearchUiState.Loaded
                                                 loaded?.let {
                                                     app.playbackController.playQueue(it.results, index)
@@ -517,6 +369,16 @@ class MainActivity : ComponentActivity() {
                                                 loaded?.results?.getOrNull(index)?.id?.let { trackId ->
                                                     searchViewModel.onToggleFavorite(trackId)
                                                 }
+                                            },
+                                            header = {
+                                                // queryText is synchronous snapshot state, so the field
+                                                // never lags its own edits (docs/CONVENTIONS.md).
+                                                NavControllerHeader(
+                                                    route = ROUTE_SEARCH,
+                                                    navController = navController,
+                                                    searchQuery = searchViewModel.queryText,
+                                                    onSearchQueryChange = searchViewModel::onQueryChange,
+                                                )
                                             },
                                         )
                                     }
@@ -535,6 +397,7 @@ class MainActivity : ComponentActivity() {
                                             onDeleteConfirm = playlistsViewModel::onDeletePlaylist,
                                             onPinClick = playlistsViewModel::onPinClick,
                                             onUnpinClick = playlistsViewModel::onUnpinClick,
+                                            header = { NavControllerHeader(ROUTE_PLAYLISTS, navController) },
                                         )
                                     }
                                     composable(
@@ -563,6 +426,9 @@ class MainActivity : ComponentActivity() {
                                                         ROUTE_PLAYLISTS,
                                                         inclusive = false,
                                                     )
+                                                },
+                                                header = {
+                                                    NavControllerHeader(playlistDetailRoute(playlistId), navController)
                                                 },
                                             )
                                         } else {

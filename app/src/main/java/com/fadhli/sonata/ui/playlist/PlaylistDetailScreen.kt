@@ -37,6 +37,7 @@ import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.common.LoadingIndicator
+import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.theme.SonataTheme
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -59,30 +60,31 @@ fun PlaylistDetailScreen(
     state: PlaylistDetailUiState,
     onReorder: (fromIndex: Int, toIndex: Int) -> Unit,
     onNotFound: () -> Unit,
+    header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    when (state) {
-        is PlaylistDetailUiState.Loading -> {
-            LoadingIndicator(modifier = modifier.fillMaxSize())
-        }
+    Column(modifier = modifier.fillMaxSize()) {
+        header()
 
-        is PlaylistDetailUiState.NotFound -> {
-            // Once per entry into NotFound, not per recomposition.
-            val currentOnNotFound by rememberUpdatedState(onNotFound)
-            LaunchedEffect(Unit) { currentOnNotFound() }
-            Box(modifier = modifier.fillMaxSize())
-        }
+        when (state) {
+            is PlaylistDetailUiState.Loading -> {
+                LoadingIndicator(modifier = Modifier.fillMaxSize())
+            }
 
-        is PlaylistDetailUiState.Loaded -> {
-            Column(
-                modifier = modifier.fillMaxSize(),
-            ) {
+            is PlaylistDetailUiState.NotFound -> {
+                // Once per entry into NotFound, not per recomposition.
+                val currentOnNotFound by rememberUpdatedState(onNotFound)
+                LaunchedEffect(Unit) { currentOnNotFound() }
+                Box(modifier = Modifier.fillMaxSize())
+            }
+
+            is PlaylistDetailUiState.Loaded -> {
                 // Playlist name title
                 Text(
                     text = state.playlistName,
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+                    modifier = Modifier.padding(horizontal = SCREEN_SIDE_PADDING, vertical = 16.dp),
                 )
 
                 // Track list
@@ -98,7 +100,7 @@ fun PlaylistDetailScreen(
                         onReorder = onReorder,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 16.dp),
+                            .padding(horizontal = SCREEN_SIDE_PADDING),
                     )
                 }
             }

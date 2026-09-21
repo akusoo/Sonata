@@ -2,16 +2,20 @@ package com.fadhli.sonata.ui.library
 
 import android.net.Uri
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
@@ -25,11 +29,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -39,16 +47,16 @@ import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.common.LoadingIndicator
 import com.fadhli.sonata.ui.common.ROW_ART_CELL
+import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.theme.SonataTheme
 import java.util.Locale
 
 /**
  * Library screen: displays all tracks as a scrollable list. Each row is
  * clickable to trigger playback, with separate heart button for favoriting.
- * A "Favorites only" filter chip sits just below the top bar, always visible
- * — it's a filter toggle on the current list, not a navigation action, so it
- * lives here rather than as another icon in the top bar (that's reserved for
- * things that navigate elsewhere, like the existing Favorites icon).
+ * A sort dropdown and "Favorites only" filter chip sit directly under the header,
+ * always visible — they're filter toggles on the current list, not navigation
+ * actions, so they live here rather than in the top bar.
  *
  * - [LibraryUiState.Loading]: centered progress indicator.
  * - [LibraryUiState.Loaded] with empty list: [EmptyState], branched on
@@ -65,17 +73,75 @@ fun LibraryScreen(
     onPlayNextClick: (index: Int) -> Unit = {},
     onToggleFavoriteClick: (index: Int) -> Unit = {},
     onFavoritesOnlyChange: (Boolean) -> Unit = {},
+    sortOrder: SortOrder? = null,
+    onSortOrderChange: (SortOrder) -> Unit = {},
+    header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val favoritesOnly = (state as? LibraryUiState.Loaded)?.favoritesOnly ?: false
 
     Column(modifier = modifier.fillMaxSize()) {
-        FilterChip(
-            selected = favoritesOnly,
-            onClick = { onFavoritesOnlyChange(!favoritesOnly) },
-            label = { Text(stringResource(R.string.library_favorites_only_filter_label)) },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        header()
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FilterChip(
+                selected = favoritesOnly,
+                onClick = { onFavoritesOnlyChange(!favoritesOnly) },
+                label = { Text(stringResource(R.string.library_favorites_only_filter_label)) },
+            )
+
+            var showSortMenu by remember { mutableStateOf(false) }
+            // The IconButton is a 48dp target with a 24dp icon centred in it; nudge it into the
+            // row's end padding so the icon's right edge lines up with the 22dp margin.
+            Box(modifier = Modifier.offset(x = 12.dp)) {
+                IconButton(onClick = { showSortMenu = true }) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Sort,
+                        contentDescription = stringResource(R.string.library_sort_content_description),
+                    )
+                }
+                DropdownMenu(
+                    expanded = showSortMenu,
+                    onDismissRequest = { showSortMenu = false },
+                ) {
+                    val sortOptions = listOf(
+                        SortOrder.TITLE to R.string.library_sort_title,
+                        SortOrder.ARTIST to R.string.library_sort_artist,
+                        SortOrder.ALBUM to R.string.library_sort_album,
+                        SortOrder.DATE_ADDED to R.string.library_sort_date_added,
+                        SortOrder.DURATION to R.string.library_sort_duration,
+                    )
+                    sortOptions.forEach { (order, labelRes) ->
+                        val isSelected = order == sortOrder
+                        DropdownMenuItem(
+                            text = { Text(stringResource(labelRes)) },
+                            onClick = {
+                                showSortMenu = false
+                                onSortOrderChange(order)
+                            },
+                            trailingIcon = if (isSelected) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            modifier = Modifier.semantics { selected = isSelected },
+                        )
+                    }
+                }
+            }
+        }
 
         when (state) {
             is LibraryUiState.Loading -> {
@@ -116,7 +182,7 @@ fun LibraryScreen(
                                 onToggleFavoriteClick = { onToggleFavoriteClick(index) },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 12.dp),
                             )
                         }
                     }
@@ -260,6 +326,7 @@ private fun LibraryScreenLoadingPreview() {
             onAddToPlaylistClick = {},
             onPlayNextClick = {},
             onToggleFavoriteClick = {},
+            header = { Text("Library") },
         )
     }
 }
@@ -274,6 +341,7 @@ private fun LibraryScreenEmptyPreview() {
             onAddToPlaylistClick = {},
             onPlayNextClick = {},
             onToggleFavoriteClick = {},
+            header = { Text("Library") },
         )
     }
 }
@@ -288,6 +356,7 @@ private fun LibraryScreenEmptyFavoritesPreview() {
             onAddToPlaylistClick = {},
             onPlayNextClick = {},
             onToggleFavoriteClick = {},
+            header = { Text("Library") },
         )
     }
 }
@@ -343,6 +412,7 @@ private fun LibraryScreenLoadedPreview() {
             onAddToPlaylistClick = {},
             onPlayNextClick = {},
             onToggleFavoriteClick = {},
+            header = { Text("Library") },
         )
     }
 }

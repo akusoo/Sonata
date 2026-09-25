@@ -2,8 +2,10 @@ package com.fadhli.sonata.data.prefs
 
 import android.util.Log
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
 import app.cash.turbine.test
 import com.fadhli.sonata.playback.RepeatMode
+import com.fadhli.sonata.ui.library.SortDirection
 import com.fadhli.sonata.ui.library.SortOrder
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -174,6 +176,95 @@ class PreferencesRepositoryTest {
             repository.setFavoritesOnly(true)
             assertThat(awaitItem()).isTrue()
 
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    /**
+     * sortDirection: defaults to DEFAULT before anything is saved, emits changes
+     * as setSortDirection is called, tolerates unknown stored values.
+     */
+
+    @Test
+    fun `sortDirection emits SortDirection_DEFAULT before anything is saved`() = runTest {
+        val dataStore = createTestDataStore()
+        val repository = PreferencesRepository(dataStore)
+
+        repository.sortDirection.test {
+            val emitted = awaitItem()
+            assertThat(emitted).isEqualTo(SortDirection.DEFAULT)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `sortDirection round-trips SortDirection_DEFAULT`() = runTest {
+        val dataStore = createTestDataStore()
+        val repository = PreferencesRepository(dataStore)
+
+        repository.sortDirection.test {
+            assertThat(awaitItem()).isEqualTo(SortDirection.DEFAULT)
+
+            repository.setSortDirection(SortDirection.DEFAULT)
+            assertThat(awaitItem()).isEqualTo(SortDirection.DEFAULT)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `sortDirection round-trips SortDirection_REVERSED`() = runTest {
+        val dataStore = createTestDataStore()
+        val repository = PreferencesRepository(dataStore)
+
+        repository.sortDirection.test {
+            assertThat(awaitItem()).isEqualTo(SortDirection.DEFAULT)
+
+            repository.setSortDirection(SortDirection.REVERSED)
+            assertThat(awaitItem()).isEqualTo(SortDirection.REVERSED)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `sortDirection falls back to DEFAULT for unknown stored value`() = runTest {
+        val dataStore = createTestDataStore()
+        // Manually write an unknown value to the datastore
+        dataStore.edit { preferences ->
+            preferences[KEY_SORT_DIRECTION] = "UNKNOWN_VALUE"
+        }
+        val repository = PreferencesRepository(dataStore)
+
+        repository.sortDirection.test {
+            val emitted = awaitItem()
+            assertThat(emitted).isEqualTo(SortDirection.DEFAULT)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `setSortDirection does not affect other preferences`() = runTest {
+        val dataStore = createTestDataStore()
+        val repository = PreferencesRepository(dataStore)
+
+        // Other keys first, direction last: a setSortDirection that clobbered them would show.
+        repository.setSortOrder(SortOrder.ARTIST)
+        repository.setFavoritesOnly(true)
+        repository.setSortDirection(SortDirection.REVERSED)
+
+        repository.sortDirection.test {
+            assertThat(awaitItem()).isEqualTo(SortDirection.REVERSED)
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        repository.sortOrder.test {
+            assertThat(awaitItem()).isEqualTo(SortOrder.ARTIST)
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        repository.favoritesOnly.test {
+            assertThat(awaitItem()).isTrue()
             cancelAndIgnoreRemainingEvents()
         }
     }

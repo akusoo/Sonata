@@ -46,4 +46,5 @@ data class Track(
     val dateAddedSeconds: Long,
     val contentUri: Uri,
     val albumArtUri: Uri,
+    val year: Int? = null,
 )

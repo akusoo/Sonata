@@ -55,6 +55,7 @@ class MediaLibraryRepositoryMappingTest {
             durationMs = 215_000L,
             rawTrack = 2004, // disc 2, track 4
             dateAddedSeconds = 1_700_000_000L,
+            year = 2023,
         )
         val columns = TrackColumns(cursor)
 
@@ -69,6 +70,7 @@ class MediaLibraryRepositoryMappingTest {
         assertThat(track.durationMs).isEqualTo(215_000L)
         assertThat(track.trackNumber).isEqualTo(4)
         assertThat(track.dateAddedSeconds).isEqualTo(1_700_000_000L)
+        assertThat(track.year).isEqualTo(2023)
     }
 
     @Test
@@ -83,6 +85,7 @@ class MediaLibraryRepositoryMappingTest {
             durationMs = 0L,
             rawTrack = 0,
             dateAddedSeconds = 0L,
+            year = 0,
         )
         val columns = TrackColumns(cursor)
 
@@ -92,6 +95,7 @@ class MediaLibraryRepositoryMappingTest {
         assertThat(track.artist).isEqualTo(UNKNOWN_TAG)
         assertThat(track.album).isEqualTo(UNKNOWN_TAG)
         assertThat(track.trackNumber).isNull()
+        assertThat(track.year).isNull()
     }
 
     @Test
@@ -105,11 +109,29 @@ class MediaLibraryRepositoryMappingTest {
     }
 
     @Test
+    fun `yearOrNull keeps positive years`() {
+        assertThat(yearOrNull(2023)).isEqualTo(2023)
+        assertThat(yearOrNull(1999)).isEqualTo(1999)
+        assertThat(yearOrNull(1)).isEqualTo(1)
+    }
+
+    @Test
+    fun `yearOrNull converts zero to null`() {
+        assertThat(yearOrNull(0)).isNull()
+    }
+
+    @Test
+    fun `yearOrNull converts negative to null`() {
+        assertThat(yearOrNull(-1)).isNull()
+        assertThat(yearOrNull(-2023)).isNull()
+    }
+
+    @Test
     fun `deriveAlbums groups tracks by album id and sorts by title`() {
         val tracks = listOf(
-            fakeTrack(id = 1, title = "B-side", artist = "Artist A", artistId = 1, album = "Zebra", albumId = 10),
-            fakeTrack(id = 2, title = "A-side", artist = "Artist A", artistId = 1, album = "Zebra", albumId = 10),
-            fakeTrack(id = 3, title = "Intro", artist = "Artist B", artistId = 2, album = "Alpha", albumId = 20),
+            fakeTrack(id = 1, title = "B-side", artist = "Artist A", artistId = 1, album = "Zebra", albumId = 10, trackNumber = 2),
+            fakeTrack(id = 2, title = "A-side", artist = "Artist A", artistId = 1, album = "Zebra", albumId = 10, trackNumber = 1),
+            fakeTrack(id = 3, title = "Intro", artist = "Artist B", artistId = 2, album = "Alpha", albumId = 20, trackNumber = 1),
         )
 
         val albums = deriveAlbums(tracks)
@@ -123,11 +145,94 @@ class MediaLibraryRepositoryMappingTest {
     }
 
     @Test
+    fun `deriveAlbums calculates duration as sum of track durations`() {
+        val tracks = listOf(
+            fakeTrack(id = 1, album = "Album A", albumId = 10, durationMs = 180_000L),
+            fakeTrack(id = 2, album = "Album A", albumId = 10, durationMs = 240_000L),
+        )
+
+        val albums = deriveAlbums(tracks)
+
+        val album = albums.first()
+        assertThat(album.durationMs).isEqualTo(420_000L)
+    }
+
+    @Test
+    fun `deriveAlbums selects representative track with lowest track number`() {
+        val tracks = listOf(
+            fakeTrack(id = 1, album = "Album A", albumId = 10, trackNumber = 3),
+            fakeTrack(id = 2, album = "Album A", albumId = 10, trackNumber = 1),
+            fakeTrack(id = 3, album = "Album A", albumId = 10, trackNumber = 2),
+        )
+
+        val albums = deriveAlbums(tracks)
+
+        val album = albums.first()
+        assertThat(album.representativeTrackId).isEqualTo(2L)
+    }
+
+    @Test
+    fun `deriveAlbums uses track title for tie-breaking lowest track number`() {
+        val tracks = listOf(
+            fakeTrack(id = 1, title = "B Track", album = "Album A", albumId = 10, trackNumber = 1),
+            fakeTrack(id = 2, title = "A Track", album = "Album A", albumId = 10, trackNumber = 1),
+        )
+
+        val albums = deriveAlbums(tracks)
+
+        val album = albums.first()
+        // "A Track" comes before "B Track", so id 2 is representative
+        assertThat(album.representativeTrackId).isEqualTo(2L)
+    }
+
+    @Test
+    fun `deriveAlbums calculates year as most common among tracks`() {
+        val tracks = listOf(
+            fakeTrack(id = 1, album = "Album A", albumId = 10, year = 2020),
+            fakeTrack(id = 2, album = "Album A", albumId = 10, year = 2020),
+            fakeTrack(id = 3, album = "Album A", albumId = 10, year = 2021),
+        )
+
+        val albums = deriveAlbums(tracks)
+
+        val album = albums.first()
+        // 2020 appears twice, 2021 appears once, so 2020 is most common
+        assertThat(album.year).isEqualTo(2020)
+    }
+
+    @Test
+    fun `deriveAlbums breaks year ties with earliest`() {
+        val tracks = listOf(
+            fakeTrack(id = 1, album = "Album A", albumId = 10, year = 2021),
+            fakeTrack(id = 2, album = "Album A", albumId = 10, year = 2020),
+        )
+
+        val albums = deriveAlbums(tracks)
+
+        val album = albums.first()
+        // Both years appear once, so pick the earliest: 2020
+        assertThat(album.year).isEqualTo(2020)
+    }
+
+    @Test
+    fun `deriveAlbums returns null year if no tracks have year`() {
+        val tracks = listOf(
+            fakeTrack(id = 1, album = "Album A", albumId = 10, year = null),
+            fakeTrack(id = 2, album = "Album A", albumId = 10, year = null),
+        )
+
+        val albums = deriveAlbums(tracks)
+
+        val album = albums.first()
+        assertThat(album.year).isNull()
+    }
+
+    @Test
     fun `deriveArtists groups tracks by artist id and counts distinct albums`() {
         val tracks = listOf(
-            fakeTrack(id = 1, title = "One", artist = "Artist A", artistId = 1, album = "Album 1", albumId = 10),
-            fakeTrack(id = 2, title = "Two", artist = "Artist A", artistId = 1, album = "Album 2", albumId = 11),
-            fakeTrack(id = 3, title = "Three", artist = "Artist B", artistId = 2, album = "Album 3", albumId = 12),
+            fakeTrack(id = 1, title = "One", artist = "Artist A", artistId = 1, album = "Album 1", albumId = 10, trackNumber = 1),
+            fakeTrack(id = 2, title = "Two", artist = "Artist A", artistId = 1, album = "Album 2", albumId = 11, trackNumber = 1),
+            fakeTrack(id = 3, title = "Three", artist = "Artist B", artistId = 2, album = "Album 3", albumId = 12, trackNumber = 1),
         )
 
         val artists = deriveArtists(tracks)
@@ -137,6 +242,37 @@ class MediaLibraryRepositoryMappingTest {
         assertThat(artistA.name).isEqualTo("Artist A")
         assertThat(artistA.trackCount).isEqualTo(2)
         assertThat(artistA.albumCount).isEqualTo(2)
+    }
+
+    @Test
+    fun `deriveArtists calculates duration as sum of all track durations`() {
+        val tracks = listOf(
+            fakeTrack(id = 1, artist = "Artist A", artistId = 1, durationMs = 180_000L),
+            fakeTrack(id = 2, artist = "Artist A", artistId = 1, durationMs = 240_000L),
+            fakeTrack(id = 3, artist = "Artist A", artistId = 1, durationMs = 120_000L),
+        )
+
+        val artists = deriveArtists(tracks)
+
+        val artist = artists.first()
+        assertThat(artist.durationMs).isEqualTo(540_000L)
+    }
+
+    @Test
+    fun `deriveArtists selects representative track from first album by title`() {
+        val tracks = listOf(
+            // First album alphabetically: "Album A"
+            fakeTrack(id = 1, artist = "Artist A", artistId = 1, album = "Album A", albumId = 10, trackNumber = 2),
+            fakeTrack(id = 2, artist = "Artist A", artistId = 1, album = "Album A", albumId = 10, trackNumber = 1),
+            // Second album alphabetically: "Album B"
+            fakeTrack(id = 3, artist = "Artist A", artistId = 1, album = "Album B", albumId = 20, trackNumber = 1),
+        )
+
+        val artists = deriveArtists(tracks)
+
+        val artist = artists.first()
+        // Representative should be from "Album A" (first), lowest track number = id 2
+        assertThat(artist.representativeTrackId).isEqualTo(2L)
     }
 
     @Test
@@ -154,11 +290,14 @@ class MediaLibraryRepositoryMappingTest {
 
     private fun fakeTrack(
         id: Long,
-        title: String,
-        artist: String,
-        artistId: Long,
-        album: String,
-        albumId: Long,
+        title: String = "Test Track",
+        artist: String = "Test Artist",
+        artistId: Long = 1L,
+        album: String = "Test Album",
+        albumId: Long = 1L,
+        durationMs: Long = 180_000L,
+        trackNumber: Int? = null,
+        year: Int? = null,
     ): Track = Track(
         id = id,
         title = title,
@@ -166,11 +305,12 @@ class MediaLibraryRepositoryMappingTest {
         artistId = artistId,
         album = album,
         albumId = albumId,
-        durationMs = 180_000L,
-        trackNumber = null,
+        durationMs = durationMs,
+        trackNumber = trackNumber,
         dateAddedSeconds = 0L,
         contentUri = fakeUri("content:$id"),
         albumArtUri = fakeUri("art:$albumId"),
+        year = year,
     )
 
     private fun cursorRow(
@@ -183,6 +323,7 @@ class MediaLibraryRepositoryMappingTest {
         durationMs: Long,
         rawTrack: Int,
         dateAddedSeconds: Long,
+        year: Int = 0,
     ): Cursor {
         val cursor = mockk<Cursor>()
         every { cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID) } returns 0
@@ -194,6 +335,7 @@ class MediaLibraryRepositoryMappingTest {
         every { cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION) } returns 6
         every { cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK) } returns 7
         every { cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED) } returns 8
+        every { cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR) } returns 9
 
         every { cursor.getLong(0) } returns id
         every { cursor.getString(1) } returns title
@@ -204,6 +346,7 @@ class MediaLibraryRepositoryMappingTest {
         every { cursor.getLong(6) } returns durationMs
         every { cursor.getInt(7) } returns rawTrack
         every { cursor.getLong(8) } returns dateAddedSeconds
+        every { cursor.getInt(9) } returns year
 
         return cursor
     }

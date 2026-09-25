@@ -124,6 +124,7 @@ private val TRACK_PROJECTION = arrayOf(
     MediaStore.Audio.Media.DURATION,
     MediaStore.Audio.Media.TRACK,
     MediaStore.Audio.Media.DATE_ADDED,
+    MediaStore.Audio.Media.YEAR,
 )
 
 private val ALBUM_ART_BASE_URI: Uri = Uri.parse("content://media/external/audio/albumart")
@@ -141,6 +142,7 @@ internal class TrackColumns(cursor: Cursor) {
     val duration = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
     val track = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
     val dateAdded = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
+    val year = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR)
 }
 
 /** Maps the cursor's current row to a [Track]. Internal (not private) so tests can call it directly. */
@@ -159,6 +161,7 @@ internal fun Cursor.toTrack(columns: TrackColumns): Track {
         dateAddedSeconds = getLong(columns.dateAdded),
         contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id),
         albumArtUri = albumArtUriFor(albumId),
+        year = yearOrNull(getInt(columns.year)),
     )
 }
 
@@ -175,11 +178,41 @@ internal fun trackNumberFrom(rawTrack: Int): Int? {
 
 internal fun albumArtUriFor(albumId: Long): Uri = ContentUris.withAppendedId(ALBUM_ART_BASE_URI, albumId)
 
-/** Groups [tracks] into one [Album] per distinct `ALBUM_ID`, sorted by title. */
+/**
+ * Orders an album's tracks by how well they stand in for the album: lowest
+ * track number first (untagged track numbers last), then title
+ * (case-insensitive, like the derived lists' own sorts), then id so the pick
+ * is fully deterministic. The minimum under this order is the album's
+ * "representative" track, whose content URI the art tiles load from.
+ */
+private val REPRESENTATIVE_TRACK_ORDER: Comparator<Track> =
+    compareBy<Track, Int?>(nullsLast()) { it.trackNumber }
+        .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+        .thenBy { it.id }
+
+/**
+ * Groups [tracks] into one [Album] per distinct `ALBUM_ID`, sorted by title.
+ *
+ * Also fills the derived fields: representative track ([REPRESENTATIVE_TRACK_ORDER]),
+ * total duration, and year (most common non-null year among the tracks, ties
+ * to the earliest, null if none). Always passes the real track URI explicitly
+ * rather than relying on the constructor default.
+ */
 internal fun deriveAlbums(tracks: List<Track>): List<Album> =
     tracks.groupBy { it.albumId }
         .map { (albumId, tracksInAlbum) ->
             val first = tracksInAlbum.first()
+            var representative = first
+            var durationMs = 0L
+            var yearCounts: HashMap<Int, Int>? = null
+            for (track in tracksInAlbum) {
+                durationMs += track.durationMs
+                if (REPRESENTATIVE_TRACK_ORDER.compare(track, representative) < 0) representative = track
+                track.year?.let { year ->
+                    val counts = yearCounts ?: HashMap<Int, Int>().also { yearCounts = it }
+                    counts[year] = (counts[year] ?: 0) + 1
+                }
+            }
             Album(
                 id = albumId,
                 title = first.album,
@@ -187,19 +220,59 @@ internal fun deriveAlbums(tracks: List<Track>): List<Album> =
                 artistId = first.artistId,
                 trackCount = tracksInAlbum.size,
                 albumArtUri = first.albumArtUri,
+                representativeTrackId = representative.id,
+                representativeTrackUri = representative.contentUri,
+                durationMs = durationMs,
+                year = yearCounts?.let(::mostCommonEarliestYear),
             )
         }
         .sortedBy { it.title.lowercase() }
 
-/** Groups [tracks] into one [Artist] per distinct `ARTIST_ID`, sorted by name. */
+/** Most frequent year in [counts] (year -> occurrences); ties resolve to the earliest year. */
+private fun mostCommonEarliestYear(counts: Map<Int, Int>): Int? =
+    counts.entries.minWithOrNull(compareByDescending<Map.Entry<Int, Int>> { it.value }.thenBy { it.key })?.key
+
+/**
+ * Groups [tracks] into one [Artist] per distinct `ARTIST_ID`, sorted by name.
+ *
+ * Also fills the derived fields: total duration, and the representative track,
+ * which is that of the artist's first album by title (case-insensitive; ties
+ * by album id). Always passes the real track URI explicitly rather than
+ * relying on the constructor default.
+ */
 internal fun deriveArtists(tracks: List<Track>): List<Artist> =
     tracks.groupBy { it.artistId }
         .map { (artistId, tracksByArtist) ->
+            var durationMs = 0L
+            // Per album: its title as first seen (matches deriveAlbums) and its representative track so far.
+            val albums = HashMap<Long, AlbumPick>()
+            for (track in tracksByArtist) {
+                durationMs += track.durationMs
+                val pick = albums[track.albumId]
+                if (pick == null) {
+                    albums[track.albumId] = AlbumPick(track.albumId, track.album.lowercase(), track)
+                } else if (REPRESENTATIVE_TRACK_ORDER.compare(track, pick.representative) < 0) {
+                    pick.representative = track
+                }
+            }
+            val firstAlbum = albums.values.minWith(compareBy<AlbumPick> { it.lowercaseTitle }.thenBy { it.albumId })
             Artist(
                 id = artistId,
                 name = tracksByArtist.first().artist,
                 trackCount = tracksByArtist.size,
-                albumCount = tracksByArtist.map { it.albumId }.distinct().size,
+                albumCount = albums.size,
+                representativeTrackId = firstAlbum.representative.id,
+                representativeTrackUri = firstAlbum.representative.contentUri,
+                durationMs = durationMs,
             )
         }
         .sortedBy { it.name.lowercase() }
+
+/** Scratch state for [deriveArtists]: one album's sort key and its best representative track so far. */
+private class AlbumPick(val albumId: Long, val lowercaseTitle: String, var representative: Track)
+
+/**
+ * Converts zero or negative year values (from MediaStore) to null.
+ * A value of 0 or less indicates the year tag was not set or is invalid.
+ */
+internal fun yearOrNull(raw: Int): Int? = raw.takeIf { it > 0 }

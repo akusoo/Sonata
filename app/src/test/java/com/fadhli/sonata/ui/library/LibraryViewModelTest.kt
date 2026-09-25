@@ -484,4 +484,92 @@ class LibraryViewModelTest {
 
         verify(exactly = 0) { playbackController.playNext(any()) }
     }
+
+    // ========== sortAndFilterTracks with direction ==========
+
+    @Test
+    fun `sortAndFilterTracks with DEFAULT direction equals old behavior`() {
+        val fakeTracks = listOf(
+            createFakeTrack(1, "Zeta"),
+            createFakeTrack(2, "Alpha"),
+            createFakeTrack(3, "Charlie"),
+        )
+
+        val result = sortAndFilterTracks(fakeTracks, emptySet(), SortOrder.TITLE, false, SortDirection.DEFAULT)
+
+        assertThat(result.map { it.title }).containsExactly("Alpha", "Charlie", "Zeta").inOrder()
+    }
+
+    @Test
+    fun `sortAndFilterTracks with REVERSED direction reverses the sort order`() {
+        val fakeTracks = listOf(
+            createFakeTrack(1, "Zeta"),
+            createFakeTrack(2, "Alpha"),
+            createFakeTrack(3, "Charlie"),
+        )
+
+        val result = sortAndFilterTracks(fakeTracks, emptySet(), SortOrder.TITLE, false, SortDirection.REVERSED)
+
+        assertThat(result.map { it.title }).containsExactly("Zeta", "Charlie", "Alpha").inOrder()
+    }
+
+    @Test
+    fun `sortAndFilterTracks REVERSED applies to DURATION sort`() {
+        val fakeTracks = listOf(
+            createFakeTrack(1, "Short", durationMs = 100000),
+            createFakeTrack(2, "Long", durationMs = 300000),
+            createFakeTrack(3, "Medium", durationMs = 200000),
+        )
+
+        val defaultResult = sortAndFilterTracks(fakeTracks, emptySet(), SortOrder.DURATION, false, SortDirection.DEFAULT)
+        val reversedResult = sortAndFilterTracks(fakeTracks, emptySet(), SortOrder.DURATION, false, SortDirection.REVERSED)
+
+        assertThat(defaultResult.map { it.title }).containsExactly("Short", "Medium", "Long").inOrder()
+        assertThat(reversedResult.map { it.title }).containsExactly("Long", "Medium", "Short").inOrder()
+    }
+
+    @Test
+    fun `sortAndFilterTracks REVERSED flips ARTIST ALBUM and DATE_ADDED too`() {
+        // createFakeTrack: artist and album names grow with the id, and so does dateAddedSeconds.
+        val tracks = listOf(createFakeTrack(2, "B"), createFakeTrack(3, "C"), createFakeTrack(1, "A"))
+
+        fun ids(order: SortOrder, direction: SortDirection) =
+            sortAndFilterTracks(tracks, emptySet(), order, false, direction).map { it.id }
+
+        assertThat(ids(SortOrder.ARTIST, SortDirection.DEFAULT)).containsExactly(1L, 2L, 3L).inOrder()
+        assertThat(ids(SortOrder.ARTIST, SortDirection.REVERSED)).containsExactly(3L, 2L, 1L).inOrder()
+        assertThat(ids(SortOrder.ALBUM, SortDirection.DEFAULT)).containsExactly(1L, 2L, 3L).inOrder()
+        assertThat(ids(SortOrder.ALBUM, SortDirection.REVERSED)).containsExactly(3L, 2L, 1L).inOrder()
+        // DATE_ADDED's natural order is newest first, so REVERSED is oldest first.
+        assertThat(ids(SortOrder.DATE_ADDED, SortDirection.DEFAULT)).containsExactly(3L, 2L, 1L).inOrder()
+        assertThat(ids(SortOrder.DATE_ADDED, SortDirection.REVERSED)).containsExactly(1L, 2L, 3L).inOrder()
+    }
+
+    @Test
+    fun `sortAndFilterTracks REVERSED with favoritesOnly filters first then reverses`() {
+        val fakeTracks = listOf(
+            createFakeTrack(1, "Zeta"),
+            createFakeTrack(2, "Alpha"),
+            createFakeTrack(3, "Charlie"),
+        )
+        val favoriteIds = setOf(1L, 3L)
+
+        val result = sortAndFilterTracks(fakeTracks, favoriteIds, SortOrder.TITLE, true, SortDirection.REVERSED)
+
+        // Should filter to Charlie (3) and Zeta (1), then reverse: Zeta, Charlie
+        assertThat(result.map { it.title }).containsExactly("Zeta", "Charlie").inOrder()
+    }
+
+    @Test
+    fun `sortAndFilterTracks DEFAULT parameter maintains backward compatibility`() {
+        val fakeTracks = listOf(
+            createFakeTrack(1, "Zeta"),
+            createFakeTrack(2, "Alpha"),
+        )
+
+        // Call without direction parameter (should default to DEFAULT)
+        val result = sortAndFilterTracks(fakeTracks, emptySet(), SortOrder.TITLE, false)
+
+        assertThat(result.map { it.title }).containsExactly("Alpha", "Zeta").inOrder()
+    }
 }

@@ -307,6 +307,46 @@ class PlaybackController(
     }
 
     /**
+     * Appends [track] to the end of the queue. If nothing is loaded yet,
+     * starts a fresh queue with just [track] instead. No-ops if the controller
+     * isn't connected yet.
+     *
+     * With shuffle on this is the end of the queue, not of the play order:
+     * Media3's default shuffle order (1.5.1, `DefaultShuffleOrder.cloneAndInsert`)
+     * puts an inserted item at a random play-order position, the same as
+     * [playNext].
+     */
+    fun addToQueue(track: Track) {
+        val mediaController = controller ?: return
+        if (mediaController.mediaItemCount == 0) {
+            playQueue(listOf(track))
+            return
+        }
+        val insertIndex = addToQueueInsertIndex(mediaController.currentMediaItemIndex, mediaController.mediaItemCount)
+        mediaController.addMediaItem(insertIndex, track.toMediaItem())
+    }
+
+    /**
+     * Removes every queue item except the current one; the current track keeps
+     * playing and keeps its position. If nothing is loaded or there is no
+     * current item, no-ops.
+     *
+     * Ranges are in physical window indices ([clearQueueRanges]), so shuffle
+     * order is irrelevant. Removing only non-current windows does not touch the
+     * playing period: Media3 re-resolves the current window against the new
+     * timeline, so playback and position carry through (no discontinuity, no
+     * re-prepare). The tail goes first so the head range's indices (computed
+     * up front) are not shifted by the first removal.
+     */
+    fun clearQueue() {
+        val mediaController = controller ?: return
+        val ranges = clearQueueRanges(mediaController.currentMediaItemIndex, mediaController.mediaItemCount)
+        for (range in ranges) {
+            mediaController.removeMediaItems(range.first, range.last + 1)
+        }
+    }
+
+    /**
      * Forces an immediate persistence write of the current playback state —
      * call this from an `ON_STOP` lifecycle hook as a safety net alongside
      * the event-driven writes in [playerListener]. A UI-layer
@@ -416,6 +456,35 @@ internal fun clampQueueStartIndex(tracks: List<Track>, startIndex: Int): Int =
 /** Index to insert a "play next" track at: right after the current item, or 0 if nothing is playing. */
 internal fun playNextInsertIndex(currentMediaItemIndex: Int, queueSize: Int): Int =
     if (currentMediaItemIndex == C.INDEX_UNSET || queueSize == 0) 0 else currentMediaItemIndex + 1
+
+/** Index to append a track to the queue at: always the end (mediaItemCount), or 0 if nothing is loaded. */
+internal fun addToQueueInsertIndex(currentMediaItemIndex: Int, queueSize: Int): Int =
+    queueSize
+
+/**
+ * Computes the physical index ranges to remove when clearing the queue:
+ * removes everything after the current index first, then everything before,
+ * so the current index doesn't shift during removal. Returns empty list if
+ * the current index is invalid or there's nothing to remove.
+ */
+internal fun clearQueueRanges(currentIndex: Int, itemCount: Int): List<IntRange> {
+    // Invalid current index or empty queue — nothing to remove
+    if (currentIndex < 0 || currentIndex >= itemCount || itemCount == 0) return emptyList()
+
+    val ranges = mutableListOf<IntRange>()
+
+    // Remove everything after current index first
+    if (currentIndex + 1 < itemCount) {
+        ranges.add(IntRange(currentIndex + 1, itemCount - 1))
+    }
+
+    // Then remove everything before current index
+    if (currentIndex > 0) {
+        ranges.add(IntRange(0, currentIndex - 1))
+    }
+
+    return ranges
+}
 
 /** True iff [index] falls within the queue's valid range `[0, queueSize)`. */
 internal fun isValidQueueIndex(index: Int, queueSize: Int): Boolean =

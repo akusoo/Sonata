@@ -419,6 +419,7 @@ class MainActivity : ComponentActivity() {
                                                 factory = PlaylistDetailViewModel.Factory(
                                                     playlistId,
                                                     app.playlistRepository,
+                                                    app.playbackController,
                                                 ),
                                             )
                                             val detailState by playlistDetailViewModel.uiState

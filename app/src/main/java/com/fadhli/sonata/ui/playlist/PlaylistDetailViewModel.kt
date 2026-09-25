@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewModelScope
 import com.fadhli.sonata.data.playlist.PlaylistRepository
+import com.fadhli.sonata.playback.PlaybackController
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -27,6 +28,7 @@ import kotlinx.coroutines.launch
 class PlaylistDetailViewModel(
     private val playlistId: Long,
     private val playlistRepository: PlaylistRepository,
+    private val playbackController: PlaybackController,
 ) : ViewModel() {
 
     val uiState: StateFlow<PlaylistDetailUiState> = combine(
@@ -57,15 +59,52 @@ class PlaylistDetailViewModel(
         }
     }
 
+    /**
+     * Removes a track from the playlist.
+     */
+    fun onRemove(trackId: Long) {
+        TODO("not implemented")
+    }
+
+    /**
+     * Unpins the playlist.
+     */
+    fun onUnpin() {
+        TODO("not implemented")
+    }
+
+    /**
+     * Starts playback of all tracks in the playlist from the beginning.
+     */
+    fun onPlayAll() {
+        TODO("not implemented")
+    }
+
+    /**
+     * Starts shuffled playback of all tracks in the playlist.
+     */
+    fun onShuffle() {
+        TODO("not implemented")
+    }
+
+    /**
+     * Starts playback of the track at the given index.
+     */
+    fun onTrackClick(index: Int) {
+        TODO("not implemented")
+    }
+
     class Factory(
         private val playlistId: Long,
         private val playlistRepository: PlaylistRepository,
+        private val playbackController: PlaybackController,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
             return PlaylistDetailViewModel(
                 playlistId = playlistId,
                 playlistRepository = playlistRepository,
+                playbackController = playbackController,
             ) as T
         }
     }

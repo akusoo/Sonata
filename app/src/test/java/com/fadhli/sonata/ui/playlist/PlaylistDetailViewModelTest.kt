@@ -6,10 +6,12 @@ import com.fadhli.sonata.MainDispatcherRule
 import com.fadhli.sonata.data.db.PlaylistEntity
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.playlist.PlaylistRepository
+import com.fadhli.sonata.playback.PlaybackController
 import com.google.common.truth.Truth.assertThat
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verifyOrder
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -48,6 +50,7 @@ class PlaylistDetailViewModelTest {
         val viewModel = PlaylistDetailViewModel(
             playlistId = 1L,
             playlistRepository = playlistRepository,
+            playbackController = mockk(relaxed = true),
         )
 
         viewModel.uiState.test {
@@ -65,6 +68,7 @@ class PlaylistDetailViewModelTest {
         val viewModel = PlaylistDetailViewModel(
             playlistId = 1L,
             playlistRepository = playlistRepository,
+            playbackController = mockk(relaxed = true),
         )
 
         viewModel.onReorder(0, 1)
@@ -82,6 +86,7 @@ class PlaylistDetailViewModelTest {
         val viewModel = PlaylistDetailViewModel(
             playlistId = 2L,
             playlistRepository = playlistRepository,
+            playbackController = mockk(relaxed = true),
         )
 
         viewModel.onReorder(5, 3)
@@ -98,7 +103,7 @@ class PlaylistDetailViewModelTest {
             every { playlists() } returns MutableSharedFlow()
             every { playlistTracks(1L) } returns MutableStateFlow(emptyList())
         }
-        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository)
+        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository, playbackController = mockk(relaxed = true))
 
         viewModel.uiState.test {
             assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
@@ -113,7 +118,7 @@ class PlaylistDetailViewModelTest {
             every { playlists() } returns MutableStateFlow(listOf(playlist(1L)))
             every { playlistTracks(1L) } returns MutableSharedFlow()
         }
-        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository)
+        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository, playbackController = mockk(relaxed = true))
 
         viewModel.uiState.test {
             assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
@@ -129,7 +134,7 @@ class PlaylistDetailViewModelTest {
             every { playlists() } returns flowOf(listOf(playlist(1L, "Mix"), playlist(2L)))
             every { playlistTracks(1L) } returns flowOf(tracks)
         }
-        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository)
+        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository, playbackController = mockk(relaxed = true))
 
         viewModel.uiState.test {
             assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
@@ -144,7 +149,7 @@ class PlaylistDetailViewModelTest {
             every { playlists() } returns flowOf(listOf(playlist(2L), playlist(3L)))
             every { playlistTracks(1L) } returns flowOf(emptyList())
         }
-        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository)
+        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository, playbackController = mockk(relaxed = true))
 
         viewModel.uiState.test {
             assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
@@ -159,7 +164,7 @@ class PlaylistDetailViewModelTest {
             every { playlists() } returns flowOf(emptyList())
             every { playlistTracks(1L) } returns flowOf(emptyList())
         }
-        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository)
+        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository, playbackController = mockk(relaxed = true))
 
         viewModel.uiState.test {
             assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
@@ -177,7 +182,7 @@ class PlaylistDetailViewModelTest {
             every { playlists() } returns playlists
             every { playlistTracks(1L) } returns playlistTracks
         }
-        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository)
+        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository, playbackController = mockk(relaxed = true))
 
         viewModel.uiState.test {
             assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
@@ -205,7 +210,7 @@ class PlaylistDetailViewModelTest {
             every { playlists() } returns playlists
             every { playlistTracks(1L) } returns playlistTracks
         }
-        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository)
+        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository, playbackController = mockk(relaxed = true))
 
         viewModel.uiState.test {
             assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
@@ -227,7 +232,7 @@ class PlaylistDetailViewModelTest {
             every { playlists() } returns playlists
             every { playlistTracks(1L) } returns MutableStateFlow(emptyList())
         }
-        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository)
+        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository, playbackController = mockk(relaxed = true))
 
         viewModel.uiState.test {
             assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
@@ -236,6 +241,451 @@ class PlaylistDetailViewModelTest {
             playlists.value = listOf(playlist(1L, "Renamed"))
 
             assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loaded("Renamed", emptyList()))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // ========== isPinned field tests ==========
+
+    @Test
+    fun `Loaded_isPinned_isTrueWhenPlaylistIsPinned`() = runTest(mainDispatcherRule.dispatcher) {
+        val pinnedPlaylist = PlaylistEntity(id = 1L, name = "Pinned", createdAt = 1000L, pinnedAt = 1500L)
+        val repository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(listOf(pinnedPlaylist))
+            every { playlistTracks(1L) } returns flowOf(emptyList())
+        }
+        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository, playbackController = mockk(relaxed = true))
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
+            val loaded = awaitItem()
+            assert(loaded is PlaylistDetailUiState.Loaded)
+            assertThat((loaded as PlaylistDetailUiState.Loaded).isPinned).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `Loaded_isPinned_isFalseWhenPlaylistIsNotPinned`() = runTest(mainDispatcherRule.dispatcher) {
+        val unpinnedPlaylist = PlaylistEntity(id = 1L, name = "Unpinned", createdAt = 1000L, pinnedAt = null)
+        val repository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(listOf(unpinnedPlaylist))
+            every { playlistTracks(1L) } returns flowOf(emptyList())
+        }
+        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository, playbackController = mockk(relaxed = true))
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
+            val loaded = awaitItem()
+            assert(loaded is PlaylistDetailUiState.Loaded)
+            assertThat((loaded as PlaylistDetailUiState.Loaded).isPinned).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // ========== totalDurationMs field tests ==========
+
+    @Test
+    fun `Loaded_totalDurationMs_equalsSumOfTrackDurations`() = runTest(mainDispatcherRule.dispatcher) {
+        val t1 = track(1L).copy(durationMs = 100_000)
+        val t2 = track(2L).copy(durationMs = 150_000)
+        val t3 = track(3L).copy(durationMs = 200_000)
+        val tracks = listOf(t1, t2, t3)
+        val repository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(listOf(playlist(1L)))
+            every { playlistTracks(1L) } returns flowOf(tracks)
+        }
+        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository, playbackController = mockk(relaxed = true))
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
+            val loaded = awaitItem()
+            assert(loaded is PlaylistDetailUiState.Loaded)
+            assertThat((loaded as PlaylistDetailUiState.Loaded).totalDurationMs).isEqualTo(450_000L)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `Loaded_totalDurationMs_isZeroForEmptyPlaylist`() = runTest(mainDispatcherRule.dispatcher) {
+        val repository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(listOf(playlist(1L)))
+            every { playlistTracks(1L) } returns flowOf(emptyList())
+        }
+        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository, playbackController = mockk(relaxed = true))
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
+            val loaded = awaitItem()
+            assert(loaded is PlaylistDetailUiState.Loaded)
+            assertThat((loaded as PlaylistDetailUiState.Loaded).totalDurationMs).isEqualTo(0L)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `Loaded_isPinned_updatesWhenPlaylistPinStateChanges`() = runTest(mainDispatcherRule.dispatcher) {
+        val playlists = MutableStateFlow(listOf(PlaylistEntity(id = 1L, name = "Mix", createdAt = 1000L, pinnedAt = null)))
+        val repository = mockk<PlaylistRepository> {
+            every { playlists() } returns playlists
+            every { playlistTracks(1L) } returns MutableStateFlow(emptyList())
+        }
+        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository, playbackController = mockk(relaxed = true))
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
+            var loaded = awaitItem()
+            assert(loaded is PlaylistDetailUiState.Loaded)
+            assertThat((loaded as PlaylistDetailUiState.Loaded).isPinned).isFalse()
+
+            playlists.value = listOf(PlaylistEntity(id = 1L, name = "Mix", createdAt = 1000L, pinnedAt = 2000L))
+
+            loaded = awaitItem()
+            assert(loaded is PlaylistDetailUiState.Loaded)
+            assertThat((loaded as PlaylistDetailUiState.Loaded).isPinned).isTrue()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `Loaded_totalDurationMs_updatesWhenTracksChange`() = runTest(mainDispatcherRule.dispatcher) {
+        val tracks = MutableStateFlow(listOf(track(1L).copy(durationMs = 100_000)))
+        val repository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(listOf(playlist(1L)))
+            every { playlistTracks(1L) } returns tracks
+        }
+        val viewModel = PlaylistDetailViewModel(playlistId = 1L, playlistRepository = repository, playbackController = mockk(relaxed = true))
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
+            var loaded = awaitItem()
+            assert(loaded is PlaylistDetailUiState.Loaded)
+            assertThat((loaded as PlaylistDetailUiState.Loaded).totalDurationMs).isEqualTo(100_000L)
+
+            tracks.value = listOf(
+                track(1L).copy(durationMs = 100_000),
+                track(2L).copy(durationMs = 150_000),
+            )
+
+            loaded = awaitItem()
+            assert(loaded is PlaylistDetailUiState.Loaded)
+            assertThat((loaded as PlaylistDetailUiState.Loaded).totalDurationMs).isEqualTo(250_000L)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // ========== onRemove tests ==========
+
+    @Test
+    fun `onRemove_callsRepositoryRemoveTrackFromPlaylist`() = runTest(mainDispatcherRule.dispatcher) {
+        val playlistRepository: PlaylistRepository = mockk(relaxed = true)
+        every { playlistRepository.playlists() } returns flowOf()
+        every { playlistRepository.playlistTracks(any()) } returns flowOf()
+
+        val viewModel = PlaylistDetailViewModel(
+            playlistId = 1L,
+            playlistRepository = playlistRepository,
+            playbackController = mockk(relaxed = true),
+        )
+
+        viewModel.onRemove(42L)
+        testScheduler.advanceUntilIdle()
+
+        coVerify { playlistRepository.removeTrackFromPlaylist(1L, 42L) }
+    }
+
+    // ========== onUnpin tests ==========
+
+    @Test
+    fun `onUnpin_callsRepositoryUnpinPlaylist`() = runTest(mainDispatcherRule.dispatcher) {
+        val playlistRepository: PlaylistRepository = mockk(relaxed = true)
+        every { playlistRepository.playlists() } returns flowOf()
+        every { playlistRepository.playlistTracks(any()) } returns flowOf()
+
+        val viewModel = PlaylistDetailViewModel(
+            playlistId = 1L,
+            playlistRepository = playlistRepository,
+            playbackController = mockk(relaxed = true),
+        )
+
+        viewModel.onUnpin()
+        testScheduler.advanceUntilIdle()
+
+        coVerify { playlistRepository.unpinPlaylist(1L) }
+    }
+
+    // ========== onPlayAll tests ==========
+
+    @Test
+    fun `onPlayAll_withLoadedStateAndTracks_callsSetShuffleThenPlayQueue`() = runTest(mainDispatcherRule.dispatcher) {
+        val t1 = track(1L)
+        val t2 = track(2L)
+        val tracks = listOf(t1, t2)
+        val playlistRepository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(listOf(playlist(1L)))
+            every { playlistTracks(1L) } returns flowOf(tracks)
+        }
+        val playbackController = mockk<PlaybackController>(relaxed = true)
+
+        val viewModel = PlaylistDetailViewModel(
+            playlistId = 1L,
+            playlistRepository = playlistRepository,
+            playbackController = playbackController,
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
+            awaitItem() // Loaded
+
+            viewModel.onPlayAll()
+
+            verifyOrder {
+                playbackController.setShuffleModeEnabled(false)
+                playbackController.playQueue(tracks, 0)
+            }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `onPlayAll_whenLoading_doesNothing`() = runTest(mainDispatcherRule.dispatcher) {
+        val playlistRepository = mockk<PlaylistRepository>(relaxed = true) {
+            every { playlists() } returns MutableSharedFlow()
+            every { playlistTracks(any()) } returns MutableSharedFlow()
+        }
+        val playbackController = mockk<PlaybackController>(relaxed = true)
+
+        val viewModel = PlaylistDetailViewModel(
+            playlistId = 1L,
+            playlistRepository = playlistRepository,
+            playbackController = playbackController,
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
+
+            viewModel.onPlayAll()
+            testScheduler.advanceUntilIdle()
+
+            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `onPlayAll_whenNotFound_doesNothing`() = runTest(mainDispatcherRule.dispatcher) {
+        val playlistRepository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(emptyList())
+            every { playlistTracks(1L) } returns flowOf(emptyList())
+        }
+        val playbackController = mockk<PlaybackController>(relaxed = true)
+
+        val viewModel = PlaylistDetailViewModel(
+            playlistId = 1L,
+            playlistRepository = playlistRepository,
+            playbackController = playbackController,
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.NotFound)
+
+            viewModel.onPlayAll()
+            testScheduler.advanceUntilIdle()
+
+            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `onPlayAll_withEmptyTracks_doesNothing`() = runTest(mainDispatcherRule.dispatcher) {
+        val playlistRepository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(listOf(playlist(1L)))
+            every { playlistTracks(1L) } returns flowOf(emptyList())
+        }
+        val playbackController = mockk<PlaybackController>(relaxed = true)
+
+        val viewModel = PlaylistDetailViewModel(
+            playlistId = 1L,
+            playlistRepository = playlistRepository,
+            playbackController = playbackController,
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
+            awaitItem() // Loaded with empty tracks
+
+            viewModel.onPlayAll()
+            testScheduler.advanceUntilIdle()
+
+            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // ========== onShuffle tests ==========
+
+    @Test
+    fun `onShuffle_withLoadedStateAndTracks_callsPlayQueueShuffled`() = runTest(mainDispatcherRule.dispatcher) {
+        val t1 = track(1L)
+        val t2 = track(2L)
+        val tracks = listOf(t1, t2)
+        val playlistRepository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(listOf(playlist(1L)))
+            every { playlistTracks(1L) } returns flowOf(tracks)
+        }
+        val playbackController = mockk<PlaybackController>(relaxed = true)
+
+        val viewModel = PlaylistDetailViewModel(
+            playlistId = 1L,
+            playlistRepository = playlistRepository,
+            playbackController = playbackController,
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
+            awaitItem() // Loaded
+
+            viewModel.onShuffle()
+
+            io.mockk.verify(exactly = 1) { playbackController.playQueueShuffled(tracks) }
+            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `onShuffle_whenLoading_doesNothing`() = runTest(mainDispatcherRule.dispatcher) {
+        val playlistRepository = mockk<PlaylistRepository>(relaxed = true) {
+            every { playlists() } returns MutableSharedFlow()
+            every { playlistTracks(any()) } returns MutableSharedFlow()
+        }
+        val playbackController = mockk<PlaybackController>(relaxed = true)
+
+        val viewModel = PlaylistDetailViewModel(
+            playlistId = 1L,
+            playlistRepository = playlistRepository,
+            playbackController = playbackController,
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
+
+            viewModel.onShuffle()
+            testScheduler.advanceUntilIdle()
+
+            io.mockk.verify(exactly = 0) { playbackController.playQueueShuffled(any()) }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `onShuffle_withEmptyTracks_doesNothing`() = runTest(mainDispatcherRule.dispatcher) {
+        val playlistRepository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(listOf(playlist(1L)))
+            every { playlistTracks(1L) } returns flowOf(emptyList())
+        }
+        val playbackController = mockk<PlaybackController>(relaxed = true)
+
+        val viewModel = PlaylistDetailViewModel(
+            playlistId = 1L,
+            playlistRepository = playlistRepository,
+            playbackController = playbackController,
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
+            awaitItem() // Loaded with empty tracks
+
+            viewModel.onShuffle()
+            testScheduler.advanceUntilIdle()
+
+            io.mockk.verify(exactly = 0) { playbackController.playQueueShuffled(any()) }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // ========== onTrackClick tests ==========
+
+    @Test
+    fun `onTrackClick_withLoadedStateAndValidIndex_callsPlayQueueAtIndex`() = runTest(mainDispatcherRule.dispatcher) {
+        val t1 = track(1L)
+        val t2 = track(2L)
+        val tracks = listOf(t1, t2)
+        val playlistRepository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(listOf(playlist(1L)))
+            every { playlistTracks(1L) } returns flowOf(tracks)
+        }
+        val playbackController = mockk<PlaybackController>(relaxed = true)
+
+        val viewModel = PlaylistDetailViewModel(
+            playlistId = 1L,
+            playlistRepository = playlistRepository,
+            playbackController = playbackController,
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
+            awaitItem() // Loaded
+
+            viewModel.onTrackClick(1)
+
+            io.mockk.verify(exactly = 1) { playbackController.playQueue(tracks, 1) }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `onTrackClick_withNegativeIndex_doesNothing`() = runTest(mainDispatcherRule.dispatcher) {
+        val tracks = listOf(track(1L), track(2L))
+        val playlistRepository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(listOf(playlist(1L)))
+            every { playlistTracks(1L) } returns flowOf(tracks)
+        }
+        val playbackController = mockk<PlaybackController>(relaxed = true)
+
+        val viewModel = PlaylistDetailViewModel(
+            playlistId = 1L,
+            playlistRepository = playlistRepository,
+            playbackController = playbackController,
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
+            awaitItem() // Loaded
+
+            viewModel.onTrackClick(-1)
+            testScheduler.advanceUntilIdle()
+
+            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `onTrackClick_withOutOfRangeIndex_doesNothing`() = runTest(mainDispatcherRule.dispatcher) {
+        val tracks = listOf(track(1L), track(2L))
+        val playlistRepository = mockk<PlaylistRepository> {
+            every { playlists() } returns flowOf(listOf(playlist(1L)))
+            every { playlistTracks(1L) } returns flowOf(tracks)
+        }
+        val playbackController = mockk<PlaybackController>(relaxed = true)
+
+        val viewModel = PlaylistDetailViewModel(
+            playlistId = 1L,
+            playlistRepository = playlistRepository,
+            playbackController = playbackController,
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
+            awaitItem() // Loaded
+
+            viewModel.onTrackClick(10)
+            testScheduler.advanceUntilIdle()
+
+            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any()) }
             cancelAndIgnoreRemainingEvents()
         }
     }

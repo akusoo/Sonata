@@ -444,8 +444,8 @@ private fun TrackInfo(
 private val TitleStyle = TextStyle(
     fontFamily = ArchivoBlack,
     fontWeight = FontWeight.Black,
-    fontSize = 42.sp,
-    lineHeight = 39.9.sp, // 0.95 x the font size
+    fontSize = 28.sp,
+    lineHeight = 26.6.sp, // 0.95 x the font size
     textAlign = TextAlign.Center,
 )
 

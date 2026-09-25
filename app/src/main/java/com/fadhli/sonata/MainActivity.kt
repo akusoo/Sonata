@@ -46,6 +46,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.fadhli.sonata.ui.library.LibraryCollectionsViewModel
 import com.fadhli.sonata.ui.library.LibraryScreen
 import com.fadhli.sonata.ui.library.LibraryUiState
 import com.fadhli.sonata.ui.library.LibraryViewModel
@@ -192,6 +193,11 @@ class MainActivity : ComponentActivity() {
                                 ),
                             )
                             val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
+                            // Albums and Artists tabs: separate view model, so their MediaStore-derived
+                            // flows only run while one of those tabs is open.
+                            val collectionsViewModel: LibraryCollectionsViewModel = viewModel(
+                                factory = LibraryCollectionsViewModel.Factory(app.mediaLibraryRepository),
+                            )
 
                             // One NowPlayingViewModel instance, shared by the mini-player
                             // and the full Now Playing screen (both are just different
@@ -280,7 +286,8 @@ class MainActivity : ComponentActivity() {
                                     composable(ROUTE_LIBRARY) {
                                         LibraryScreen(
                                             state = libraryState,
-                                            sortOrder = (libraryState as? LibraryUiState.Loaded)?.sortOrder,
+                                            albumsState = collectionsViewModel.albumsState,
+                                            artistsState = collectionsViewModel.artistsState,
                                             onSortOrderChange = libraryViewModel::onSortOrderChange,
                                             onTrackClick = { index ->
                                                 // playQueue hands the whole tapped list to

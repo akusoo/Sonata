@@ -179,4 +179,27 @@
     <string name="sort_indicator_dir_oldest">oldest first</string>
     <string name="sort_indicator_dir_shortest">shortest first</string>
     <string name="sort_indicator_dir_longest">longest first</string>
+    <string name="library_tab_tracks">Tracks</string>
+    <string name="library_tab_albums">Albums</string>
+    <string name="library_tab_artists">Artists</string>
+    <!-- 1$ = sort field, 2$ = direction, e.g. "sort: title a→z" -->
+    <string name="library_sort_line">sort: %1$s %2$s</string>
+    <string name="library_sort_line_content_description">Sort by %1$s, %2$s. Change sort</string>
+    <string name="library_favorites_only_line">favorites only</string>
+    <string name="library_clear_favorites_filter">clear</string>
+    <string name="library_clear_favorites_filter_content_description">Clear favorites filter</string>
+    <string name="library_albums_empty_title">No albums found</string>
+    <string name="library_albums_empty_body">Add some audio files to your device and their albums will show up here.</string>
+    <string name="library_artists_empty_title">No artists found</string>
+    <string name="library_artists_empty_body">Add some audio files to your device and their artists will show up here.</string>
+    <plurals name="library_artist_album_count">
+        <item quantity="one">%d album</item>
+        <item quantity="other">%d albums</item>
+    </plurals>
+    <plurals name="library_artist_track_count">
+        <item quantity="one">%d track</item>
+        <item quantity="other">%d tracks</item>
+    </plurals>
+    <!-- 1$ = albums ("3 albums"), 2$ = tracks ("24 tracks") -->
+    <string name="library_artist_secondary">%1$s · %2$s</string>
 </resources>

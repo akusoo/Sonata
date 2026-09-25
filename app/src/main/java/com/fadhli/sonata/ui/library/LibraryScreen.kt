@@ -2,28 +2,22 @@ package com.fadhli.sonata.ui.library
 
 import android.net.Uri
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,163 +25,176 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fadhli.sonata.R
+import com.fadhli.sonata.data.model.Album
+import com.fadhli.sonata.data.model.Artist
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.EmptyState
+import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.LoadingIndicator
 import com.fadhli.sonata.ui.common.ROW_ART_CELL
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
+import com.fadhli.sonata.ui.common.showsDividerAfter
 import com.fadhli.sonata.ui.theme.SonataTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
 
 /**
- * Library screen: displays all tracks as a scrollable list. Each row is
- * clickable to trigger playback, with separate heart button for favoriting.
- * A sort dropdown and "Favorites only" filter chip sit directly under the header,
- * always visible — they're filter toggles on the current list, not navigation
- * actions, so they live here rather than in the top bar.
+ * Library screen with three sub-tabs under the header: Tracks, Albums, Artists
+ * (see [LibrarySubTabRow]). The selected tab is plain saveable state that
+ * starts on Tracks on every fresh entry; it is not persisted anywhere.
  *
- * - [LibraryUiState.Loading]: centered [LoadingIndicator] with the "scanning your library…" caption.
- * - [LibraryUiState.Loaded] with empty list: [EmptyState], branched on
- *   [LibraryUiState.Loaded.favoritesOnly] — genuinely no tracks on the
- *   device vs. the favorites-only filter matching nothing.
- * - [LibraryUiState.Loaded] with tracks: [LazyColumn] of track rows.
+ * - Tracks: the sort / filter entry point ([LibraryFilterBar]) and a ledger of
+ *   track rows (dashed dividers, press stamp). Each row is clickable to play,
+ *   with a heart to favorite and an overflow menu.
+ *   - [LibraryUiState.Loading]: centered [LoadingIndicator] with the "scanning your library…" caption.
+ *   - [LibraryUiState.Loaded] with an empty list: [EmptyState], branched on
+ *     [LibraryUiState.Loaded.favoritesOnly] (no tracks on the device vs. the
+ *     favorites filter matching nothing).
+ * - Albums: [AlbumsGrid]; Artists: [ArtistsList]. Each collects its own flow only
+ *   while its tab is showing, so a tab that is not open costs nothing.
+ *   [onAlbumClick] and [onArtistClick] are no-ops until 3c-5a's detail screens.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     state: LibraryUiState,
+    albumsState: StateFlow<CollectionUiState<Album>>,
+    artistsState: StateFlow<CollectionUiState<Artist>>,
     onTrackClick: (index: Int) -> Unit,
     onAddToPlaylistClick: (index: Int) -> Unit = {},
     onPlayNextClick: (index: Int) -> Unit = {},
     onToggleFavoriteClick: (index: Int) -> Unit = {},
     onFavoritesOnlyChange: (Boolean) -> Unit = {},
-    sortOrder: SortOrder? = null,
     onSortOrderChange: (SortOrder) -> Unit = {},
+    onAlbumClick: (Album) -> Unit = {},
+    onArtistClick: (Artist) -> Unit = {},
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
+    initialTab: LibraryTab = LibraryTab.TRACKS,
 ) {
-    val favoritesOnly = (state as? LibraryUiState.Loaded)?.favoritesOnly ?: false
+    var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
 
     Column(modifier = modifier.fillMaxSize()) {
         header()
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FilterChip(
-                selected = favoritesOnly,
-                onClick = { onFavoritesOnlyChange(!favoritesOnly) },
-                label = { Text(stringResource(R.string.library_favorites_only_filter_label)) },
-            )
+        LibrarySubTabRow(selected = selectedTab, onSelect = { selectedTab = it })
 
-            var showSortMenu by remember { mutableStateOf(false) }
-            // The IconButton is a 48dp target with a 24dp icon centred in it; nudge it into the
-            // row's end padding so the icon's right edge lines up with the 22dp margin.
-            Box(modifier = Modifier.offset(x = 12.dp)) {
-                IconButton(onClick = { showSortMenu = true }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Sort,
-                        contentDescription = stringResource(R.string.library_sort_content_description),
-                    )
-                }
-                DropdownMenu(
-                    expanded = showSortMenu,
-                    onDismissRequest = { showSortMenu = false },
-                ) {
-                    val sortOptions = listOf(
-                        SortOrder.TITLE to R.string.library_sort_title,
-                        SortOrder.ARTIST to R.string.library_sort_artist,
-                        SortOrder.ALBUM to R.string.library_sort_album,
-                        SortOrder.DATE_ADDED to R.string.library_sort_date_added,
-                        SortOrder.DURATION to R.string.library_sort_duration,
-                    )
-                    sortOptions.forEach { (order, labelRes) ->
-                        val isSelected = order == sortOrder
-                        DropdownMenuItem(
-                            text = { Text(stringResource(labelRes)) },
-                            onClick = {
-                                showSortMenu = false
-                                onSortOrderChange(order)
-                            },
-                            trailingIcon = if (isSelected) {
-                                {
-                                    Icon(
-                                        imageVector = Icons.Filled.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            } else {
-                                null
-                            },
-                            modifier = Modifier.semantics { selected = isSelected },
+        when (selectedTab) {
+            LibraryTab.TRACKS -> TracksTab(
+                state = state,
+                onTrackClick = onTrackClick,
+                onAddToPlaylistClick = onAddToPlaylistClick,
+                onPlayNextClick = onPlayNextClick,
+                onToggleFavoriteClick = onToggleFavoriteClick,
+                onFavoritesOnlyChange = onFavoritesOnlyChange,
+                onSortOrderChange = onSortOrderChange,
+            )
+            LibraryTab.ALBUMS -> {
+                val albums by albumsState.collectAsStateWithLifecycle()
+                when (val current = albums) {
+                    is CollectionUiState.Loading -> LibraryLoading()
+                    is CollectionUiState.Loaded -> if (current.items.isEmpty()) {
+                        EmptyState(
+                            icon = Icons.Filled.MusicOff,
+                            title = stringResource(R.string.library_albums_empty_title),
+                            body = stringResource(R.string.library_albums_empty_body),
                         )
+                    } else {
+                        AlbumsGrid(albums = current.items, onAlbumClick = onAlbumClick)
+                    }
+                }
+            }
+            LibraryTab.ARTISTS -> {
+                val artists by artistsState.collectAsStateWithLifecycle()
+                when (val current = artists) {
+                    is CollectionUiState.Loading -> LibraryLoading()
+                    is CollectionUiState.Loaded -> if (current.items.isEmpty()) {
+                        EmptyState(
+                            icon = Icons.Filled.MusicOff,
+                            title = stringResource(R.string.library_artists_empty_title),
+                            body = stringResource(R.string.library_artists_empty_body),
+                        )
+                    } else {
+                        ArtistsList(artists = current.items, onArtistClick = onArtistClick)
                     }
                 }
             }
         }
+    }
+}
 
-        when (state) {
-            is LibraryUiState.Loading -> {
-                LoadingIndicator(
-                    modifier = Modifier.fillMaxSize(),
-                    caption = stringResource(R.string.library_loading_caption),
-                )
-            }
+@Composable
+private fun LibraryLoading() {
+    LoadingIndicator(
+        modifier = Modifier.fillMaxSize(),
+        caption = stringResource(R.string.library_loading_caption),
+    )
+}
 
-            is LibraryUiState.Loaded -> {
-                if (state.tracks.isEmpty()) {
-                    if (state.favoritesOnly) {
-                        EmptyState(
-                            icon = Icons.Filled.FavoriteBorder,
-                            title = stringResource(R.string.library_empty_favorites_title),
-                            body = stringResource(R.string.library_empty_favorites_body),
-                            actionLabel = stringResource(R.string.library_empty_favorites_button),
-                            onAction = { onFavoritesOnlyChange(false) },
-                        )
-                    } else {
-                        EmptyState(
-                            icon = Icons.Filled.MusicOff,
-                            title = stringResource(R.string.library_empty_title),
-                            body = stringResource(R.string.library_empty_body),
-                        )
-                    }
+@Composable
+private fun TracksTab(
+    state: LibraryUiState,
+    onTrackClick: (index: Int) -> Unit,
+    onAddToPlaylistClick: (index: Int) -> Unit,
+    onPlayNextClick: (index: Int) -> Unit,
+    onToggleFavoriteClick: (index: Int) -> Unit,
+    onFavoritesOnlyChange: (Boolean) -> Unit,
+    onSortOrderChange: (SortOrder) -> Unit,
+) {
+    when (state) {
+        is LibraryUiState.Loading -> LibraryLoading()
+
+        is LibraryUiState.Loaded -> {
+            LibraryFilterBar(
+                sortOrder = state.sortOrder,
+                sortDirection = state.sortDirection,
+                favoritesOnly = state.favoritesOnly,
+                onSortOrderChange = onSortOrderChange,
+                onFavoritesOnlyChange = onFavoritesOnlyChange,
+            )
+            if (state.tracks.isEmpty()) {
+                if (state.favoritesOnly) {
+                    EmptyState(
+                        icon = Icons.Filled.FavoriteBorder,
+                        title = stringResource(R.string.library_empty_favorites_title),
+                        body = stringResource(R.string.library_empty_favorites_body),
+                        actionLabel = stringResource(R.string.library_empty_favorites_button),
+                        onAction = { onFavoritesOnlyChange(false) },
+                    )
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        itemsIndexed(
-                            items = state.tracks,
-                            key = { _, track -> track.id },
-                        ) { index, track ->
-                            TrackRow(
-                                track = track,
-                                isFavorited = track.id in state.favoriteTrackIds,
-                                onClick = { onTrackClick(index) },
-                                onAddToPlaylistClick = { onAddToPlaylistClick(index) },
-                                onPlayNextClick = { onPlayNextClick(index) },
-                                onToggleFavoriteClick = { onToggleFavoriteClick(index) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 12.dp),
-                            )
-                        }
+                    EmptyState(
+                        icon = Icons.Filled.MusicOff,
+                        title = stringResource(R.string.library_empty_title),
+                        body = stringResource(R.string.library_empty_body),
+                    )
+                }
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    itemsIndexed(
+                        items = state.tracks,
+                        key = { _, track -> track.id },
+                    ) { index, track ->
+                        LedgerTrackRow(
+                            track = track,
+                            isFavorited = track.id in state.favoriteTrackIds,
+                            showDivider = showsDividerAfter(index, state.tracks.size),
+                            onClick = { onTrackClick(index) },
+                            onAddToPlaylistClick = { onAddToPlaylistClick(index) },
+                            onPlayNextClick = { onPlayNextClick(index) },
+                            onToggleFavoriteClick = { onToggleFavoriteClick(index) },
+                        )
                     }
                 }
             }
@@ -196,13 +203,57 @@ fun LibraryScreen(
 }
 
 /**
+ * A Tracks-tab row: a [LedgerRow] with the art, title, artist and duration,
+ * then the heart and overflow menu (kept from the old row: taking them away
+ * would be a regression, not a restyle).
+ */
+@Composable
+private fun LedgerTrackRow(
+    track: Track,
+    isFavorited: Boolean,
+    showDivider: Boolean,
+    onClick: () -> Unit,
+    onAddToPlaylistClick: () -> Unit,
+    onPlayNextClick: () -> Unit,
+    onToggleFavoriteClick: () -> Unit,
+) {
+    LedgerRow(
+        title = track.title,
+        secondary = track.artist,
+        onClick = onClick,
+        showDivider = showDivider,
+        leading = {
+            AlbumArt(
+                contentUri = track.contentUri,
+                shapeKey = track.id,
+                cellSize = ROW_ART_CELL,
+                contentDescription = null,
+                modifier = Modifier.size(48.dp),
+            )
+        },
+        trailing = {
+            Text(
+                text = formatDuration(track.durationMs),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TrackFavoriteButton(isFavorited = isFavorited, onClick = onToggleFavoriteClick)
+            TrackOverflowMenu(
+                onAddToPlaylistClick = onAddToPlaylistClick,
+                onPlayNextClick = onPlayNextClick,
+            )
+        },
+    )
+}
+
+/**
  * A single track row, showing title, artist, duration, a heart button for
  * favoriting, and an overflow menu for actions like "Add to playlist".
  *
  * `internal`, not `private`: also used by [com.fadhli.sonata.ui.search.SearchScreen]
- * so search results render as the same row rather than a duplicate — the same
- * track shouldn't look like two different things depending on which screen
- * found it.
+ * so search results render as the same row rather than a duplicate. (The
+ * Library's Tracks tab has moved to [LedgerRow]; Search keeps this row until
+ * its own restyle.)
  */
 @Composable
 internal fun TrackRow(
@@ -214,8 +265,6 @@ internal fun TrackRow(
     onToggleFavoriteClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val (showMenu, setShowMenu) = remember { mutableStateOf(false) }
-
     Row(
         modifier = modifier.clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
@@ -258,51 +307,71 @@ internal fun TrackRow(
             modifier = Modifier.padding(start = 16.dp),
         )
 
-        IconButton(
+        TrackFavoriteButton(
+            isFavorited = isFavorited,
             onClick = onToggleFavoriteClick,
             modifier = Modifier.padding(start = 8.dp),
-        ) {
+        )
+
+        TrackOverflowMenu(
+            onAddToPlaylistClick = onAddToPlaylistClick,
+            onPlayNextClick = onPlayNextClick,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun TrackFavoriteButton(
+    isFavorited: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(onClick = onClick, modifier = modifier) {
+        Icon(
+            imageVector = if (isFavorited) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+            contentDescription = stringResource(
+                if (isFavorited) R.string.track_unfavorite_content_description
+                else R.string.track_favorite_content_description,
+            ),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+@Composable
+private fun TrackOverflowMenu(
+    onAddToPlaylistClick: () -> Unit,
+    onPlayNextClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val (showMenu, setShowMenu) = remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        IconButton(onClick = { setShowMenu(true) }) {
             Icon(
-                imageVector = if (isFavorited) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                contentDescription = stringResource(
-                    if (isFavorited) R.string.track_unfavorite_content_description
-                    else R.string.track_favorite_content_description,
-                ),
-                tint = MaterialTheme.colorScheme.primary,
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.track_overflow_content_description),
             )
         }
 
-        Box(
-            modifier = Modifier.padding(start = 8.dp),
+        DropdownMenu(
+            expanded = showMenu,
+            onDismissRequest = { setShowMenu(false) },
         ) {
-            IconButton(
-                onClick = { setShowMenu(true) },
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.MoreVert,
-                    contentDescription = stringResource(R.string.track_overflow_content_description),
-                )
-            }
-
-            DropdownMenu(
-                expanded = showMenu,
-                onDismissRequest = { setShowMenu(false) },
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.track_overflow_add_to_playlist)) },
-                    onClick = {
-                        setShowMenu(false)
-                        onAddToPlaylistClick()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.track_overflow_play_next)) },
-                    onClick = {
-                        setShowMenu(false)
-                        onPlayNextClick()
-                    },
-                )
-            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.track_overflow_add_to_playlist)) },
+                onClick = {
+                    setShowMenu(false)
+                    onAddToPlaylistClick()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.track_overflow_play_next)) },
+                onClick = {
+                    setShowMenu(false)
+                    onPlayNextClick()
+                },
+            )
         }
     }
 }
@@ -319,103 +388,122 @@ private fun formatDuration(durationMs: Long): String {
     return String.format(Locale.US, "%d:%02d", minutes, seconds)
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
+// Previews
+
+private fun previewTrack(id: Long, title: String, artist: String, durationMs: Long) = Track(
+    id = id,
+    title = title,
+    artist = artist,
+    artistId = 10 + id,
+    album = "Album $id",
+    albumId = 100 + id,
+    durationMs = durationMs,
+    trackNumber = id.toInt(),
+    dateAddedSeconds = 1234567890 + id,
+    contentUri = Uri.parse("content://media/external/audio/media/$id"),
+    albumArtUri = Uri.parse("content://media/external/audio/albumart/${100 + id}"),
+)
+
+private val previewTracks = listOf(
+    previewTrack(1, "Song Title One", "Artist Name", 225_000),
+    previewTrack(2, "Another Song", "Different Artist", 180_000),
+    previewTrack(3, "Yet Another Track", "Yet Another Artist", 300_000),
+)
+
+private val previewAlbums = (1L..5L).map { id ->
+    Album(
+        id = id,
+        title = "Album Title Number $id",
+        artist = "Artist $id",
+        artistId = id,
+        trackCount = 10,
+        albumArtUri = Uri.parse("content://media/external/audio/albumart/$id"),
+        representativeTrackId = id,
+        representativeTrackUri = Uri.parse("content://media/external/audio/media/$id"),
+    )
+}
+
+private val previewArtists = (1L..4L).map { id ->
+    Artist(
+        id = id,
+        name = "Artist Number $id",
+        trackCount = (id * 6).toInt(),
+        albumCount = id.toInt(),
+        representativeTrackId = id,
+        representativeTrackUri = Uri.parse("content://media/external/audio/media/$id"),
+    )
+}
+
 @Composable
-private fun LibraryScreenLoadingPreview() {
+private fun LibraryPreview(
+    state: LibraryUiState,
+    tab: LibraryTab = LibraryTab.TRACKS,
+    albums: CollectionUiState<Album> = CollectionUiState.Loaded(previewAlbums),
+    artists: CollectionUiState<Artist> = CollectionUiState.Loaded(previewArtists),
+) {
     SonataTheme {
         LibraryScreen(
-            state = LibraryUiState.Loading,
+            state = state,
+            albumsState = MutableStateFlow(albums),
+            artistsState = MutableStateFlow(artists),
             onTrackClick = {},
-            onAddToPlaylistClick = {},
-            onPlayNextClick = {},
-            onToggleFavoriteClick = {},
             header = { Text("Library") },
+            initialTab = tab,
         )
     }
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
-private fun LibraryScreenEmptyPreview() {
-    SonataTheme {
-        LibraryScreen(
-            state = LibraryUiState.Loaded(emptyList(), emptySet()),
-            onTrackClick = {},
-            onAddToPlaylistClick = {},
-            onPlayNextClick = {},
-            onToggleFavoriteClick = {},
-            header = { Text("Library") },
-        )
-    }
-}
+private fun LibraryScreenLoadingPreview() = LibraryPreview(LibraryUiState.Loading)
 
 @Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
-private fun LibraryScreenEmptyFavoritesPreview() {
-    SonataTheme {
-        LibraryScreen(
-            state = LibraryUiState.Loaded(emptyList(), emptySet(), favoritesOnly = true),
-            onTrackClick = {},
-            onAddToPlaylistClick = {},
-            onPlayNextClick = {},
-            onToggleFavoriteClick = {},
-            header = { Text("Library") },
-        )
-    }
-}
+private fun LibraryScreenEmptyPreview() = LibraryPreview(LibraryUiState.Loaded(emptyList(), emptySet()))
 
 @Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
-private fun LibraryScreenLoadedPreview() {
-    SonataTheme {
-        val fakeTracks = listOf(
-            Track(
-                id = 1,
-                title = "Song Title One",
-                artist = "Artist Name",
-                artistId = 10,
-                album = "Album Name",
-                albumId = 100,
-                durationMs = 225000, // 3:45
-                trackNumber = 1,
-                dateAddedSeconds = 1234567890,
-                contentUri = Uri.parse("content://media/external/audio/media/1"),
-                albumArtUri = Uri.parse("content://media/external/audio/albumart/100"),
-            ),
-            Track(
-                id = 2,
-                title = "Another Song",
-                artist = "Different Artist",
-                artistId = 11,
-                album = "Different Album",
-                albumId = 101,
-                durationMs = 180000, // 3:00
-                trackNumber = 2,
-                dateAddedSeconds = 1234567900,
-                contentUri = Uri.parse("content://media/external/audio/media/2"),
-                albumArtUri = Uri.parse("content://media/external/audio/albumart/101"),
-            ),
-            Track(
-                id = 3,
-                title = "Yet Another Track",
-                artist = "Yet Another Artist",
-                artistId = 12,
-                album = "Yet Another Album",
-                albumId = 102,
-                durationMs = 300000, // 5:00
-                trackNumber = 3,
-                dateAddedSeconds = 1234567910,
-                contentUri = Uri.parse("content://media/external/audio/media/3"),
-                albumArtUri = Uri.parse("content://media/external/audio/albumart/102"),
-            ),
-        )
-        LibraryScreen(
-            state = LibraryUiState.Loaded(fakeTracks, favoriteTrackIds = setOf(1L, 3L)),
-            onTrackClick = {},
-            onAddToPlaylistClick = {},
-            onPlayNextClick = {},
-            onToggleFavoriteClick = {},
-            header = { Text("Library") },
-        )
-    }
-}
+private fun LibraryScreenEmptyFavoritesPreview() =
+    LibraryPreview(LibraryUiState.Loaded(emptyList(), emptySet(), favoritesOnly = true))
+
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
+@Composable
+private fun LibraryScreenLoadedPreview() =
+    LibraryPreview(LibraryUiState.Loaded(previewTracks, favoriteTrackIds = setOf(1L, 3L)))
+
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
+@Composable
+private fun LibraryScreenFilteredPreview() = LibraryPreview(
+    LibraryUiState.Loaded(
+        previewTracks,
+        favoriteTrackIds = setOf(1L, 3L),
+        sortOrder = SortOrder.DATE_ADDED,
+        favoritesOnly = true,
+    ),
+)
+
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
+@Composable
+private fun LibraryScreenAlbumsPreview() =
+    LibraryPreview(LibraryUiState.Loaded(previewTracks), tab = LibraryTab.ALBUMS)
+
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
+@Composable
+private fun LibraryScreenArtistsPreview() =
+    LibraryPreview(LibraryUiState.Loaded(previewTracks), tab = LibraryTab.ARTISTS)
+
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
+@Composable
+private fun LibraryScreenAlbumsLoadingPreview() = LibraryPreview(
+    LibraryUiState.Loaded(previewTracks),
+    tab = LibraryTab.ALBUMS,
+    albums = CollectionUiState.Loading,
+)
+
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
+@Composable
+private fun LibraryScreenAlbumsEmptyPreview() = LibraryPreview(
+    LibraryUiState.Loaded(previewTracks),
+    tab = LibraryTab.ALBUMS,
+    albums = CollectionUiState.Loaded(emptyList()),
+)

@@ -1,0 +1,197 @@
+package com.fadhli.sonata.ui.library
+
+import android.net.Uri
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.down
+import androidx.compose.ui.test.up
+import androidx.compose.ui.unit.dp
+import com.fadhli.sonata.data.model.Album
+import com.fadhli.sonata.data.model.Artist
+import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.ui.theme.SonataTheme
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Rule
+import org.junit.Test
+
+/**
+ * On-device checks of what TalkBack sees on the Library tabs (3c-4): the
+ * sub-tab row is a tab group with a selected state, tab switching shows the
+ * right content, the sort entry point switches between the icon and the line,
+ * `clear` only clears the favorites filter, ledger rows still play on tap
+ * without the heart or overflow triggering the row, and the (no-op for now)
+ * album and artist taps are reachable and do not crash. How it looks (the
+ * underline slide, the press stamp, the grid spacing) is checked on a device.
+ */
+class LibraryTabsSemanticsTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private fun hasRole(role: Role) =
+        SemanticsMatcher("has role $role") { it.config.getOrNull(SemanticsProperties.Role) == role }
+
+    private fun track(id: Long, title: String) = Track(
+        id = id,
+        title = title,
+        artist = "Artist $id",
+        artistId = id,
+        album = "Album $id",
+        albumId = id,
+        durationMs = 200_000,
+        trackNumber = id.toInt(),
+        dateAddedSeconds = 1_700_000_000 + id,
+        contentUri = Uri.parse("content://media/external/audio/media/$id"),
+        albumArtUri = Uri.EMPTY,
+    )
+
+    private val album = Album(
+        id = 1, title = "First Album", artist = "Album Artist", artistId = 1, trackCount = 3,
+        albumArtUri = Uri.EMPTY,
+        representativeTrackId = 1,
+        representativeTrackUri = Uri.parse("content://media/external/audio/media/1"),
+    )
+
+    private val artist = Artist(
+        id = 1, name = "First Artist", trackCount = 12, albumCount = 2,
+        representativeTrackId = 1,
+        representativeTrackUri = Uri.parse("content://media/external/audio/media/1"),
+    )
+
+    private fun show(
+        state: LibraryUiState = LibraryUiState.Loaded(listOf(track(1, "First Song"), track(2, "Second Song"))),
+        onTrackClick: (Int) -> Unit = {},
+        onFavoritesOnlyChange: (Boolean) -> Unit = {},
+        onToggleFavorite: (Int) -> Unit = {},
+    ) {
+        composeRule.setContent {
+            SonataTheme {
+                LibraryScreen(
+                    state = state,
+                    albumsState = MutableStateFlow(CollectionUiState.Loaded(listOf(album))),
+                    artistsState = MutableStateFlow(CollectionUiState.Loaded(listOf(artist))),
+                    onTrackClick = onTrackClick,
+                    onFavoritesOnlyChange = onFavoritesOnlyChange,
+                    onToggleFavoriteClick = onToggleFavorite,
+                )
+            }
+        }
+    }
+
+    private fun tab(name: String) = composeRule.onNode(hasContentDescription(name) and hasRole(Role.Tab))
+
+    @Test
+    fun subTabs_areTabs_withTracksSelectedFirst() {
+        show()
+        tab("Tracks").assertIsSelected().assertHeightIsAtLeast(48.dp)
+        tab("Albums").assertIsNotSelected().assertHeightIsAtLeast(48.dp)
+        tab("Artists").assertIsNotSelected().assertWidthIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun selectingAlbums_showsTheAlbumGrid() {
+        show()
+        tab("Albums").performClick()
+        tab("Albums").assertIsSelected()
+        composeRule.onNodeWithText("First Album").assertExists()
+    }
+
+    @Test
+    fun selectingArtists_showsRowsWithCounts() {
+        show()
+        tab("Artists").performClick()
+        composeRule.onNodeWithText("First Artist").assertExists()
+        composeRule.onNodeWithText("2 albums · 12 tracks").assertExists()
+    }
+
+    @Test
+    fun albumAndArtistTaps_areReachable_andDoNotCrashWithTheNoOpDefault() {
+        show()
+        tab("Albums").performClick()
+        composeRule.onNode(hasText("First Album")).performClick()
+        tab("Artists").performClick()
+        composeRule.onNode(hasText("First Artist")).performClick()
+    }
+
+    @Test
+    fun trackRow_tap_playsThatIndex_andHeartDoesNotTriggerTheRow() {
+        var played = -1
+        var toggled = -1
+        show(onTrackClick = { played = it }, onToggleFavorite = { toggled = it })
+        composeRule.onNodeWithText("Second Song").performClick()
+        assertThat(played).isEqualTo(1)
+        assertThat(toggled).isEqualTo(-1)
+
+        played = -1
+        composeRule.onAllHeartButtons()[0].performClick()
+        assertThat(toggled).isEqualTo(0)
+        assertThat(played).isEqualTo(-1)
+    }
+
+    @Test
+    fun pressingARow_doesNotCrash_andStillClicks() {
+        var played = -1
+        show(onTrackClick = { played = it })
+        composeRule.onNodeWithText("First Song").performTouchInput { down(center); up() }
+        assertThat(played).isEqualTo(0)
+    }
+
+    @Test
+    fun sortEntry_isTheIconOnly_whenNothingIsActive() {
+        show()
+        composeRule.onNodeWithContentDescription("Sort library").assertExists()
+        assertThat(
+            composeRule.onAllNodes(hasContentDescription("Clear favorites filter")).fetchSemanticsNodes(),
+        ).isEmpty()
+    }
+
+    @Test
+    fun sortEntry_isTheLine_whenSortIsNotTheDefault() {
+        show(state = LibraryUiState.Loaded(listOf(track(1, "A")), sortOrder = SortOrder.DATE_ADDED))
+        composeRule.onNode(
+            hasContentDescription("Sort by date added, newest first. Change sort") and hasRole(Role.Button),
+        ).assertExists()
+        assertThat(
+            composeRule.onAllNodes(hasContentDescription("Sort library")).fetchSemanticsNodes(),
+        ).isEmpty()
+    }
+
+    @Test
+    fun clear_turnsOffOnlyTheFavoritesFilter() {
+        var favoritesOnly: Boolean? = null
+        show(
+            state = LibraryUiState.Loaded(
+                tracks = listOf(track(1, "A")),
+                favoriteTrackIds = setOf(1L),
+                sortOrder = SortOrder.ARTIST,
+                favoritesOnly = true,
+            ),
+            onFavoritesOnlyChange = { favoritesOnly = it },
+        )
+        composeRule.onNode(hasContentDescription("favorites only")).assertExists()
+        composeRule.onNode(hasContentDescription("Clear favorites filter") and hasRole(Role.Button)).performClick()
+        assertThat(favoritesOnly).isFalse()
+    }
+
+    private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllHeartButtons() =
+        onAllNodes(hasContentDescription("Add to favorites") or hasContentDescription("Remove from favorites"))
+            .fetchSemanticsNodes()
+            .indices
+            .map { index ->
+                onAllNodes(hasContentDescription("Add to favorites") or hasContentDescription("Remove from favorites"))[index]
+            }
+}

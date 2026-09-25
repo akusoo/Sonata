@@ -35,4 +35,20 @@ class MainActivityKtTest {
         // explicitly, not the other way around.
         assertThat(shouldShowMiniPlayer(currentRoute = null, hasCurrentTrack = true)).isTrue()
     }
+
+    @Test
+    fun `hidden on the Queue route, which is inside the player context`() {
+        assertThat(shouldShowMiniPlayer(currentRoute = "queue", hasCurrentTrack = true)).isFalse()
+    }
+
+    @Test
+    fun `hidden on the Queue route with nothing loaded`() {
+        assertThat(shouldShowMiniPlayer(currentRoute = "queue", hasCurrentTrack = false)).isFalse()
+    }
+
+    @Test
+    fun `still shown on the library and lists routes`() {
+        assertThat(shouldShowMiniPlayer(currentRoute = "library", hasCurrentTrack = true)).isTrue()
+        assertThat(shouldShowMiniPlayer(currentRoute = "playlists", hasCurrentTrack = true)).isTrue()
+    }
 }

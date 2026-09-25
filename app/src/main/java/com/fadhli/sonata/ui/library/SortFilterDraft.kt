@@ -9,8 +9,8 @@ internal data class SortFilterDraft(
     val direction: SortDirection = SortDirection.DEFAULT,
     val favoritesOnly: Boolean = false,
 ) {
-    fun reset(): SortFilterDraft = TODO("3c-3: not implemented yet")
+    fun reset(): SortFilterDraft = SortFilterDraft()
 
     /** True when [reset] would change something. */
-    fun isModified(): Boolean = TODO("3c-3: not implemented yet")
+    fun isModified(): Boolean = this != SortFilterDraft()
 }

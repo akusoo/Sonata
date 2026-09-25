@@ -11,6 +11,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -64,7 +65,20 @@ class NowPlayingViewModel(
 
     fun onSeek(positionMs: Long) = playbackController.seekTo(positionMs)
 
-    fun onShuffleClick() = playbackController.toggleShuffle()
+    /**
+     * Turning shuffle on hands the whole library to the controller (it starts smart shuffle when Up Next is
+     * empty); turning it off needs no library. Reads [PlaybackController.state] directly for the same reason
+     * [onToggleFavoriteClick] does.
+     */
+    fun onShuffleClick() {
+        if (playbackController.state.value.shuffleModeEnabled) {
+            playbackController.toggleShuffle(emptyList())
+        } else {
+            viewModelScope.launch {
+                playbackController.toggleShuffle(mediaLibraryRepository.tracks().first())
+            }
+        }
+    }
 
     fun onRepeatClick() = playbackController.cycleRepeatMode()
 

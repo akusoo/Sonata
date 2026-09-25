@@ -283,13 +283,13 @@ private fun BackLink(
             style = TextStyle(
                 fontFamily = JetBrainsMono,
                 fontWeight = FontWeight.Bold,
-                fontSize = 11.5.sp,
+                fontSize = 17.sp,
             ),
             color = ink,
             modifier = Modifier
                 .clearAndSetSemantics {}
                 .drawBehind {
-                    val stroke = 2.dp.toPx()
+                    val stroke = 3.dp.toPx()
                     drawLine(
                         color = ink,
                         start = Offset(0f, size.height - stroke / 2),

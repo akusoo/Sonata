@@ -16,15 +16,18 @@ internal fun pickSmartShuffleTracks(
     alreadyQueued: Set<Long>,
     count: Int,
     random: Random,
-): List<Track> = TODO("3c-8: not implemented yet")
+): List<Track> {
+    if (count <= 0) return emptyList()
+    return library.filter { it.id !in alreadyQueued }.distinctBy { it.id }.shuffled(random).take(count)
+}
 
 /** How many tracks to add to bring an Up Next of [upNextCount] tracks up to [target]; never negative. */
 internal fun smartShuffleTopUpCount(upNextCount: Int, target: Int = SMART_SHUFFLE_TARGET): Int =
-    TODO("3c-8: not implemented yet")
+    (target - upNextCount).coerceAtLeast(0)
 
 /**
  * True when nothing follows the current item in a queue of [queueSize]: the current item is the last
  * one. False when nothing is current ([currentIndex] out of range) or the queue is empty.
  */
 internal fun isUpNextEmpty(currentIndex: Int, queueSize: Int): Boolean =
-    TODO("3c-8: not implemented yet")
+    queueSize > 0 && currentIndex == queueSize - 1

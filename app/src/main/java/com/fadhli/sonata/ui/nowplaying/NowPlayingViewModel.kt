@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewModelScope
 import com.fadhli.sonata.data.favorites.FavoriteRepository
+import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.playback.PlaybackController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,6 +31,7 @@ import kotlinx.coroutines.launch
 class NowPlayingViewModel(
     private val playbackController: PlaybackController,
     private val favoriteRepository: FavoriteRepository,
+    private val mediaLibraryRepository: MediaLibraryRepository,
 ) : ViewModel() {
 
     val uiState: StateFlow<NowPlayingUiState> = playbackController.state
@@ -85,10 +87,11 @@ class NowPlayingViewModel(
     class Factory(
         private val playbackController: PlaybackController,
         private val favoriteRepository: FavoriteRepository,
+        private val mediaLibraryRepository: MediaLibraryRepository,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
-            return NowPlayingViewModel(playbackController, favoriteRepository) as T
+            return NowPlayingViewModel(playbackController, favoriteRepository, mediaLibraryRepository) as T
         }
     }
 }

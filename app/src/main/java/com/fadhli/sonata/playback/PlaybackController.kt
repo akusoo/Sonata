@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 /**
  * The single source of truth UI reads playback state from, per
@@ -125,6 +126,14 @@ class PlaybackController(
     private var history: List<QueueItem> = emptyList()
     private var lastTransitionTrack: QueueItem? = null
 
+    // Smart shuffle (3c-8): while true, every track change tops Up Next back up to SMART_SHUFFLE_TARGET random
+    // library tracks. NOT the Media3 shuffle flag: the picks are already random, and Media3 inserts into a
+    // shuffled queue at random play-order slots (some before the current track), so appending with Media3
+    // shuffle ON would not reliably land "after the current one". The flag is folded into the published
+    // shuffleModeEnabled so the Now Playing icon still shows shuffle as on. In memory only.
+    private var smartShuffleActive = false
+    private var smartShuffleLibrary: List<Track> = emptyList()
+
     private val playerListener = object : Player.Listener {
         // Fires before onEvents refreshes _state, so _state.value.currentTrack is still the outgoing track.
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -138,6 +147,7 @@ class PlaybackController(
                 reason = reason,
             )
             lastTransitionTrack = incoming
+            topUpSmartShuffle()
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
@@ -156,7 +166,7 @@ class PlaybackController(
                     Player.EVENT_POSITION_DISCONTINUITY,
                 )
             ) {
-                _state.value = playerStateToUiState(player, isConnected = true).copy(history = history)
+                _state.value = publishedState(player)
                 persistPlaybackState(player)
             }
             if (events.contains(Player.EVENT_IS_PLAYING_CHANGED)) {
@@ -196,7 +206,7 @@ class PlaybackController(
 
                 controller = connected
                 connected.addListener(playerListener)
-                _state.value = playerStateToUiState(connected, isConnected = true).copy(history = history)
+                _state.value = publishedState(connected)
                 restartPositionTicker(connected.isPlaying)
             },
             MoreExecutors.directExecutor(),
@@ -213,6 +223,8 @@ class PlaybackController(
         controllerFuture = null
         history = emptyList()
         lastTransitionTrack = null
+        smartShuffleActive = false
+        smartShuffleLibrary = emptyList()
         _state.value = PlaybackUiState.DISCONNECTED
     }
 
@@ -226,6 +238,7 @@ class PlaybackController(
     fun playQueue(tracks: List<Track>, startIndex: Int = 0) {
         val mediaController = controller ?: return
         if (tracks.isEmpty()) return
+        smartShuffleActive = false
         val clampedIndex = clampQueueStartIndex(tracks, startIndex)
         mediaController.setMediaItems(tracks.map { it.toMediaItem() }, clampedIndex, C.TIME_UNSET)
         mediaController.prepare()
@@ -243,6 +256,7 @@ class PlaybackController(
     fun playQueueShuffled(tracks: List<Track>) {
         val mediaController = controller ?: return
         if (tracks.isEmpty()) return
+        smartShuffleActive = false
         mediaController.shuffleModeEnabled = true
         // resetPosition = true starts at the default position of the first window IN SHUFFLE ORDER
         // (Media3 picks it with the shuffle mode already applied), unlike a fixed start index.
@@ -279,12 +293,69 @@ class PlaybackController(
     }
 
     fun setShuffleModeEnabled(enabled: Boolean) {
-        controller?.shuffleModeEnabled = enabled
+        val mediaController = controller ?: return
+        // An explicit set takes over from smart shuffle (it has its own way of being on).
+        smartShuffleActive = false
+        mediaController.shuffleModeEnabled = enabled
+        _state.update { it.copy(shuffleModeEnabled = mediaController.shuffleModeEnabled) }
     }
 
-    fun toggleShuffle() {
-        controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
+    /**
+     * Toggles shuffle. Turning it OFF clears both the Media3 flag and smart shuffle (no more top-ups;
+     * tracks already queued stay). Turning it ON with Up Next empty starts smart shuffle instead of
+     * flipping the Media3 flag: it appends up to [SMART_SHUFFLE_TARGET] random tracks from
+     * [libraryTracks] (never the current track or one already queued) and keeps topping up on every
+     * track change; with an Up Next already in place it just flips the Media3 flag, as before.
+     * [libraryTracks] is only read when turning on; pass the whole library.
+     */
+    fun toggleShuffle(libraryTracks: List<Track> = emptyList()) {
+        val mediaController = controller ?: return
+        if (mediaController.shuffleModeEnabled || smartShuffleActive) {
+            mediaController.shuffleModeEnabled = false
+            smartShuffleActive = false
+            smartShuffleLibrary = emptyList()
+            _state.update { it.copy(shuffleModeEnabled = false) }
+            return
+        }
+        if (isUpNextEmpty(mediaController.currentMediaItemIndex, mediaController.mediaItemCount)) {
+            smartShuffleLibrary = libraryTracks
+            smartShuffleActive = true
+            topUpSmartShuffle()
+            _state.update { it.copy(shuffleModeEnabled = true) }
+        } else {
+            mediaController.shuffleModeEnabled = true
+        }
     }
+
+    /**
+     * While smart shuffle is active, appends random library tracks so Up Next is back at
+     * [SMART_SHUFFLE_TARGET]. Reads the queue straight from the controller (not [_state], which lags one
+     * event behind), excludes every queued id, and appends at the end via [addToQueueInsertIndex].
+     */
+    private fun topUpSmartShuffle() {
+        if (!smartShuffleActive) return
+        val mediaController = controller ?: return
+        val order = windowIndicesInPlayOrder(mediaController)
+        val position = order.indexOf(mediaController.currentMediaItemIndex)
+        if (position < 0) return
+        val needed = smartShuffleTopUpCount(upNextCount = order.size - 1 - position)
+        if (needed == 0) return
+        val queuedIds = (0 until mediaController.mediaItemCount)
+            .mapNotNullTo(HashSet()) { mediaController.getMediaItemAt(it).mediaId.toLongOrNull() }
+        val picks = pickSmartShuffleTracks(smartShuffleLibrary, queuedIds, needed, Random.Default)
+        if (picks.isEmpty()) return
+        mediaController.addMediaItems(
+            addToQueueInsertIndex(mediaController.currentMediaItemIndex, mediaController.mediaItemCount),
+            picks.map { it.toMediaItem() },
+        )
+    }
+
+    /** [playerStateToUiState] plus what the controller keeps itself: the history and smart shuffle's "on". */
+    private fun publishedState(player: Player): PlaybackUiState =
+        playerStateToUiState(player, isConnected = true).copy(
+            history = history,
+            shuffleModeEnabled = player.shuffleModeEnabled || smartShuffleActive,
+        )
 
     /** Advances repeat mode per [RepeatMode.next] (off -> all -> one -> off). */
     fun cycleRepeatMode() {
@@ -381,6 +452,7 @@ class PlaybackController(
      */
     fun clearQueue() {
         val mediaController = controller ?: return
+        smartShuffleActive = false
         val ranges = clearQueueRanges(mediaController.currentMediaItemIndex, mediaController.mediaItemCount)
         for (range in ranges) {
             mediaController.removeMediaItems(range.first, range.last + 1)

@@ -730,4 +730,60 @@ class LibraryViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    @Test
+    fun `onApplySortFilter writes sort order, direction and favorites filter together`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+                every { tracks() } returns flowOf(emptyList())
+            }
+            val favoriteRepository = mockk<FavoriteRepository> {
+                every { favoriteTrackIds() } returns flowOf(emptySet())
+            }
+            val preferencesRepository = createFakePreferencesRepository()
+            val viewModel = LibraryViewModel(
+                mediaLibraryRepository = mediaLibraryRepository,
+                favoriteRepository = favoriteRepository,
+                playbackController = mockk(relaxed = true),
+                preferencesRepository = preferencesRepository,
+                sortDispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            viewModel.onApplySortFilter(SortFilterDraft(SortOrder.ARTIST, SortDirection.REVERSED, favoritesOnly = true))
+
+            testScheduler.advanceUntilIdle()
+            coVerify(exactly = 1) { preferencesRepository.setSortOrder(SortOrder.ARTIST) }
+            coVerify(exactly = 1) { preferencesRepository.setSortDirection(SortDirection.REVERSED) }
+            coVerify(exactly = 1) { preferencesRepository.setFavoritesOnly(true) }
+        }
+
+    @Test
+    fun `onApplySortFilter with the default draft writes the defaults back`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+                every { tracks() } returns flowOf(emptyList())
+            }
+            val favoriteRepository = mockk<FavoriteRepository> {
+                every { favoriteTrackIds() } returns flowOf(emptySet())
+            }
+            val preferencesRepository = createFakePreferencesRepository(
+                initialSortOrder = SortOrder.DURATION,
+                initialFavoritesOnly = true,
+                initialSortDirection = SortDirection.REVERSED,
+            )
+            val viewModel = LibraryViewModel(
+                mediaLibraryRepository = mediaLibraryRepository,
+                favoriteRepository = favoriteRepository,
+                playbackController = mockk(relaxed = true),
+                preferencesRepository = preferencesRepository,
+                sortDispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            viewModel.onApplySortFilter(SortFilterDraft())
+
+            testScheduler.advanceUntilIdle()
+            coVerify(exactly = 1) { preferencesRepository.setSortOrder(SortOrder.TITLE) }
+            coVerify(exactly = 1) { preferencesRepository.setSortDirection(SortDirection.DEFAULT) }
+            coVerify(exactly = 1) { preferencesRepository.setFavoritesOnly(false) }
+        }
 }

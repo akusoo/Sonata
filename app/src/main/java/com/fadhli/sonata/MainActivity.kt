@@ -406,7 +406,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     composable(ROUTE_PLAYLISTS) {
                                         val playlistsViewModel: PlaylistsViewModel = viewModel(
-                                            factory = PlaylistsViewModel.Factory(app.playlistRepository),
+                                            factory = PlaylistsViewModel.Factory(app.playlistRepository, app.playbackController),
                                         )
                                         val playlistsState by playlistsViewModel.uiState.collectAsStateWithLifecycle()
                                         PlaylistsScreen(

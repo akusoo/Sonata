@@ -97,6 +97,11 @@ class LibraryViewModel(
         }
     }
 
+    /** Commits the Sort & Filter sheet's [draft]: sort order, direction and the favorites filter, together. */
+    internal fun onApplySortFilter(draft: SortFilterDraft) {
+        TODO("3c-3: not implemented yet")
+    }
+
     fun onPlayNextClick(index: Int) {
         val state = uiState.value
         if (state is LibraryUiState.Loaded) {

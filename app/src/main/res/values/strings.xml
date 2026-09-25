@@ -160,4 +160,10 @@
     <!-- 1$ = elapsed, 2$ = total, both m:ss, e.g. "1:23 of 3:45" -->
     <string name="now_playing_scrub_state_description">%1$s of %2$s</string>
     <string name="now_playing_scrub_unavailable_state_description">Duration unknown</string>
+
+    <!-- Now Playing restyle (3c-6). One block at the end of the file. -->
+    <string name="now_playing_eyebrow">now playing</string>
+    <string name="now_playing_save_link">♡ save</string>
+    <string name="now_playing_saved_link">♥ saved</string>
+    <string name="now_playing_nothing_playing">Nothing playing</string>
 </resources>

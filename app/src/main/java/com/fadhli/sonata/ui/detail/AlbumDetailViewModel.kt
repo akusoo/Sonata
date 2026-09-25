@@ -6,11 +6,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.playback.PlaybackController
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
-import kotlin.random.Random
 
 /**
  * Drives the Album detail screen: the album row (picked from `albums()` by id,
@@ -18,17 +20,18 @@ import kotlin.random.Random
  * play all / shuffle / row-tap actions.
  *
  * Loading until both flows have emitted; NotFound if no album has [albumId]
- * (including one that disappears later, e.g. its files were deleted). There is
- * no `flowOn` in the pipeline, so no dispatcher is injected.
+ * (including one that disappears later, e.g. its files were deleted).
  */
 class AlbumDetailViewModel(
     private val albumId: Long,
     private val mediaLibraryRepository: MediaLibraryRepository,
     playbackController: PlaybackController,
-    random: Random = Random.Default,
+    // Overridable only so tests can pass the TestDispatcher backing MainDispatcherRule (like
+    // LibraryViewModel's sortDispatcher).
+    derivationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
-    private val playback = DetailPlayback(playbackController, random)
+    private val playback = DetailPlayback(playbackController)
 
     val uiState: StateFlow<AlbumDetailUiState> = combine(
         mediaLibraryRepository.albums(),
@@ -40,7 +43,11 @@ class AlbumDetailViewModel(
         } else {
             AlbumDetailUiState.NotFound
         }
-    }.stateIn(
+    }
+        // The repository derives albums/artists and orders tracks downstream of its own IO flowOn, so
+        // without this that work would run on Main.immediate (viewModelScope) on every MediaStore change.
+        .flowOn(derivationDispatcher)
+        .stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = AlbumDetailUiState.Loading,

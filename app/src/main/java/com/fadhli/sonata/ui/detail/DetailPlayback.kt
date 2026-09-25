@@ -2,7 +2,6 @@ package com.fadhli.sonata.ui.detail
 
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.playback.PlaybackController
-import kotlin.random.Random
 
 /**
  * The three ways the album and artist detail screens start playback, shared so
@@ -10,14 +9,14 @@ import kotlin.random.Random
  *
  * - [playAll]: in order from the first track, shuffle turned OFF (the queue
  *   would otherwise be shuffled if the user last left shuffle on).
- * - [shuffle]: shuffle turned ON, starting at a random track ([random] is
- *   injectable so a test can predict it).
+ * - [shuffle]: shuffle turned ON and the whole list queued, starting at the first
+ *   item in shuffle order (see `PlaybackController.playQueueShuffled`: an explicit
+ *   random start index would skip the shuffle slots before it).
  * - [playFrom]: the tapped row and everything after it, leaving the shuffle
  *   setting as it is (same as tapping a row in the Library).
  */
 internal class DetailPlayback(
     private val playbackController: PlaybackController,
-    private val random: Random,
 ) {
     fun playAll(tracks: List<Track>) {
         if (tracks.isEmpty()) return
@@ -27,8 +26,7 @@ internal class DetailPlayback(
 
     fun shuffle(tracks: List<Track>) {
         if (tracks.isEmpty()) return
-        playbackController.setShuffleModeEnabled(true)
-        playbackController.playQueue(tracks, random.nextInt(tracks.size))
+        playbackController.playQueueShuffled(tracks)
     }
 
     fun playFrom(tracks: List<Track>, index: Int) {

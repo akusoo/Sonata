@@ -83,6 +83,7 @@ class AlbumDetailViewModelTest {
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
             playbackController = mockk(relaxed = true),
+            derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -106,6 +107,7 @@ class AlbumDetailViewModelTest {
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
             playbackController = mockk(relaxed = true),
+            derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -126,6 +128,7 @@ class AlbumDetailViewModelTest {
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
             playbackController = mockk(relaxed = true),
+            derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -145,6 +148,7 @@ class AlbumDetailViewModelTest {
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
             playbackController = mockk(relaxed = true),
+            derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -171,6 +175,7 @@ class AlbumDetailViewModelTest {
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
             playbackController = mockk(relaxed = true),
+            derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -200,6 +205,7 @@ class AlbumDetailViewModelTest {
                 albumId = 1L,
                 mediaLibraryRepository = mediaLibraryRepository,
                 playbackController = playbackController,
+                derivationDispatcher = mainDispatcherRule.dispatcher,
             )
 
             viewModel.uiState.test {
@@ -229,6 +235,7 @@ class AlbumDetailViewModelTest {
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
             playbackController = playbackController,
+            derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -252,6 +259,7 @@ class AlbumDetailViewModelTest {
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
             playbackController = playbackController,
+            derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -277,6 +285,7 @@ class AlbumDetailViewModelTest {
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
             playbackController = playbackController,
+            derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -310,6 +319,7 @@ class AlbumDetailViewModelTest {
                 albumId = 1L,
                 mediaLibraryRepository = mediaLibraryRepository,
                 playbackController = playbackController,
+                derivationDispatcher = mainDispatcherRule.dispatcher,
             )
 
             viewModel.uiState.test {
@@ -338,6 +348,7 @@ class AlbumDetailViewModelTest {
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
             playbackController = playbackController,
+            derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -362,6 +373,7 @@ class AlbumDetailViewModelTest {
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
             playbackController = playbackController,
+            derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -388,6 +400,7 @@ class AlbumDetailViewModelTest {
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
             playbackController = playbackController,
+            derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -421,6 +434,7 @@ class AlbumDetailViewModelTest {
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
             playbackController = playbackController,
+            derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -450,6 +464,7 @@ class AlbumDetailViewModelTest {
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
             playbackController = playbackController,
+            derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -476,6 +491,7 @@ class AlbumDetailViewModelTest {
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
             playbackController = playbackController,
+            derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -505,6 +521,7 @@ class AlbumDetailViewModelTest {
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
             playbackController = playbackController,
+            derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -531,6 +548,7 @@ class AlbumDetailViewModelTest {
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
             playbackController = playbackController,
+            derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
@@ -554,6 +572,7 @@ class AlbumDetailViewModelTest {
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
             playbackController = playbackController,
+            derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {

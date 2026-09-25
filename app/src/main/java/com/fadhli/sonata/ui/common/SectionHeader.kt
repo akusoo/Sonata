@@ -13,9 +13,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -48,7 +48,9 @@ fun SectionHeader(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 12.dp)
-            .semantics {
+            // clearAndSetSemantics: the visible text is uppercase, so it is hidden and the natural-case
+            // description is read once, as a heading.
+            .clearAndSetSemantics {
                 heading()
                 contentDescription = text
             },

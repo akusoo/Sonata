@@ -320,8 +320,8 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             },
                                             onFavoritesOnlyChange = libraryViewModel::onFavoritesOnlyChange,
-                                            onAlbumClick = { album -> navController.navigate(albumDetailRoute(album.id)) },
-                                            onArtistClick = { artist -> navController.navigate(artistDetailRoute(artist.id)) },
+                                            onAlbumClick = { album -> navController.navigate(albumDetailRoute(album.id)) { launchSingleTop = true } },
+                                            onArtistClick = { artist -> navController.navigate(artistDetailRoute(artist.id)) { launchSingleTop = true } },
                                             header = { NavControllerHeader(ROUTE_LIBRARY, navController) },
                                         )
                                     }
@@ -382,8 +382,8 @@ class MainActivity : ComponentActivity() {
                                                 addToPlaylistTrackId = loaded?.results?.getOrNull(index)?.id
                                             },
                                             onPlayNextClick = searchViewModel::onPlayNextClick,
-                                            onArtistClick = { artist -> navController.navigate(artistDetailRoute(artist.id)) },
-                                            onAlbumClick = { album -> navController.navigate(albumDetailRoute(album.id)) },
+                                            onArtistClick = { artist -> navController.navigate(artistDetailRoute(artist.id)) { launchSingleTop = true } },
+                                            onAlbumClick = { album -> navController.navigate(albumDetailRoute(album.id)) { launchSingleTop = true } },
                                             onToggleFavoriteClick = { index ->
                                                 val loaded = searchState as? SearchUiState.Loaded
                                                 loaded?.results?.getOrNull(index)?.id?.let { trackId ->
@@ -486,8 +486,12 @@ class MainActivity : ComponentActivity() {
                                                 onPlayAll = albumDetailViewModel::onPlayAll,
                                                 onShuffle = albumDetailViewModel::onShuffle,
                                                 onTrackClick = albumDetailViewModel::onTrackClick,
-                                                // The album's files are gone: leave the screen.
-                                                onNotFound = { navController.popBackStack() },
+                                                // The album's files are gone: leave this screen (named pop, like the
+                                                // playlist detail: a bare pop would pop the screen underneath if the
+                                                // user had already backed out).
+                                                onNotFound = {
+                                                    navController.popBackStack(ROUTE_ALBUM_DETAIL_PATTERN, inclusive = true)
+                                                },
                                                 header = {
                                                     NavControllerHeader(albumDetailRoute(albumId), navController)
                                                 },
@@ -520,9 +524,11 @@ class MainActivity : ComponentActivity() {
                                                 onTrackClick = artistDetailViewModel::onTrackClick,
                                                 // The strip pushes that album's own detail (a nested push).
                                                 onAlbumClick = { album ->
-                                                    navController.navigate(albumDetailRoute(album.id))
+                                                    navController.navigate(albumDetailRoute(album.id)) { launchSingleTop = true }
                                                 },
-                                                onNotFound = { navController.popBackStack() },
+                                                onNotFound = {
+                                                    navController.popBackStack(ROUTE_ARTIST_DETAIL_PATTERN, inclusive = true)
+                                                },
                                                 header = {
                                                     NavControllerHeader(artistDetailRoute(artistId), navController)
                                                 },

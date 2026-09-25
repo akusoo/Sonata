@@ -46,7 +46,8 @@ private const val NO_RESULTS_QUERY_MAX_CHARS = 24
  * - [SearchUiState.Loading]: centered progress indicator.
  * - [SearchUiState.Loaded] with blank query: centered resting-hint text.
  * - [SearchUiState.Loaded] with query but zero results: centered no-results message.
- * - [SearchUiState.Loaded] with results: [LazyColumn] of track rows.
+ * - [SearchUiState.Loaded] with results: a [LazyColumn] of up to three groups, each under a
+ *   [SectionHeader]: Songs (track rows, uncapped), Artists and Albums (capped in the view model).
  */
 @Composable
 fun SearchScreen(

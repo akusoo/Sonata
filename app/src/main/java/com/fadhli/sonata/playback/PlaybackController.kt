@@ -219,7 +219,14 @@ class PlaybackController(
      * No-ops if [tracks] is empty or the controller isn't connected yet.
      */
     fun playQueueShuffled(tracks: List<Track>) {
-        TODO("not implemented")
+        val mediaController = controller ?: return
+        if (tracks.isEmpty()) return
+        mediaController.shuffleModeEnabled = true
+        // resetPosition = true starts at the default position of the first window IN SHUFFLE ORDER
+        // (Media3 picks it with the shuffle mode already applied), unlike a fixed start index.
+        mediaController.setMediaItems(tracks.map { it.toMediaItem() }, /* resetPosition = */ true)
+        mediaController.prepare()
+        mediaController.play()
     }
 
     fun play() {

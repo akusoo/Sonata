@@ -67,6 +67,8 @@ private fun TornSheetSurface(modifier: Modifier, content: @Composable ColumnScop
         modifier = modifier
             .fillMaxWidth()
             .drawWithCache {
+                // A zero-size draw pass can happen while the sheet is measured; tornBarPath needs a width.
+                if (size.width <= 0f) return@drawWithCache onDrawBehind {}
                 val path = tornBarPath(
                     widthPx = size.width,
                     heightPx = size.height,

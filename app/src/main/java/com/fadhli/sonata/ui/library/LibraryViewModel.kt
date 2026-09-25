@@ -100,9 +100,7 @@ class LibraryViewModel(
     /** Commits the Sort & Filter sheet's [draft]: sort order, direction and the favorites filter, together. */
     internal fun onApplySortFilter(draft: SortFilterDraft) {
         viewModelScope.launch {
-            preferencesRepository.setSortOrder(draft.sortOrder)
-            preferencesRepository.setSortDirection(draft.direction)
-            preferencesRepository.setFavoritesOnly(draft.favoritesOnly)
+            preferencesRepository.setSortAndFilter(draft.sortOrder, draft.direction, draft.favoritesOnly)
         }
     }
 

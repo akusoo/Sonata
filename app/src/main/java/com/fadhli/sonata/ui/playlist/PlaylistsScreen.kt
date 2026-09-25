@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -178,8 +177,9 @@ fun PlaylistsScreen(
 
         // Playlist overflow sheet. Rename and delete open the same dialogs as before; the sheet closes first.
         overflowTarget?.let { target ->
+            // null until the flow has emitted, so the header shows no "0 tracks" flash.
             val tracks by remember(target.id) { playlistTracks(target.id) }
-                .collectAsStateWithLifecycle(initialValue = emptyList())
+                .collectAsStateWithLifecycle(initialValue = null)
             PlaylistOverflowSheet(
                 playlist = target,
                 tracks = tracks,
@@ -334,7 +334,7 @@ private fun PlaylistRow(
         IconButton(onClick = onOverflowClick) {
             Icon(
                 imageVector = Icons.Filled.MoreVert,
-                contentDescription = stringResource(R.string.playlist_overflow_content_description),
+                contentDescription = stringResource(R.string.playlist_overflow_named_content_description, playlist.name),
             )
         }
     }

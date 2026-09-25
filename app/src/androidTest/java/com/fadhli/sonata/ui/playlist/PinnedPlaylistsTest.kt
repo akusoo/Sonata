@@ -278,8 +278,7 @@ class PinnedPlaylistsTest {
     // ----- rows: pin / unpin live in the overflow sheet -----
 
     private fun openOverflow(index: Int) {
-        rule.onAllNodesWithContentDescription(context.getString(R.string.playlist_overflow_content_description))[index]
-            .performClick()
+        rule.onAllNodes(hasContentDescription("Actions for ", substring = true))[index].performClick()
     }
 
     private fun sheetAction(label: String) = rule.onNode(hasText(label) and !inSection())
@@ -313,7 +312,7 @@ class PinnedPlaylistsTest {
     fun theOverflowButtonIsSeparateFromTheRowsOpenAction() {
         setScreen(loaded(lateShift))
 
-        val control = rule.onNodeWithContentDescription(context.getString(R.string.playlist_overflow_content_description))
+        val control = rule.onNode(hasContentDescription("Actions for Late Shift"))
         control.assert(hasClickAction())
         assertThat(control.getBoundsInRoot().height.value).isAtLeast(47.99f)
 

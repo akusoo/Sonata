@@ -2,6 +2,7 @@ package com.fadhli.sonata.ui.sheets
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -76,22 +78,27 @@ fun SortFilterSheet(
         SheetRule()
 
         SectionHeader(stringResource(R.string.sheet_sort_by))
-        SORT_FIELDS.forEach { (order, labelRes) ->
-            OptionRow(
-                label = stringResource(labelRes),
-                selected = draft.sortOrder == order,
-                onSelect = { draft = draft.copy(sortOrder = order) },
-            )
+        // selectableGroup: TalkBack announces the options as one group ("1 of 5"), not five loose radio buttons.
+        Column(modifier = Modifier.selectableGroup()) {
+            SORT_FIELDS.forEach { (order, labelRes) ->
+                OptionRow(
+                    label = stringResource(labelRes),
+                    selected = draft.sortOrder == order,
+                    onSelect = { draft = draft.copy(sortOrder = order) },
+                )
+            }
         }
 
         SectionHeader(stringResource(R.string.sheet_order))
-        listOf(SortDirection.DEFAULT, SortDirection.REVERSED).forEach { candidate ->
-            val label = stringResource(sortIndicatorSpec(draft.sortOrder, candidate).directionRes)
-            OptionRow(
-                label = label,
-                selected = draft.direction == candidate,
-                onSelect = { draft = draft.copy(direction = candidate) },
-            )
+        Column(modifier = Modifier.selectableGroup()) {
+            listOf(SortDirection.DEFAULT, SortDirection.REVERSED).forEach { candidate ->
+                val label = stringResource(sortIndicatorSpec(draft.sortOrder, candidate).directionRes)
+                OptionRow(
+                    label = label,
+                    selected = draft.direction == candidate,
+                    onSelect = { draft = draft.copy(direction = candidate) },
+                )
+            }
         }
 
         SectionHeader(stringResource(R.string.sheet_filter))

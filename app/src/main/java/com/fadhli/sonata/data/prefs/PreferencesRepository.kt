@@ -58,7 +58,11 @@ class PreferencesRepository(
      * three change together (one re-sort, never a new field with the old direction).
      */
     suspend fun setSortAndFilter(sortOrder: SortOrder, direction: SortDirection, favoritesOnly: Boolean) {
-        TODO("3c-3 review: not implemented yet")
+        dataStore.edit { preferences ->
+            preferences[KEY_SORT_ORDER] = sortOrder.name
+            preferences[KEY_SORT_DIRECTION] = direction.name
+            preferences[KEY_FAVORITES_ONLY] = favoritesOnly
+        }
     }
 
     /** Whether the library is currently filtered to favorites only, defaulting to false. */

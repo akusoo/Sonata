@@ -140,7 +140,7 @@ class LibraryTabsSemanticsTest {
         assertThat(overflowed).isEqualTo(-1)
 
         played = -1
-        composeRule.onAllNodes(hasContentDescription("Track actions"))[0].performClick()
+        composeRule.onAllNodes(hasContentDescription("Actions for ", substring = true))[0].performClick()
         assertThat(overflowed).isEqualTo(0)
         assertThat(played).isEqualTo(-1)
     }
@@ -219,7 +219,7 @@ class LibraryTabsSemanticsTest {
     fun trackRowOverflow_lineUpWithTheSortIcon() {
         show()
         val sortIcon = composeRule.onNodeWithContentDescription("Sort library").getBoundsInRoot()
-        val overflow = composeRule.onAllNodes(hasContentDescription("Track actions"))[0].getBoundsInRoot()
+        val overflow = composeRule.onAllNodes(hasContentDescription("Actions for ", substring = true))[0].getBoundsInRoot()
         // Both are 48dp buttons nudged 12dp right, so their right edges (and their glyphs) share one line.
         assertThat(overflow.right.value).isWithin(0.5f).of(sortIcon.right.value)
     }

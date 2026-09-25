@@ -184,6 +184,23 @@ opening the sheet for many different tracks — known, not yet worth the
 complexity of a manual `ViewModelStore` eviction for how rarely this sheet
 is likely reopened per session.
 
+### Bottom sheets (3c-3, `ui/sheets/`)
+
+Every overflow menu and the Library's sort control is a bottom sheet on one shared frame,
+`BottomSheetFrame`: Material's `ModalBottomSheet` for the scrim, dismissal, focus and TalkBack dismiss
+action, with its chrome replaced (transparent container, no corner radius, no elevation) and the paper
+surface drawn by hand with the mini-player's torn top edge (`tornBarPath`, one filled path, never
+`Modifier.clip`). Small shared pieces live in `SheetParts.kt` (2dp rule, dashed divider, title, action row,
+`BracketToggle`, stacked tile, header). Rules to keep:
+- A sheet is stateless: it takes data and callbacks. Track overflow, track info and add-to-list are hosted in
+  `MainActivity` (Library and Search rows both open them); Sort & Filter and Playlist overflow are hosted by
+  the screen that owns their data.
+- Every action row closes the sheet FIRST (`onDismiss`), then runs, so navigation or a follow-on sheet never
+  opens underneath it.
+- Sort & Filter edits a local `SortFilterDraft`; only `apply` writes, in ONE DataStore edit
+  (`PreferencesRepository.setSortAndFilter`), so the library re-sorts once.
+- Pure display logic (track info strings) is in `TrackInfoFormat.kt`, unit-tested.
+
 ## Package layout (package-by-feature, not package-by-layer)
 
 ```

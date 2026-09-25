@@ -21,14 +21,14 @@ import com.fadhli.sonata.ui.common.formatHoursMinutes
 
 /**
  * SHEET / PLAYLIST OVERFLOW: play, shuffle, rename, pin/unpin and delete for one playlist, replacing the row's
- * `DropdownMenu` and its inline pin button. [tracks] (in order; empty until loaded) only feeds the header's
+ * `DropdownMenu` and its inline pin button. [tracks] (in order; null until loaded) only feeds the header's
  * collage and its `N tracks · Hh Mm` line. `rename` and `delete` only report the choice: the caller opens the
  * existing rename and delete dialogs. Every action closes the sheet first ([onDismiss]).
  */
 @Composable
 fun PlaylistOverflowSheet(
     playlist: PlaylistEntity,
-    tracks: List<Track>,
+    tracks: List<Track>?,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
     onRename: () -> Unit,
@@ -41,12 +41,17 @@ fun PlaylistOverflowSheet(
         action()
     }
     val pinned = playlist.pinnedAt != null
-    val meta = stringResource(
-        R.string.playlist_detail_meta,
-        pluralStringResource(R.plurals.playlist_detail_track_count, tracks.size, tracks.size),
-        formatHoursMinutes(tracks.sumOf { it.durationMs }),
-    )
-    val first = tracks.firstOrNull()
+    // Blank until the tracks have loaded, instead of a wrong "0 tracks · 0m".
+    val meta = if (tracks == null) {
+        ""
+    } else {
+        stringResource(
+            R.string.playlist_detail_meta,
+            pluralStringResource(R.plurals.playlist_detail_track_count, tracks.size, tracks.size),
+            formatHoursMinutes(tracks.sumOf { it.durationMs }),
+        )
+    }
+    val first = tracks?.firstOrNull()
     BottomSheetFrame(onDismiss = onDismiss) {
         SheetHeader(
             title = playlist.name,
@@ -84,6 +89,8 @@ fun PlaylistOverflowSheet(
             tint = MaterialTheme.colorScheme.primary,
             onClick = act(onDelete),
             showDivider = false,
+            // Names what it deletes, so the destructive row reads clearly to TalkBack.
+            description = stringResource(R.string.sheet_playlist_delete_content_description, playlist.name),
         )
         Spacer(Modifier.height(8.dp))
     }

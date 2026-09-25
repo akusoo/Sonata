@@ -140,6 +140,8 @@ internal fun SheetActionRow(
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.onBackground,
     iconTint: Color = tint,
+    // A fuller TalkBack label than the visible one ("delete…" alone does not say what it deletes).
+    description: String? = null,
 ) {
     val dividerColor = MaterialTheme.colorScheme.onBackground.copy(alpha = DIVIDER_ALPHA)
     Row(
@@ -153,6 +155,7 @@ internal fun SheetActionRow(
                 role = Role.Button,
                 onClick = onClick,
             )
+            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
             .padding(horizontal = SCREEN_SIDE_PADDING),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,

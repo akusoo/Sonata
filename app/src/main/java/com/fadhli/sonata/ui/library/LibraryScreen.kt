@@ -20,8 +20,6 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicOff
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -274,7 +272,7 @@ private fun LedgerTrackRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TrackOverflowButton(onClick = onOverflowClick)
+                TrackOverflowButton(title = track.title, onClick = onOverflowClick)
             }
         },
     )
@@ -338,20 +336,22 @@ internal fun TrackRow(
             modifier = Modifier.padding(start = 16.dp),
         )
 
-        TrackOverflowButton(onClick = onOverflowClick, modifier = Modifier.padding(start = 8.dp))
+        TrackOverflowButton(title = track.title, onClick = onOverflowClick, modifier = Modifier.padding(start = 8.dp))
     }
 }
 
 /** The row's `⋯` button: opens the track overflow sheet (play next, queue, playlist, favorite, album, artist, info). */
 @Composable
 private fun TrackOverflowButton(
+    title: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     IconButton(onClick = onClick, modifier = modifier) {
         Icon(
             imageVector = Icons.Filled.MoreVert,
-            contentDescription = stringResource(R.string.track_overflow_content_description),
+            // Names the track, so TalkBack users can tell one row's button from the next.
+            contentDescription = stringResource(R.string.track_overflow_named_content_description, title),
         )
     }
 }

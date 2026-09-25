@@ -34,15 +34,10 @@
     <string name="playlist_delete_confirm">delete</string>
 
     <!-- Add-to-playlist bottom sheet, from a track's overflow menu -->
-    <string name="add_to_playlist_title">Add to playlist</string>
-    <string name="add_to_playlist_new">New playlist</string>
     <string name="add_to_playlist_added_toast">Added to %1$s</string>
     <string name="add_to_playlist_removed_toast">Removed from %1$s</string>
 
     <!-- Track overflow menu -->
-    <string name="track_overflow_add_to_playlist">Add to playlist</string>
-    <string name="track_overflow_play_next">Play next</string>
-    <string name="track_overflow_content_description">Track actions</string>
 
     <!-- Track favorite button -->
     <string name="track_favorite_content_description">Add to favorites</string>
@@ -100,9 +95,6 @@
     <string name="library_empty_favorites_button">show all tracks</string>
 
     <!-- Playlist row overflow menu -->
-    <string name="playlist_overflow_rename">Rename</string>
-    <string name="playlist_overflow_delete">Delete</string>
-    <string name="playlist_overflow_content_description">Playlist actions</string>
 
     <!-- Pinned playlists: section header, the row/tile pin controls, and their TalkBack labels -->
     <string name="playlist_pinned_header">pinned</string>
@@ -276,6 +268,11 @@
     <string name="sheet_add_to_list_new">+ new playlist</string>
     <string name="sheet_add_to_list_new_content_description">New playlist</string>
     <string name="sheet_done">done</string>
+    <!-- 1$ = track title -->
+    <string name="track_overflow_named_content_description">Actions for %1$s</string>
+    <!-- 1$ = playlist name -->
+    <string name="playlist_overflow_named_content_description">Actions for %1$s</string>
+    <string name="sheet_playlist_delete_content_description">Delete %1$s</string>
     <!-- 1$ = playlist name, 2$ = track count text ("12 tracks") -->
     <string name="sheet_add_to_list_row_description">%1$s, %2$s</string>
 

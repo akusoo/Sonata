@@ -77,7 +77,8 @@ class LibraryTabsSemanticsTest {
         state: LibraryUiState = LibraryUiState.Loaded(listOf(track(1, "First Song"), track(2, "Second Song"))),
         onTrackClick: (Int) -> Unit = {},
         onFavoritesOnlyChange: (Boolean) -> Unit = {},
-        onToggleFavorite: (Int) -> Unit = {},
+        onOverflow: (Int) -> Unit = {},
+        onSortFilterApply: (SortOrder, SortDirection, Boolean) -> Unit = { _, _, _ -> },
     ) {
         composeRule.setContent {
             SonataTheme {
@@ -87,7 +88,8 @@ class LibraryTabsSemanticsTest {
                     artistsState = MutableStateFlow(CollectionUiState.Loaded(listOf(artist))),
                     onTrackClick = onTrackClick,
                     onFavoritesOnlyChange = onFavoritesOnlyChange,
-                    onToggleFavoriteClick = onToggleFavorite,
+                    onTrackOverflowClick = onOverflow,
+                    onSortFilterApply = onSortFilterApply,
                 )
             }
         }
@@ -129,18 +131,59 @@ class LibraryTabsSemanticsTest {
     }
 
     @Test
-    fun trackRow_tap_playsThatIndex_andHeartDoesNotTriggerTheRow() {
+    fun trackRow_tap_playsThatIndex_andOverflowDoesNotTriggerTheRow() {
         var played = -1
-        var toggled = -1
-        show(onTrackClick = { played = it }, onToggleFavorite = { toggled = it })
+        var overflowed = -1
+        show(onTrackClick = { played = it }, onOverflow = { overflowed = it })
         composeRule.onNodeWithText("Second Song").performClick()
         assertThat(played).isEqualTo(1)
-        assertThat(toggled).isEqualTo(-1)
+        assertThat(overflowed).isEqualTo(-1)
 
         played = -1
-        composeRule.onAllHeartButtons()[0].performClick()
-        assertThat(toggled).isEqualTo(0)
+        composeRule.onAllNodes(hasContentDescription("Track actions"))[0].performClick()
+        assertThat(overflowed).isEqualTo(0)
         assertThat(played).isEqualTo(-1)
+    }
+
+    @Test
+    fun rows_haveNoInlineHeart() {
+        show()
+        assertThat(
+            composeRule.onAllNodes(
+                hasContentDescription("Add to favorites") or hasContentDescription("Remove from favorites"),
+            ).fetchSemanticsNodes(),
+        ).isEmpty()
+    }
+
+    @Test
+    fun sortIcon_opensTheSortAndFilterSheet_andApplyReportsTheDraft() {
+        var applied: Triple<SortOrder, SortDirection, Boolean>? = null
+        show(onSortFilterApply = { order, direction, favoritesOnly -> applied = Triple(order, direction, favoritesOnly) })
+        composeRule.onNodeWithContentDescription("Sort library").performClick()
+        composeRule.onNode(hasContentDescription("Sort & filter")).assertExists()
+        composeRule.onNodeWithText("artist").performClick()
+        composeRule.onNodeWithText("favorites only").performClick()
+        composeRule.onNode(hasText("apply") and hasRole(Role.Button)).performClick()
+        assertThat(applied).isEqualTo(Triple(SortOrder.ARTIST, SortDirection.DEFAULT, true))
+    }
+
+    @Test
+    fun sortSheet_resetKeepsTheSheetOpen_andApplyThenReportsTheDefaults() {
+        var applied: Triple<SortOrder, SortDirection, Boolean>? = null
+        show(
+            state = LibraryUiState.Loaded(
+                listOf(track(1, "A")),
+                sortOrder = SortOrder.DURATION,
+                sortDirection = SortDirection.REVERSED,
+                favoritesOnly = true,
+            ),
+            onSortFilterApply = { order, direction, favoritesOnly -> applied = Triple(order, direction, favoritesOnly) },
+        )
+        composeRule.onNode(hasContentDescription("Sort by duration, longest first. Change sort")).performClick()
+        composeRule.onNode(hasText("reset") and hasRole(Role.Button)).performClick()
+        composeRule.onNode(hasContentDescription("Sort & filter")).assertExists()
+        composeRule.onNode(hasText("apply") and hasRole(Role.Button)).performClick()
+        assertThat(applied).isEqualTo(Triple(SortOrder.TITLE, SortDirection.DEFAULT, false))
     }
 
     @Test
@@ -217,12 +260,4 @@ class LibraryTabsSemanticsTest {
         composeRule.onNode(hasContentDescription("Clear favorites filter") and hasRole(Role.Button)).performClick()
         assertThat(favoritesOnly).isFalse()
     }
-
-    private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllHeartButtons() =
-        onAllNodes(hasContentDescription("Add to favorites") or hasContentDescription("Remove from favorites"))
-            .fetchSemanticsNodes()
-            .indices
-            .map { index ->
-                onAllNodes(hasContentDescription("Add to favorites") or hasContentDescription("Remove from favorites"))[index]
-            }
 }

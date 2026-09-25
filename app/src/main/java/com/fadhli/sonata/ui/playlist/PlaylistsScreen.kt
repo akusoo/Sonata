@@ -17,12 +17,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,13 +40,16 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
+import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.ui.sheets.PlaylistOverflowSheet
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import com.fadhli.sonata.data.db.PlaylistEntity
 import com.fadhli.sonata.ui.common.ConfirmationDialog
 import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.common.LoadingIndicator
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.UnderlineButton
-import com.fadhli.sonata.ui.common.UnderlineButtonStyle
 import com.fadhli.sonata.ui.common.UnderlineTextField
 import com.fadhli.sonata.ui.common.truncateWithEllipsis
 import com.fadhli.sonata.ui.theme.SonataShock
@@ -65,8 +68,8 @@ private const val DELETE_BODY_NAME_MAX_CHARS = 32
  *   preceded by a "new playlist" link (when the list is not empty) and an
  *   accent rule, then a [PinnedPlaylistsSection] when anything is pinned (when
  *   not, just a 1dp spacer item holding the section's place). Each row shows
- *   the playlist name, a `pin`/`unpin` control and an overflow menu
- *   (Rename/Delete). Tapping the row itself navigates to the playlist detail
+ *   the playlist name and an overflow button that opens the
+ *   playlist overflow sheet (play, shuffle, rename, pin/unpin, delete). Tapping the row itself navigates to the playlist detail
  *   screen; pinned playlists stay in the list.
  *
  * Dialog state (create/rename/delete) is local and ephemeral — only confirmed
@@ -81,9 +84,16 @@ fun PlaylistsScreen(
     onDeleteConfirm: (playlistId: Long) -> Unit,
     onPinClick: (playlistId: Long) -> Unit,
     onUnpinClick: (playlistId: Long) -> Unit,
+    onPlayClick: (playlistId: Long) -> Unit = {},
+    onShuffleClick: (playlistId: Long) -> Unit = {},
+    // The overflow sheet's header shows the playlist's tracks (collage, count, total time).
+    playlistTracks: (playlistId: Long) -> Flow<List<Track>> = { emptyFlow() },
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    // Which playlist's overflow sheet is open (local, ephemeral, like the dialogs below).
+    var overflowTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
+
     // Dialog state (local, ephemeral)
     var showCreateDialog by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<PlaylistEntity?>(null) }
@@ -155,15 +165,7 @@ fun PlaylistsScreen(
                             PlaylistRow(
                                 playlist = playlist,
                                 onRowClick = { onPlaylistClick(playlist.id) },
-                                onPinClick = { onPinClick(playlist.id) },
-                                onUnpinClick = { onUnpinClick(playlist.id) },
-                                onRenameClick = {
-                                    renameTarget = playlist
-                                    renameDialogName = playlist.name
-                                },
-                                onDeleteClick = {
-                                    deleteTarget = playlist
-                                },
+                                onOverflowClick = { overflowTarget = playlist },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 12.dp),
@@ -172,6 +174,25 @@ fun PlaylistsScreen(
                     }
                 }
             }
+        }
+
+        // Playlist overflow sheet. Rename and delete open the same dialogs as before; the sheet closes first.
+        overflowTarget?.let { target ->
+            val tracks by remember(target.id) { playlistTracks(target.id) }
+                .collectAsStateWithLifecycle(initialValue = emptyList())
+            PlaylistOverflowSheet(
+                playlist = target,
+                tracks = tracks,
+                onPlay = { onPlayClick(target.id) },
+                onShuffle = { onShuffleClick(target.id) },
+                onRename = {
+                    renameTarget = target
+                    renameDialogName = target.name
+                },
+                onTogglePin = { if (target.pinnedAt != null) onUnpinClick(target.id) else onPinClick(target.id) },
+                onDelete = { deleteTarget = target },
+                onDismiss = { overflowTarget = null },
+            )
         }
 
         // Create playlist dialog
@@ -284,35 +305,17 @@ private fun NewPlaylistLink(onClick: () -> Unit) {
 }
 
 /**
- * A single playlist row: the name (two lines, ellipsized), a trailing
- * `pin`/`unpin` control and an overflow menu. The row itself (when clicked)
- * navigates to the playlist detail screen; the pin control and the overflow
- * button are their own actions, not part of that click. Rename and Delete live
- * in the overflow menu.
- *
- * The pin control shows state without relying on color: `pin` is muted text
- * with a dashed underline, `unpin` is strong accent text with a solid one. Its
- * TalkBack label names the playlist and flips with the state ("Pin X" /
- * "Unpin X").
+ * A single playlist row: the name (two lines, ellipsized) and an overflow button that opens the playlist
+ * overflow sheet (play, shuffle, rename, pin/unpin, delete). The row itself (when clicked) navigates to the
+ * playlist detail screen; the overflow button is its own action, not part of that click.
  */
 @Composable
 private fun PlaylistRow(
     playlist: PlaylistEntity,
     onRowClick: () -> Unit,
-    onPinClick: () -> Unit,
-    onUnpinClick: () -> Unit,
-    onRenameClick: () -> Unit,
-    onDeleteClick: () -> Unit,
+    onOverflowClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
-    val pinned = playlist.pinnedAt != null
-    val pinDescription = if (pinned) {
-        stringResource(R.string.playlist_unpin_content_description, playlist.name)
-    } else {
-        stringResource(R.string.playlist_pin_content_description, playlist.name)
-    }
-
     Row(
         modifier = modifier
             .clickable(onClick = onRowClick)
@@ -328,42 +331,11 @@ private fun PlaylistRow(
             modifier = Modifier.weight(1f),
         )
 
-        UnderlineButton(
-            text = stringResource(if (pinned) R.string.playlist_unpin else R.string.playlist_pin),
-            onClick = if (pinned) onUnpinClick else onPinClick,
-            style = if (pinned) UnderlineButtonStyle.Active else UnderlineButtonStyle.Muted,
-            modifier = Modifier
-                .padding(start = 8.dp)
-                .semantics { contentDescription = pinDescription },
-        )
-
-        Box {
-            IconButton(onClick = { menuExpanded = true }) {
-                Icon(
-                    imageVector = Icons.Filled.MoreVert,
-                    contentDescription = stringResource(R.string.playlist_overflow_content_description),
-                )
-            }
-
-            DropdownMenu(
-                expanded = menuExpanded,
-                onDismissRequest = { menuExpanded = false },
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.playlist_overflow_rename)) },
-                    onClick = {
-                        menuExpanded = false
-                        onRenameClick()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.playlist_overflow_delete)) },
-                    onClick = {
-                        menuExpanded = false
-                        onDeleteClick()
-                    },
-                )
-            }
+        IconButton(onClick = onOverflowClick) {
+            Icon(
+                imageVector = Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.playlist_overflow_content_description),
+            )
         }
     }
 }

@@ -133,7 +133,7 @@ class DetailScreensSemanticsTest {
                     state = SearchUiState.Loaded(
                         query = "the", results = tracks, artistResults = listOf(artist), albumResults = listOf(album),
                     ),
-                    onTrackClick = {}, onAddToPlaylistClick = {}, onPlayNextClick = {}, onToggleFavoriteClick = {},
+                    onTrackClick = {}, onTrackOverflowClick = {},
                     onArtistClick = { artistTapped = it }, onAlbumClick = { albumTapped = it },
                 )
             }

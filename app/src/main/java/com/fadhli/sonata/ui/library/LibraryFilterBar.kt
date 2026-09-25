@@ -13,19 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -34,7 +27,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -63,16 +55,16 @@ private val FavoritesOnlyStyle = TextStyle(
 )
 
 /**
- * The Tracks tab's sort / filter entry point (interim: it opens the existing
- * dropdown; the Sort & Filter sheet is 3c-3). Two pieces, shown one at a time
+ * The Tracks tab's sort / filter entry point; both pieces open the Sort & Filter sheet
+ * (`ui/sheets/SortFilterSheet`, hosted by [LibraryScreen]). Two pieces, shown one at a time
  * (see [showEntryLine]):
  *
  * - Nothing active: [SortIconButton], placed by the caller on the SAME row as the
  *   sub-tabs (right aligned), so there is no separate row for it.
  * - Something active: [LibraryFilterLine] on its own row under the sub-tabs.
  *
- * Both open the same menu: the five sort fields and a checkable "Favorites only"
- * item, so filtering stays reachable now that the always-visible chip is gone.
+ * Both open the same sheet: the five sort fields, the direction and a "favorites only"
+ * toggle, so filtering stays reachable now that the always-visible chip is gone.
  */
 
 /**
@@ -83,35 +75,23 @@ private val FavoritesOnlyStyle = TextStyle(
  */
 @Composable
 internal fun SortIconButton(
-    sortOrder: SortOrder,
-    favoritesOnly: Boolean,
-    onSortOrderChange: (SortOrder) -> Unit,
-    onFavoritesOnlyChange: (Boolean) -> Unit,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
     Box(modifier = modifier.offset(x = 12.dp, y = 6.dp)) {
-        IconButton(onClick = { menuOpen = true }) {
+        IconButton(onClick = onClick) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.Sort,
                 contentDescription = stringResource(R.string.library_sort_content_description),
             )
         }
-        SortMenu(
-            expanded = menuOpen,
-            onDismiss = { menuOpen = false },
-            sortOrder = sortOrder,
-            onSortOrderChange = onSortOrderChange,
-            favoritesOnly = favoritesOnly,
-            onFavoritesOnlyChange = onFavoritesOnlyChange,
-        )
     }
 }
 
 /**
  * The active state: the line `sort: <field> <direction>` on the left (it opens the
- * menu), and with the favorites filter on also `FAVORITES ONLY` (accentStrong
- * underline: it is an active-filter indicator, like the menu's selected check) and a
+ * sheet), and with the favorites filter on also `FAVORITES ONLY` (accentStrong
+ * underline: it is an active-filter indicator, like the sheet's selected option) and a
  * `clear` link at the right that turns only the favorites filter off, never the sort.
  */
 @Composable
@@ -119,11 +99,10 @@ internal fun LibraryFilterLine(
     sortOrder: SortOrder,
     sortDirection: SortDirection,
     favoritesOnly: Boolean,
-    onSortOrderChange: (SortOrder) -> Unit,
+    onOpenSort: () -> Unit,
     onFavoritesOnlyChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
     val indicator = sortIndicatorSpec(sortOrder, sortDirection)
     val field = stringResource(indicator.fieldRes)
     val direction = stringResource(indicator.directionRes)
@@ -149,7 +128,8 @@ internal fun LibraryFilterLine(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = stamp,
                         role = Role.Button,
-                    ) { menuOpen = true }
+                        onClick = onOpenSort,
+                    )
                     .semantics { contentDescription = lineDescription },
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -162,14 +142,6 @@ internal fun LibraryFilterLine(
                     modifier = Modifier.clearAndSetSemantics {},
                 )
             }
-            SortMenu(
-                expanded = menuOpen,
-                onDismiss = { menuOpen = false },
-                sortOrder = sortOrder,
-                onSortOrderChange = onSortOrderChange,
-                favoritesOnly = favoritesOnly,
-                onFavoritesOnlyChange = onFavoritesOnlyChange,
-            )
         }
         if (favoritesOnly) {
             val label = stringResource(R.string.library_favorites_only_line)
@@ -204,64 +176,11 @@ internal fun LibraryFilterLine(
     }
 }
 
-/** The sort dropdown: the five sort fields (check on the current one), a divider, then "Favorites only". */
-@Composable
-private fun SortMenu(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    sortOrder: SortOrder,
-    onSortOrderChange: (SortOrder) -> Unit,
-    favoritesOnly: Boolean,
-    onFavoritesOnlyChange: (Boolean) -> Unit,
-) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        val sortOptions = listOf(
-            SortOrder.TITLE to R.string.library_sort_title,
-            SortOrder.ARTIST to R.string.library_sort_artist,
-            SortOrder.ALBUM to R.string.library_sort_album,
-            SortOrder.DATE_ADDED to R.string.library_sort_date_added,
-            SortOrder.DURATION to R.string.library_sort_duration,
-        )
-        sortOptions.forEach { (order, labelRes) ->
-            val isSelected = order == sortOrder
-            DropdownMenuItem(
-                text = { Text(stringResource(labelRes)) },
-                onClick = {
-                    onDismiss()
-                    onSortOrderChange(order)
-                },
-                trailingIcon = if (isSelected) ({ CheckMark() }) else null,
-                modifier = Modifier.semantics { selected = isSelected },
-            )
-        }
-        HorizontalDivider()
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.library_favorites_only_filter_label)) },
-            onClick = {
-                onDismiss()
-                onFavoritesOnlyChange(!favoritesOnly)
-            },
-            trailingIcon = if (favoritesOnly) ({ CheckMark() }) else null,
-            modifier = Modifier.semantics { selected = favoritesOnly },
-        )
-    }
-}
-
-@Composable
-private fun CheckMark() {
-    Icon(
-        imageVector = Icons.Filled.Check,
-        contentDescription = null,
-        // accentStrong: a selected-state icon, so the contrast-safe accent, not the decorative one.
-        tint = MaterialTheme.colorScheme.primary,
-    )
-}
-
 @Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun SortIconButtonPreview() {
     SonataTheme {
-        SortIconButton(SortOrder.TITLE, false, {}, {})
+        SortIconButton(onClick = {})
     }
 }
 

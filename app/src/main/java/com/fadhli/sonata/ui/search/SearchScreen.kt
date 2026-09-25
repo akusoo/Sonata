@@ -53,9 +53,7 @@ private const val NO_RESULTS_QUERY_MAX_CHARS = 24
 fun SearchScreen(
     state: SearchUiState,
     onTrackClick: (index: Int) -> Unit,
-    onAddToPlaylistClick: (index: Int) -> Unit,
-    onPlayNextClick: (index: Int) -> Unit,
-    onToggleFavoriteClick: (index: Int) -> Unit,
+    onTrackOverflowClick: (index: Int) -> Unit,
     onArtistClick: (Artist) -> Unit = {},
     onAlbumClick: (Album) -> Unit = {},
     header: @Composable () -> Unit = {},
@@ -97,11 +95,8 @@ fun SearchScreen(
                         itemsIndexed(state.results, key = { _, track -> "t${track.id}" }) { index, track ->
                             TrackRow(
                                 track = track,
-                                isFavorited = track.id in state.favoriteTrackIds,
                                 onClick = { onTrackClick(index) },
-                                onAddToPlaylistClick = { onAddToPlaylistClick(index) },
-                                onPlayNextClick = { onPlayNextClick(index) },
-                                onToggleFavoriteClick = { onToggleFavoriteClick(index) },
+                                onOverflowClick = { onTrackOverflowClick(index) },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 12.dp),
@@ -155,9 +150,7 @@ private fun SearchScreenLoadingPreview() {
         SearchScreen(
             state = SearchUiState.Loading,
             onTrackClick = {},
-            onAddToPlaylistClick = {},
-            onPlayNextClick = {},
-            onToggleFavoriteClick = {},
+            onTrackOverflowClick = {},
             header = { Text("Search") },
         )
     }
@@ -174,9 +167,7 @@ private fun SearchScreenRestingPreview() {
                 favoriteTrackIds = emptySet(),
             ),
             onTrackClick = {},
-            onAddToPlaylistClick = {},
-            onPlayNextClick = {},
-            onToggleFavoriteClick = {},
+            onTrackOverflowClick = {},
             header = { Text("Search") },
         )
     }
@@ -193,9 +184,7 @@ private fun SearchScreenNoResultsPreview() {
                 favoriteTrackIds = emptySet(),
             ),
             onTrackClick = {},
-            onAddToPlaylistClick = {},
-            onPlayNextClick = {},
-            onToggleFavoriteClick = {},
+            onTrackOverflowClick = {},
             header = { Text("Search") },
         )
     }
@@ -239,9 +228,7 @@ private fun SearchScreenWithResultsPreview() {
                 favoriteTrackIds = setOf(1L),
             ),
             onTrackClick = {},
-            onAddToPlaylistClick = {},
-            onPlayNextClick = {},
-            onToggleFavoriteClick = {},
+            onTrackOverflowClick = {},
             header = { Text("Search") },
         )
     }
@@ -277,9 +264,7 @@ private fun SearchScreenAllGroupsPreview() {
                 ),
             ),
             onTrackClick = {},
-            onAddToPlaylistClick = {},
-            onPlayNextClick = {},
-            onToggleFavoriteClick = {},
+            onTrackOverflowClick = {},
             header = { Text("Search") },
         )
     }

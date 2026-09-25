@@ -297,8 +297,4 @@
     <string name="sheet_info_added">added</string>
     <string name="sheet_info_path">path</string>
 
-    <string name="sheet_checked_state">in this list</string>
-    <string name="sheet_unchecked_state">not in this list</string>
-    <string name="sheet_favorites_only_on">on</string>
-    <string name="sheet_favorites_only_off">off</string>
 </resources>

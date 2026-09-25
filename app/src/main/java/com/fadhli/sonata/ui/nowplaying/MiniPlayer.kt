@@ -50,18 +50,18 @@ import com.fadhli.sonata.ui.theme.SonataPaper
 import com.fadhli.sonata.ui.theme.SonataShock
 import com.fadhli.sonata.ui.theme.SonataTheme
 
-private val BAR_HEIGHT = 116.dp
+private val BAR_HEIGHT = 87.dp
 
 /** Depth of the wave along the bar's top edge; the content sits below it. */
-private val WAVE_AMPLITUDE = 12.dp
+private val WAVE_AMPLITUDE = 9.dp
 
-/** Mean peak-to-peak distance of the wave (the design's 40 to 55dp, doubled with the bar). */
-private val WAVE_PERIOD = 96.dp
+/** Mean peak-to-peak distance of the wave (the design's 40 to 55dp, scaled 1.5x with the bar). */
+private val WAVE_PERIOD = 72.dp
 
 private val SIDE_PADDING = 22.dp
-private val THUMBNAIL_SIZE = 68.dp
-private val TOUCH_TARGET = 96.dp
-private val PLAY_CIRCLE_SIZE = 48.dp
+private val THUMBNAIL_SIZE = 51.dp
+private val TOUCH_TARGET = 72.dp
+private val PLAY_CIRCLE_SIZE = 36.dp
 
 /** Artist line: paper at 70% on ink is about 7.8:1, well over AA for small text. */
 private const val ARTIST_ALPHA = 0.7f
@@ -70,15 +70,15 @@ private const val DISABLED_ALPHA = 0.4f
 private val TitleStyle = TextStyle(
     fontFamily = JetBrainsMono,
     fontWeight = FontWeight.Bold,
-    fontSize = 24.sp,
-    lineHeight = 30.sp,
+    fontSize = 18.sp,
+    lineHeight = 22.5.sp,
 )
 
 private val ArtistStyle = TextStyle(
     fontFamily = JetBrainsMono,
     fontWeight = FontWeight.Normal,
-    fontSize = 20.sp,
-    lineHeight = 26.sp,
+    fontSize = 15.sp,
+    lineHeight = 19.5.sp,
 )
 
 /**
@@ -139,26 +139,27 @@ fun MiniPlayer(
                         .size(THUMBNAIL_SIZE)
                         .clearAndSetSemantics {},
                 )
-                Spacer(Modifier.width(20.dp))
+                Spacer(Modifier.width(15.dp))
                 TrackText(
                     lines = textLines,
                     modifier = Modifier
                         .weight(1f)
                         .clearAndSetSemantics {},
                 )
-                Spacer(Modifier.width(20.dp))
+                Spacer(Modifier.width(15.dp))
                 EqualizerBars(
                     isPlaying = state.isPlaying,
-                    height = 28.dp,
+                    height = 21.dp,
                     baseColor = SonataPaper,
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(6.dp))
             }
 
             // A sibling of the info area, not nested in it, so its taps never bubble up to
-            // the bar's onClick. Offset (not end padding: with the 96dp target the padding would be
-            // -2dp, and Modifier.padding throws on a negative value) so the 48dp CIRCLE sits 22dp
-            // from the screen edge. The target then reaches 2dp past the edge, which is harmless.
+            // the bar's onClick. Placed by offset so the 36dp CIRCLE, not the 72dp target, sits 22dp
+            // from the screen edge: 4dp inside the margin here. (Offset rather than end padding
+            // because that arithmetic goes negative at some sizes, and Modifier.padding throws on a
+            // negative value; it did at 2x.)
             PlayPauseButton(
                 isPlaying = state.isPlaying,
                 enabled = state.isConnected,
@@ -212,7 +213,7 @@ private fun TrackText(lines: List<String>, modifier: Modifier = Modifier) {
 
 /**
  * The accent circle with an ink glyph, drawn by hand (no Material icons). A
- * real button with a 96dp touch target around the 48dp circle; dimmed while
+ * real button with a 72dp touch target around the 36dp circle; dimmed while
  * disabled (playback not connected yet).
  */
 @Composable
@@ -238,19 +239,19 @@ private fun PlayPauseButton(
             val centerX = size.width / 2f
             val centerY = size.height / 2f
             if (isPlaying) {
-                // Two bars, 4dp x 28dp, 10dp apart.
-                val barWidth = 4.dp.toPx()
-                val barHeight = 28.dp.toPx()
-                val gap = 10.dp.toPx()
+                // Two bars, 3dp x 21dp, 7.5dp apart.
+                val barWidth = 3.dp.toPx()
+                val barHeight = 21.dp.toPx()
+                val gap = 7.5.dp.toPx()
                 val left = centerX - (barWidth * 2 + gap) / 2f
                 val top = centerY - barHeight / 2f
                 drawRect(SonataInk, Offset(left, top), Size(barWidth, barHeight), alpha = alpha)
                 drawRect(SonataInk, Offset(left + barWidth + gap, top), Size(barWidth, barHeight), alpha = alpha)
             } else {
-                // Triangle 18dp x 24dp, nudged 2dp right: a triangle's visual weight sits left of its box.
-                val triangleWidth = 18.dp.toPx()
-                val triangleHeight = 24.dp.toPx()
-                val left = centerX - triangleWidth / 2f + 2.dp.toPx()
+                // Triangle 13.5dp x 18dp, nudged 1.5dp right: a triangle's visual weight sits left of its box.
+                val triangleWidth = 13.5.dp.toPx()
+                val triangleHeight = 18.dp.toPx()
+                val left = centerX - triangleWidth / 2f + 1.5.dp.toPx()
                 val top = centerY - triangleHeight / 2f
                 val triangle = Path().apply {
                     moveTo(left, top)

@@ -25,6 +25,12 @@ class PlayPauseOffsetTest {
     }
 
     @Test
+    fun `1_5x 72dp target and 36dp circle shift 4dp left, inside the margin`() {
+        // (72 - 36) / 2 = 18dp of air; 22dp margin - 18dp = 4dp inside the screen edge.
+        assertThat(playPauseOffset(22.dp, 72.dp, 36.dp)).isEqualTo((-4).dp)
+    }
+
+    @Test
     fun `a target exactly as big as the circle sits the full margin inside the edge`() {
         assertThat(playPauseOffset(22.dp, 48.dp, 48.dp)).isEqualTo((-22).dp)
     }

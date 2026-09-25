@@ -32,6 +32,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
@@ -320,3 +321,13 @@ private fun MiniPlayerLongTitlePreview() = MiniPlayerPreview(
 @Preview(widthDp = 390)
 @Composable
 private fun MiniPlayerEmptyArtistPreview() = MiniPlayerPreview("Song Title", "", isPlaying = true)
+
+/**
+ * How far to shift the play/pause touch target horizontally so the circle's own
+ * right edge (not the target's) sits [sidePadding] from the screen edge. The
+ * target is [touchTarget] wide with the [circle] centred in it, so the circle
+ * edge is `(touchTarget - circle) / 2` inside the target's edge. Negative
+ * shifts left (the target sits inside the margin), positive shifts right (the
+ * target reaches past the screen edge, which is harmless: it is just clipped).
+ */
+internal fun playPauseOffset(sidePadding: Dp, touchTarget: Dp, circle: Dp): Dp = TODO("not implemented")

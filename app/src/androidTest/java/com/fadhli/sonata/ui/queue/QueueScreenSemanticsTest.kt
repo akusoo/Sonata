@@ -1,5 +1,7 @@
 package com.fadhli.sonata.ui.queue
 
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
 import com.fadhli.sonata.ui.theme.SonataTheme
@@ -134,5 +137,50 @@ class QueueScreenSemanticsTest {
         composeRule.onNode(hasContentDescription("Clear queue") and hasRole(Role.Button)).performClick()
         composeRule.onNode(hasText("cancel") and hasRole(Role.Button)).performClick()
         assertThat(cleared).isEqualTo(0)
+    }
+
+    @Test
+    fun history_sectionIsHiddenWhenEmpty() {
+        show()
+        assertThat(composeRule.onAllNodes(hasContentDescription("History") and isHeading).fetchSemanticsNodes()).isEmpty()
+    }
+
+    @Test
+    fun history_showsAHeadingAndInformationalRows() {
+        composeRule.setContent {
+            SonataTheme {
+                QueueScreen(
+                    state = state.copy(history = listOf(item(8, "Played"))),
+                    onQueueItemClick = {},
+                    onReorder = { _, _ -> },
+                    onRemove = {},
+                )
+            }
+        }
+        composeRule.onNode(hasContentDescription("History") and isHeading).assertExists()
+        val node = composeRule.onNodeWithText("Played").fetchSemanticsNode()
+        assertThat(node.config[SemanticsProperties.Text].joinToString { it.text }).contains("Artist 8")
+        // Informational: no click action on the row.
+        assertThat(node.config.getOrNull(SemanticsActions.OnClick)).isNull()
+    }
+
+    @Test
+    fun upNext_isCappedAt20_withAMoreLine() {
+        val long = List(30) { item(it + 1L, "Song ${it + 1}") }
+        composeRule.setContent {
+            SonataTheme {
+                QueueScreen(
+                    state = PlaybackUiState(isConnected = true, currentMediaItemIndex = 0, queue = long),
+                    onQueueItemClick = {},
+                    onReorder = { _, _ -> },
+                    onRemove = {},
+                    // Taller than any screen so the lazy list composes every listed row, the "+N more" line included.
+                    modifier = Modifier.requiredHeight(3000.dp),
+                )
+            }
+        }
+        // 29 up next, 20 listed: rows 2..21 exist, the rest are summarised.
+        composeRule.onNodeWithText("+9 more").assertExists()
+        assertThat(composeRule.onAllNodes(hasText("Song 25")).fetchSemanticsNodes()).isEmpty()
     }
 }

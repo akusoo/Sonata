@@ -57,6 +57,7 @@ import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.common.EqualizerBars
 import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
+import com.fadhli.sonata.ui.common.SectionHeader
 import com.fadhli.sonata.ui.common.UnderlineButton
 import com.fadhli.sonata.ui.common.UnderlineButtonStyle
 import com.fadhli.sonata.ui.common.cellSizeForTile
@@ -69,11 +70,10 @@ import kotlin.math.roundToInt
 private val NOW_PLAYING_ART = 46.dp
 private val UP_NEXT_ART = 40.dp
 
-private val SectionLabelStyle = TextStyle(
+private val MoreLineStyle = TextStyle(
     fontFamily = JetBrainsMono,
     fontWeight = FontWeight.Bold,
-    fontSize = 10.5.sp,
-    letterSpacing = 0.12.em,
+    fontSize = 11.sp,
 )
 
 private val HandleStyle = TextStyle(
@@ -86,18 +86,21 @@ private val HandleStyle = TextStyle(
  * Queue management screen: [PlaybackUiState.queue] in actual play order (see
  * `PlaybackStateMapper.queueInPlayOrder`: the list already follows shuffle
  * order when shuffle is on, so an index here always means "the Nth thing
- * skip-next will play"), split into two sections. Fully stateless.
+ * skip-next will play"), split into up to three sections. Fully stateless.
  *
  * - Empty queue: [EmptyState].
  * - NOW PLAYING: the current item (at [PlaybackUiState.currentMediaItemIndex]),
  *   with the EQ bars in front of its art. It is not draggable, removable or
  *   tappable: it is already playing.
- * - UP NEXT: everything after it, with `clear` on the label's line. Rows are
+ * - UP NEXT: the first 20 items after it (a display cap; `+N more` under the last row says how many
+ *   are not listed), with `clear` on the label's line. `clear` still removes every item. Rows are
  *   reorderable (drag the `≡` handle) and removable, and tapping one skips to
  *   it. The list shows only the rows AFTER the current item, so every index
  *   handed to [onQueueItemClick] / [onReorder] / [onRemove] is mapped back to
  *   the REAL queue index with [upNextQueueIndex]; a drag can only land inside
- *   UP NEXT.
+ *   UP NEXT's listed rows (reorder past row 20 is not supported).
+ * - HISTORY: [PlaybackUiState.history] (most recent first, up to 20 shown) as plain informational
+ *   rows. The whole section is hidden when there is no history.
  * - `clear` opens a confirmation dialog; confirming calls [onClear] (which
  *   removes everything but the current item and keeps it playing).
  *
@@ -137,7 +140,12 @@ fun QueueScreen(
         val queue = state.queue
         val currentIndex = state.currentMediaItemIndex
         val hasCurrent = hasCurrentRow(queue.size, currentIndex)
+        // upNextSize is every row after the current one (drives clear / the dialog); only the first
+        // `shownCount` are drawn, the rest are summed up by a "+N more" line.
         val upNextSize = upNextCount(queue.size, currentIndex)
+        val shownCount = displayedUpNextCount(queue.size, currentIndex)
+        val hiddenCount = hiddenUpNextCount(queue.size, currentIndex)
+        val history = state.history.take(HISTORY_DISPLAY_CAP)
 
         var showClearDialog by rememberSaveable { mutableStateOf(false) }
         // Nothing left to clear (the last up-next row went, or the queue ended): close the dialog.
@@ -159,7 +167,7 @@ fun QueueScreen(
         LazyColumn(modifier = Modifier.fillMaxSize()) {
             if (hasCurrent) {
                 item(key = "nowPlayingLabel") {
-                    SectionLabel(text = stringResource(R.string.queue_section_now_playing))
+                    SectionHeader(text = stringResource(R.string.queue_section_now_playing))
                 }
                 item(key = "nowPlaying") {
                     NowPlayingRow(item = queue[currentIndex], isPlaying = state.isPlaying)
@@ -167,27 +175,30 @@ fun QueueScreen(
             }
             if (upNextSize > 0) {
                 item(key = "upNextLabel") {
-                    SectionLabel(
-                        text = stringResource(R.string.queue_section_up_next),
-                        trailing = {
-                            UnderlineButton(
-                                text = stringResource(R.string.queue_clear),
-                                onClick = { showClearDialog = true },
-                                style = UnderlineButtonStyle.Destructive,
-                                contentDescription = stringResource(R.string.queue_clear_content_description),
-                            )
-                        },
-                    )
+                    // The shared SectionHeader has no trailing slot, so `clear` sits beside it in a row.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionHeader(
+                            text = stringResource(R.string.queue_section_up_next),
+                            modifier = Modifier.weight(1f),
+                        )
+                        UnderlineButton(
+                            text = stringResource(R.string.queue_clear),
+                            onClick = { showClearDialog = true },
+                            style = UnderlineButtonStyle.Destructive,
+                            contentDescription = stringResource(R.string.queue_clear_content_description),
+                            modifier = Modifier.padding(end = SCREEN_SIDE_PADDING - 8.dp),
+                        )
+                    }
                 }
                 itemsIndexed(
-                    items = queue.subList(upNextQueueIndex(0, currentIndex), queue.size),
+                    items = queue.subList(upNextQueueIndex(0, currentIndex), upNextQueueIndex(shownCount, currentIndex)),
                     key = { position, item -> "${upNextQueueIndex(position, currentIndex)}-${item.trackId}" },
                 ) { position, item ->
                     val realIndex = upNextQueueIndex(position, currentIndex)
                     val isDragged = draggedRealIndex == realIndex
                     UpNextRow(
                         item = item,
-                        showDivider = showsDividerAfter(position, upNextSize) && !isDragged,
+                        showDivider = showsDividerAfter(position, shownCount) && !isDragged,
                         onClick = { onQueueItemClick(realIndex) },
                         onRemoveClick = { onRemove(realIndex) },
                         onDragStart = { rowHeightPx ->
@@ -205,7 +216,7 @@ fun QueueScreen(
                                     draggedIndex = fromPosition,
                                     dragOffsetPx = dragOffsetPx,
                                     itemHeightPx = itemHeightPx,
-                                    itemCount = upNextSize,
+                                    itemCount = shownCount,
                                 )
                                 if (target != fromPosition) onReorder(from, upNextQueueIndex(target, currentIndex))
                             }
@@ -222,7 +233,7 @@ fun QueueScreen(
                         } else {
                             null
                         },
-                        onMoveDown = if (position < upNextSize - 1) {
+                        onMoveDown = if (position < shownCount - 1) {
                             { onReorder(realIndex, upNextQueueIndex(position + 1, currentIndex)) }
                         } else {
                             null
@@ -232,6 +243,28 @@ fun QueueScreen(
                             .zIndex(if (isDragged) 1f else 0f)
                             .then(if (isDragged) Modifier.background(MaterialTheme.colorScheme.surfaceVariant) else Modifier),
                     )
+                }
+                if (hiddenCount > 0) {
+                    item(key = "upNextMore") {
+                        Text(
+                            text = stringResource(R.string.queue_up_next_more, hiddenCount),
+                            style = MoreLineStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = SCREEN_SIDE_PADDING, vertical = 12.dp),
+                        )
+                    }
+                }
+            }
+            // Hidden entirely when nothing has been played yet.
+            if (history.isNotEmpty()) {
+                item(key = "historyLabel") {
+                    SectionHeader(text = stringResource(R.string.queue_section_history))
+                }
+                itemsIndexed(
+                    items = history,
+                    key = { position, item -> "history-$position-${item.trackId}" },
+                ) { position, item ->
+                    HistoryRow(item = item, showDivider = showsDividerAfter(position, history.size))
                 }
             }
         }
@@ -254,48 +287,28 @@ fun QueueScreen(
 }
 
 /**
- * A section label: [text] in mono bold 10.5sp, uppercase, ink-soft, a 1dp rule (ink-soft at 35%)
- * filling the row, and an optional [trailing] control at the end (the UP NEXT `clear`).
- * Local to the queue for now: the shared `SectionHeader` is being built in 3c-5a and does not exist
- * on this branch, so the two are to be unified after both merge. TalkBack reads the natural-case
- * text once, as a heading; the trailing control stays its own stop.
+ * A HISTORY row: 40dp art, title and artist. Informational only (no tap, handle or remove): the history
+ * holds [QueueItem]s, and replaying one would need a full `Track` from a library lookup, which this pass skips.
  */
 @Composable
-private fun SectionLabel(
-    text: String,
-    modifier: Modifier = Modifier,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    val color = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            // The trailing UnderlineButton pads its label by 8dp, so pull the row's end in by that much.
-            .padding(start = SCREEN_SIDE_PADDING, end = if (trailing != null) SCREEN_SIDE_PADDING - 8.dp else SCREEN_SIDE_PADDING)
-            .sizeIn(minHeight = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = text.uppercase(),
-            style = SectionLabelStyle,
-            color = color,
-            modifier = Modifier.clearAndSetSemantics {
-                heading()
-                contentDescription = text
-            },
-        )
-        Spacer(Modifier.width(12.dp))
-        Box(
-            Modifier
-                .weight(1f)
-                .height(1.dp)
-                .background(color.copy(alpha = 0.35f)),
-        )
-        if (trailing != null) {
-            Spacer(Modifier.width(4.dp))
-            trailing()
-        }
-    }
+private fun HistoryRow(item: QueueItem, showDivider: Boolean) {
+    LedgerRow(
+        title = item.title,
+        secondary = item.artist,
+        onClick = null,
+        showDivider = showDivider,
+        // Not clickable, so nothing merges the title and artist by itself: make them one TalkBack stop.
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+        leading = {
+            AlbumArt(
+                contentUri = item.contentUriForArt(),
+                shapeKey = item.trackId,
+                cellSize = QUEUE_ART_CELL,
+                contentDescription = null,
+                modifier = Modifier.size(UP_NEXT_ART),
+            )
+        },
+    )
 }
 
 /** The current item: EQ bars in front of a 46dp art tile, title and artist. Static, no controls. */

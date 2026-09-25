@@ -206,6 +206,9 @@
     <!-- Queue restyle (3c-5c). One block at the end of the file. -->
     <string name="queue_section_now_playing">Now playing</string>
     <string name="queue_section_up_next">Up next</string>
+    <string name="queue_section_history">History</string>
+    <!-- %1$d = how many up-next tracks are not listed (the list shows the first 20) -->
+    <string name="queue_up_next_more">+%1$d more</string>
     <string name="queue_clear">clear</string>
     <string name="queue_clear_content_description">Clear queue</string>
     <string name="queue_clear_title">Clear queue?</string>

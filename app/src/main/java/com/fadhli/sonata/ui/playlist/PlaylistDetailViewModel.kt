@@ -37,7 +37,13 @@ class PlaylistDetailViewModel(
     ) { playlists, tracks ->
         val playlist = playlists.firstOrNull { it.id == playlistId }
         if (playlist != null) {
-            PlaylistDetailUiState.Loaded(playlist.name, tracks)
+            PlaylistDetailUiState.Loaded(
+                playlistName = playlist.name,
+                tracks = tracks,
+                isPinned = playlist.pinnedAt != null,
+                // Summed here, once per emission, not in the composable on every recomposition.
+                totalDurationMs = tracks.sumOf { it.durationMs },
+            )
         } else {
             // combine has emitted, so the playlists flow has too: this is
             // "loaded, no such playlist", not "not loaded yet".
@@ -63,36 +69,52 @@ class PlaylistDetailViewModel(
      * Removes a track from the playlist.
      */
     fun onRemove(trackId: Long) {
-        TODO("not implemented")
+        viewModelScope.launch {
+            playlistRepository.removeTrackFromPlaylist(playlistId, trackId)
+        }
     }
 
     /**
      * Unpins the playlist.
      */
     fun onUnpin() {
-        TODO("not implemented")
+        viewModelScope.launch {
+            playlistRepository.unpinPlaylist(playlistId)
+        }
     }
 
     /**
-     * Starts playback of all tracks in the playlist from the beginning.
+     * Plays the playlist in order from the first track. Shuffle is turned OFF first, or a
+     * user who left shuffle on would get a shuffled queue from an in-order button.
      */
     fun onPlayAll() {
-        TODO("not implemented")
+        val tracks = loadedTracks()
+        if (tracks.isEmpty()) return
+        playbackController.setShuffleModeEnabled(false)
+        playbackController.playQueue(tracks, 0)
     }
 
     /**
-     * Starts shuffled playback of all tracks in the playlist.
+     * Plays the whole playlist once in random order. Uses `playQueueShuffled`, not
+     * `playQueue` at some index with shuffle on: an explicit start index would skip the
+     * shuffle slots before it (see `PlaybackController.playQueueShuffled`).
      */
     fun onShuffle() {
-        TODO("not implemented")
+        val tracks = loadedTracks()
+        if (tracks.isEmpty()) return
+        playbackController.playQueueShuffled(tracks)
     }
 
     /**
-     * Starts playback of the track at the given index.
+     * Plays from the tapped row, leaving the shuffle setting as it is (like the Library).
      */
     fun onTrackClick(index: Int) {
-        TODO("not implemented")
+        val tracks = loadedTracks()
+        if (index !in tracks.indices) return
+        playbackController.playQueue(tracks, index)
     }
+
+    private fun loadedTracks() = (uiState.value as? PlaylistDetailUiState.Loaded)?.tracks.orEmpty()
 
     class Factory(
         private val playlistId: Long,

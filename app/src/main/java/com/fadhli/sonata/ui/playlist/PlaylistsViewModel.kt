@@ -9,6 +9,7 @@ import com.fadhli.sonata.data.playlist.PlaylistRepository
 import com.fadhli.sonata.playback.PlaybackController
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -92,12 +93,21 @@ class PlaylistsViewModel(
 
     /** Plays the playlist in order from the first track (shuffle is turned off first). */
     fun onPlay(playlistId: Long) {
-        TODO("3c-3: not implemented yet")
+        viewModelScope.launch {
+            val tracks = playlistRepository.playlistTracks(playlistId).first()
+            if (tracks.isEmpty()) return@launch
+            playbackController.setShuffleModeEnabled(false)
+            playbackController.playQueue(tracks, 0)
+        }
     }
 
     /** Plays the whole playlist once in random order. */
     fun onShuffle(playlistId: Long) {
-        TODO("3c-3: not implemented yet")
+        viewModelScope.launch {
+            val tracks = playlistRepository.playlistTracks(playlistId).first()
+            if (tracks.isEmpty()) return@launch
+            playbackController.playQueueShuffled(tracks)
+        }
     }
 
     class Factory(

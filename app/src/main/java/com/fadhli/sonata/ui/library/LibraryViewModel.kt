@@ -99,7 +99,11 @@ class LibraryViewModel(
 
     /** Commits the Sort & Filter sheet's [draft]: sort order, direction and the favorites filter, together. */
     internal fun onApplySortFilter(draft: SortFilterDraft) {
-        TODO("3c-3: not implemented yet")
+        viewModelScope.launch {
+            preferencesRepository.setSortOrder(draft.sortOrder)
+            preferencesRepository.setSortDirection(draft.direction)
+            preferencesRepository.setFavoritesOnly(draft.favoritesOnly)
+        }
     }
 
     fun onPlayNextClick(index: Int) {

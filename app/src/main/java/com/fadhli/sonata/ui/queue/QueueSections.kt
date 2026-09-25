@@ -22,3 +22,17 @@ internal fun upNextCount(queueSize: Int, currentIndex: Int): Int =
  */
 internal fun upNextQueueIndex(position: Int, currentIndex: Int): Int =
     currentIndex.coerceAtLeast(-1) + 1 + position
+
+/** UP NEXT shows at most this many rows; the rest are summarised as a "+N more" line. */
+internal const val UP_NEXT_DISPLAY_CAP = 20
+
+/** HISTORY shows at most this many rows (the controller keeps up to 50). */
+internal const val HISTORY_DISPLAY_CAP = 20
+
+/** How many UP NEXT rows are actually drawn: [upNextCount] capped at [cap]. */
+internal fun displayedUpNextCount(queueSize: Int, currentIndex: Int, cap: Int = UP_NEXT_DISPLAY_CAP): Int =
+    TODO("3c-5c revision: not implemented yet")
+
+/** How many UP NEXT rows the cap hides (drives the "+N more" line; 0 means no line). */
+internal fun hiddenUpNextCount(queueSize: Int, currentIndex: Int, cap: Int = UP_NEXT_DISPLAY_CAP): Int =
+    TODO("3c-5c revision: not implemented yet")

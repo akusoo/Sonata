@@ -23,7 +23,7 @@ Constants, old to new (all in `MiniPlayer.kt`):
 | Play glyph: width x height, right nudge | 9 x 12dp, 1dp | 18 x 24dp, 2dp |
 | `SIDE_PADDING` | 22dp | 22dp (unchanged, on purpose) |
 | `ARTIST_ALPHA`, `DISABLED_ALPHA` | 0.7, 0.4 | unchanged (opacities) |
-The thumbnail's halftone cell comes from `cellSizeForTile(THUMBNAIL_SIZE)`, so it doubled with the tile with no separate change (about 21 dots across a 68dp tile? no: the same ~10.7 across as before, each dot twice the size). The torn-edge maths (`tornBarPath`, `TornEdge.kt`) is unchanged; only the amplitude and period passed in changed. `MainActivity.kt` is untouched (the Scaffold's bottomBar sizes to whatever the bar reports).
+The thumbnail's halftone cell comes from `cellSizeForTile(THUMBNAIL_SIZE)`, so it doubled with the tile with no separate change (still about 10.7 dots across, each dot twice the size). The torn-edge maths (`tornBarPath`, `TornEdge.kt`) is unchanged; only the amplitude and period passed in changed. `MainActivity.kt` is untouched (the Scaffold's bottomBar sizes to whatever the bar reports).
 
 The PlayPauseButton end-offset arithmetic (the sanity check the handoff asked for). The old formula was `padding(end = SIDE_PADDING - (TOUCH_TARGET - PLAY_CIRCLE_SIZE) / 2)`. With the new values that is `22dp - (96dp - 48dp) / 2 = 22dp - 24dp = -2dp`. Walking it through:
 - Visually, a -2dp end offset would mean the 96dp touch target reaches 2dp past the screen's right edge, while the 48dp circle inside it (centred, so 24dp of air each side) lands exactly 22dp from the edge. So the arithmetic itself does what the design wants: the circle, not the target, is on the 22dp margin. The 2dp of target beyond the edge is just clipped and harmless.

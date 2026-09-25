@@ -55,13 +55,13 @@ internal fun showsDividerAfter(index: Int, itemCount: Int): Boolean =
  * purpose (strings and slots, no track types): the album, artist and
  * playlist rows reuse it.
  *
- * Pressing flashes the paper-2 stamp instead of a ripple. [stampAnimated]
+ * [onClick] null makes the row static (no click, no stamp). Pressing otherwise flashes the paper-2 stamp instead of a ripple. [stampAnimated]
  * false (system animations off) applies and removes it with no fade.
  */
 @Composable
 fun LedgerRow(
     title: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     showDivider: Boolean,
     modifier: Modifier = Modifier,
     secondary: String? = null,
@@ -100,10 +100,17 @@ fun LedgerRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = stamp,
-                    onClick = onClick,
+                // No click (and so no press stamp) when [onClick] is null: an edit-mode row is not tappable.
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = stamp,
+                            onClick = onClick,
+                        )
+                    } else {
+                        Modifier
+                    },
                 )
                 .padding(contentPadding),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

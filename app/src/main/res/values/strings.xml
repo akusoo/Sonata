@@ -202,4 +202,17 @@
     </plurals>
     <!-- 1$ = albums ("3 albums"), 2$ = tracks ("24 tracks") -->
     <string name="library_artist_secondary">%1$s · %2$s</string>
+
+    <!-- Queue restyle (3c-5c). One block at the end of the file. -->
+    <string name="queue_section_now_playing">Now playing</string>
+    <string name="queue_section_up_next">Up next</string>
+    <string name="queue_clear">clear</string>
+    <string name="queue_clear_content_description">Clear queue</string>
+    <string name="queue_clear_title">Clear queue?</string>
+    <string name="queue_clear_body">Everything after the current track is removed. The current track keeps playing.</string>
+    <string name="queue_clear_confirm">clear</string>
+    <string name="queue_clear_cancel">cancel</string>
+    <string name="queue_remove_named_content_description">Remove %1$s from queue</string>
+    <string name="queue_reorder_named_content_description">Reorder %1$s</string>
+    <string name="queue_remove_label">remove</string>
 </resources>

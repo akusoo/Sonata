@@ -343,6 +343,7 @@ class MainActivity : ComponentActivity() {
                                             onQueueItemClick = queueViewModel::onQueueItemClick,
                                             onReorder = queueViewModel::onReorder,
                                             onRemove = queueViewModel::onRemove,
+                                            onClear = queueViewModel::onClear,
                                             header = { NavControllerHeader(ROUTE_QUEUE, navController) },
                                         )
                                     }

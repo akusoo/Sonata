@@ -123,16 +123,21 @@ class PlaybackController(
     // Tracks already played, most recent first. Pushed from onMediaItemTransition and merged into every
     // state the controller publishes (playerStateToUiState knows nothing about it). In memory only.
     private var history: List<QueueItem> = emptyList()
+    private var lastTransitionTrack: QueueItem? = null
 
     private val playerListener = object : Player.Listener {
         // Fires before onEvents refreshes _state, so _state.value.currentTrack is still the outgoing track.
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val incoming = mediaItem?.let { QueueItem.from(it) }
             history = pushHistory(
                 history = history,
-                outgoing = _state.value.currentTrack,
-                incoming = mediaItem?.let { QueueItem.from(it) },
+                // Two transitions in one flush would both see the same stale _state, so the last transition's
+                // own incoming track wins; _state covers the first transition after connecting.
+                outgoing = lastTransitionTrack ?: _state.value.currentTrack,
+                incoming = incoming,
                 reason = reason,
             )
+            lastTransitionTrack = incoming
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
@@ -207,6 +212,7 @@ class PlaybackController(
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
         history = emptyList()
+        lastTransitionTrack = null
         _state.value = PlaybackUiState.DISCONNECTED
     }
 

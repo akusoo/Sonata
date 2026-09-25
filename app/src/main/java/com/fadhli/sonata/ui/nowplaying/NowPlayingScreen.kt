@@ -108,8 +108,8 @@ import java.util.Locale
  * - One transport row: shuffle, previous, play/pause, next, repeat
  * - `queue` and `save` text links
  *
- * Short screens: the art is the flexible part. It stays 240dp (as on a tall
- * phone) when there's room and shrinks to whatever is left once the controls
+ * Short screens: the art is the flexible part. It grows to [NOW_PLAYING_ART_MAX]
+ * (480dp, capped to the screen's content width) when there's room and shrinks to whatever is left once the controls
  * are laid out, down to [NOW_PLAYING_ART_MIN], so the transport row and
  * the links stay on screen (see [ArtAndControlsLayout]). The whole thing
  * also scrolls vertically as a last resort, for when even the smallest art
@@ -264,8 +264,8 @@ private enum class NowPlayingSlot { Art, Controls }
  * sized to whatever height the controls leave: measured controls first, then
  * `art = clamp(available - controls - gap - rule, NOW_PLAYING_ART_MIN, NOW_PLAYING_ART_MAX)`
  * (the art slot is the tile plus the accent rule under it)
- * (also capped to the width). On a tall phone that is always the full 240dp,
- * so the layout is what it was before; on a 360x640dp screen the art gives up
+ * (also capped to the width). On a tall phone that is the full content width
+ * (at most 480dp); on a 360x640dp screen the art gives up
  * the height the controls need. Needs a subcompose pass because the art's
  * size depends on the controls' measured height, which changes with the
  * system font scale.
@@ -327,8 +327,12 @@ private val NOW_PLAYING_RULE_GAP = 12.dp
 private val NOW_PLAYING_RULE_HEIGHT = 3.dp
 private const val NOW_PLAYING_RULE_WIDTH_FRACTION = 0.85f
 
-/** The art tile's size when there's room (every tall phone). */
-private val NOW_PLAYING_ART_MAX = 240.dp
+/**
+ * The art tile's size when there's room. Doubled from 240dp after Fadli's device look (3c-6a); on
+ * any phone the tile is capped to the content width, so this only bites on wider screens. The
+ * fixed gaps below are not proportional to it, so they read tighter around a bigger tile.
+ */
+private val NOW_PLAYING_ART_MAX = 480.dp
 
 /** Smallest the art tile shrinks to on a short screen before the screen scrolls instead. */
 private val NOW_PLAYING_ART_MIN = 96.dp
@@ -359,7 +363,7 @@ private fun Modifier.artworkWobble(isPlaying: Boolean): Modifier {
 
 /**
  * Halftone cell for the full-size ([NOW_PLAYING_ART_MAX]) Now Playing tile:
- * 8dp, ~30 dots across. Same coarse colour-print look as the rows; checked on
+ * 8dp (about 60 dots across at 480dp; it was ~30 across when the max was 240dp). Same coarse colour-print look as the rows; checked on
  * the emulator, a face cover stays clearly a face and it isn't blocky (the
  * first build used 5.5dp).
  */

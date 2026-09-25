@@ -118,11 +118,12 @@ private fun NavControllerHeader(
  * decision ([com.fadhli.sonata.ui.permission.LibraryPermissionUiState.resolve],
  * [com.fadhli.sonata.playback.shouldStopOnTaskRemoved]).
  *
- * Hidden on the Now Playing screen itself (redundant with the real thing)
- * and before anything has ever been loaded into the queue.
+ * Hidden on the Now Playing screen itself (redundant with the real thing), on
+ * the Queue screen (it is inside the player context: the board has no
+ * mini-player), and before anything has ever been loaded into the queue.
  */
 internal fun shouldShowMiniPlayer(currentRoute: String?, hasCurrentTrack: Boolean): Boolean =
-    currentRoute != ROUTE_NOW_PLAYING && hasCurrentTrack
+    currentRoute != ROUTE_NOW_PLAYING && currentRoute != ROUTE_QUEUE && hasCurrentTrack
 
 class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)

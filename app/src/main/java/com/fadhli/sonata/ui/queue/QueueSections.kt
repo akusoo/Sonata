@@ -4,13 +4,14 @@ package com.fadhli.sonata.ui.queue
  * True when [currentIndex] points at a real row of a queue of [queueSize]
  * items, so the NOW PLAYING section has a row to show.
  */
-internal fun hasCurrentRow(queueSize: Int, currentIndex: Int): Boolean = TODO("not implemented")
+internal fun hasCurrentRow(queueSize: Int, currentIndex: Int): Boolean = currentIndex in 0 until queueSize
 
 /**
  * How many rows the UP NEXT section has: the queue items after the current one
  * (the whole queue when nothing is current, i.e. [currentIndex] is -1).
  */
-internal fun upNextCount(queueSize: Int, currentIndex: Int): Int = TODO("not implemented")
+internal fun upNextCount(queueSize: Int, currentIndex: Int): Int =
+    (queueSize - (currentIndex.coerceAtLeast(-1) + 1)).coerceAtLeast(0)
 
 /**
  * The real queue index (the index the view model and the playback controller
@@ -19,4 +20,5 @@ internal fun upNextCount(queueSize: Int, currentIndex: Int): Int = TODO("not imp
  * before it cut off, so this is [currentIndex] + 1 + [position]; with nothing
  * current ([currentIndex] -1) it is [position] itself.
  */
-internal fun upNextQueueIndex(position: Int, currentIndex: Int): Int = TODO("not implemented")
+internal fun upNextQueueIndex(position: Int, currentIndex: Int): Int =
+    currentIndex.coerceAtLeast(-1) + 1 + position

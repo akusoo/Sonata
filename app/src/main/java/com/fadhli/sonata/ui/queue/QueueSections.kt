@@ -31,8 +31,8 @@ internal const val HISTORY_DISPLAY_CAP = 20
 
 /** How many UP NEXT rows are actually drawn: [upNextCount] capped at [cap]. */
 internal fun displayedUpNextCount(queueSize: Int, currentIndex: Int, cap: Int = UP_NEXT_DISPLAY_CAP): Int =
-    TODO("3c-5c revision: not implemented yet")
+    upNextCount(queueSize, currentIndex).coerceAtMost(cap)
 
 /** How many UP NEXT rows the cap hides (drives the "+N more" line; 0 means no line). */
 internal fun hiddenUpNextCount(queueSize: Int, currentIndex: Int, cap: Int = UP_NEXT_DISPLAY_CAP): Int =
-    TODO("3c-5c revision: not implemented yet")
+    upNextCount(queueSize, currentIndex) - displayedUpNextCount(queueSize, currentIndex, cap)

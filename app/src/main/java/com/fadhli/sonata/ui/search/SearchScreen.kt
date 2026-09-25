@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -17,10 +18,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
+import com.fadhli.sonata.data.model.Album
+import com.fadhli.sonata.data.model.Artist
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.common.LoadingIndicator
+import com.fadhli.sonata.ui.common.LedgerRow
+import com.fadhli.sonata.ui.common.ROW_ART_CELL
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
+import com.fadhli.sonata.ui.common.SectionHeader
+import com.fadhli.sonata.ui.common.showsDividerAfter
+import com.fadhli.sonata.ui.library.ArtistLedgerRow
 import com.fadhli.sonata.ui.library.TrackRow
 import com.fadhli.sonata.ui.common.truncateWithEllipsis
 import com.fadhli.sonata.ui.theme.SonataTheme
@@ -37,7 +46,8 @@ private const val NO_RESULTS_QUERY_MAX_CHARS = 24
  * - [SearchUiState.Loading]: centered progress indicator.
  * - [SearchUiState.Loaded] with blank query: centered resting-hint text.
  * - [SearchUiState.Loaded] with query but zero results: centered no-results message.
- * - [SearchUiState.Loaded] with results: [LazyColumn] of track rows.
+ * - [SearchUiState.Loaded] with results: a [LazyColumn] of up to three groups, each under a
+ *   [SectionHeader]: Songs (track rows, uncapped), Artists and Albums (capped in the view model).
  */
 @Composable
 fun SearchScreen(
@@ -46,6 +56,8 @@ fun SearchScreen(
     onAddToPlaylistClick: (index: Int) -> Unit,
     onPlayNextClick: (index: Int) -> Unit,
     onToggleFavoriteClick: (index: Int) -> Unit,
+    onArtistClick: (Artist) -> Unit = {},
+    onAlbumClick: (Album) -> Unit = {},
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -67,7 +79,7 @@ fun SearchScreen(
                     body = stringResource(R.string.search_idle_body),
                 )
 
-                state.results.isEmpty() -> EmptyState(
+                !state.hasResults -> EmptyState(
                     icon = Icons.Filled.SearchOff,
                     title = stringResource(R.string.search_no_results_title),
                     // A long query is cut so it cannot blow up the block.
@@ -77,19 +89,56 @@ fun SearchScreen(
                     ),
                 )
 
+                // Three groups, each shown only when it has matches. Keys are prefixed per group so a
+                // track, an artist and an album that share an id cannot collide in one LazyColumn.
                 else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    itemsIndexed(state.results, key = { _, track -> track.id }) { index, track ->
-                        TrackRow(
-                            track = track,
-                            isFavorited = track.id in state.favoriteTrackIds,
-                            onClick = { onTrackClick(index) },
-                            onAddToPlaylistClick = { onAddToPlaylistClick(index) },
-                            onPlayNextClick = { onPlayNextClick(index) },
-                            onToggleFavoriteClick = { onToggleFavoriteClick(index) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 12.dp),
-                        )
+                    if (state.results.isNotEmpty()) {
+                        item(key = "songsHeader") { SectionHeader(stringResource(R.string.detail_section_songs)) }
+                        itemsIndexed(state.results, key = { _, track -> "t${track.id}" }) { index, track ->
+                            TrackRow(
+                                track = track,
+                                isFavorited = track.id in state.favoriteTrackIds,
+                                onClick = { onTrackClick(index) },
+                                onAddToPlaylistClick = { onAddToPlaylistClick(index) },
+                                onPlayNextClick = { onPlayNextClick(index) },
+                                onToggleFavoriteClick = { onToggleFavoriteClick(index) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 12.dp),
+                            )
+                        }
+                    }
+                    if (state.artistResults.isNotEmpty()) {
+                        item(key = "artistsHeader") { SectionHeader(stringResource(R.string.detail_section_artists)) }
+                        itemsIndexed(state.artistResults, key = { _, artist -> "a${artist.id}" }) { index, artist ->
+                            // The same round-avatar ledger row as the Library's Artists tab.
+                            ArtistLedgerRow(
+                                artist = artist,
+                                showDivider = showsDividerAfter(index, state.artistResults.size),
+                                onClick = { onArtistClick(artist) },
+                            )
+                        }
+                    }
+                    if (state.albumResults.isNotEmpty()) {
+                        item(key = "albumsHeader") { SectionHeader(stringResource(R.string.detail_section_albums)) }
+                        itemsIndexed(state.albumResults, key = { _, album -> "b${album.id}" }) { index, album ->
+                            // A ledger row with a square 48dp tile (not the grid tile: a row scans better in a list).
+                            LedgerRow(
+                                title = album.title,
+                                secondary = album.artist,
+                                onClick = { onAlbumClick(album) },
+                                showDivider = showsDividerAfter(index, state.albumResults.size),
+                                leading = {
+                                    AlbumArt(
+                                        contentUri = album.representativeTrackUri,
+                                        shapeKey = album.id,
+                                        cellSize = ROW_ART_CELL,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(48.dp),
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -188,6 +237,44 @@ private fun SearchScreenWithResultsPreview() {
                     ),
                 ),
                 favoriteTrackIds = setOf(1L),
+            ),
+            onTrackClick = {},
+            onAddToPlaylistClick = {},
+            onPlayNextClick = {},
+            onToggleFavoriteClick = {},
+            header = { Text("Search") },
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
+@Composable
+private fun SearchScreenAllGroupsPreview() {
+    SonataTheme {
+        SearchScreen(
+            state = SearchUiState.Loaded(
+                query = "vane",
+                results = listOf(
+                    Track(
+                        id = 1, title = "Vanessa", artist = "Artist A", artistId = 10, album = "Album 1", albumId = 100,
+                        durationMs = 225000, trackNumber = 1, dateAddedSeconds = 0,
+                        contentUri = Uri.parse("content://media/external/audio/media/1"),
+                        albumArtUri = Uri.parse("content://media/external/audio/albumart/100"),
+                    ),
+                ),
+                artistResults = listOf(
+                    Artist(
+                        id = 10, name = "The Vanes", trackCount = 12, albumCount = 2,
+                        representativeTrackUri = Uri.parse("content://media/external/audio/media/1"),
+                    ),
+                ),
+                albumResults = listOf(
+                    Album(
+                        id = 100, title = "Vane Songs", artist = "Artist A", artistId = 10, trackCount = 9,
+                        albumArtUri = Uri.parse("content://media/external/audio/albumart/100"),
+                        representativeTrackUri = Uri.parse("content://media/external/audio/media/1"),
+                    ),
+                ),
             ),
             onTrackClick = {},
             onAddToPlaylistClick = {},

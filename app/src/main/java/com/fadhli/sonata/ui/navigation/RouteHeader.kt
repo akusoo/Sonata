@@ -60,6 +60,8 @@ fun RouteHeader(
                 when (header.target) {
                     BackTarget.NOW_PLAYING -> R.string.back_link_now_playing
                     BackTarget.LISTS -> R.string.back_link_lists
+                    BackTarget.LIBRARY -> R.string.back_link_library
+                    BackTarget.SEARCH -> R.string.back_link_search
                     BackTarget.BACK -> R.string.back_link_back
                 },
             ),
@@ -67,6 +69,8 @@ fun RouteHeader(
                 when (header.target) {
                     BackTarget.NOW_PLAYING -> R.string.nav_back_to_now_playing_content_description
                     BackTarget.LISTS -> R.string.nav_back_to_playlists_content_description
+                    BackTarget.LIBRARY -> R.string.nav_back_to_library_content_description
+                    BackTarget.SEARCH -> R.string.nav_back_to_search_content_description
                     BackTarget.BACK -> R.string.nav_back_content_description
                 },
             ),

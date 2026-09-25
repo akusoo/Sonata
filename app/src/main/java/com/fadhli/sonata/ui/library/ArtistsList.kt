@@ -52,32 +52,51 @@ fun ArtistsList(
 ) {
     LazyColumn(state = listState, modifier = modifier.fillMaxSize()) {
         itemsIndexed(items = artists, key = { _, artist -> artist.id }) { index, artist ->
-            val secondary = stringResource(
-                R.string.library_artist_secondary,
-                pluralStringResource(R.plurals.library_artist_album_count, artist.albumCount, artist.albumCount),
-                pluralStringResource(R.plurals.library_artist_track_count, artist.trackCount, artist.trackCount),
-            )
-            LedgerRow(
-                title = artist.name,
-                secondary = secondary,
-                titleStyle = ArtistNameStyle,
-                secondaryStyle = ArtistCountsStyle,
-                onClick = { onArtistClick(artist) },
+            ArtistLedgerRow(
+                artist = artist,
                 showDivider = showsDividerAfter(index, artists.size),
-                leading = {
-                    // A plain circular clip on a circular element (the one deliberate exception to
-                    // "never clip"; torn corners baked into the bitmap are simply cropped away).
-                    AlbumArt(
-                        contentUri = artist.representativeTrackUri,
-                        shapeKey = artist.id,
-                        cellSize = ARTIST_AVATAR_CELL,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape),
-                    )
-                },
+                onClick = { onArtistClick(artist) },
             )
         }
     }
+}
+
+/**
+ * One artist ledger row: round 48dp avatar, the name, and "N albums · M tracks".
+ * Shared with grouped Search so an artist looks the same wherever it is found.
+ */
+@Composable
+internal fun ArtistLedgerRow(
+    artist: Artist,
+    showDivider: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val secondary = stringResource(
+        R.string.library_artist_secondary,
+        pluralStringResource(R.plurals.library_artist_album_count, artist.albumCount, artist.albumCount),
+        pluralStringResource(R.plurals.library_artist_track_count, artist.trackCount, artist.trackCount),
+    )
+    LedgerRow(
+        title = artist.name,
+        secondary = secondary,
+        titleStyle = ArtistNameStyle,
+        secondaryStyle = ArtistCountsStyle,
+        onClick = onClick,
+        showDivider = showDivider,
+        modifier = modifier,
+        leading = {
+            // A plain circular clip on a circular element (the one deliberate exception to
+            // "never clip"; torn corners baked into the bitmap are simply cropped away).
+            AlbumArt(
+                contentUri = artist.representativeTrackUri,
+                shapeKey = artist.id,
+                cellSize = ARTIST_AVATAR_CELL,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape),
+            )
+        },
+    )
 }

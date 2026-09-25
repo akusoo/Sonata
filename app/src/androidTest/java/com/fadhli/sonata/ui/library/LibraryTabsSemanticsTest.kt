@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -156,6 +157,27 @@ class LibraryTabsSemanticsTest {
         composeRule.onNodeWithContentDescription("Sort library").assertExists()
         assertThat(
             composeRule.onAllNodes(hasContentDescription("Clear favorites filter")).fetchSemanticsNodes(),
+        ).isEmpty()
+    }
+
+    @Test
+    fun sortIcon_sharesTheSubTabRow_whenNothingIsActive() {
+        show()
+        val tabBounds = tab("Tracks").getBoundsInRoot()
+        val iconBounds = composeRule.onNodeWithContentDescription("Sort library").getBoundsInRoot()
+        // Same row: the icon's vertical centre falls inside the tab's box, and it is right of the tabs.
+        val iconCentreY = (iconBounds.top + iconBounds.bottom) / 2
+        assertThat(iconCentreY).isAtLeast(tabBounds.top)
+        assertThat(iconCentreY).isAtMost(tabBounds.bottom)
+        assertThat(iconBounds.left).isGreaterThan(tabBounds.right)
+    }
+
+    @Test
+    fun sortIcon_isGoneFromTheTabRow_onTheAlbumsTab() {
+        show()
+        tab("Albums").performClick()
+        assertThat(
+            composeRule.onAllNodes(hasContentDescription("Sort library")).fetchSemanticsNodes(),
         ).isEmpty()
     }
 

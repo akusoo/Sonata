@@ -57,7 +57,7 @@ import java.util.Locale
  * (see [LibrarySubTabRow]). The selected tab is plain saveable state that
  * starts on Tracks on every fresh entry; it is not persisted anywhere.
  *
- * - Tracks: the sort / filter entry point ([LibraryFilterBar]) and a ledger of
+ * - Tracks: the sort / filter entry point (the sort icon on the sub-tab row, or [LibraryFilterLine] under it once something is active) and a ledger of
  *   track rows (dashed dividers, press stamp). Each row is clickable to play,
  *   with a heart to favorite and an overflow menu.
  *   - [LibraryUiState.Loading]: centered [LoadingIndicator] with the "scanning your library…" caption.
@@ -95,7 +95,25 @@ fun LibraryScreen(
     Column(modifier = modifier.fillMaxSize()) {
         header()
 
-        LibrarySubTabRow(selected = selectedTab, onSelect = { selectedTab = it })
+        val loaded = state as? LibraryUiState.Loaded
+        val sortIconInTabRow = selectedTab == LibraryTab.TRACKS && loaded != null &&
+            !showEntryLine(loaded.favoritesOnly, loaded.sortOrder, loaded.sortDirection)
+        LibrarySubTabRow(
+            selected = selectedTab,
+            onSelect = { selectedTab = it },
+            trailing = if (sortIconInTabRow && loaded != null) {
+                {
+                    SortIconButton(
+                        sortOrder = loaded.sortOrder,
+                        favoritesOnly = loaded.favoritesOnly,
+                        onSortOrderChange = onSortOrderChange,
+                        onFavoritesOnlyChange = onFavoritesOnlyChange,
+                    )
+                }
+            } else {
+                null
+            },
+        )
 
         when (selectedTab) {
             LibraryTab.TRACKS -> TracksTab(
@@ -165,13 +183,16 @@ private fun TracksTab(
         is LibraryUiState.Loading -> LibraryLoading()
 
         is LibraryUiState.Loaded -> {
-            LibraryFilterBar(
-                sortOrder = state.sortOrder,
-                sortDirection = state.sortDirection,
-                favoritesOnly = state.favoritesOnly,
-                onSortOrderChange = onSortOrderChange,
-                onFavoritesOnlyChange = onFavoritesOnlyChange,
-            )
+            // Nothing active: the sort icon is in the sub-tab row above, so no row here at all.
+            if (showEntryLine(state.favoritesOnly, state.sortOrder, state.sortDirection)) {
+                LibraryFilterLine(
+                    sortOrder = state.sortOrder,
+                    sortDirection = state.sortDirection,
+                    favoritesOnly = state.favoritesOnly,
+                    onSortOrderChange = onSortOrderChange,
+                    onFavoritesOnlyChange = onFavoritesOnlyChange,
+                )
+            }
             if (state.tracks.isEmpty()) {
                 if (state.favoritesOnly) {
                     EmptyState(

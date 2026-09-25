@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -69,6 +70,9 @@ private const val SLIDE_MS = 220
  * and crossfades the label colours, over 220ms FastOutSlowIn. With system
  * animations off it snaps.
  *
+ * An optional [trailing] control (the sort icon, when nothing is sorted or filtered) sits on the same
+ * row, right aligned, instead of in a row of its own.
+ *
  * TalkBack: the row is a selectable group; each tab is a `Role.Tab` with a
  * selected state and reads its natural-case name (the visible uppercase text
  * is hidden so it is not spelled out).
@@ -78,6 +82,7 @@ fun LibrarySubTabRow(
     selected: LibraryTab,
     onSelect: (LibraryTab) -> Unit,
     modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val animate = rememberAnimationsEnabled()
     val density = LocalDensity.current
@@ -96,39 +101,47 @@ fun LibrarySubTabRow(
     val underlineLeft by animateDpAsState(lefts[selected] ?: 0.dp, dpSpec, label = "subTabUnderlineLeft")
     val underlineWidth by animateDpAsState(widths[selected] ?: 0.dp, dpSpec, label = "subTabUnderlineWidth")
 
-    Box(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = SCREEN_SIDE_PADDING),
+        verticalAlignment = Alignment.Top,
     ) {
-        Row(
-            modifier = Modifier.selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(TAB_GAP),
-        ) {
-            LibraryTab.entries.forEach { tab ->
-                SubTab(
-                    tab = tab,
-                    selected = tab == selected,
-                    animate = animate,
-                    onClick = { onSelect(tab) },
-                    modifier = Modifier.onGloballyPositioned { coordinates ->
-                        with(density) {
-                            lefts[tab] = coordinates.positionInParent().x.toDp()
-                            widths[tab] = coordinates.size.width.toDp()
-                        }
-                    },
-                )
+        // The tabs and their underline share one box so the underline's offsets stay relative to the tabs.
+        Box {
+            Row(
+                modifier = Modifier.selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(TAB_GAP),
+            ) {
+                LibraryTab.entries.forEach { tab ->
+                    SubTab(
+                        tab = tab,
+                        selected = tab == selected,
+                        animate = animate,
+                        onClick = { onSelect(tab) },
+                        modifier = Modifier.onGloballyPositioned { coordinates ->
+                            with(density) {
+                                lefts[tab] = coordinates.positionInParent().x.toDp()
+                                widths[tab] = coordinates.size.width.toDp()
+                            }
+                        },
+                    )
+                }
             }
+            // Ink, not the accent (see the class comment). Decorative, so no semantics.
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .offset(x = underlineLeft)
+                    .width(underlineWidth)
+                    .height(UNDERLINE_HEIGHT)
+                    .background(MaterialTheme.colorScheme.onBackground),
+            )
         }
-        // Ink, not the accent (see the class comment). Decorative, so no semantics.
-        Box(
-            Modifier
-                .align(Alignment.BottomStart)
-                .offset(x = underlineLeft)
-                .width(underlineWidth)
-                .height(UNDERLINE_HEIGHT)
-                .background(MaterialTheme.colorScheme.onBackground),
-        )
+        if (trailing != null) {
+            Spacer(Modifier.weight(1f))
+            trailing()
+        }
     }
 }
 

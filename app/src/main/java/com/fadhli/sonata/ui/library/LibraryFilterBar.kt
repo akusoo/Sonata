@@ -48,7 +48,6 @@ import com.fadhli.sonata.ui.common.rememberPressStamp
 import com.fadhli.sonata.ui.common.UnderlineButton
 import com.fadhli.sonata.ui.common.UnderlineButtonStyle
 import com.fadhli.sonata.ui.theme.JetBrainsMono
-import com.fadhli.sonata.ui.theme.SonataShock
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 private val SortLineStyle = TextStyle(
@@ -65,28 +64,39 @@ private val FavoritesOnlyStyle = TextStyle(
 
 /**
  * The Tracks tab's sort / filter entry point (interim: it opens the existing
- * dropdown; the Sort & Filter sheet is 3c-3).
+ * dropdown; the Sort & Filter sheet is 3c-3). Two pieces, shown one at a time
+ * (see [showEntryLine]):
  *
- * - Nothing active (see [showEntryLine]): just the 48dp sort icon, right aligned.
- * - Something active: the line `sort: <field> <direction>` on the left (it opens
- *   the same menu), and with the favorites filter on also `FAVORITES ONLY` (accent
- *   underline, decorative) and a `clear` link at the right that turns only the
- *   favorites filter off, never the sort.
+ * - Nothing active: [SortIconButton], placed by the caller on the SAME row as the
+ *   sub-tabs (right aligned), so there is no separate row for it.
+ * - Something active: [LibraryFilterLine] on its own row under the sub-tabs.
  *
- * The menu holds the five sort fields and a checkable "Favorites only" item, so
- * filtering stays reachable now that the always-visible chip is gone.
+ * Both open the same menu: the five sort fields and a checkable "Favorites only"
+ * item, so filtering stays reachable now that the always-visible chip is gone.
+ */
+
+/**
+ * The 48dp sort icon for the sub-tab row. The IconButton is a 48dp target with a
+ * 24dp icon centred in it; it is nudged into the row's end padding so the icon's
+ * right edge lines up with the 22dp margin, and down so the icon centres on the
+ * tab labels (which sit at the bottom of their 48dp boxes) rather than on the box.
  */
 @Composable
-internal fun LibraryFilterBar(
+internal fun SortIconButton(
     sortOrder: SortOrder,
-    sortDirection: SortDirection,
     favoritesOnly: Boolean,
     onSortOrderChange: (SortOrder) -> Unit,
     onFavoritesOnlyChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val menu: @Composable () -> Unit = {
+    Box(modifier = modifier.offset(x = 12.dp, y = 6.dp)) {
+        IconButton(onClick = { menuOpen = true }) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.Sort,
+                contentDescription = stringResource(R.string.library_sort_content_description),
+            )
+        }
         SortMenu(
             expanded = menuOpen,
             onDismiss = { menuOpen = false },
@@ -96,97 +106,100 @@ internal fun LibraryFilterBar(
             onFavoritesOnlyChange = onFavoritesOnlyChange,
         )
     }
+}
 
-    if (!showEntryLine(favoritesOnly, sortOrder, sortDirection)) {
-        Row(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 8.dp),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            // The IconButton is a 48dp target with a 24dp icon centred in it; nudge it into the
-            // row's end padding so the icon's right edge lines up with the 22dp margin.
-            Box(modifier = Modifier.offset(x = 12.dp)) {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Sort,
-                        contentDescription = stringResource(R.string.library_sort_content_description),
-                    )
-                }
-                menu()
-            }
-        }
-    } else {
-        val indicator = sortIndicatorSpec(sortOrder, sortDirection)
-        val field = stringResource(indicator.fieldRes)
-        val direction = stringResource(indicator.directionRes)
-        val lineDescription = stringResource(R.string.library_sort_line_content_description, field, direction)
-        val stamp = rememberPressStamp()
-        Row(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = SCREEN_SIDE_PADDING),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // weight(fill = false): the line shrinks (and ellipsizes) before `clear` can be squeezed
-            // below its 48dp target; "sort: date added newest first" plus FAVORITES ONLY and
-            // `clear` does not fit on a 360dp screen otherwise.
-            Box(modifier = Modifier.weight(1f, fill = false)) {
-                Box(
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .widthIn(min = 48.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = stamp,
-                            role = Role.Button,
-                        ) { menuOpen = true }
-                        .semantics { contentDescription = lineDescription },
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    Text(
-                        text = stringResource(R.string.library_sort_line, field, direction),
-                        style = SortLineStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clearAndSetSemantics {},
-                    )
-                }
-                menu()
-            }
-            if (favoritesOnly) {
-                val label = stringResource(R.string.library_favorites_only_line)
+/**
+ * The active state: the line `sort: <field> <direction>` on the left (it opens the
+ * menu), and with the favorites filter on also `FAVORITES ONLY` (accentStrong
+ * underline: it is an active-filter indicator, like the menu's selected check) and a
+ * `clear` link at the right that turns only the favorites filter off, never the sort.
+ */
+@Composable
+internal fun LibraryFilterLine(
+    sortOrder: SortOrder,
+    sortDirection: SortDirection,
+    favoritesOnly: Boolean,
+    onSortOrderChange: (SortOrder) -> Unit,
+    onFavoritesOnlyChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val indicator = sortIndicatorSpec(sortOrder, sortDirection)
+    val field = stringResource(indicator.fieldRes)
+    val direction = stringResource(indicator.directionRes)
+    val lineDescription = stringResource(R.string.library_sort_line_content_description, field, direction)
+    val stamp = rememberPressStamp()
+    val underlineColor = MaterialTheme.colorScheme.primary
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = SCREEN_SIDE_PADDING),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // weight(fill = false): the line shrinks (and ellipsizes) before `clear` can be squeezed
+        // below its 48dp target; "sort: date added newest first" plus FAVORITES ONLY and
+        // `clear` does not fit on a 360dp screen otherwise.
+        Box(modifier = Modifier.weight(1f, fill = false)) {
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .widthIn(min = 48.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = stamp,
+                        role = Role.Button,
+                    ) { menuOpen = true }
+                    .semantics { contentDescription = lineDescription },
+                contentAlignment = Alignment.CenterStart,
+            ) {
                 Text(
-                    text = label.uppercase(),
-                    style = FavoritesOnlyStyle,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier
-                        // TalkBack reads the natural-case label, not an all-caps one.
-                        .clearAndSetSemantics { contentDescription = label }
-                        .drawBehind {
-                            // Decorative accent underline (SonataShock is rules only).
-                            val stroke = 2.dp.toPx()
-                            drawLine(
-                                color = SonataShock,
-                                start = Offset(0f, size.height - stroke / 2),
-                                end = Offset(size.width, size.height - stroke / 2),
-                                strokeWidth = stroke,
-                            )
-                        }
-                        .padding(bottom = 2.dp),
-                )
-                Spacer(Modifier.weight(1f))
-                UnderlineButton(
-                    text = stringResource(R.string.library_clear_favorites_filter),
-                    onClick = { onFavoritesOnlyChange(false) },
-                    style = UnderlineButtonStyle.Muted,
-                    contentDescription = stringResource(R.string.library_clear_favorites_filter_content_description),
-                    // The button pads its label by 8dp; pull back so the text's right edge sits at 22dp.
-                    modifier = Modifier.offset(x = 8.dp),
+                    text = stringResource(R.string.library_sort_line, field, direction),
+                    style = SortLineStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clearAndSetSemantics {},
                 )
             }
+            SortMenu(
+                expanded = menuOpen,
+                onDismiss = { menuOpen = false },
+                sortOrder = sortOrder,
+                onSortOrderChange = onSortOrderChange,
+                favoritesOnly = favoritesOnly,
+                onFavoritesOnlyChange = onFavoritesOnlyChange,
+            )
+        }
+        if (favoritesOnly) {
+            val label = stringResource(R.string.library_favorites_only_line)
+            Text(
+                text = label.uppercase(),
+                style = FavoritesOnlyStyle,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier
+                    // TalkBack reads the natural-case label, not an all-caps one.
+                    .clearAndSetSemantics { contentDescription = label }
+                    .drawBehind {
+                        val stroke = 2.dp.toPx()
+                        drawLine(
+                            color = underlineColor,
+                            start = Offset(0f, size.height - stroke / 2),
+                            end = Offset(size.width, size.height - stroke / 2),
+                            strokeWidth = stroke,
+                        )
+                    }
+                    .padding(bottom = 2.dp),
+            )
+            Spacer(Modifier.weight(1f))
+            UnderlineButton(
+                text = stringResource(R.string.library_clear_favorites_filter),
+                onClick = { onFavoritesOnlyChange(false) },
+                style = UnderlineButtonStyle.Muted,
+                contentDescription = stringResource(R.string.library_clear_favorites_filter_content_description),
+                // The button pads its label by 8dp; pull back so the text's right edge sits at 22dp.
+                modifier = Modifier.offset(x = 8.dp),
+            )
         }
     }
 }
@@ -246,24 +259,24 @@ private fun CheckMark() {
 
 @Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
-private fun LibraryFilterBarIdlePreview() {
+private fun SortIconButtonPreview() {
     SonataTheme {
-        LibraryFilterBar(SortOrder.TITLE, SortDirection.DEFAULT, false, {}, {})
+        SortIconButton(SortOrder.TITLE, false, {}, {})
     }
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
-private fun LibraryFilterBarSortedPreview() {
+private fun LibraryFilterLineSortedPreview() {
     SonataTheme {
-        LibraryFilterBar(SortOrder.DATE_ADDED, SortDirection.DEFAULT, false, {}, {})
+        LibraryFilterLine(SortOrder.DATE_ADDED, SortDirection.DEFAULT, false, {}, {})
     }
 }
 
 @Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
-private fun LibraryFilterBarFavoritesPreview() {
+private fun LibraryFilterLineFavoritesPreview() {
     SonataTheme {
-        LibraryFilterBar(SortOrder.ARTIST, SortDirection.REVERSED, true, {}, {})
+        LibraryFilterLine(SortOrder.ARTIST, SortDirection.REVERSED, true, {}, {})
     }
 }

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewModelScope
 import com.fadhli.sonata.data.playlist.PlaylistRepository
+import com.fadhli.sonata.playback.PlaybackController
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -27,6 +28,7 @@ import kotlinx.coroutines.launch
 class PlaylistDetailViewModel(
     private val playlistId: Long,
     private val playlistRepository: PlaylistRepository,
+    private val playbackController: PlaybackController,
 ) : ViewModel() {
 
     val uiState: StateFlow<PlaylistDetailUiState> = combine(
@@ -35,7 +37,13 @@ class PlaylistDetailViewModel(
     ) { playlists, tracks ->
         val playlist = playlists.firstOrNull { it.id == playlistId }
         if (playlist != null) {
-            PlaylistDetailUiState.Loaded(playlist.name, tracks)
+            PlaylistDetailUiState.Loaded(
+                playlistName = playlist.name,
+                tracks = tracks,
+                isPinned = playlist.pinnedAt != null,
+                // Summed here, once per emission, not in the composable on every recomposition.
+                totalDurationMs = tracks.sumOf { it.durationMs },
+            )
         } else {
             // combine has emitted, so the playlists flow has too: this is
             // "loaded, no such playlist", not "not loaded yet".
@@ -57,15 +65,68 @@ class PlaylistDetailViewModel(
         }
     }
 
+    /**
+     * Removes a track from the playlist.
+     */
+    fun onRemove(trackId: Long) {
+        viewModelScope.launch {
+            playlistRepository.removeTrackFromPlaylist(playlistId, trackId)
+        }
+    }
+
+    /**
+     * Unpins the playlist.
+     */
+    fun onUnpin() {
+        viewModelScope.launch {
+            playlistRepository.unpinPlaylist(playlistId)
+        }
+    }
+
+    /**
+     * Plays the playlist in order from the first track. Shuffle is turned OFF first, or a
+     * user who left shuffle on would get a shuffled queue from an in-order button.
+     */
+    fun onPlayAll() {
+        val tracks = loadedTracks()
+        if (tracks.isEmpty()) return
+        playbackController.setShuffleModeEnabled(false)
+        playbackController.playQueue(tracks, 0)
+    }
+
+    /**
+     * Plays the whole playlist once in random order. Uses `playQueueShuffled`, not
+     * `playQueue` at some index with shuffle on: an explicit start index would skip the
+     * shuffle slots before it (see `PlaybackController.playQueueShuffled`).
+     */
+    fun onShuffle() {
+        val tracks = loadedTracks()
+        if (tracks.isEmpty()) return
+        playbackController.playQueueShuffled(tracks)
+    }
+
+    /**
+     * Plays from the tapped row, leaving the shuffle setting as it is (like the Library).
+     */
+    fun onTrackClick(index: Int) {
+        val tracks = loadedTracks()
+        if (index !in tracks.indices) return
+        playbackController.playQueue(tracks, index)
+    }
+
+    private fun loadedTracks() = (uiState.value as? PlaylistDetailUiState.Loaded)?.tracks.orEmpty()
+
     class Factory(
         private val playlistId: Long,
         private val playlistRepository: PlaylistRepository,
+        private val playbackController: PlaybackController,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
             return PlaylistDetailViewModel(
                 playlistId = playlistId,
                 playlistRepository = playlistRepository,
+                playbackController = playbackController,
             ) as T
         }
     }

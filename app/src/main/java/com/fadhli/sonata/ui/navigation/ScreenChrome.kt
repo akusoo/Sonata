@@ -7,7 +7,7 @@ enum class NavTab { LIBRARY, LISTS }
 enum class ScreenTitle { LIBRARY, PLAYLISTS, SEARCH, QUEUE }
 
 /** Where a back link goes; the composable maps it to the link label and TalkBack label. */
-enum class BackTarget { NOW_PLAYING, LISTS, BACK }
+enum class BackTarget { NOW_PLAYING, LISTS, LIBRARY, SEARCH, BACK }
 
 /** Which header a route gets, and its ghost word / title / back label. */
 sealed interface ScreenHeader {
@@ -36,6 +36,12 @@ fun headerForRoute(route: String?): ScreenHeader? = when {
     route != null && route.startsWith(ROUTE_PLAYLIST_DETAIL_PREFIX) &&
         route.length > ROUTE_PLAYLIST_DETAIL_PREFIX.length ->
         ScreenHeader.Back(BackTarget.LISTS, "ORDER", title = null)
+    route != null && route.startsWith(ROUTE_ALBUM_DETAIL_PREFIX) &&
+        route.length > ROUTE_ALBUM_DETAIL_PREFIX.length ->
+        ScreenHeader.Back(BackTarget.LIBRARY, "PRESS", title = null)
+    route != null && route.startsWith(ROUTE_ARTIST_DETAIL_PREFIX) &&
+        route.length > ROUTE_ARTIST_DETAIL_PREFIX.length ->
+        ScreenHeader.Back(BackTarget.SEARCH, "NAMES", title = null)
     else -> null
 }
 

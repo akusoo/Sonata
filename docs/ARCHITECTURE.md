@@ -122,6 +122,24 @@ state so it never disappears; `MainActivity` fills the slot with
   a ripple: a paper-2 flash, 80ms in and 120ms out, no fade when system animations are off. Use
   `rememberPressStamp()` as the `indication` of a `clickable`.
 
+### Album / artist detail and grouped Search (3c-5a, `ui/detail/`)
+
+- `ui/detail/` holds Album detail and Artist detail (screen, view model, `UiState` each). Both routes take a
+  Long id (`albumDetail/{albumId}`, `artistDetail/{artistId}`) and get a keyed view model in `MainActivity`, the
+  same as playlist detail. The header row (album or artist) is picked from `albums()` / `artists()` by id, the
+  tracks come from `MediaLibraryRepository.tracksForAlbum` / `tracksForArtist` (ordered by `tracksOfAlbum` /
+  `tracksOfArtist`, which agree with the representative-track order). The view models derive on an injected
+  dispatcher (`flowOn`), like `LibraryCollectionsViewModel`.
+- `DetailPlayback` is the shared play all / shuffle / play-from logic. **Shuffle uses
+  `PlaybackController.playQueueShuffled`**, not `playQueue` with a random start index: with shuffle on, Media3
+  continues along the shuffled order from the current item's slot, so an explicit start index skips the slots
+  before it. Start a shuffled queue with `setMediaItems(items, resetPosition = true)` (first slot in shuffle
+  order). Play all turns shuffle off first.
+- `SectionHeader` is the shared section label (Artist detail's ALBUMS / TRACKS, Search's SONGS / ARTISTS /
+  ALBUMS). Search returns three groups (`SearchUiState.Loaded`: `results` = songs, `artistResults`,
+  `albumResults`); artists and albums are capped at `SEARCH_GROUP_CAP`, songs are not. "No results" means all
+  three are empty (`hasResults`). `ArtistLedgerRow` (from the Library's Artists tab) is reused for artist results.
+
 ### ViewModels that need a navigation argument
 
 `PlaylistDetailViewModel`/`AddToPlaylistViewModel` (Phase 2) are the first

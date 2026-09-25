@@ -58,27 +58,27 @@ private val PINNED_TILE_CELL = cellSizeForTile(PINNED_TILE_SIZE)
 private val PINNED_BACK_OFFSET = 8.dp
 
 /** Alpha of the tile behind: fainter than the front, still legibly a second print. */
-private const val PINNED_BACK_ALPHA = 0.45f
+internal const val PINNED_BACK_ALPHA = 0.45f
 
-private val TAPE_WIDTH = 44.dp
-private val TAPE_HEIGHT = 14.dp
+internal val TAPE_WIDTH = 44.dp
+internal val TAPE_HEIGHT = 14.dp
 
 /** Half the tape hangs above the tile's top edge. */
 private val TAPE_OVERHANG = TAPE_HEIGHT / 2
 
-private const val TAPE_ROTATION_DEGREES = -6f
+internal const val TAPE_ROTATION_DEGREES = -6f
 
 /**
  * Extra room above the tape: tilting a 44x14dp strip by 6 degrees lifts its
  * high end ~2.3dp above its own box, and the row clips to its bounds.
  */
-private val TAPE_TILT_HEADROOM = 3.dp
+internal val TAPE_TILT_HEADROOM = 3.dp
 
 /** Where the front tile's top edge sits in the stack: below the headroom and the tape's overhang. */
-private val TILE_TOP = TAPE_TILT_HEADROOM + TAPE_OVERHANG
+internal val TILE_TOP = TAPE_TILT_HEADROOM + TAPE_OVERHANG
 
 /** Tape is the decorative accent (`SonataShock`), never text or an icon, at ~62%. */
-private const val TAPE_ALPHA = 0.62f
+internal const val TAPE_ALPHA = 0.62f
 
 /**
  * The pinned playlists: a "pinned" header over a horizontally scrolling row of

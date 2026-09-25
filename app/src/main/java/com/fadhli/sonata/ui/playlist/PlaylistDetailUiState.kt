@@ -20,6 +20,8 @@ sealed interface PlaylistDetailUiState {
     data class Loaded(
         val playlistName: String,
         val tracks: List<Track>,
+        val isPinned: Boolean = false,
+        val totalDurationMs: Long = 0L,
     ) : PlaylistDetailUiState
 
     /**

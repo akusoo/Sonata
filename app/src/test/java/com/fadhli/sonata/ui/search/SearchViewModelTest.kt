@@ -5,6 +5,8 @@ import app.cash.turbine.test
 import com.fadhli.sonata.MainDispatcherRule
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
+import com.fadhli.sonata.data.model.Album
+import com.fadhli.sonata.data.model.Artist
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.playback.PlaybackController
 import com.google.common.truth.Truth.assertThat
@@ -53,6 +55,33 @@ class SearchViewModelTest {
             dateAddedSeconds = 1234567890 + id * 10,
             contentUri = mockk<Uri>(),
             albumArtUri = mockk<Uri>(),
+        )
+    }
+
+    private fun createFakeArtist(id: Long, name: String): Artist {
+        return Artist(
+            id = id,
+            name = name,
+            trackCount = 5,
+            albumCount = 2,
+            representativeTrackId = 200 + id,
+            representativeTrackUri = mockk<Uri>(),
+            durationMs = 0L,
+        )
+    }
+
+    private fun createFakeAlbum(id: Long, title: String, artistId: Long = 10 + id): Album {
+        return Album(
+            id = id,
+            title = title,
+            artist = "Artist $artistId",
+            artistId = artistId,
+            trackCount = 3,
+            albumArtUri = mockk<Uri>(),
+            representativeTrackId = 100 + id,
+            representativeTrackUri = mockk<Uri>(),
+            durationMs = 0L,
+            year = null,
         )
     }
 
@@ -147,6 +176,8 @@ class SearchViewModelTest {
     fun `initial uiState is Loading`() = runTest(mainDispatcherRule.dispatcher) {
         val mediaLibraryRepository = mockk<MediaLibraryRepository> {
             every { tracks() } returns flowOf(emptyList())
+            every { albums() } returns flowOf(emptyList())
+            every { artists() } returns flowOf(emptyList())
         }
         val favoriteRepository = mockk<FavoriteRepository> {
             every { favoriteTrackIds() } returns flowOf(emptySet())
@@ -174,6 +205,8 @@ class SearchViewModelTest {
                         createFakeTrack(2, "Track 2"),
                     )
                 )
+                every { albums() } returns flowOf(emptyList())
+                every { artists() } returns flowOf(emptyList())
             }
             val favoriteRepository = mockk<FavoriteRepository> {
                 every { favoriteTrackIds() } returns flowOf(emptySet())
@@ -204,6 +237,8 @@ class SearchViewModelTest {
             )
             val mediaLibraryRepository = mockk<MediaLibraryRepository> {
                 every { tracks() } returns flowOf(tracks)
+                every { albums() } returns flowOf(emptyList())
+                every { artists() } returns flowOf(emptyList())
             }
             val favoriteRepository = mockk<FavoriteRepository> {
                 every { favoriteTrackIds() } returns flowOf(emptySet())
@@ -243,6 +278,8 @@ class SearchViewModelTest {
             )
             val mediaLibraryRepository = mockk<MediaLibraryRepository> {
                 every { tracks() } returns flowOf(tracks)
+                every { albums() } returns flowOf(emptyList())
+                every { artists() } returns flowOf(emptyList())
             }
             val favoriteRepository = mockk<FavoriteRepository> {
                 every { favoriteTrackIds() } returns flowOf(emptySet())
@@ -279,9 +316,15 @@ class SearchViewModelTest {
     // typing ("Radiohead" -> "aiheaR"). These tests pin that queryText is
     // decoupled from that pipeline's latency.
 
-    private fun createViewModel(tracks: List<Track>): SearchViewModel {
+    private fun createViewModel(
+        tracks: List<Track>,
+        albums: List<Album> = emptyList(),
+        artists: List<Artist> = emptyList(),
+    ): SearchViewModel {
         val mediaLibraryRepository = mockk<MediaLibraryRepository> {
-            every { tracks() } returns flowOf(tracks)
+            every { this@mockk.tracks() } returns flowOf(tracks)
+            every { this@mockk.albums() } returns flowOf(albums)
+            every { this@mockk.artists() } returns flowOf(artists)
         }
         val favoriteRepository = mockk<FavoriteRepository> {
             every { favoriteTrackIds() } returns flowOf(emptySet())
@@ -349,6 +392,8 @@ class SearchViewModelTest {
             val favoritedIds = setOf(1L, 3L)
             val mediaLibraryRepository = mockk<MediaLibraryRepository> {
                 every { tracks() } returns flowOf(tracks)
+                every { albums() } returns flowOf(emptyList())
+                every { artists() } returns flowOf(emptyList())
             }
             val favoriteRepository = mockk<FavoriteRepository> {
                 every { favoriteTrackIds() } returns flowOf(favoritedIds)
@@ -374,6 +419,8 @@ class SearchViewModelTest {
         runTest(mainDispatcherRule.dispatcher) {
             val mediaLibraryRepository = mockk<MediaLibraryRepository> {
                 every { tracks() } returns flowOf(emptyList())
+                every { albums() } returns flowOf(emptyList())
+                every { artists() } returns flowOf(emptyList())
             }
             val favoriteRepository = mockk<FavoriteRepository>(relaxed = true) {
                 every { favoriteTrackIds() } returns flowOf(emptySet())
@@ -400,6 +447,8 @@ class SearchViewModelTest {
             )
             val mediaLibraryRepository = mockk<MediaLibraryRepository> {
                 every { tracks() } returns flowOf(fakeTracks)
+                every { albums() } returns flowOf(emptyList())
+                every { artists() } returns flowOf(emptyList())
             }
             val favoriteRepository = mockk<FavoriteRepository> {
                 every { favoriteTrackIds() } returns flowOf(emptySet())
@@ -432,6 +481,8 @@ class SearchViewModelTest {
         runTest(mainDispatcherRule.dispatcher) {
             val mediaLibraryRepository = mockk<MediaLibraryRepository> {
                 every { tracks() } returns flowOf(emptyList())
+                every { albums() } returns flowOf(emptyList())
+                every { artists() } returns flowOf(emptyList())
             }
             val favoriteRepository = mockk<FavoriteRepository> {
                 every { favoriteTrackIds() } returns flowOf(emptySet())
@@ -448,5 +499,248 @@ class SearchViewModelTest {
 
             testScheduler.advanceUntilIdle()
             verify(exactly = 0) { playbackController.playNext(any()) }
+        }
+
+    // ========== Pure function tests for matchesArtist ==========
+
+    @Test
+    fun `matchesArtist with blank query returns false`() {
+        val artist = createFakeArtist(1, "Coldplay")
+        assertThat(matchesArtist(artist, "")).isFalse()
+    }
+
+    @Test
+    fun `matchesArtist with all-whitespace query returns false`() {
+        val artist = createFakeArtist(1, "Coldplay")
+        assertThat(matchesArtist(artist, "   ")).isFalse()
+    }
+
+    @Test
+    fun `matchesArtist with case-insensitive name match returns true`() {
+        val artist = createFakeArtist(1, "Coldplay")
+        assertThat(matchesArtist(artist, "coldplay")).isTrue()
+        assertThat(matchesArtist(artist, "COLDPLAY")).isTrue()
+        assertThat(matchesArtist(artist, "CoLdPlAy")).isTrue()
+    }
+
+    @Test
+    fun `matchesArtist with substring match returns true`() {
+        val artist = createFakeArtist(1, "Coldplay")
+        assertThat(matchesArtist(artist, "cold")).isTrue()
+        assertThat(matchesArtist(artist, "play")).isTrue()
+    }
+
+    @Test
+    fun `matchesArtist with no match returns false`() {
+        val artist = createFakeArtist(1, "Coldplay")
+        assertThat(matchesArtist(artist, "xyz")).isFalse()
+    }
+
+    @Test
+    fun `matchesArtist trims leading and trailing whitespace from query`() {
+        val artist = createFakeArtist(1, "Coldplay")
+        assertThat(matchesArtist(artist, "  coldplay  ")).isTrue()
+        assertThat(matchesArtist(artist, "\tcoldplay\t")).isTrue()
+    }
+
+    // ========== Pure function tests for matchesAlbum ==========
+
+    @Test
+    fun `matchesAlbum with blank query returns false`() {
+        val album = createFakeAlbum(1, "A Head Full of Dreams")
+        assertThat(matchesAlbum(album, "")).isFalse()
+    }
+
+    @Test
+    fun `matchesAlbum with all-whitespace query returns false`() {
+        val album = createFakeAlbum(1, "A Head Full of Dreams")
+        assertThat(matchesAlbum(album, "   ")).isFalse()
+    }
+
+    @Test
+    fun `matchesAlbum with case-insensitive title match returns true`() {
+        val album = createFakeAlbum(1, "A Head Full of Dreams")
+        assertThat(matchesAlbum(album, "head")).isTrue()
+        assertThat(matchesAlbum(album, "HEAD")).isTrue()
+        assertThat(matchesAlbum(album, "HeAd")).isTrue()
+    }
+
+    @Test
+    fun `matchesAlbum with substring match returns true`() {
+        val album = createFakeAlbum(1, "A Head Full of Dreams")
+        assertThat(matchesAlbum(album, "full")).isTrue()
+        assertThat(matchesAlbum(album, "dreams")).isTrue()
+    }
+
+    @Test
+    fun `matchesAlbum with title match but artist name does not match returns false`() {
+        val album = createFakeAlbum(1, "Artist Album", artistId = 5)
+        // The album artist is "Artist 5", but matchesAlbum should not match on artist name
+        assertThat(matchesAlbum(album, "Artist 5")).isFalse()
+    }
+
+    @Test
+    fun `matchesAlbum with no match returns false`() {
+        val album = createFakeAlbum(1, "A Head Full of Dreams")
+        assertThat(matchesAlbum(album, "xyz")).isFalse()
+    }
+
+    @Test
+    fun `matchesAlbum trims leading and trailing whitespace from query`() {
+        val album = createFakeAlbum(1, "A Head Full of Dreams")
+        assertThat(matchesAlbum(album, "  head  ")).isTrue()
+        assertThat(matchesAlbum(album, "\thead\t")).isTrue()
+    }
+
+    // ========== Grouped search results ==========
+
+    @Test
+    fun `blank query gives all three groups empty`() = runTest(mainDispatcherRule.dispatcher) {
+        val tracks = listOf(createFakeTrack(1, "Track 1"))
+        val albums = listOf(createFakeAlbum(1, "Album 1"))
+        val artists = listOf(createFakeArtist(1, "Artist 1"))
+        val viewModel = createViewModel(tracks, albums, artists)
+
+        viewModel.uiState.test {
+            awaitItem() // Loading
+            val loaded = awaitItem()
+            assertThat(loaded).isInstanceOf(SearchUiState.Loaded::class.java)
+            val loadedState = loaded as SearchUiState.Loaded
+            assertThat(loadedState.query).isEmpty()
+            assertThat(loadedState.results).isEmpty()
+            assertThat(loadedState.artistResults).isEmpty()
+            assertThat(loadedState.albumResults).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `matching artists are filtered and included in artistResults`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val tracks = listOf(createFakeTrack(1, "Track 1"))
+            val albums = listOf(createFakeAlbum(1, "Album 1"))
+            val artists = listOf(
+                createFakeArtist(1, "Coldplay"),
+                createFakeArtist(2, "The Beatles"),
+            )
+            val viewModel = createViewModel(tracks, albums, artists)
+
+            viewModel.uiState.test {
+                awaitItem() // Loading
+                awaitItem() // Loaded, blank query
+                viewModel.onQueryChange("beatles")
+                val loaded = awaitItem()
+                assertThat(loaded).isInstanceOf(SearchUiState.Loaded::class.java)
+                val loadedState = loaded as SearchUiState.Loaded
+                assertThat(loadedState.artistResults).hasSize(1)
+                assertThat(loadedState.artistResults[0].name).isEqualTo("The Beatles")
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `matching albums are filtered and included in albumResults`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val tracks = listOf(createFakeTrack(1, "Track 1"))
+            val albums = listOf(
+                createFakeAlbum(1, "Abbey Road"),
+                createFakeAlbum(2, "Rubber Soul"),
+            )
+            val artists = listOf(createFakeArtist(1, "Artist 1"))
+            val viewModel = createViewModel(tracks, albums, artists)
+
+            viewModel.uiState.test {
+                awaitItem() // Loading
+                awaitItem() // Loaded, blank query
+                viewModel.onQueryChange("abbey")
+                val loaded = awaitItem()
+                assertThat(loaded).isInstanceOf(SearchUiState.Loaded::class.java)
+                val loadedState = loaded as SearchUiState.Loaded
+                assertThat(loadedState.albumResults).hasSize(1)
+                assertThat(loadedState.albumResults[0].title).isEqualTo("Abbey Road")
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `artistResults capped to SEARCH_GROUP_CAP`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val tracks = listOf(createFakeTrack(1, "Track 1"))
+            val albums = emptyList<Album>()
+            val artists = (1L..7L).map { createFakeArtist(it, "Artist $it") }
+            val viewModel = createViewModel(tracks, albums, artists)
+
+            viewModel.uiState.test {
+                awaitItem() // Loading
+                awaitItem() // Loaded, blank query
+                viewModel.onQueryChange("artist")
+                val loaded = awaitItem()
+                assertThat(loaded).isInstanceOf(SearchUiState.Loaded::class.java)
+                val loadedState = loaded as SearchUiState.Loaded
+                assertThat(loadedState.artistResults).hasSize(SEARCH_GROUP_CAP)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `albumResults capped to SEARCH_GROUP_CAP`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val tracks = listOf(createFakeTrack(1, "Track 1"))
+            val albums = (1L..7L).map { createFakeAlbum(it, "Album $it") }
+            val artists = emptyList<Artist>()
+            val viewModel = createViewModel(tracks, albums, artists)
+
+            viewModel.uiState.test {
+                awaitItem() // Loading
+                awaitItem() // Loaded, blank query
+                viewModel.onQueryChange("album")
+                val loaded = awaitItem()
+                assertThat(loaded).isInstanceOf(SearchUiState.Loaded::class.java)
+                val loadedState = loaded as SearchUiState.Loaded
+                assertThat(loadedState.albumResults).hasSize(SEARCH_GROUP_CAP)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `tracks are not capped in results`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val tracks = (1L..7L).map { createFakeTrack(it, "Track $it") }
+            val albums = emptyList<Album>()
+            val artists = emptyList<Artist>()
+            val viewModel = createViewModel(tracks, albums, artists)
+
+            viewModel.uiState.test {
+                awaitItem() // Loading
+                awaitItem() // Loaded, blank query
+                viewModel.onQueryChange("track")
+                val loaded = awaitItem()
+                assertThat(loaded).isInstanceOf(SearchUiState.Loaded::class.java)
+                val loadedState = loaded as SearchUiState.Loaded
+                assertThat(loadedState.results).hasSize(7)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `query matching all three groups returns all three non-empty`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val tracks = listOf(createFakeTrack(1, "Music Track"))
+            val albums = listOf(createFakeAlbum(1, "Music Album"))
+            val artists = listOf(createFakeArtist(1, "Music Artist"))
+            val viewModel = createViewModel(tracks, albums, artists)
+
+            viewModel.uiState.test {
+                awaitItem() // Loading
+                awaitItem() // Loaded, blank query
+                viewModel.onQueryChange("music")
+                val loaded = awaitItem()
+                assertThat(loaded).isInstanceOf(SearchUiState.Loaded::class.java)
+                val loadedState = loaded as SearchUiState.Loaded
+                assertThat(loadedState.results).hasSize(1)
+                assertThat(loadedState.artistResults).hasSize(1)
+                assertThat(loadedState.albumResults).hasSize(1)
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 }

@@ -10,4 +10,4 @@ package com.fadhli.sonata.ui.common
  *   (including for out-of-range indices, empty lists, and the last row)
  */
 internal fun showsDividerAfter(index: Int, itemCount: Int): Boolean =
-    TODO("not implemented")
+    index in 0 until itemCount - 1

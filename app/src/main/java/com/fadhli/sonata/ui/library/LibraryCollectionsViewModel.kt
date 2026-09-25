@@ -1,10 +1,19 @@
 package com.fadhli.sonata.ui.library
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewModelScope
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Artist
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 /**
  * Sealed interface representing the loading/loaded state of a collection
@@ -31,13 +40,35 @@ class LibraryCollectionsViewModel(
      * State flow for the albums collection. Starts in Loading, transitions to
      * Loaded when the repository emits albums.
      */
-    val albumsState: StateFlow<CollectionUiState<Album>>
-        get() = TODO("not implemented")
+    val albumsState: StateFlow<CollectionUiState<Album>> =
+        // flow { emitAll(...) } so the repository is only asked for albums() once someone collects.
+        toState(flow { emitAll(mediaLibraryRepository.albums()) })
 
     /**
      * State flow for the artists collection. Starts in Loading, transitions to
      * Loaded when the repository emits artists.
      */
-    val artistsState: StateFlow<CollectionUiState<Artist>>
-        get() = TODO("not implemented")
+    val artistsState: StateFlow<CollectionUiState<Artist>> =
+        toState(flow { emitAll(mediaLibraryRepository.artists()) })
+
+    // WhileSubscribed, like LibraryViewModel: the upstream holds a MediaStore ContentObserver that
+    // only unregisters when collection stops. No flowOn: deriveAlbums/deriveArtists are cheap and
+    // tracks() already runs on the repository's IO dispatcher.
+    private fun <T> toState(items: Flow<List<T>>): StateFlow<CollectionUiState<T>> =
+        items
+            .map<List<T>, CollectionUiState<T>> { CollectionUiState.Loaded(it) }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = CollectionUiState.Loading,
+            )
+
+    class Factory(
+        private val mediaLibraryRepository: MediaLibraryRepository,
+    ) : ViewModelProvider.Factory {
+        override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
+            @Suppress("UNCHECKED_CAST")
+            return LibraryCollectionsViewModel(mediaLibraryRepository) as T
+        }
+    }
 }

@@ -16,5 +16,6 @@ package com.fadhli.sonata.ui.library
 internal fun isRightColumnTile(index: Int, columns: Int = 2): Boolean {
     require(columns >= 1) { "columns must be >= 1" }
     require(index >= 0) { "index must be >= 0" }
-    return TODO("not implemented")
+    // With a single column every tile is also the left one, so none is "right".
+    return columns > 1 && index % columns == columns - 1
 }

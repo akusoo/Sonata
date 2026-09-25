@@ -70,7 +70,7 @@ class LibraryCollectionsViewModelTest {
         val mediaLibraryRepository = mockk<MediaLibraryRepository> {
             every { albums() } returns albumsFlow
         }
-        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository)
+        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository, mainDispatcherRule.dispatcher)
 
         viewModel.albumsState.test {
             assertThat(awaitItem()).isEqualTo(CollectionUiState.Loading)
@@ -87,7 +87,7 @@ class LibraryCollectionsViewModelTest {
         val mediaLibraryRepository = mockk<MediaLibraryRepository> {
             every { albums() } returns flowOf(fakeAlbums)
         }
-        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository)
+        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository, mainDispatcherRule.dispatcher)
 
         viewModel.albumsState.test {
             assertThat(awaitItem()).isEqualTo(CollectionUiState.Loading)
@@ -101,7 +101,7 @@ class LibraryCollectionsViewModelTest {
         val mediaLibraryRepository = mockk<MediaLibraryRepository> {
             every { albums() } returns flowOf(emptyList<Album>())
         }
-        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository)
+        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository, mainDispatcherRule.dispatcher)
 
         viewModel.albumsState.test {
             assertThat(awaitItem()).isEqualTo(CollectionUiState.Loading)
@@ -117,7 +117,7 @@ class LibraryCollectionsViewModelTest {
         val mediaLibraryRepository = mockk<MediaLibraryRepository> {
             every { albums() } returns flowOf(initialAlbums, updatedAlbums)
         }
-        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository)
+        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository, mainDispatcherRule.dispatcher)
 
         viewModel.albumsState.test {
             assertThat(awaitItem()).isEqualTo(CollectionUiState.Loading)
@@ -136,7 +136,7 @@ class LibraryCollectionsViewModelTest {
         val mediaLibraryRepository = mockk<MediaLibraryRepository> {
             every { artists() } returns artistsFlow
         }
-        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository)
+        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository, mainDispatcherRule.dispatcher)
 
         viewModel.artistsState.test {
             assertThat(awaitItem()).isEqualTo(CollectionUiState.Loading)
@@ -153,7 +153,7 @@ class LibraryCollectionsViewModelTest {
         val mediaLibraryRepository = mockk<MediaLibraryRepository> {
             every { artists() } returns flowOf(fakeArtists)
         }
-        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository)
+        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository, mainDispatcherRule.dispatcher)
 
         viewModel.artistsState.test {
             assertThat(awaitItem()).isEqualTo(CollectionUiState.Loading)
@@ -167,7 +167,7 @@ class LibraryCollectionsViewModelTest {
         val mediaLibraryRepository = mockk<MediaLibraryRepository> {
             every { artists() } returns flowOf(emptyList<Artist>())
         }
-        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository)
+        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository, mainDispatcherRule.dispatcher)
 
         viewModel.artistsState.test {
             assertThat(awaitItem()).isEqualTo(CollectionUiState.Loading)
@@ -183,7 +183,7 @@ class LibraryCollectionsViewModelTest {
         val mediaLibraryRepository = mockk<MediaLibraryRepository> {
             every { artists() } returns flowOf(initialArtists, updatedArtists)
         }
-        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository)
+        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository, mainDispatcherRule.dispatcher)
 
         viewModel.artistsState.test {
             assertThat(awaitItem()).isEqualTo(CollectionUiState.Loading)
@@ -202,7 +202,7 @@ class LibraryCollectionsViewModelTest {
                 every { albums() } returns flowOf(listOf(createFakeAlbum(1, "Album A")))
                 every { artists() } returns flowOf(listOf(createFakeArtist(1, "Artist A")))
             }
-            val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository)
+            val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository, mainDispatcherRule.dispatcher)
 
             // Collect only albums
             viewModel.albumsState.test {
@@ -222,7 +222,7 @@ class LibraryCollectionsViewModelTest {
                 every { albums() } returns flowOf(listOf(createFakeAlbum(1, "Album A")))
                 every { artists() } returns flowOf(listOf(createFakeArtist(1, "Artist A")))
             }
-            val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository)
+            val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository, mainDispatcherRule.dispatcher)
 
             // Collect only artists
             viewModel.artistsState.test {
@@ -244,7 +244,7 @@ class LibraryCollectionsViewModelTest {
                 every { albums() } returns flowOf(fakeAlbums)
                 every { artists() } returns flowOf(fakeArtists)
             }
-            val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository)
+            val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository, mainDispatcherRule.dispatcher)
 
             // Collect both simultaneously in separate scopes
             viewModel.albumsState.test {

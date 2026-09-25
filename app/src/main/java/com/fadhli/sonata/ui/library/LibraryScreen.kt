@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -44,7 +46,6 @@ import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.LoadingIndicator
 import com.fadhli.sonata.ui.common.ROW_ART_CELL
-import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.showsDividerAfter
 import com.fadhli.sonata.ui.theme.SonataTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -85,6 +86,11 @@ fun LibraryScreen(
     initialTab: LibraryTab = LibraryTab.TRACKS,
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
+    // Hoisted above the tab switch: each tab's list leaves composition when another tab is
+    // selected, and its own state would be lost with it (back on Tracks you would be at the top).
+    val tracksListState = rememberLazyListState()
+    val albumsGridState = rememberLazyGridState()
+    val artistsListState = rememberLazyListState()
 
     Column(modifier = modifier.fillMaxSize()) {
         header()
@@ -100,6 +106,7 @@ fun LibraryScreen(
                 onToggleFavoriteClick = onToggleFavoriteClick,
                 onFavoritesOnlyChange = onFavoritesOnlyChange,
                 onSortOrderChange = onSortOrderChange,
+                listState = tracksListState,
             )
             LibraryTab.ALBUMS -> {
                 val albums by albumsState.collectAsStateWithLifecycle()
@@ -112,7 +119,7 @@ fun LibraryScreen(
                             body = stringResource(R.string.library_albums_empty_body),
                         )
                     } else {
-                        AlbumsGrid(albums = current.items, onAlbumClick = onAlbumClick)
+                        AlbumsGrid(albums = current.items, onAlbumClick = onAlbumClick, gridState = albumsGridState)
                     }
                 }
             }
@@ -127,7 +134,7 @@ fun LibraryScreen(
                             body = stringResource(R.string.library_artists_empty_body),
                         )
                     } else {
-                        ArtistsList(artists = current.items, onArtistClick = onArtistClick)
+                        ArtistsList(artists = current.items, onArtistClick = onArtistClick, listState = artistsListState)
                     }
                 }
             }
@@ -152,6 +159,7 @@ private fun TracksTab(
     onToggleFavoriteClick: (index: Int) -> Unit,
     onFavoritesOnlyChange: (Boolean) -> Unit,
     onSortOrderChange: (SortOrder) -> Unit,
+    listState: LazyListState,
 ) {
     when (state) {
         is LibraryUiState.Loading -> LibraryLoading()
@@ -181,7 +189,7 @@ private fun TracksTab(
                     )
                 }
             } else {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                     itemsIndexed(
                         items = state.tracks,
                         key = { _, track -> track.id },

@@ -23,7 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -33,6 +33,7 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -73,25 +74,26 @@ fun LedgerRow(
 ) {
     val colors = MaterialTheme.colorScheme
     val dividerColor = colors.onBackground.copy(alpha = DIVIDER_ALPHA)
-    val stamp = remember(stampAnimated, colors.surfaceVariant) {
-        PressStampIndication(color = colors.surfaceVariant, animated = stampAnimated)
-    }
+    val stamp = rememberPressStamp(animated = stampAnimated)
     Box(
         modifier = modifier
             .fillMaxWidth()
             // Drawn after the content so the divider stays visible over the press stamp.
-            .drawWithContent {
-                drawContent()
-                if (showDivider) {
-                    val stroke = 1.dp.toPx()
-                    val y = size.height - stroke / 2
-                    drawLine(
-                        color = dividerColor,
-                        start = Offset(0f, y),
-                        end = Offset(size.width, y),
-                        strokeWidth = stroke,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
-                    )
+            .drawWithCache {
+                val stroke = 1.dp.toPx()
+                val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+                onDrawWithContent {
+                    drawContent()
+                    if (showDivider) {
+                        val y = size.height - stroke / 2
+                        drawLine(
+                            color = dividerColor,
+                            start = Offset(0f, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = stroke,
+                            pathEffect = dash,
+                        )
+                    }
                 }
             },
     ) {
@@ -131,6 +133,13 @@ fun LedgerRow(
     }
 }
 
+/** The M-09 press stamp in paper-2, for any tappable that should flash instead of rippling. */
+@Composable
+internal fun rememberPressStamp(animated: Boolean = rememberAnimationsEnabled()): PressStampIndication {
+    val color = MaterialTheme.colorScheme.surfaceVariant
+    return remember(animated, color) { PressStampIndication(color = color, animated = animated) }
+}
+
 private const val DIVIDER_ALPHA = 0.28f
 private const val STAMP_IN_MS = 80
 private const val STAMP_OUT_MS = 120
@@ -167,20 +176,27 @@ private class PressStampNode(
 
     override fun onAttach() {
         coroutineScope.launch {
+            var pressJob: Job? = null
             interactionSource.interactions.collect { interaction ->
                 when (interaction) {
-                    is PressInteraction.Press -> launch {
+                    is PressInteraction.Press -> pressJob = launch {
                         if (animated) {
                             progress.animateTo(1f, tween(STAMP_IN_MS, easing = LinearEasing))
                         } else {
                             progress.snapTo(1f)
                         }
                     }
-                    is PressInteraction.Release, is PressInteraction.Cancel -> launch {
-                        if (animated) {
-                            progress.animateTo(0f, tween(STAMP_OUT_MS, easing = LinearOutSlowInEasing))
-                        } else {
-                            progress.snapTo(0f)
+                    is PressInteraction.Release, is PressInteraction.Cancel -> {
+                        val pressed = pressJob
+                        launch {
+                            // A quick tap emits Press and Release back to back; let the stamp finish
+                            // coming in first, or the release would cancel it before a single frame.
+                            pressed?.join()
+                            if (animated) {
+                                progress.animateTo(0f, tween(STAMP_OUT_MS, easing = LinearOutSlowInEasing))
+                            } else {
+                                progress.snapTo(0f)
+                            }
                         }
                     }
                     else -> Unit

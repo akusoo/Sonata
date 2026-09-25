@@ -106,6 +106,22 @@ state so it never disappears; `MainActivity` fills the slot with
 - Horizontal screen padding is `SCREEN_SIDE_PADDING` (`ui/common/ScreenLayout.kt`,
   22dp trial), one constant so it can be flipped back in one edit.
 
+### Library tabs, ledger rows and the press stamp (3c-4, `ui/library/` + `ui/common/LedgerRow.kt`)
+
+- The Library screen has three sub-tabs (Tracks / Albums / Artists, `LibrarySubTabRow`). The selected tab
+  is `rememberSaveable` state inside `LibraryScreen` (default Tracks), not persisted. Each tab's list state
+  is hoisted above the tab switch so a tab keeps its scroll position.
+- Albums and Artists come from a sibling `LibraryCollectionsViewModel` (states `CollectionUiState<T>`), not
+  from `LibraryViewModel`: `LibraryScreen` takes the two `StateFlow`s and collects one only while its tab is
+  showing, so a closed tab costs nothing. The deriving (`deriveAlbums`/`deriveArtists`) runs on an injected
+  dispatcher (`flowOn`), not on Main.
+- `LedgerRow` is the generic list row (leading slot, title, optional secondary line, trailing slot, full-bleed
+  dashed divider between rows via `showsDividerAfter`). Its content padding is inside the clickable area so the
+  divider and the press stamp bleed edge to edge. Reuse it for album, playlist and queue rows; no track types in it.
+- The press stamp (M-09, `PressStampIndication`) is the app's pressed feedback for rows and tiles, in place of
+  a ripple: a paper-2 flash, 80ms in and 120ms out, no fade when system animations are off. Use
+  `rememberPressStamp()` as the `indication` of a `clickable`.
+
 ### ViewModels that need a navigation argument
 
 `PlaylistDetailViewModel`/`AddToPlaylistViewModel` (Phase 2) are the first

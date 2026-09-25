@@ -7,11 +7,14 @@ import androidx.lifecycle.viewModelScope
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Artist
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -34,6 +37,9 @@ sealed interface CollectionUiState<out T> {
  */
 class LibraryCollectionsViewModel(
     private val mediaLibraryRepository: MediaLibraryRepository,
+    // Overridable only so tests can pass the TestDispatcher backing MainDispatcherRule, like
+    // LibraryViewModel's sortDispatcher.
+    private val derivationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     /**
@@ -52,11 +58,13 @@ class LibraryCollectionsViewModel(
         toState(flow { emitAll(mediaLibraryRepository.artists()) })
 
     // WhileSubscribed, like LibraryViewModel: the upstream holds a MediaStore ContentObserver that
-    // only unregisters when collection stops. No flowOn: deriveAlbums/deriveArtists are cheap and
-    // tracks() already runs on the repository's IO dispatcher.
+    // only unregisters when collection stops. flowOn: tracks() runs on the repository's IO
+    // dispatcher, but the grouping and sorting in deriveAlbums/deriveArtists happens downstream
+    // of that, so without this it would run on Main.immediate (viewModelScope) on every change.
     private fun <T> toState(items: Flow<List<T>>): StateFlow<CollectionUiState<T>> =
         items
             .map<List<T>, CollectionUiState<T>> { CollectionUiState.Loaded(it) }
+            .flowOn(derivationDispatcher)
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000),

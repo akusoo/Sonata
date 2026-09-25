@@ -13,6 +13,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 enum class UnderlineButtonStyle {
@@ -49,6 +52,9 @@ fun UnderlineButton(
     modifier: Modifier = Modifier,
     style: UnderlineButtonStyle = UnderlineButtonStyle.Neutral,
     enabled: Boolean = true,
+    // A fuller TalkBack label than the visible text ("clear" alone is ambiguous). The visible text
+    // is hidden from semantics when this is set, so it is not read twice.
+    contentDescription: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val muted = colors.onSurfaceVariant
@@ -70,6 +76,13 @@ fun UnderlineButton(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -78,6 +91,7 @@ fun UnderlineButton(
             style = MaterialTheme.typography.labelLarge,
             color = color,
             modifier = Modifier
+                .then(if (contentDescription != null) Modifier.clearAndSetSemantics {} else Modifier)
                 .drawBehind {
                     if (underline) {
                         val stroke = 2.dp.toPx()

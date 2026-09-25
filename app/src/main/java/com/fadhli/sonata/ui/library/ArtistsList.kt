@@ -3,12 +3,14 @@ package com.fadhli.sonata.ui.library
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -46,14 +48,14 @@ fun ArtistsList(
     artists: List<Artist>,
     onArtistClick: (Artist) -> Unit,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
 ) {
-    val resources = LocalContext.current.resources
-    LazyColumn(modifier = modifier.fillMaxSize()) {
+    LazyColumn(state = listState, modifier = modifier.fillMaxSize()) {
         itemsIndexed(items = artists, key = { _, artist -> artist.id }) { index, artist ->
             val secondary = stringResource(
                 R.string.library_artist_secondary,
-                resources.getQuantityString(R.plurals.library_artist_album_count, artist.albumCount, artist.albumCount),
-                resources.getQuantityString(R.plurals.library_artist_track_count, artist.trackCount, artist.trackCount),
+                pluralStringResource(R.plurals.library_artist_album_count, artist.albumCount, artist.albumCount),
+                pluralStringResource(R.plurals.library_artist_track_count, artist.trackCount, artist.trackCount),
             )
             LedgerRow(
                 title = artist.name,

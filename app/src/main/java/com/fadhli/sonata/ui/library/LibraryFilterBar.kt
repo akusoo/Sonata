@@ -1,6 +1,7 @@
 package com.fadhli.sonata.ui.library
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -37,11 +38,13 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
+import com.fadhli.sonata.ui.common.rememberPressStamp
 import com.fadhli.sonata.ui.common.UnderlineButton
 import com.fadhli.sonata.ui.common.UnderlineButtonStyle
 import com.fadhli.sonata.ui.theme.JetBrainsMono
@@ -98,7 +101,7 @@ internal fun LibraryFilterBar(
         Row(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = SCREEN_SIDE_PADDING),
+                .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 8.dp),
             horizontalArrangement = Arrangement.End,
         ) {
             // The IconButton is a 48dp target with a 24dp icon centred in it; nudge it into the
@@ -118,6 +121,7 @@ internal fun LibraryFilterBar(
         val field = stringResource(indicator.fieldRes)
         val direction = stringResource(indicator.directionRes)
         val lineDescription = stringResource(R.string.library_sort_line_content_description, field, direction)
+        val stamp = rememberPressStamp()
         Row(
             modifier = modifier
                 .fillMaxWidth()
@@ -125,12 +129,19 @@ internal fun LibraryFilterBar(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box {
+            // weight(fill = false): the line shrinks (and ellipsizes) before `clear` can be squeezed
+            // below its 48dp target; "sort: date added newest first" plus FAVORITES ONLY and
+            // `clear` does not fit on a 360dp screen otherwise.
+            Box(modifier = Modifier.weight(1f, fill = false)) {
                 Box(
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .widthIn(min = 48.dp)
-                        .clickable(role = Role.Button) { menuOpen = true }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = stamp,
+                            role = Role.Button,
+                        ) { menuOpen = true }
                         .semantics { contentDescription = lineDescription },
                     contentAlignment = Alignment.CenterStart,
                 ) {
@@ -138,6 +149,8 @@ internal fun LibraryFilterBar(
                         text = stringResource(R.string.library_sort_line, field, direction),
                         style = SortLineStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.clearAndSetSemantics {},
                     )
                 }
@@ -151,7 +164,7 @@ internal fun LibraryFilterBar(
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier
                         // TalkBack reads the natural-case label, not an all-caps one.
-                        .semantics { contentDescription = label }
+                        .clearAndSetSemantics { contentDescription = label }
                         .drawBehind {
                             // Decorative accent underline (SonataShock is rules only).
                             val stroke = 2.dp.toPx()
@@ -165,14 +178,13 @@ internal fun LibraryFilterBar(
                         .padding(bottom = 2.dp),
                 )
                 Spacer(Modifier.weight(1f))
-                val clearDescription = stringResource(R.string.library_clear_favorites_filter_content_description)
                 UnderlineButton(
                     text = stringResource(R.string.library_clear_favorites_filter),
                     onClick = { onFavoritesOnlyChange(false) },
                     style = UnderlineButtonStyle.Muted,
-                    modifier = Modifier
-                        .offset(x = 8.dp) // the button pads its label by 8dp; the text's right edge sits at 22dp
-                        .semantics { contentDescription = clearDescription },
+                    contentDescription = stringResource(R.string.library_clear_favorites_filter_content_description),
+                    // The button pads its label by 8dp; pull back so the text's right edge sits at 22dp.
+                    modifier = Modifier.offset(x = 8.dp),
                 )
             }
         }

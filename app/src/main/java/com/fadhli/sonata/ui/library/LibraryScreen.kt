@@ -58,7 +58,7 @@ import java.util.Locale
  * always visible — they're filter toggles on the current list, not navigation
  * actions, so they live here rather than in the top bar.
  *
- * - [LibraryUiState.Loading]: centered progress indicator.
+ * - [LibraryUiState.Loading]: centered [LoadingIndicator] with the "scanning your library…" caption.
  * - [LibraryUiState.Loaded] with empty list: [EmptyState], branched on
  *   [LibraryUiState.Loaded.favoritesOnly] — genuinely no tracks on the
  *   device vs. the favorites-only filter matching nothing.
@@ -145,7 +145,10 @@ fun LibraryScreen(
 
         when (state) {
             is LibraryUiState.Loading -> {
-                LoadingIndicator(modifier = Modifier.fillMaxSize())
+                LoadingIndicator(
+                    modifier = Modifier.fillMaxSize(),
+                    caption = stringResource(R.string.library_loading_caption),
+                )
             }
 
             is LibraryUiState.Loaded -> {
@@ -316,7 +319,7 @@ private fun formatDuration(durationMs: Long): String {
     return String.format(Locale.US, "%d:%02d", minutes, seconds)
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun LibraryScreenLoadingPreview() {
     SonataTheme {
@@ -331,7 +334,7 @@ private fun LibraryScreenLoadingPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun LibraryScreenEmptyPreview() {
     SonataTheme {
@@ -346,7 +349,7 @@ private fun LibraryScreenEmptyPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun LibraryScreenEmptyFavoritesPreview() {
     SonataTheme {
@@ -361,7 +364,7 @@ private fun LibraryScreenEmptyFavoritesPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun LibraryScreenLoadedPreview() {
     SonataTheme {

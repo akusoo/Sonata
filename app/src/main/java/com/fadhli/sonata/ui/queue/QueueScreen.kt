@@ -297,7 +297,7 @@ internal fun dragTargetIndex(draggedIndex: Int, dragOffsetPx: Float, itemHeightP
 
 // Previews
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun QueueScreenEmptyPreview() {
     SonataTheme {
@@ -310,7 +310,7 @@ private fun QueueScreenEmptyPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun QueueScreenLoadedPreview() {
     SonataTheme {
@@ -332,7 +332,7 @@ private fun QueueScreenLoadedPreview() {
     }
 }
 
-@Preview(showBackground = true)
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun QueueScreenShuffleHighlightedPreview() {
     SonataTheme {

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +33,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
@@ -48,18 +50,18 @@ import com.fadhli.sonata.ui.theme.SonataPaper
 import com.fadhli.sonata.ui.theme.SonataShock
 import com.fadhli.sonata.ui.theme.SonataTheme
 
-private val BAR_HEIGHT = 58.dp
+private val BAR_HEIGHT = 81.2.dp
 
 /** Depth of the wave along the bar's top edge; the content sits below it. */
-private val WAVE_AMPLITUDE = 6.dp
+private val WAVE_AMPLITUDE = 8.4.dp
 
-/** Mean peak-to-peak distance of the wave (design: irregular, roughly 40 to 55dp). */
-private val WAVE_PERIOD = 48.dp
+/** Mean peak-to-peak distance of the wave (the design's 40 to 55dp, scaled 1.4x with the bar). */
+private val WAVE_PERIOD = 67.2.dp
 
 private val SIDE_PADDING = 22.dp
-private val THUMBNAIL_SIZE = 34.dp
-private val TOUCH_TARGET = 48.dp
-private val PLAY_CIRCLE_SIZE = 24.dp
+private val THUMBNAIL_SIZE = 47.6.dp
+private val TOUCH_TARGET = 67.2.dp
+private val PLAY_CIRCLE_SIZE = 33.6.dp
 
 /** Artist line: paper at 70% on ink is about 7.8:1, well over AA for small text. */
 private const val ARTIST_ALPHA = 0.7f
@@ -68,15 +70,15 @@ private const val DISABLED_ALPHA = 0.4f
 private val TitleStyle = TextStyle(
     fontFamily = JetBrainsMono,
     fontWeight = FontWeight.Bold,
-    fontSize = 12.sp,
-    lineHeight = 15.sp,
+    fontSize = 16.8.sp,
+    lineHeight = 21.sp,
 )
 
 private val ArtistStyle = TextStyle(
     fontFamily = JetBrainsMono,
     fontWeight = FontWeight.Normal,
-    fontSize = 10.sp,
-    lineHeight = 13.sp,
+    fontSize = 14.sp,
+    lineHeight = 18.2.sp,
 )
 
 /**
@@ -137,30 +139,34 @@ fun MiniPlayer(
                         .size(THUMBNAIL_SIZE)
                         .clearAndSetSemantics {},
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(14.dp))
                 TrackText(
                     lines = textLines,
                     modifier = Modifier
                         .weight(1f)
                         .clearAndSetSemantics {},
                 )
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(14.dp))
                 EqualizerBars(
                     isPlaying = state.isPlaying,
-                    height = 14.dp,
+                    height = 19.6.dp,
                     baseColor = SonataPaper,
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(5.6.dp))
             }
 
             // A sibling of the info area, not nested in it, so its taps never bubble up to
-            // the bar's onClick. The 48dp target puts the 24dp circle 22dp from the edge.
+            // the bar's onClick. Placed by offset so the 33.6dp CIRCLE, not the 67.2dp target, sits 22dp
+            // from the screen edge: 5.2dp inside the margin here. (Offset rather than end padding
+            // because that arithmetic goes negative at some sizes, and Modifier.padding throws on a
+            // negative value; it did at 2x.)
             PlayPauseButton(
                 isPlaying = state.isPlaying,
                 enabled = state.isConnected,
                 onClick = onPlayPauseClick,
                 modifier = Modifier
-                    .padding(top = WAVE_AMPLITUDE, end = SIDE_PADDING - (TOUCH_TARGET - PLAY_CIRCLE_SIZE) / 2),
+                    .padding(top = WAVE_AMPLITUDE)
+                    .offset(x = playPauseOffset(SIDE_PADDING, TOUCH_TARGET, PLAY_CIRCLE_SIZE)),
             )
         }
     }
@@ -207,7 +213,7 @@ private fun TrackText(lines: List<String>, modifier: Modifier = Modifier) {
 
 /**
  * The accent circle with an ink glyph, drawn by hand (no Material icons). A
- * real button with a 48dp touch target around the 24dp circle; dimmed while
+ * real button with a 67.2dp touch target around the 33.6dp circle; dimmed while
  * disabled (playback not connected yet).
  */
 @Composable
@@ -233,19 +239,19 @@ private fun PlayPauseButton(
             val centerX = size.width / 2f
             val centerY = size.height / 2f
             if (isPlaying) {
-                // Two bars, 2dp x 14dp, 5dp apart.
-                val barWidth = 2.dp.toPx()
-                val barHeight = 14.dp.toPx()
-                val gap = 5.dp.toPx()
+                // Two bars, 2.8dp x 19.6dp, 7dp apart.
+                val barWidth = 2.8.dp.toPx()
+                val barHeight = 19.6.dp.toPx()
+                val gap = 7.dp.toPx()
                 val left = centerX - (barWidth * 2 + gap) / 2f
                 val top = centerY - barHeight / 2f
                 drawRect(SonataInk, Offset(left, top), Size(barWidth, barHeight), alpha = alpha)
                 drawRect(SonataInk, Offset(left + barWidth + gap, top), Size(barWidth, barHeight), alpha = alpha)
             } else {
-                // Triangle 9dp x 12dp, nudged 1dp right: a triangle's visual weight sits left of its box.
-                val triangleWidth = 9.dp.toPx()
-                val triangleHeight = 12.dp.toPx()
-                val left = centerX - triangleWidth / 2f + 1.dp.toPx()
+                // Triangle 12.6dp x 16.8dp, nudged 1.4dp right: a triangle's visual weight sits left of its box.
+                val triangleWidth = 12.6.dp.toPx()
+                val triangleHeight = 16.8.dp.toPx()
+                val left = centerX - triangleWidth / 2f + 1.4.dp.toPx()
                 val top = centerY - triangleHeight / 2f
                 val triangle = Path().apply {
                     moveTo(left, top)
@@ -320,3 +326,14 @@ private fun MiniPlayerLongTitlePreview() = MiniPlayerPreview(
 @Preview(widthDp = 390)
 @Composable
 private fun MiniPlayerEmptyArtistPreview() = MiniPlayerPreview("Song Title", "", isPlaying = true)
+
+/**
+ * How far to shift the play/pause touch target horizontally so the circle's own
+ * right edge (not the target's) sits [sidePadding] from the screen edge. The
+ * target is [touchTarget] wide with the [circle] centred in it, so the circle
+ * edge is `(touchTarget - circle) / 2` inside the target's edge. Negative
+ * shifts left (the target sits inside the margin), positive shifts right (the
+ * target reaches past the screen edge, which is harmless: it is just clipped).
+ */
+internal fun playPauseOffset(sidePadding: Dp, touchTarget: Dp, circle: Dp): Dp =
+    (touchTarget - circle) / 2 - sidePadding

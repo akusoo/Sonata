@@ -9,6 +9,8 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewModelScope
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
+import com.fadhli.sonata.data.model.Album
+import com.fadhli.sonata.data.model.Artist
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.playback.PlaybackController
 import kotlinx.coroutines.CoroutineDispatcher
@@ -131,6 +133,13 @@ class SearchViewModel(
 }
 
 /**
+ * Maximum number of results to show per group (Artists, Albums) in grouped search results.
+ * Tracks are not capped — only Artists and Albums are, to keep the page from being
+ * dominated by long lists.
+ */
+internal const val SEARCH_GROUP_CAP = 5
+
+/**
  * True if [track] matches [query] by case-insensitive substring on title,
  * artist, or album. A blank (or all-whitespace) [query] matches nothing —
  * "show nothing, not everything" is the resting state, not "no filter."
@@ -148,4 +157,22 @@ internal fun matchesQuery(track: Track, query: String): Boolean {
             track.artist.lowercase().contains(lowerQuery) ||
             track.album.lowercase().contains(lowerQuery)
         )
+}
+
+/**
+ * True if [artist] matches [query] by case-insensitive substring on the artist's name only.
+ * A blank (or all-whitespace) [query] matches nothing.
+ * [query]'s leading/trailing whitespace is trimmed before comparing.
+ */
+internal fun matchesArtist(artist: Artist, query: String): Boolean {
+    TODO("not implemented")
+}
+
+/**
+ * True if [album] matches [query] by case-insensitive substring on the album's title only
+ * (not the album's artist). A blank (or all-whitespace) [query] matches nothing.
+ * [query]'s leading/trailing whitespace is trimmed before comparing.
+ */
+internal fun matchesAlbum(album: Album, query: String): Boolean {
+    TODO("not implemented")
 }

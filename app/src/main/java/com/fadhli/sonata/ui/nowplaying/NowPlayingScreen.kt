@@ -452,7 +452,7 @@ private val TitleStyle = TextStyle(
 private val ArtistStyle = TextStyle(
     fontFamily = JetBrainsMono,
     fontWeight = FontWeight.Bold,
-    fontSize = 12.5.sp,
+    fontSize = 18.75.sp,
     letterSpacing = 0.04.em,
     textAlign = TextAlign.Center,
 )
@@ -543,13 +543,13 @@ private fun ScrubBar(
 private val LinkStyle = TextStyle(
     fontFamily = JetBrainsMono,
     fontWeight = FontWeight.Bold,
-    fontSize = 11.sp,
+    fontSize = 16.5.sp,
 )
 
 private val TimeLabelStyle = TextStyle(
     fontFamily = JetBrainsMono,
     fontWeight = FontWeight.Bold,
-    fontSize = 10.5.sp,
+    fontSize = 13.sp,
 )
 
 /** Size of the play/pause circle; it is the whole touch target. */
@@ -801,7 +801,7 @@ private fun QueueSaveRow(
 }
 
 /**
- * A mono text link with a 1dp underline right under the text (dashed, or solid
+ * A mono text link with a 1.5dp underline right under the text (dashed, or solid
  * for the saved state) and a 48dp minimum touch target. The visible text is
  * hidden from TalkBack, which reads [description] as a button instead (the
  * glyphs in "♡ save" would otherwise be spoken).
@@ -831,7 +831,7 @@ private fun TextLink(
             modifier = Modifier
                 .clearAndSetSemantics {}
                 .drawBehind {
-                    val stroke = 1.dp.toPx()
+                    val stroke = 1.5.dp.toPx()
                     val y = size.height - stroke / 2
                     drawLine(
                         color = underlineColor,

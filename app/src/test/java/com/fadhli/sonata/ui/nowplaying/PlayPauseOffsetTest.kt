@@ -31,6 +31,13 @@ class PlayPauseOffsetTest {
     }
 
     @Test
+    fun `1_4x 67_2dp target and 33_6dp circle shift 5_2dp left, inside the margin`() {
+        // (67.2 - 33.6) / 2 = 16.8dp of air; 22dp margin - 16.8dp = 5.2dp inside the screen edge.
+        // Fractional dp: compare with a tolerance, not exact float equality.
+        assertThat(playPauseOffset(22.dp, 67.2.dp, 33.6.dp).value).isWithin(0.001f).of(-5.2f)
+    }
+
+    @Test
     fun `a target exactly as big as the circle sits the full margin inside the edge`() {
         assertThat(playPauseOffset(22.dp, 48.dp, 48.dp)).isEqualTo((-22).dp)
     }

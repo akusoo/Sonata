@@ -7,7 +7,7 @@ enum class NavTab { LIBRARY, LISTS }
 enum class ScreenTitle { LIBRARY, PLAYLISTS, SEARCH, QUEUE }
 
 /** Where a back link goes; the composable maps it to the link label and TalkBack label. */
-enum class BackTarget { NOW_PLAYING, LISTS, BACK }
+enum class BackTarget { NOW_PLAYING, LISTS, LIBRARY, SEARCH, BACK }
 
 /** Which header a route gets, and its ghost word / title / back label. */
 sealed interface ScreenHeader {

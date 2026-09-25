@@ -263,4 +263,120 @@ class ScreenChromeTest {
         assertThat(result.showPlaceholder).isFalse()
         assertThat(result.showClearButton).isTrue()
     }
+
+    // ====== Album Detail Route ======
+
+    @Test
+    fun albumDetailRoute_buildsCorrectly() {
+        val result = albumDetailRoute(42)
+        assertThat(result).isEqualTo("albumDetail/42")
+    }
+
+    @Test
+    fun albumDetailRoute_withZeroId() {
+        val result = albumDetailRoute(0)
+        assertThat(result).isEqualTo("albumDetail/0")
+    }
+
+    @Test
+    fun albumDetailRoute_withLargeId() {
+        val result = albumDetailRoute(999_999_999)
+        assertThat(result).isEqualTo("albumDetail/999999999")
+    }
+
+    @Test
+    fun headerForRoute_albumDetail() {
+        val result = headerForRoute("albumDetail/42")
+        assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
+        val back = result as ScreenHeader.Back
+        assertThat(back.target).isEqualTo(BackTarget.LIBRARY)
+        assertThat(back.ghostWord).isEqualTo("PRESS")
+        assertThat(back.title).isNull()
+    }
+
+    @Test
+    fun headerForRoute_albumDetail_directString() {
+        val result = headerForRoute("albumDetail/7")
+        assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
+        val back = result as ScreenHeader.Back
+        assertThat(back.target).isEqualTo(BackTarget.LIBRARY)
+        assertThat(back.ghostWord).isEqualTo("PRESS")
+        assertThat(back.title).isNull()
+    }
+
+    @Test
+    fun headerForRoute_albumDetail_empty() {
+        val result = headerForRoute("albumDetail/")
+        assertThat(result).isNull()
+    }
+
+    @Test
+    fun headerForRoute_albumDetail_nearMiss() {
+        val result = headerForRoute("albumDetailX/1")
+        assertThat(result).isNull()
+    }
+
+    @Test
+    fun activeNavTab_albumDetail() {
+        val result = activeNavTab("albumDetail/42")
+        assertThat(result).isNull()
+    }
+
+    // ====== Artist Detail Route ======
+
+    @Test
+    fun artistDetailRoute_buildsCorrectly() {
+        val result = artistDetailRoute(7)
+        assertThat(result).isEqualTo("artistDetail/7")
+    }
+
+    @Test
+    fun artistDetailRoute_withZeroId() {
+        val result = artistDetailRoute(0)
+        assertThat(result).isEqualTo("artistDetail/0")
+    }
+
+    @Test
+    fun artistDetailRoute_withLargeId() {
+        val result = artistDetailRoute(999_999_999)
+        assertThat(result).isEqualTo("artistDetail/999999999")
+    }
+
+    @Test
+    fun headerForRoute_artistDetail() {
+        val result = headerForRoute("artistDetail/7")
+        assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
+        val back = result as ScreenHeader.Back
+        assertThat(back.target).isEqualTo(BackTarget.SEARCH)
+        assertThat(back.ghostWord).isEqualTo("NAMES")
+        assertThat(back.title).isNull()
+    }
+
+    @Test
+    fun headerForRoute_artistDetail_directString() {
+        val result = headerForRoute("artistDetail/42")
+        assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
+        val back = result as ScreenHeader.Back
+        assertThat(back.target).isEqualTo(BackTarget.SEARCH)
+        assertThat(back.ghostWord).isEqualTo("NAMES")
+        assertThat(back.title).isNull()
+    }
+
+    @Test
+    fun headerForRoute_artistDetail_empty() {
+        val result = headerForRoute("artistDetail/")
+        assertThat(result).isNull()
+    }
+
+    @Test
+    fun headerForRoute_artistDetail_nearMiss() {
+        val result = headerForRoute("artistDetailX/1")
+        assertThat(result).isNull()
+    }
+
+    @Test
+    fun activeNavTab_artistDetail() {
+        val result = activeNavTab("artistDetail/7")
+        assertThat(result).isNull()
+    }
 }

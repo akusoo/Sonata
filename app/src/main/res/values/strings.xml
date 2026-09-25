@@ -202,4 +202,10 @@
     </plurals>
     <!-- 1$ = albums ("3 albums"), 2$ = tracks ("24 tracks") -->
     <string name="library_artist_secondary">%1$s · %2$s</string>
+
+    <!-- Album / artist detail (3c-5a). One block at the end of the file. -->
+    <string name="back_link_library">‹ library</string>
+    <string name="back_link_search">‹ search</string>
+    <string name="nav_back_to_library_content_description">Back to Library</string>
+    <string name="nav_back_to_search_content_description">Back to Search</string>
 </resources>

@@ -210,6 +210,18 @@ class PlaybackController(
         mediaController.play()
     }
 
+    /**
+     * Builds a queue from [tracks], turns shuffle ON and starts at the FIRST
+     * item of the shuffle order, so the whole queue plays through in a random
+     * order. (`playQueue` with an explicit start index cannot do this: with
+     * shuffle on, playback continues along the shuffled order from that item's
+     * slot, so the slots before it are never reached unless repeat-all is on.)
+     * No-ops if [tracks] is empty or the controller isn't connected yet.
+     */
+    fun playQueueShuffled(tracks: List<Track>) {
+        TODO("not implemented")
+    }
+
     fun play() {
         controller?.play()
     }

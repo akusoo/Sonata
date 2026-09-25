@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
-import kotlin.random.Random
 
 /**
  * Covers [ArtistDetailViewModel]'s state management for artist details, their albums,
@@ -392,7 +391,7 @@ class ArtistDetailViewModelTest {
     // ========== onShuffle ==========
 
     @Test
-    fun `onShuffle with Loaded state calls setShuffleModeEnabled(true) then playQueue at random index`() =
+    fun `onShuffle with Loaded state starts a shuffled queue from the first item in shuffle order`() =
         runTest(mainDispatcherRule.dispatcher) {
             val artist = createFakeArtist(1, "Test Artist")
             val albums = listOf(createFakeAlbum(1, "Album 1", artistId = 1L))
@@ -407,13 +406,10 @@ class ArtistDetailViewModelTest {
                 every { tracksForArtist(1L) } returns flowOf(tracks)
             }
             val playbackController = mockk<PlaybackController>(relaxed = true)
-            val testRandom = Random(42)
-            val expectedIndex = testRandom.nextInt(tracks.size)
             val viewModel = ArtistDetailViewModel(
                 artistId = 1L,
                 mediaLibraryRepository = mediaLibraryRepository,
                 playbackController = playbackController,
-                random = Random(42),
             )
 
             viewModel.uiState.test {
@@ -424,10 +420,9 @@ class ArtistDetailViewModelTest {
 
             viewModel.onShuffle()
 
-            verifyOrder {
-                playbackController.setShuffleModeEnabled(true)
-                playbackController.playQueue(tracks, expectedIndex)
-            }
+            verify(exactly = 1) { playbackController.playQueueShuffled(tracks) }
+            // Never an explicit start index: with shuffle on that would skip the slots before it.
+            verify(exactly = 0) { playbackController.playQueue(any(), any()) }
         }
 
     @Test
@@ -455,6 +450,7 @@ class ArtistDetailViewModelTest {
         viewModel.onShuffle()
 
         verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+        verify(exactly = 0) { playbackController.playQueueShuffled(any()) }
     }
 
     @Test
@@ -480,6 +476,7 @@ class ArtistDetailViewModelTest {
         viewModel.onShuffle()
 
         verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+        verify(exactly = 0) { playbackController.playQueueShuffled(any()) }
     }
 
     @Test
@@ -507,6 +504,7 @@ class ArtistDetailViewModelTest {
         viewModel.onShuffle()
 
         verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+        verify(exactly = 0) { playbackController.playQueueShuffled(any()) }
     }
 
     // ========== onTrackClick ==========

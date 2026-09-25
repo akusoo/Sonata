@@ -59,24 +59,28 @@ class LibraryViewModelTest {
 
     /**
      * A stateful fake, not a plain mockk stub: [PreferencesRepository.sortOrder]
-     * / [PreferencesRepository.favoritesOnly] are backed by real
-     * [MutableStateFlow]s that [PreferencesRepository.setSortOrder] /
-     * [PreferencesRepository.setFavoritesOnly] actually update, so tests that
-     * exercise write-through (a change persisted via the setter feeding back
-     * into uiState's own combine) work the same way they would against the
-     * real DataStore-backed implementation.
+     * / [PreferencesRepository.favoritesOnly] / [PreferencesRepository.sortDirection]
+     * are backed by real [MutableStateFlow]s that [PreferencesRepository.setSortOrder] /
+     * [PreferencesRepository.setFavoritesOnly] / [PreferencesRepository.setSortDirection]
+     * actually update, so tests that exercise write-through (a change persisted via
+     * the setter feeding back into uiState's own combine) work the same way they would
+     * against the real DataStore-backed implementation.
      */
     private fun createFakePreferencesRepository(
         initialSortOrder: SortOrder = SortOrder.TITLE,
         initialFavoritesOnly: Boolean = false,
+        initialSortDirection: SortDirection = SortDirection.DEFAULT,
     ): PreferencesRepository {
         val sortOrderFlow = MutableStateFlow(initialSortOrder)
         val favoritesOnlyFlow = MutableStateFlow(initialFavoritesOnly)
+        val sortDirectionFlow = MutableStateFlow(initialSortDirection)
         return mockk {
             every { sortOrder } returns sortOrderFlow
             every { favoritesOnly } returns favoritesOnlyFlow
+            every { sortDirection } returns sortDirectionFlow
             coEvery { setSortOrder(any()) } answers { sortOrderFlow.value = firstArg() }
             coEvery { setFavoritesOnly(any()) } answers { favoritesOnlyFlow.value = firstArg() }
+            coEvery { setSortDirection(any()) } answers { sortDirectionFlow.value = firstArg() }
         }
     }
 
@@ -572,4 +576,158 @@ class LibraryViewModelTest {
 
         assertThat(result.map { it.title }).containsExactly("Alpha", "Zeta").inOrder()
     }
+
+    // ========== Sort direction in uiState ==========
+
+    @Test
+    fun `initial Loaded state carries sortDirection from PreferencesRepository`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val fakeTracks = listOf(
+                createFakeTrack(1, "Track 1"),
+                createFakeTrack(2, "Track 2"),
+            )
+            val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+                every { tracks() } returns flowOf(fakeTracks)
+            }
+            val favoriteRepository = mockk<FavoriteRepository> {
+                every { favoriteTrackIds() } returns flowOf(emptySet())
+            }
+            val preferencesRepository = createFakePreferencesRepository(
+                initialSortDirection = SortDirection.DEFAULT,
+            )
+            val viewModel = LibraryViewModel(
+                mediaLibraryRepository = mediaLibraryRepository,
+                favoriteRepository = favoriteRepository,
+                playbackController = mockk(relaxed = true),
+                preferencesRepository = preferencesRepository,
+                sortDispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            viewModel.uiState.test {
+                assertThat(awaitItem()).isEqualTo(LibraryUiState.Loading)
+                val loaded = awaitItem()
+                assertThat(loaded).isInstanceOf(LibraryUiState.Loaded::class.java)
+                loaded as LibraryUiState.Loaded
+                assertThat(loaded.sortDirection).isEqualTo(SortDirection.DEFAULT)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `initial Loaded state carries REVERSED sortDirection when persisted`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val fakeTracks = listOf(
+                createFakeTrack(1, "Track 1"),
+                createFakeTrack(2, "Track 2"),
+            )
+            val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+                every { tracks() } returns flowOf(fakeTracks)
+            }
+            val favoriteRepository = mockk<FavoriteRepository> {
+                every { favoriteTrackIds() } returns flowOf(emptySet())
+            }
+            val preferencesRepository = createFakePreferencesRepository(
+                initialSortDirection = SortDirection.REVERSED,
+            )
+            val viewModel = LibraryViewModel(
+                mediaLibraryRepository = mediaLibraryRepository,
+                favoriteRepository = favoriteRepository,
+                playbackController = mockk(relaxed = true),
+                preferencesRepository = preferencesRepository,
+                sortDispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            viewModel.uiState.test {
+                assertThat(awaitItem()).isEqualTo(LibraryUiState.Loading)
+                val loaded = awaitItem()
+                assertThat(loaded).isInstanceOf(LibraryUiState.Loaded::class.java)
+                loaded as LibraryUiState.Loaded
+                assertThat(loaded.sortDirection).isEqualTo(SortDirection.REVERSED)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `REVERSED sortDirection reverses the track order in loaded state`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val fakeTracks = listOf(
+                createFakeTrack(1, "Alpha"),
+                createFakeTrack(2, "Bravo"),
+                createFakeTrack(3, "Charlie"),
+            )
+            val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+                every { tracks() } returns flowOf(fakeTracks)
+            }
+            val favoriteRepository = mockk<FavoriteRepository> {
+                every { favoriteTrackIds() } returns flowOf(emptySet())
+            }
+            val preferencesRepository = createFakePreferencesRepository(
+                initialSortOrder = SortOrder.TITLE,
+                initialSortDirection = SortDirection.REVERSED,
+            )
+            val viewModel = LibraryViewModel(
+                mediaLibraryRepository = mediaLibraryRepository,
+                favoriteRepository = favoriteRepository,
+                playbackController = mockk(relaxed = true),
+                preferencesRepository = preferencesRepository,
+                sortDispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            viewModel.uiState.test {
+                assertThat(awaitItem()).isEqualTo(LibraryUiState.Loading)
+                val loaded = awaitItem()
+                assertThat(loaded).isInstanceOf(LibraryUiState.Loaded::class.java)
+                loaded as LibraryUiState.Loaded
+                // With TITLE sort and REVERSED direction: Z to A
+                assertThat(loaded.tracks.map { it.title }).containsExactly("Charlie", "Bravo", "Alpha").inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `sortDirection change in PreferencesRepository is reflected in next uiState emission`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val fakeTracks = listOf(
+                createFakeTrack(1, "Alpha"),
+                createFakeTrack(2, "Bravo"),
+            )
+            val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+                every { tracks() } returns flowOf(fakeTracks)
+            }
+            val favoriteRepository = mockk<FavoriteRepository> {
+                every { favoriteTrackIds() } returns flowOf(emptySet())
+            }
+            val preferencesRepository = createFakePreferencesRepository(
+                initialSortOrder = SortOrder.TITLE,
+                initialSortDirection = SortDirection.DEFAULT,
+            )
+            val viewModel = LibraryViewModel(
+                mediaLibraryRepository = mediaLibraryRepository,
+                favoriteRepository = favoriteRepository,
+                playbackController = mockk(relaxed = true),
+                preferencesRepository = preferencesRepository,
+                sortDispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            viewModel.uiState.test {
+                assertThat(awaitItem()).isEqualTo(LibraryUiState.Loading)
+                val initialLoaded = awaitItem()
+                assertThat(initialLoaded).isInstanceOf(LibraryUiState.Loaded::class.java)
+                initialLoaded as LibraryUiState.Loaded
+                assertThat(initialLoaded.sortDirection).isEqualTo(SortDirection.DEFAULT)
+                assertThat(initialLoaded.tracks.map { it.title }).containsExactly("Alpha", "Bravo").inOrder()
+
+                // Simulate a preference change to REVERSED
+                preferencesRepository.setSortDirection(SortDirection.REVERSED)
+
+                val reversedLoaded = awaitItem()
+                assertThat(reversedLoaded).isInstanceOf(LibraryUiState.Loaded::class.java)
+                reversedLoaded as LibraryUiState.Loaded
+                assertThat(reversedLoaded.sortDirection).isEqualTo(SortDirection.REVERSED)
+                // Tracks should be reversed: Bravo, Alpha
+                assertThat(reversedLoaded.tracks.map { it.title }).containsExactly("Bravo", "Alpha").inOrder()
+
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 }

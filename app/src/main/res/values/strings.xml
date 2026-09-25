@@ -166,4 +166,17 @@
     <string name="now_playing_save_link">♡ save</string>
     <string name="now_playing_saved_link">♥ saved</string>
     <string name="now_playing_nothing_playing">Nothing playing</string>
+
+    <!-- Library tabs (3c-4). One block at the end of the file. -->
+    <string name="sort_indicator_field_title">title</string>
+    <string name="sort_indicator_field_artist">artist</string>
+    <string name="sort_indicator_field_album">album</string>
+    <string name="sort_indicator_field_date_added">date added</string>
+    <string name="sort_indicator_field_duration">duration</string>
+    <string name="sort_indicator_dir_az">a→z</string>
+    <string name="sort_indicator_dir_za">z→a</string>
+    <string name="sort_indicator_dir_newest">newest first</string>
+    <string name="sort_indicator_dir_oldest">oldest first</string>
+    <string name="sort_indicator_dir_shortest">shortest first</string>
+    <string name="sort_indicator_dir_longest">longest first</string>
 </resources>

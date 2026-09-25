@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -47,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -108,8 +110,8 @@ import java.util.Locale
  *
  * Short screens: the art is the flexible part. It stays 240dp (as on a tall
  * phone) when there's room and shrinks to whatever is left once the controls
- * are laid out, down to [NOW_PLAYING_ART_MIN], so the transport and
- * the transport row and links stay on screen (see [ArtAndControlsLayout]). The whole thing
+ * are laid out, down to [NOW_PLAYING_ART_MIN], so the transport row and
+ * the links stay on screen (see [ArtAndControlsLayout]). The whole thing
  * also scrolls vertically as a last resort, for when even the smallest art
  * doesn't fit (very large system font on a short screen).
  */
@@ -381,7 +383,7 @@ private fun TrackInfo(
     modifier: Modifier = Modifier,
 ) {
     val track = state.playback.currentTrack
-    val title = track?.title ?: "Nothing playing"
+    val title = track?.title ?: stringResource(R.string.now_playing_nothing_playing)
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -533,6 +535,12 @@ private fun ScrubBar(
         }
     }
 }
+
+private val LinkStyle = TextStyle(
+    fontFamily = JetBrainsMono,
+    fontWeight = FontWeight.Bold,
+    fontSize = 11.sp,
+)
 
 private val TimeLabelStyle = TextStyle(
     fontFamily = JetBrainsMono,
@@ -692,6 +700,9 @@ private fun PlayPauseButton(
             .graphicsLayer { alpha = if (enabled) 1f else DISABLED_ALPHA }
             // The circle is behind the crossfade, so it never dips in opacity mid-fade.
             .drawBehind { drawCircle(SonataInk) }
+            // Circular hit area: the square's corners outside the circle must not trigger. (A plain
+            // circle, not a torn shape, so the clip costs nothing here.)
+            .clip(CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 // A round ripple on the ink circle; paper so it shows on ink.
@@ -811,11 +822,7 @@ private fun TextLink(
     ) {
         Text(
             text = text,
-            style = TextStyle(
-                fontFamily = JetBrainsMono,
-                fontWeight = FontWeight.Bold,
-                fontSize = 11.sp,
-            ),
+            style = LinkStyle,
             color = textColor,
             modifier = Modifier
                 .clearAndSetSemantics {}

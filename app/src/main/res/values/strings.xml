@@ -160,4 +160,5 @@
     <string name="now_playing_eyebrow">now playing</string>
     <string name="now_playing_save_link">♡ save</string>
     <string name="now_playing_saved_link">♥ saved</string>
+    <string name="now_playing_nothing_playing">Nothing playing</string>
 </resources>

@@ -81,6 +81,11 @@ class LibraryViewModelTest {
             coEvery { setSortOrder(any()) } answers { sortOrderFlow.value = firstArg() }
             coEvery { setFavoritesOnly(any()) } answers { favoritesOnlyFlow.value = firstArg() }
             coEvery { setSortDirection(any()) } answers { sortDirectionFlow.value = firstArg() }
+            coEvery { setSortAndFilter(any(), any(), any()) } answers {
+                sortOrderFlow.value = firstArg()
+                sortDirectionFlow.value = secondArg()
+                favoritesOnlyFlow.value = thirdArg()
+            }
         }
     }
 
@@ -752,9 +757,13 @@ class LibraryViewModelTest {
             viewModel.onApplySortFilter(SortFilterDraft(SortOrder.ARTIST, SortDirection.REVERSED, favoritesOnly = true))
 
             testScheduler.advanceUntilIdle()
-            coVerify(exactly = 1) { preferencesRepository.setSortOrder(SortOrder.ARTIST) }
-            coVerify(exactly = 1) { preferencesRepository.setSortDirection(SortDirection.REVERSED) }
-            coVerify(exactly = 1) { preferencesRepository.setFavoritesOnly(true) }
+            coVerify(exactly = 1) {
+                preferencesRepository.setSortAndFilter(SortOrder.ARTIST, SortDirection.REVERSED, true)
+            }
+            // One atomic write, not three separate ones (each would re-sort the library).
+            coVerify(exactly = 0) { preferencesRepository.setSortOrder(any()) }
+            coVerify(exactly = 0) { preferencesRepository.setSortDirection(any()) }
+            coVerify(exactly = 0) { preferencesRepository.setFavoritesOnly(any()) }
         }
 
     @Test
@@ -782,8 +791,8 @@ class LibraryViewModelTest {
             viewModel.onApplySortFilter(SortFilterDraft())
 
             testScheduler.advanceUntilIdle()
-            coVerify(exactly = 1) { preferencesRepository.setSortOrder(SortOrder.TITLE) }
-            coVerify(exactly = 1) { preferencesRepository.setSortDirection(SortDirection.DEFAULT) }
-            coVerify(exactly = 1) { preferencesRepository.setFavoritesOnly(false) }
+            coVerify(exactly = 1) {
+                preferencesRepository.setSortAndFilter(SortOrder.TITLE, SortDirection.DEFAULT, false)
+            }
         }
 }

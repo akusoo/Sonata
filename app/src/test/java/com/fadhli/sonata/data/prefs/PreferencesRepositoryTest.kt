@@ -3,6 +3,9 @@ package com.fadhli.sonata.data.prefs
 import android.util.Log
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
+import kotlinx.coroutines.flow.first
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import app.cash.turbine.test
 import com.fadhli.sonata.playback.RepeatMode
 import com.fadhli.sonata.ui.library.SortDirection
@@ -131,6 +134,35 @@ class PreferencesRepositoryTest {
      * favoritesOnly: defaults to false before anything is saved, reflects
      * setFavoritesOnly calls.
      */
+
+    @Test
+    fun `setSortAndFilter writes all three values in one edit`() = runTest {
+        val dataStore = createTestDataStore()
+        val repository = PreferencesRepository(dataStore)
+
+        repository.setSortAndFilter(SortOrder.ARTIST, SortDirection.REVERSED, favoritesOnly = true)
+
+        // Read all three from one snapshot: they must already agree.
+        val snapshot = dataStore.data.first()
+        assertThat(snapshot[stringPreferencesKey("sort_order")]).isEqualTo("ARTIST")
+        assertThat(snapshot[KEY_SORT_DIRECTION]).isEqualTo("REVERSED")
+        assertThat(snapshot[booleanPreferencesKey("favorites_only")]).isTrue()
+        assertThat(repository.sortOrder.first()).isEqualTo(SortOrder.ARTIST)
+        assertThat(repository.sortDirection.first()).isEqualTo(SortDirection.REVERSED)
+        assertThat(repository.favoritesOnly.first()).isTrue()
+    }
+
+    @Test
+    fun `setSortAndFilter overwrites earlier choices including back to the defaults`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+        repository.setSortAndFilter(SortOrder.DURATION, SortDirection.REVERSED, favoritesOnly = true)
+
+        repository.setSortAndFilter(SortOrder.TITLE, SortDirection.DEFAULT, favoritesOnly = false)
+
+        assertThat(repository.sortOrder.first()).isEqualTo(SortOrder.TITLE)
+        assertThat(repository.sortDirection.first()).isEqualTo(SortDirection.DEFAULT)
+        assertThat(repository.favoritesOnly.first()).isFalse()
+    }
 
     @Test
     fun `favoritesOnly emits false before anything is saved`() = runTest {

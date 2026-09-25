@@ -1,50 +1,70 @@
 package com.fadhli.sonata.ui.detail
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.CreationExtras
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.playback.PlaybackController
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlin.random.Random
 
 /**
- * ViewModel for Album Detail screen. Manages loading an album's details and tracks,
- * and handling playback actions (play all, shuffle, track clicks).
+ * Drives the Album detail screen: the album row (picked from `albums()` by id,
+ * the same way the Albums grid gets it), its tracks in track order, and the
+ * play all / shuffle / row-tap actions.
+ *
+ * Loading until both flows have emitted; NotFound if no album has [albumId]
+ * (including one that disappears later, e.g. its files were deleted). There is
+ * no `flowOn` in the pipeline, so no dispatcher is injected.
  */
 class AlbumDetailViewModel(
     private val albumId: Long,
     private val mediaLibraryRepository: MediaLibraryRepository,
-    private val playbackController: PlaybackController,
-    private val random: Random = Random.Default,
+    playbackController: PlaybackController,
+    random: Random = Random.Default,
 ) : ViewModel() {
 
-    /**
-     * The current state of the album detail screen: loading, not found, or loaded
-     * with the album and its tracks.
-     */
-    val uiState: StateFlow<AlbumDetailUiState>
-        get() = TODO("not implemented")
+    private val playback = DetailPlayback(playbackController, random)
 
-    /**
-     * User tapped "play all": play all tracks of the album in order,
-     * with shuffle disabled.
-     */
-    fun onPlayAll() {
-        TODO("not implemented")
-    }
+    val uiState: StateFlow<AlbumDetailUiState> = combine(
+        mediaLibraryRepository.albums(),
+        mediaLibraryRepository.tracksForAlbum(albumId),
+    ) { albums, tracks ->
+        val album = albums.firstOrNull { it.id == albumId }
+        if (album != null) {
+            AlbumDetailUiState.Loaded(album, tracks)
+        } else {
+            AlbumDetailUiState.NotFound
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = AlbumDetailUiState.Loading,
+    )
 
-    /**
-     * User tapped "shuffle": play all tracks of the album in a random order,
-     * with shuffle enabled.
-     */
-    fun onShuffle() {
-        TODO("not implemented")
-    }
+    private fun loadedTracks() = (uiState.value as? AlbumDetailUiState.Loaded)?.tracks.orEmpty()
 
-    /**
-     * User tapped a track at the given index in the album's track list.
-     * Play that track and all subsequent tracks.
-     */
-    fun onTrackClick(index: Int) {
-        TODO("not implemented")
+    /** Play the album in order, shuffle off. */
+    fun onPlayAll() = playback.playAll(loadedTracks())
+
+    /** Shuffle the album, starting at a random track. */
+    fun onShuffle() = playback.shuffle(loadedTracks())
+
+    /** Play from the tapped row. */
+    fun onTrackClick(index: Int) = playback.playFrom(loadedTracks(), index)
+
+    class Factory(
+        private val albumId: Long,
+        private val mediaLibraryRepository: MediaLibraryRepository,
+        private val playbackController: PlaybackController,
+    ) : ViewModelProvider.Factory {
+        override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
+            @Suppress("UNCHECKED_CAST")
+            return AlbumDetailViewModel(albumId, mediaLibraryRepository, playbackController) as T
+        }
     }
 }

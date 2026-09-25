@@ -16,6 +16,6 @@ internal const val ROUTE_ARTIST_DETAIL_PREFIX = "artistDetail/"
 
 internal fun playlistDetailRoute(playlistId: Long) = "$ROUTE_PLAYLIST_DETAIL_PREFIX$playlistId"
 
-internal fun albumDetailRoute(albumId: Long): String = TODO("not implemented")
+internal fun albumDetailRoute(albumId: Long): String = "$ROUTE_ALBUM_DETAIL_PREFIX$albumId"
 
-internal fun artistDetailRoute(artistId: Long): String = TODO("not implemented")
+internal fun artistDetailRoute(artistId: Long): String = "$ROUTE_ARTIST_DETAIL_PREFIX$artistId"

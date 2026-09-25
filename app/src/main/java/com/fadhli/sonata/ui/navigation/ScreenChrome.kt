@@ -36,6 +36,12 @@ fun headerForRoute(route: String?): ScreenHeader? = when {
     route != null && route.startsWith(ROUTE_PLAYLIST_DETAIL_PREFIX) &&
         route.length > ROUTE_PLAYLIST_DETAIL_PREFIX.length ->
         ScreenHeader.Back(BackTarget.LISTS, "ORDER", title = null)
+    route != null && route.startsWith(ROUTE_ALBUM_DETAIL_PREFIX) &&
+        route.length > ROUTE_ALBUM_DETAIL_PREFIX.length ->
+        ScreenHeader.Back(BackTarget.LIBRARY, "PRESS", title = null)
+    route != null && route.startsWith(ROUTE_ARTIST_DETAIL_PREFIX) &&
+        route.length > ROUTE_ARTIST_DETAIL_PREFIX.length ->
+        ScreenHeader.Back(BackTarget.SEARCH, "NAMES", title = null)
     else -> null
 }
 

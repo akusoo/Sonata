@@ -92,8 +92,9 @@ class DurationFormatTest {
 
     @Test
     fun `formatHoursMinutes just under 1 hour`() {
-        val result = formatHoursMinutes(3_659_999)
-        assertThat(result).isEqualTo("0m")
+        // 3_599_999 ms is 59 min 59.999 s: still under an hour, so minutes only, floored.
+        val result = formatHoursMinutes(3_599_999)
+        assertThat(result).isEqualTo("59m")
     }
 
     @Test

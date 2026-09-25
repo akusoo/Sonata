@@ -1,50 +1,79 @@
 package com.fadhli.sonata.ui.detail
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.CreationExtras
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.playback.PlaybackController
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlin.random.Random
 
 /**
- * ViewModel for Artist Detail screen. Manages loading an artist's details, their albums,
- * and their tracks, and handling playback actions (play all, shuffle, track clicks).
+ * Drives the Artist detail screen: the artist row (picked from `artists()` by
+ * id), the artist's albums for the strip (`albums()` filtered to
+ * `artistId == id`, in the repository's title order), the artist's tracks
+ * grouped by album, and the play all / shuffle / row-tap actions.
+ *
+ * Note: an album belongs to the artist of its first track (see `deriveAlbums`),
+ * so a compilation shows in the strip of one artist only, while all of an
+ * artist's tracks appear in the Tracks section.
+ *
+ * Loading until all flows have emitted; NotFound if no artist has [artistId].
+ * No `flowOn`, so no dispatcher is injected.
  */
 class ArtistDetailViewModel(
     private val artistId: Long,
     private val mediaLibraryRepository: MediaLibraryRepository,
-    private val playbackController: PlaybackController,
-    private val random: Random = Random.Default,
+    playbackController: PlaybackController,
+    random: Random = Random.Default,
 ) : ViewModel() {
 
-    /**
-     * The current state of the artist detail screen: loading, not found, or loaded
-     * with the artist, their albums, and their tracks.
-     */
-    val uiState: StateFlow<ArtistDetailUiState>
-        get() = TODO("not implemented")
+    private val playback = DetailPlayback(playbackController, random)
 
-    /**
-     * User tapped "play all": play all tracks of the artist in order,
-     * with shuffle disabled.
-     */
-    fun onPlayAll() {
-        TODO("not implemented")
-    }
+    val uiState: StateFlow<ArtistDetailUiState> = combine(
+        mediaLibraryRepository.artists(),
+        mediaLibraryRepository.albums(),
+        mediaLibraryRepository.tracksForArtist(artistId),
+    ) { artists, albums, tracks ->
+        val artist = artists.firstOrNull { it.id == artistId }
+        if (artist != null) {
+            ArtistDetailUiState.Loaded(
+                artist = artist,
+                albums = albums.filter { it.artistId == artistId },
+                tracks = tracks,
+            )
+        } else {
+            ArtistDetailUiState.NotFound
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = ArtistDetailUiState.Loading,
+    )
 
-    /**
-     * User tapped "shuffle": play all tracks of the artist in a random order,
-     * with shuffle enabled.
-     */
-    fun onShuffle() {
-        TODO("not implemented")
-    }
+    private fun loadedTracks() = (uiState.value as? ArtistDetailUiState.Loaded)?.tracks.orEmpty()
 
-    /**
-     * User tapped a track at the given index in the artist's track list.
-     * Play that track and all subsequent tracks.
-     */
-    fun onTrackClick(index: Int) {
-        TODO("not implemented")
+    /** Play the artist's tracks in order, shuffle off. */
+    fun onPlayAll() = playback.playAll(loadedTracks())
+
+    /** Shuffle the artist's tracks, starting at a random one. */
+    fun onShuffle() = playback.shuffle(loadedTracks())
+
+    /** Play from the tapped row. */
+    fun onTrackClick(index: Int) = playback.playFrom(loadedTracks(), index)
+
+    class Factory(
+        private val artistId: Long,
+        private val mediaLibraryRepository: MediaLibraryRepository,
+        private val playbackController: PlaybackController,
+    ) : ViewModelProvider.Factory {
+        override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
+            @Suppress("UNCHECKED_CAST")
+            return ArtistDetailViewModel(artistId, mediaLibraryRepository, playbackController) as T
+        }
     }
 }

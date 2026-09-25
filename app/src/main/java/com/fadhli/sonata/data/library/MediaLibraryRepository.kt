@@ -297,7 +297,7 @@ internal fun yearOrNull(raw: Int): Int? = raw.takeIf { it > 0 }
  * [REPRESENTATIVE_TRACK_ORDER] so the album's representative track is always first.
  */
 internal fun tracksOfAlbum(tracks: List<Track>, albumId: Long): List<Track> =
-    TODO("not implemented")
+    tracks.filter { it.albumId == albumId }.sortedWith(REPRESENTATIVE_TRACK_ORDER)
 
 /**
  * Filters [tracks] to those by the artist [artistId], grouped by album and sorted:
@@ -305,4 +305,10 @@ internal fun tracksOfAlbum(tracks: List<Track>, albumId: Long): List<Track> =
  * number (nulls last), title (case-insensitive), and id.
  */
 internal fun tracksOfArtist(tracks: List<Track>, artistId: Long): List<Track> =
-    TODO("not implemented")
+    tracks.filter { it.artistId == artistId }.sortedWith(ARTIST_TRACK_ORDER)
+
+/** An artist's tracks grouped by album (title, then id), each album in [REPRESENTATIVE_TRACK_ORDER]. */
+private val ARTIST_TRACK_ORDER: Comparator<Track> =
+    compareBy<Track, String>(String.CASE_INSENSITIVE_ORDER) { it.album }
+        .thenBy { it.albumId }
+        .then(REPRESENTATIVE_TRACK_ORDER)

@@ -67,12 +67,19 @@ class SearchViewModel(
     val uiState: StateFlow<SearchUiState> = combine(
         mediaLibraryRepository.tracks(),
         favoriteRepository.favoriteTrackIds(),
+        mediaLibraryRepository.artists(),
+        mediaLibraryRepository.albums(),
         query,
-    ) { tracks, favoriteIds, currentQuery ->
+    ) { tracks, favoriteIds, artists, albums, currentQuery ->
         SearchUiState.Loaded(
             query = currentQuery,
+            // Songs are never capped (the design has no "see all songs" screen, and tracks are
+            // the group people search for); artists and albums are, so a query that happens to
+            // match many names does not bury the songs.
             results = tracks.filter { matchesQuery(it, currentQuery) },
             favoriteTrackIds = favoriteIds,
+            artistResults = artists.filter { matchesArtist(it, currentQuery) }.take(SEARCH_GROUP_CAP),
+            albumResults = albums.filter { matchesAlbum(it, currentQuery) }.take(SEARCH_GROUP_CAP),
         ) as SearchUiState
     }
         // The filter above is CPU work (per-track lowercase + substring
@@ -164,15 +171,18 @@ internal fun matchesQuery(track: Track, query: String): Boolean {
  * A blank (or all-whitespace) [query] matches nothing.
  * [query]'s leading/trailing whitespace is trimmed before comparing.
  */
-internal fun matchesArtist(artist: Artist, query: String): Boolean {
-    TODO("not implemented")
-}
+internal fun matchesArtist(artist: Artist, query: String): Boolean = containsQuery(artist.name, query)
 
 /**
  * True if [album] matches [query] by case-insensitive substring on the album's title only
  * (not the album's artist). A blank (or all-whitespace) [query] matches nothing.
  * [query]'s leading/trailing whitespace is trimmed before comparing.
  */
-internal fun matchesAlbum(album: Album, query: String): Boolean {
-    TODO("not implemented")
+internal fun matchesAlbum(album: Album, query: String): Boolean = containsQuery(album.title, query)
+
+/** Case-insensitive substring match of the trimmed [query] in [text]; a blank query matches nothing. */
+private fun containsQuery(text: String, query: String): Boolean {
+    val trimmedQuery = query.trim()
+    if (trimmedQuery.isEmpty()) return false
+    return text.lowercase().contains(trimmedQuery.lowercase())
 }

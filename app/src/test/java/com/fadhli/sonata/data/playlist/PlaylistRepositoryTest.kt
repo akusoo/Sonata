@@ -3,6 +3,7 @@ package com.fadhli.sonata.data.playlist
 import android.net.Uri
 import app.cash.turbine.test
 import com.fadhli.sonata.data.db.PlaylistDao
+import com.fadhli.sonata.data.db.PlaylistTrackCount
 import com.fadhli.sonata.data.db.PlaylistTrackEntity
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Track
@@ -119,6 +120,36 @@ class PlaylistRepositoryTest {
 
         repository.playlistTracks(10L).test {
             assertThat(awaitItem()).containsExactly(trackB, trackA).inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // --- playlistTrackCounts ---
+
+    @Test
+    fun `playlistTrackCounts maps the dao rows to a playlist id to count map`() = runTest {
+        val playlistDao = mockk<PlaylistDao> {
+            every { playlistTrackCounts() } returns flowOf(
+                listOf(PlaylistTrackCount(playlistId = 1L, trackCount = 12), PlaylistTrackCount(playlistId = 4L, trackCount = 1)),
+            )
+        }
+        val repository = PlaylistRepository(playlistDao, mockk<MediaLibraryRepository>())
+
+        repository.playlistTrackCounts().test {
+            assertThat(awaitItem()).containsExactly(1L, 12, 4L, 1)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `playlistTrackCounts is an empty map when no playlist has tracks`() = runTest {
+        val playlistDao = mockk<PlaylistDao> {
+            every { playlistTrackCounts() } returns flowOf(emptyList())
+        }
+        val repository = PlaylistRepository(playlistDao, mockk<MediaLibraryRepository>())
+
+        repository.playlistTrackCounts().test {
+            assertThat(awaitItem()).isEmpty()
             cancelAndIgnoreRemainingEvents()
         }
     }

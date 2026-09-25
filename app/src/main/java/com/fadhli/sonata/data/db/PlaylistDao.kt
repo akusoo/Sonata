@@ -57,6 +57,10 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY position ASC")
     fun playlistTracks(playlistId: Long): Flow<List<PlaylistTrackEntity>>
 
+    /** How many tracks each non-empty playlist holds; playlists with no tracks have no row. */
+    @Query("SELECT playlistId, COUNT(*) AS trackCount FROM playlist_tracks GROUP BY playlistId")
+    fun playlistTrackCounts(): Flow<List<PlaylistTrackCount>>
+
     /**
      * One-shot lookup of which playlists already contain [trackId] — what
      * an "add to playlist" bottom sheet needs to render toggle/checkmark
@@ -103,3 +107,6 @@ interface PlaylistDao {
         updatePlaylistTracks(reorderedTracks.mapIndexed { index, track -> track.copy(position = index) })
     }
 }
+
+/** One row of [PlaylistDao.playlistTrackCounts]: a playlist id and how many track entries it has. */
+data class PlaylistTrackCount(val playlistId: Long, val trackCount: Int)

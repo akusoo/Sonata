@@ -17,6 +17,28 @@ class AddToPlaylistViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
+    fun uiState_carriesTheTrackCountPerPlaylist() = runTest(mainDispatcherRule.dispatcher) {
+        val playlistRepository: PlaylistRepository = mockk(relaxed = true)
+        val playlists = listOf(
+            PlaylistEntity(id = 1, name = "Playlist 1", createdAt = 0),
+            PlaylistEntity(id = 2, name = "Playlist 2", createdAt = 0),
+        )
+        io.mockk.every { playlistRepository.playlists() } returns flowOf(playlists)
+        io.mockk.every { playlistRepository.playlistTrackCounts() } returns flowOf(mapOf(1L to 7))
+        coEvery { playlistRepository.playlistIdsContaining(1L) } returns emptySet()
+
+        val viewModel = AddToPlaylistViewModel(trackId = 1L, playlistRepository = playlistRepository)
+
+        app.cash.turbine.turbineScope {
+            val turbine = viewModel.uiState.testIn(backgroundScope)
+            var state = turbine.awaitItem()
+            while (state !is AddToPlaylistUiState.Loaded) state = turbine.awaitItem()
+            com.google.common.truth.Truth.assertThat(state.trackCounts).containsExactly(1L, 7)
+            turbine.cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun onToggle_addsTrackWhenNotPresent() = runTest(mainDispatcherRule.dispatcher) {
         val playlistRepository: PlaylistRepository = mockk(relaxed = true)
         val playlists = listOf(

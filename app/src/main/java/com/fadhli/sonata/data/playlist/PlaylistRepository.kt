@@ -45,6 +45,13 @@ class PlaylistRepository(
             resolveOrderedTracks(entries, tracks.associateBy { it.id })
         }
 
+    /**
+     * Track count per playlist id, for the add-to-list sheet. A playlist with no tracks is absent from the
+     * map (read it as 0). Counts stored entries, so a track deleted from disk still counts until it is
+     * removed from the playlist.
+     */
+    fun playlistTrackCounts(): Flow<Map<Long, Int>> = TODO("3c-3: not implemented yet")
+
     /** Creates a playlist named [name], returning its new row ID. */
     suspend fun createPlaylist(name: String): Long =
         playlistDao.insertPlaylist(PlaylistEntity(name = name, createdAt = System.currentTimeMillis()))

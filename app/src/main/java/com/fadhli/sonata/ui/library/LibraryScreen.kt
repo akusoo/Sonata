@@ -2,10 +2,12 @@ package com.fadhli.sonata.ui.library
 
 import android.net.Uri
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -261,16 +263,26 @@ private fun LedgerTrackRow(
             )
         },
         trailing = {
-            Text(
-                text = formatDuration(track.durationMs),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            TrackFavoriteButton(isFavorited = isFavorited, onClick = onToggleFavoriteClick)
-            TrackOverflowMenu(
-                onAddToPlaylistClick = onAddToPlaylistClick,
-                onPlayNextClick = onPlayNextClick,
-            )
+            // Nudged 12dp right, the same as the sort icon in the sub-tab row (SortIconButton): a 48dp
+            // IconButton centres its 24dp glyph, so the glyph's right edge sits ~12dp inside the
+            // target. The nudge puts the glyphs (not just the touch targets) on the 22dp margin, in
+            // line with the sort icon above. The whole cluster moves together; the targets stay 48dp.
+            Row(
+                modifier = Modifier.offset(x = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = formatDuration(track.durationMs),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TrackFavoriteButton(isFavorited = isFavorited, onClick = onToggleFavoriteClick)
+                TrackOverflowMenu(
+                    onAddToPlaylistClick = onAddToPlaylistClick,
+                    onPlayNextClick = onPlayNextClick,
+                )
+            }
         },
     )
 }

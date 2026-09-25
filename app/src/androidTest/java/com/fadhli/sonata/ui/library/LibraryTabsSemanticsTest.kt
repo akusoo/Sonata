@@ -173,6 +173,15 @@ class LibraryTabsSemanticsTest {
     }
 
     @Test
+    fun trackRowOverflow_lineUpWithTheSortIcon() {
+        show()
+        val sortIcon = composeRule.onNodeWithContentDescription("Sort library").getBoundsInRoot()
+        val overflow = composeRule.onAllNodes(hasContentDescription("Track actions"))[0].getBoundsInRoot()
+        // Both are 48dp buttons nudged 12dp right, so their right edges (and their glyphs) share one line.
+        assertThat(overflow.right.value).isWithin(0.5f).of(sortIcon.right.value)
+    }
+
+    @Test
     fun sortIcon_isGoneFromTheTabRow_onTheAlbumsTab() {
         show()
         tab("Albums").performClick()

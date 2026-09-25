@@ -431,6 +431,7 @@ class MainActivity : ComponentActivity() {
                                                 factory = PlaylistDetailViewModel.Factory(
                                                     playlistId,
                                                     app.playlistRepository,
+                                                    app.playbackController,
                                                 ),
                                             )
                                             val detailState by playlistDetailViewModel.uiState
@@ -438,6 +439,11 @@ class MainActivity : ComponentActivity() {
                                             PlaylistDetailScreen(
                                                 state = detailState,
                                                 onReorder = playlistDetailViewModel::onReorder,
+                                                onPlayAll = playlistDetailViewModel::onPlayAll,
+                                                onShuffle = playlistDetailViewModel::onShuffle,
+                                                onTrackClick = playlistDetailViewModel::onTrackClick,
+                                                onRemove = playlistDetailViewModel::onRemove,
+                                                onUnpin = playlistDetailViewModel::onUnpin,
                                                 // Back to the Playlists list (not a bare pop): if the
                                                 // user already backed out, this is a no-op instead of
                                                 // popping the screen underneath it.

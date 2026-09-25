@@ -5,14 +5,11 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertHeightIsAtLeast
-import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
 import com.fadhli.sonata.ui.theme.SonataTheme
@@ -100,16 +97,24 @@ class QueueScreenSemanticsTest {
     }
 
     @Test
-    fun handle_is48dp_andMoveActionsMapToRealIndices() {
+    fun upNextRow_isOneStop_carryingTheMoveActions_mappedToRealIndices() {
         var moved: Pair<Int, Int>? = null
         show(onReorder = { from, to -> moved = from to to })
-        val third = composeRule.onNode(hasContentDescription("Reorder Third"))
-        third.assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        // The clickable row merges its handle, so the move actions sit on the row node.
+        val third = composeRule.onNodeWithText("Third")
         val actions = third.fetchSemanticsNode().config[SemanticsActions.CustomActions]
         // The first UP NEXT row cannot move up (the current row is not part of the list).
         assertThat(actions.map { it.label }).containsExactly("Move down")
         actions.first { it.label == "Move down" }.action()
         assertThat(moved).isEqualTo(2 to 3)
+    }
+
+    @Test
+    fun currentRow_isOneStop() {
+        show()
+        // Title and artist merge into a single node, so "Second" and "Artist 2" are read together.
+        val current = composeRule.onNodeWithText("Second").fetchSemanticsNode()
+        assertThat(current.config[SemanticsProperties.Text].joinToString { it.text }).contains("Artist 2")
     }
 
     @Test

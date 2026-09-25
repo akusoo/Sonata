@@ -21,11 +21,13 @@ import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,7 +67,7 @@ import com.fadhli.sonata.ui.theme.SonataTheme
 import kotlin.math.roundToInt
 
 private val NOW_PLAYING_ART = 46.dp
-private val EDIT_ART = 40.dp
+private val UP_NEXT_ART = 40.dp
 
 private val SectionLabelStyle = TextStyle(
     fontFamily = JetBrainsMono,
@@ -106,8 +108,8 @@ private val HandleStyle = TextStyle(
  *   to preserve, [onReorder] recomputes the whole [PlaybackUiState]).
  * - Only the dragged row moves during a drag; the target index is still
  *   computed correctly at drop time (see [dragTargetIndex]).
- * - Item height is measured from whichever row lays out last and assumed
- *   uniform across rows for the drag maths (a title can wrap to two lines).
+ * - The drag maths uses the dragged row's own height (measured when the drag starts) as
+ *   the step per item, so a much taller neighbour can make the drop feel off by one.
  */
 @Composable
 fun QueueScreen(
@@ -137,13 +139,22 @@ fun QueueScreen(
         val hasCurrent = hasCurrentRow(queue.size, currentIndex)
         val upNextSize = upNextCount(queue.size, currentIndex)
 
-        var showClearDialog by remember { mutableStateOf(false) }
+        var showClearDialog by rememberSaveable { mutableStateOf(false) }
+        // Nothing left to clear (the last up-next row went, or the queue ended): close the dialog.
+        LaunchedEffect(upNextSize == 0) { if (upNextSize == 0) showClearDialog = false }
 
-        // Drag-to-reorder state (positions are UP NEXT positions, 0 = the first row under the label).
+        // Drag-to-reorder state. The dragged row is remembered by its REAL queue index, not its position
+        // in UP NEXT: positions shift when the current item advances mid-drag, the real index does not.
         // Transient interaction state, not business state, like NowPlayingScreen's scrub-drag value.
-        var draggedPosition by remember { mutableStateOf<Int?>(null) }
+        var draggedRealIndex by remember { mutableStateOf<Int?>(null) }
         var dragOffsetPx by remember { mutableFloatStateOf(0f) }
         var itemHeightPx by remember { mutableFloatStateOf(0f) }
+
+        // The current item advancing cancels an in-flight drag's gesture without a callback: reset.
+        LaunchedEffect(currentIndex) {
+            draggedRealIndex = null
+            dragOffsetPx = 0f
+        }
 
         LazyColumn(modifier = Modifier.fillMaxSize()) {
             if (hasCurrent) {
@@ -173,37 +184,37 @@ fun QueueScreen(
                     key = { position, item -> "${upNextQueueIndex(position, currentIndex)}-${item.trackId}" },
                 ) { position, item ->
                     val realIndex = upNextQueueIndex(position, currentIndex)
-                    val isDragged = draggedPosition == position
+                    val isDragged = draggedRealIndex == realIndex
                     UpNextRow(
                         item = item,
                         showDivider = showsDividerAfter(position, upNextSize) && !isDragged,
                         onClick = { onQueueItemClick(realIndex) },
                         onRemoveClick = { onRemove(realIndex) },
                         onDragStart = { rowHeightPx ->
-                            draggedPosition = position
+                            draggedRealIndex = realIndex
                             dragOffsetPx = 0f
                             itemHeightPx = rowHeightPx
                         },
                         onDrag = { delta -> dragOffsetPx += delta },
                         onDragEnd = {
-                            val from = draggedPosition
-                            if (from != null) {
+                            val from = draggedRealIndex
+                            // Only a row still in UP NEXT can be dropped (it may have become the current item).
+                            if (from != null && from > currentIndex && from < queue.size) {
+                                val fromPosition = from - (currentIndex.coerceAtLeast(-1) + 1)
                                 val target = dragTargetIndex(
-                                    draggedIndex = from,
+                                    draggedIndex = fromPosition,
                                     dragOffsetPx = dragOffsetPx,
                                     itemHeightPx = itemHeightPx,
                                     itemCount = upNextSize,
                                 )
-                                if (target != from) {
-                                    onReorder(upNextQueueIndex(from, currentIndex), upNextQueueIndex(target, currentIndex))
-                                }
+                                if (target != fromPosition) onReorder(from, upNextQueueIndex(target, currentIndex))
                             }
-                            draggedPosition = null
+                            draggedRealIndex = null
                             dragOffsetPx = 0f
                         },
                         // A cancelled gesture (the system took the touch) must not reorder.
                         onDragCancel = {
-                            draggedPosition = null
+                            draggedRealIndex = null
                             dragOffsetPx = 0f
                         },
                         onMoveUp = if (position > 0) {
@@ -259,8 +270,9 @@ private fun SectionLabel(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = SCREEN_SIDE_PADDING, end = SCREEN_SIDE_PADDING - 8.dp)
-            .heightIfTrailing(trailing != null),
+            // The trailing UnderlineButton pads its label by 8dp, so pull the row's end in by that much.
+            .padding(start = SCREEN_SIDE_PADDING, end = if (trailing != null) SCREEN_SIDE_PADDING - 8.dp else SCREEN_SIDE_PADDING)
+            .sizeIn(minHeight = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -286,10 +298,6 @@ private fun SectionLabel(
     }
 }
 
-/** A label row with a 48dp control is at least 48dp tall; a bare label gets its own breathing room. */
-private fun Modifier.heightIfTrailing(hasTrailing: Boolean): Modifier =
-    if (hasTrailing) this.sizeIn(minHeight = 48.dp) else this.padding(vertical = 12.dp)
-
 /** The current item: EQ bars in front of a 46dp art tile, title and artist. Static, no controls. */
 @Composable
 private fun NowPlayingRow(item: QueueItem, isPlaying: Boolean) {
@@ -298,6 +306,8 @@ private fun NowPlayingRow(item: QueueItem, isPlaying: Boolean) {
         secondary = item.artist,
         onClick = null,
         showDivider = false,
+        // Not clickable, so nothing merges the title and artist by itself: make them one TalkBack stop.
+        modifier = Modifier.semantics(mergeDescendants = true) {},
         leading = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Decorative (hidden by EqualizerBars itself); it sits where a track number would.
@@ -317,8 +327,8 @@ private fun NowPlayingRow(item: QueueItem, isPlaying: Boolean) {
 
 /**
  * An UP NEXT row: `≡` drag handle, 40dp art, title and artist, `remove`. Tapping it skips to it. The
- * handle is the one place to drag and the one TalkBack stop for reordering (it carries the move up /
- * move down actions). The drag callbacks are read through [rememberUpdatedState]: the handle's
+ * handle is the one place to touch-drag; for TalkBack the row is one merged stop that carries the
+ * move up / move down actions (the handle's semantics merge into it), with `remove` its own button. The drag callbacks are read through [rememberUpdatedState]: the handle's
  * pointerInput coroutine is not relaunched when a reorder shifts positions or the list size.
  */
 @Composable
@@ -338,7 +348,6 @@ private fun UpNextRow(
     val colors = MaterialTheme.colorScheme
     val moveUpLabel = stringResource(R.string.move_up_action_label)
     val moveDownLabel = stringResource(R.string.move_down_action_label)
-    val handleDescription = stringResource(R.string.queue_reorder_named_content_description, item.title)
     val removeDescription = stringResource(R.string.queue_remove_named_content_description, item.title)
     val currentOnDragStart by rememberUpdatedState(onDragStart)
     val currentOnDrag by rememberUpdatedState(onDrag)
@@ -368,8 +377,10 @@ private fun UpNextRow(
                                 onDragCancel = { currentOnDragCancel() },
                             )
                         }
+                        // The row is clickable, so it merges this handle into ONE stop: the move actions end up on
+                        // the row (as before the restyle), and a description here would be read inside the row's
+                        // speech. So the handle carries the actions only, no description.
                         .semantics {
-                            contentDescription = handleDescription
                             customActions = buildList {
                                 if (onMoveUp != null) add(CustomAccessibilityAction(moveUpLabel) { onMoveUp(); true })
                                 if (onMoveDown != null) add(CustomAccessibilityAction(moveDownLabel) { onMoveDown(); true })
@@ -389,7 +400,7 @@ private fun UpNextRow(
                     shapeKey = item.trackId,
                     cellSize = QUEUE_ART_CELL,
                     contentDescription = null,
-                    modifier = Modifier.padding(start = 4.dp).size(EDIT_ART),
+                    modifier = Modifier.padding(start = 4.dp).size(UP_NEXT_ART),
                 )
             }
         },

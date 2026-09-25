@@ -254,4 +254,51 @@
     </plurals>
     <!-- 1$ = track count ("12 tracks"), 2$ = total time ("1h 40m") -->
     <string name="playlist_detail_meta">%1$s · %2$s</string>
+
+    <!-- Bottom sheets (3c-3). One block at the end of the file. -->
+    <string name="sheet_track_play_next">play next</string>
+    <string name="sheet_track_add_to_queue">add to queue</string>
+    <string name="sheet_track_add_to_playlist">add to playlist…</string>
+    <string name="sheet_track_favorite">favorite</string>
+    <string name="sheet_track_unfavorite">unfavorite</string>
+    <string name="sheet_track_go_to_album">go to album</string>
+    <string name="sheet_track_go_to_artist">go to artist</string>
+    <string name="sheet_track_info">track info</string>
+
+    <string name="sheet_playlist_play">play</string>
+    <string name="sheet_playlist_shuffle">shuffle</string>
+    <string name="sheet_playlist_rename">rename…</string>
+    <string name="sheet_playlist_pin">pin</string>
+    <string name="sheet_playlist_unpin">unpin</string>
+    <string name="sheet_playlist_delete">delete…</string>
+
+    <string name="sheet_add_to_list_title">Add to list</string>
+    <string name="sheet_add_to_list_new">+ new playlist</string>
+    <string name="sheet_add_to_list_new_content_description">New playlist</string>
+    <string name="sheet_done">done</string>
+    <!-- 1$ = playlist name, 2$ = track count text ("12 tracks") -->
+    <string name="sheet_add_to_list_row_description">%1$s, %2$s</string>
+
+    <string name="sheet_sort_filter_title">Sort &amp; filter</string>
+    <string name="sheet_sort_by">Sort by</string>
+    <string name="sheet_order">Order</string>
+    <string name="sheet_filter">Filter</string>
+    <string name="sheet_favorites_only">favorites only</string>
+    <string name="sheet_reset">reset</string>
+    <string name="sheet_apply">apply</string>
+
+    <string name="sheet_track_info_title">Track info</string>
+    <string name="sheet_track_info_loading">reading the file…</string>
+    <string name="sheet_close">close</string>
+    <string name="sheet_info_format">format</string>
+    <string name="sheet_info_bitrate">bitrate</string>
+    <string name="sheet_info_sample_rate">sample rate</string>
+    <string name="sheet_info_size">size</string>
+    <string name="sheet_info_added">added</string>
+    <string name="sheet_info_path">path</string>
+
+    <string name="sheet_checked_state">in this list</string>
+    <string name="sheet_unchecked_state">not in this list</string>
+    <string name="sheet_favorites_only_on">on</string>
+    <string name="sheet_favorites_only_off">off</string>
 </resources>

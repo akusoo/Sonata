@@ -1,0 +1,85 @@
+package com.fadhli.sonata.ui.sheets
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.unit.dp
+import com.fadhli.sonata.ui.common.tornBarPath
+import com.fadhli.sonata.ui.theme.SonataInk
+
+/** Height of the sheet's torn top edge (peak to valley); the content starts below it. */
+private val TORN_EDGE_AMPLITUDE = 6.dp
+
+/** Mean peak-to-peak distance of the torn edge, the same ~48dp as the mini-player's. */
+private val TORN_EDGE_PERIOD = 48.dp
+
+/**
+ * The frame every bottom sheet in the app sits in (3c-3): a modal sheet with an ink scrim at 45%, a paper
+ * surface with NO corner radius and NO elevation (a deliberate break from the usual rounded-top sheet),
+ * and a torn zigzag top edge that is the same polygon as the mini-player's, drawn as one filled path (never
+ * `Modifier.clip`, see `TornEdge.kt`). The scrim, back-press and swipe-down dismissal, focus on open and
+ * TalkBack's dismiss action all come from Material's [ModalBottomSheet]; only its visual chrome is replaced.
+ * The sheet sizes to [content]; it opens fully expanded (no half-open stop).
+ *
+ * @param onDismiss called when the scrim is tapped, the sheet is swiped away or back is pressed.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BottomSheetFrame(
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        // Transparent, square, flat: the paper surface (with its torn top) is drawn by the Column below,
+        // so the scrim shows through the notches of the wave.
+        containerColor = Color.Transparent,
+        shape = RectangleShape,
+        tonalElevation = 0.dp,
+        scrimColor = SonataInk.copy(alpha = SCRIM_ALPHA),
+        dragHandle = null,
+        // No inset padding around the surface: the paper runs behind the navigation bar and the column
+        // below pads its own content clear of it.
+        contentWindowInsets = { WindowInsets(0) },
+    ) {
+        TornSheetSurface(modifier = modifier, content = content)
+    }
+}
+
+@Composable
+private fun TornSheetSurface(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val paper = MaterialTheme.colorScheme.background
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .drawWithCache {
+                val path = tornBarPath(
+                    widthPx = size.width,
+                    heightPx = size.height,
+                    amplitudePx = TORN_EDGE_AMPLITUDE.toPx(),
+                    basePeriodPx = TORN_EDGE_PERIOD.toPx(),
+                )
+                onDrawBehind { drawPath(path, paper) }
+            }
+            .padding(top = TORN_EDGE_AMPLITUDE)
+            .navigationBarsPadding(),
+        content = content,
+    )
+}
+
+/** The scrim: `ink` at 45% behind the sheet. */
+internal const val SCRIM_ALPHA = 0.45f

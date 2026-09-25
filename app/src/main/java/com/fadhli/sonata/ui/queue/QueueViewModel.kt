@@ -34,6 +34,9 @@ class QueueViewModel(
     /** Removes the queue item at [index]. */
     fun onRemove(index: Int) = playbackController.removeFromQueue(index)
 
+    /** Removes every item except the current one, which keeps playing (the clear-queue dialog's confirm). */
+    fun onClear() = playbackController.clearQueue()
+
     class Factory(
         private val playbackController: PlaybackController,
     ) : ViewModelProvider.Factory {

@@ -203,6 +203,21 @@
     <!-- 1$ = albums ("3 albums"), 2$ = tracks ("24 tracks") -->
     <string name="library_artist_secondary">%1$s · %2$s</string>
 
+    <!-- Queue restyle (3c-5c). One block at the end of the file. -->
+    <string name="queue_section_now_playing">Now playing</string>
+    <string name="queue_section_up_next">Up next</string>
+    <string name="queue_section_history">History</string>
+    <!-- %1$d = how many up-next tracks are not listed (the list shows the first 20) -->
+    <string name="queue_up_next_more">+%1$d more</string>
+    <string name="queue_clear">clear</string>
+    <string name="queue_clear_content_description">Clear queue</string>
+    <string name="queue_clear_title">Clear queue?</string>
+    <string name="queue_clear_body">Everything else in the queue is removed. The current track keeps playing.</string>
+    <string name="queue_clear_confirm">clear</string>
+    <string name="queue_clear_cancel">cancel</string>
+    <string name="queue_remove_named_content_description">Remove %1$s from queue</string>
+    <string name="queue_remove_label">remove</string>
+
     <!-- Album / artist detail (3c-5a). One block at the end of the file. -->
     <string name="back_link_library">‹ library</string>
     <string name="back_link_search">‹ search</string>

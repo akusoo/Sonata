@@ -57,6 +57,8 @@ class NowPlayingViewModel(
             ),
         )
 
+    private var shuffleOnInFlight = false
+
     fun onPlayPauseClick() = playbackController.togglePlayPause()
 
     fun onSkipNextClick() = playbackController.skipToNext()
@@ -74,8 +76,15 @@ class NowPlayingViewModel(
         if (playbackController.state.value.shuffleModeEnabled) {
             playbackController.toggleShuffle(emptyList())
         } else {
+            // A second tap while the library read is still running would reach the controller as a toggle-off.
+            if (shuffleOnInFlight) return
+            shuffleOnInFlight = true
             viewModelScope.launch {
-                playbackController.toggleShuffle(mediaLibraryRepository.tracks().first())
+                try {
+                    playbackController.toggleShuffle(mediaLibraryRepository.tracks().first())
+                } finally {
+                    shuffleOnInFlight = false
+                }
             }
         }
     }

@@ -134,6 +134,12 @@ class PlaybackController(
     private var smartShuffleActive = false
     private var smartShuffleLibrary: List<Track> = emptyList()
 
+    /** Ends smart shuffle (no more top-ups) and drops the library snapshot; tracks already queued stay. */
+    private fun stopSmartShuffle() {
+        smartShuffleActive = false
+        smartShuffleLibrary = emptyList()
+    }
+
     private val playerListener = object : Player.Listener {
         // Fires before onEvents refreshes _state, so _state.value.currentTrack is still the outgoing track.
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -151,6 +157,11 @@ class PlaybackController(
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
+            // Someone else (e.g. an external session controller) switched Media3 shuffle on: smart shuffle's appends
+            // would scatter through the shuffle order, so it stands down.
+            if (events.contains(Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED) && player.shuffleModeEnabled) {
+                stopSmartShuffle()
+            }
             if (events.containsAny(
                     Player.EVENT_IS_PLAYING_CHANGED,
                     Player.EVENT_MEDIA_ITEM_TRANSITION,
@@ -223,8 +234,7 @@ class PlaybackController(
         controllerFuture = null
         history = emptyList()
         lastTransitionTrack = null
-        smartShuffleActive = false
-        smartShuffleLibrary = emptyList()
+        stopSmartShuffle()
         _state.value = PlaybackUiState.DISCONNECTED
     }
 
@@ -238,7 +248,7 @@ class PlaybackController(
     fun playQueue(tracks: List<Track>, startIndex: Int = 0) {
         val mediaController = controller ?: return
         if (tracks.isEmpty()) return
-        smartShuffleActive = false
+        stopSmartShuffle()
         val clampedIndex = clampQueueStartIndex(tracks, startIndex)
         mediaController.setMediaItems(tracks.map { it.toMediaItem() }, clampedIndex, C.TIME_UNSET)
         mediaController.prepare()
@@ -256,7 +266,7 @@ class PlaybackController(
     fun playQueueShuffled(tracks: List<Track>) {
         val mediaController = controller ?: return
         if (tracks.isEmpty()) return
-        smartShuffleActive = false
+        stopSmartShuffle()
         mediaController.shuffleModeEnabled = true
         // resetPosition = true starts at the default position of the first window IN SHUFFLE ORDER
         // (Media3 picks it with the shuffle mode already applied), unlike a fixed start index.
@@ -295,7 +305,7 @@ class PlaybackController(
     fun setShuffleModeEnabled(enabled: Boolean) {
         val mediaController = controller ?: return
         // An explicit set takes over from smart shuffle (it has its own way of being on).
-        smartShuffleActive = false
+        stopSmartShuffle()
         mediaController.shuffleModeEnabled = enabled
         _state.update { it.copy(shuffleModeEnabled = mediaController.shuffleModeEnabled) }
     }
@@ -312,8 +322,7 @@ class PlaybackController(
         val mediaController = controller ?: return
         if (mediaController.shuffleModeEnabled || smartShuffleActive) {
             mediaController.shuffleModeEnabled = false
-            smartShuffleActive = false
-            smartShuffleLibrary = emptyList()
+            stopSmartShuffle()
             _state.update { it.copy(shuffleModeEnabled = false) }
             return
         }
@@ -452,7 +461,7 @@ class PlaybackController(
      */
     fun clearQueue() {
         val mediaController = controller ?: return
-        smartShuffleActive = false
+        stopSmartShuffle()
         val ranges = clearQueueRanges(mediaController.currentMediaItemIndex, mediaController.mediaItemCount)
         for (range in ranges) {
             mediaController.removeMediaItems(range.first, range.last + 1)

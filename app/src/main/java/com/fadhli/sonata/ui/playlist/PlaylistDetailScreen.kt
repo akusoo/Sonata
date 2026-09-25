@@ -1,15 +1,21 @@
 package com.fadhli.sonata.ui.playlist
 
 import android.net.Uri
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -19,41 +25,100 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.EmptyState
+import com.fadhli.sonata.ui.common.HalftonePlaceholder
+import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.LoadingIndicator
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
+import com.fadhli.sonata.ui.common.UnderlineButton
+import com.fadhli.sonata.ui.common.UnderlineButtonStyle
+import com.fadhli.sonata.ui.common.cellSizeForTile
+import com.fadhli.sonata.ui.common.formatHoursMinutes
+import com.fadhli.sonata.ui.common.showsDividerAfter
+import com.fadhli.sonata.ui.nowplaying.formatDuration
+import com.fadhli.sonata.ui.queue.dragTargetIndex
+import com.fadhli.sonata.ui.theme.ArchivoBlack
+import com.fadhli.sonata.ui.theme.JetBrainsMono
+import com.fadhli.sonata.ui.theme.SonataShock
 import com.fadhli.sonata.ui.theme.SonataTheme
-import java.util.Locale
-import kotlin.math.roundToInt
+
+private val TILE_SIZE = 120.dp
+private val COLLAGE_BACK_OFFSET_X = 8.dp
+private val COLLAGE_BACK_OFFSET_Y = 6.dp
+private val VIEW_ART_SIZE = 46.dp
+private val EDIT_ART_SIZE = 40.dp
+
+/** Shifts a lifted row 6dp right, per the edit-mode board. */
+private val LIFT_OFFSET_X = 6.dp
+private val INSERTION_RULE_HEIGHT = 2.dp
+
+private val PlaylistTitleStyle = TextStyle(
+    fontFamily = ArchivoBlack,
+    fontWeight = FontWeight.Black,
+    fontSize = 24.sp,
+    lineHeight = 24.sp,
+)
+
+private val MetaStyle = TextStyle(
+    fontFamily = JetBrainsMono,
+    fontWeight = FontWeight.Normal,
+    fontSize = 10.5.sp,
+)
+
+private val HandleStyle = TextStyle(
+    fontFamily = JetBrainsMono,
+    fontWeight = FontWeight.Bold,
+    fontSize = 16.sp,
+)
 
 /**
- * Playlist detail screen: displays a single playlist's name and its reorderable
- * track list.
+ * Playlist detail: the header (a two-print collage of the first track's art,
+ * name, `N tracks · Hh Mm`, and `unpin` when pinned), the `play all` /
+ * `shuffle` / `edit` action row, and the tracks as ledger rows.
+ *
+ * Two modes, toggled by `edit` / `done` (plain saveable UI state, not owned by
+ * the view model):
+ * - View: a row plays from that track; no drag, no remove.
+ * - Edit: each row is a `≡` drag handle, the art, the title and a `remove`
+ *   button. Dragging the handle reorders on drop ([onReorder], the drop index
+ *   from `dragTargetIndex`), with an accentStrong insertion rule where it will
+ *   land. Rows are not tappable in edit mode.
  *
  * - [PlaylistDetailUiState.Loading]: centered [LoadingIndicator].
- * - [PlaylistDetailUiState.NotFound]: the playlist is gone (deleted while
- *   this screen was open). Renders nothing — just paper, so the frames before
- *   the pop don't flash a spinner or an empty-list message — and calls
- *   [onNotFound] once so the caller can navigate back.
- * - [PlaylistDetailUiState.Loaded] with empty list: [EmptyState].
- * - [PlaylistDetailUiState.Loaded] with tracks: title + [LazyColumn] of
- *   reorderable track rows (long-press to pick up, drag to reorder).
+ * - [PlaylistDetailUiState.NotFound]: the playlist is gone. Renders nothing and
+ *   calls [onNotFound] once so the caller can navigate back.
+ * - [PlaylistDetailUiState.Loaded] with no tracks: the header and an [EmptyState].
  */
 @Composable
 fun PlaylistDetailScreen(
@@ -61,9 +126,16 @@ fun PlaylistDetailScreen(
     onReorder: (fromIndex: Int, toIndex: Int) -> Unit,
     onNotFound: () -> Unit,
     onBrowseLibrary: () -> Unit = {},
+    onPlayAll: () -> Unit = {},
+    onShuffle: () -> Unit = {},
+    onTrackClick: (index: Int) -> Unit = {},
+    onRemove: (trackId: Long) -> Unit = {},
+    onUnpin: () -> Unit = {},
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    var editMode by rememberSaveable { mutableStateOf(false) }
+
     Column(modifier = modifier.fillMaxSize()) {
         header()
 
@@ -83,16 +155,8 @@ fun PlaylistDetailScreen(
             }
 
             is PlaylistDetailUiState.Loaded -> {
-                // Playlist name title
-                Text(
-                    text = state.playlistName,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(horizontal = SCREEN_SIDE_PADDING, vertical = 16.dp),
-                )
-
-                // Track list
                 if (state.tracks.isEmpty()) {
+                    PlaylistHeader(state, onUnpin)
                     EmptyState(
                         icon = Icons.Filled.PlaylistAdd,
                         title = stringResource(R.string.playlist_detail_empty_title),
@@ -101,12 +165,16 @@ fun PlaylistDetailScreen(
                         onAction = onBrowseLibrary,
                     )
                 } else {
-                    ReorderableTrackList(
-                        tracks = state.tracks,
+                    TrackList(
+                        state = state,
+                        editMode = editMode,
+                        onEditModeChange = { editMode = it },
                         onReorder = onReorder,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = SCREEN_SIDE_PADDING),
+                        onPlayAll = onPlayAll,
+                        onShuffle = onShuffle,
+                        onTrackClick = onTrackClick,
+                        onRemove = onRemove,
+                        onUnpin = onUnpin,
                     )
                 }
             }
@@ -114,202 +182,377 @@ fun PlaylistDetailScreen(
     }
 }
 
-/**
- * A reorderable list of tracks within a playlist. Long-press a row to pick it
- * up, drag to reorder, drop to finalize. Calls [onReorder] with the indices
- * when reordering completes.
- */
 @Composable
-private fun ReorderableTrackList(
-    tracks: List<Track>,
+private fun TrackList(
+    state: PlaylistDetailUiState.Loaded,
+    editMode: Boolean,
+    onEditModeChange: (Boolean) -> Unit,
     onReorder: (fromIndex: Int, toIndex: Int) -> Unit,
-    modifier: Modifier = Modifier,
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
+    onTrackClick: (index: Int) -> Unit,
+    onRemove: (trackId: Long) -> Unit,
+    onUnpin: () -> Unit,
 ) {
-    // Track which item is being dragged and its current offset. Kept as the
-    // MutableState objects themselves (not destructured into plain values)
-    // — the drag gesture callbacks below live inside one long-running
-    // pointerInput coroutine per row that Compose does NOT relaunch on every
-    // recomposition (the key is Unit), so a destructured plain Int?/Float
-    // would be frozen at whatever it was when that coroutine first started
-    // (always null/0f, since a drag can't have begun yet at that point) —
-    // every onDrag call would then be comparing against that same frozen
-    // null forever, and onReorder would never actually fire. Reading
-    // `.value` on the MutableState itself, at the point of use inside the
-    // callback, always gets the current value instead.
-    val draggedIndexState = remember { mutableStateOf<Int?>(null) }
-    val dragOffsetState = remember { mutableStateOf(0f) }
+    val tracks = state.tracks
+    // Drag state lives here, above the rows: a row's own pointerInput coroutine is not relaunched
+    // on recomposition, so it must read these through the state objects, at the point of use.
+    var draggedIndex by remember { mutableStateOf<Int?>(null) }
+    var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+    var itemHeightPx by remember { mutableFloatStateOf(0f) }
+    // Where the dragged row would land if dropped now (the same maths as the drop itself).
+    val dropTarget = draggedIndex?.let { dragTargetIndex(it, dragOffsetPx, itemHeightPx, tracks.size) }
 
-    // Calculate which item should be swapped based on drag offset
-    val itemHeights = remember { mutableStateOf<Map<Int, Float>>(emptyMap()) }
-
-    val moveUpLabel = stringResource(R.string.move_up_action_label)
-    val moveDownLabel = stringResource(R.string.move_down_action_label)
-
-    LazyColumn(
-        modifier = modifier,
-    ) {
-        itemsIndexed(
-            items = tracks,
-            key = { _, track -> track.id },
-        ) { index, track ->
-            val isDragging = draggedIndexState.value == index
-            val height = itemHeights.value[index] ?: 48.dp.value
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics(mergeDescendants = true) {
-                        customActions = buildList {
-                            if (index > 0) {
-                                add(
-                                    CustomAccessibilityAction(moveUpLabel) {
-                                        onReorder(index, index - 1)
-                                        true
-                                    },
-                                )
-                            }
-                            if (index < tracks.size - 1) {
-                                add(
-                                    CustomAccessibilityAction(moveDownLabel) {
-                                        onReorder(index, index + 1)
-                                        true
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    .let {
-                        if (isDragging) {
-                            it.offset { IntOffset(0, dragOffsetState.value.roundToInt()) }
-                        } else {
-                            it
-                        }
-                    }
-                    .pointerInput(Unit) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = {
-                                draggedIndexState.value = index
-                                dragOffsetState.value = 0f
-                            },
-                            onDrag = { _, dragAmount ->
-                                // The index of the item actually being
-                                // dragged, not this row's own (possibly
-                                // stale, once a swap has happened mid-drag)
-                                // `index`.
-                                val currentIndex = draggedIndexState.value ?: return@detectDragGesturesAfterLongPress
-                                val newOffset = dragOffsetState.value + dragAmount.y
-                                dragOffsetState.value = newOffset
-
-                                // Calculate target index based on drag offset
-                                val targetIndex = when {
-                                    newOffset < -height / 2 && currentIndex > 0 -> currentIndex - 1
-                                    newOffset > height / 2 && currentIndex < tracks.size - 1 -> currentIndex + 1
-                                    else -> currentIndex
-                                }
-
-                                // If we've crossed into another item, perform the swap
-                                if (targetIndex != currentIndex) {
-                                    onReorder(currentIndex, targetIndex)
-                                    draggedIndexState.value = targetIndex
-                                    dragOffsetState.value = 0f
-                                }
-                            },
-                            onDragEnd = {
-                                draggedIndexState.value = null
-                                dragOffsetState.value = 0f
-                            },
-                            onDragCancel = {
-                                draggedIndexState.value = null
-                                dragOffsetState.value = 0f
-                            },
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        item(key = "header") { PlaylistHeader(state, onUnpin) }
+        item(key = "actions") {
+            PlaylistActions(
+                editMode = editMode,
+                onEditModeChange = onEditModeChange,
+                onPlayAll = onPlayAll,
+                onShuffle = onShuffle,
+            )
+        }
+        itemsIndexed(items = tracks, key = { _, track -> track.id }) { index, track ->
+            if (!editMode) {
+                LedgerRow(
+                    title = track.title,
+                    secondary = track.artist,
+                    onClick = { onTrackClick(index) },
+                    showDivider = showsDividerAfter(index, tracks.size),
+                    leading = {
+                        AlbumArt(
+                            contentUri = track.contentUri,
+                            shapeKey = track.id,
+                            cellSize = cellSizeForTile(VIEW_ART_SIZE),
+                            contentDescription = null,
+                            modifier = Modifier.size(VIEW_ART_SIZE),
                         )
                     },
-            ) {
-                TrackRow(
-                    track = track,
-                    isDragging = isDragging,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                    onLayout = { size ->
-                        itemHeights.value = itemHeights.value + (index to size.height.toFloat())
+                    trailing = {
+                        Text(
+                            text = formatDuration(track.durationMs),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     },
+                )
+            } else {
+                val isDragged = draggedIndex == index
+                val rule = when {
+                    draggedIndex == null || dropTarget == null || dropTarget == draggedIndex -> null
+                    index == dropTarget && dropTarget > draggedIndex!! -> InsertionRule.Below
+                    index == dropTarget && dropTarget < draggedIndex!! -> InsertionRule.Above
+                    else -> null
+                }
+                EditRow(
+                    track = track,
+                    isDragged = isDragged,
+                    // The lifted row hides its own divider, per the board.
+                    showDivider = showsDividerAfter(index, tracks.size) && !isDragged,
+                    insertionRule = rule,
+                    onRemove = { onRemove(track.id) },
+                    onDragStart = {
+                        draggedIndex = index
+                        dragOffsetPx = 0f
+                    },
+                    onDrag = { delta -> dragOffsetPx += delta },
+                    onDragEnd = {
+                        val from = draggedIndex
+                        if (from != null) {
+                            val target = dragTargetIndex(from, dragOffsetPx, itemHeightPx, tracks.size)
+                            if (target != from) onReorder(from, target)
+                        }
+                        draggedIndex = null
+                        dragOffsetPx = 0f
+                    },
+                    onMoveUp = if (index > 0) ({ onReorder(index, index - 1) }) else null,
+                    onMoveDown = if (index < tracks.lastIndex) ({ onReorder(index, index + 1) }) else null,
+                    modifier = Modifier
+                        .onGloballyPositioned { itemHeightPx = it.size.height.toFloat() }
+                        .graphicsLayer { translationY = if (isDragged) dragOffsetPx else 0f }
+                        .zIndex(if (isDragged) 1f else 0f),
                 )
             }
         }
     }
 }
 
+private enum class InsertionRule { Above, Below }
+
 /**
- * A single track row showing title, artist, and duration.
+ * The header: a collage tile (the first track's halftone art, printed twice, the
+ * back one offset and fainter; when pinned a tape strip like the pinned tiles'),
+ * the name, `N tracks · Hh Mm`, and `unpin` when pinned.
  */
 @Composable
-private fun TrackRow(
-    track: Track,
-    isDragging: Boolean = false,
-    modifier: Modifier = Modifier,
-    onLayout: (size: androidx.compose.ui.unit.IntSize) -> Unit = {},
+private fun PlaylistHeader(state: PlaylistDetailUiState.Loaded, onUnpin: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val first = state.tracks.firstOrNull()
+    val meta = stringResource(
+        R.string.playlist_detail_meta,
+        pluralStringResource(R.plurals.playlist_detail_track_count, state.tracks.size, state.tracks.size),
+        formatHoursMinutes(state.totalDurationMs),
+    )
+    Row(
+        modifier = Modifier.padding(horizontal = SCREEN_SIDE_PADDING, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CollageTile(first = first, pinned = state.isPinned)
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = state.playlistName.uppercase(),
+                style = PlaylistTitleStyle,
+                color = colors.onBackground,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(text = meta, style = MetaStyle, color = colors.onSurfaceVariant)
+            if (state.isPinned) {
+                val unpinDescription = stringResource(R.string.playlist_unpin_content_description, state.playlistName)
+                UnpinButton(onUnpin = onUnpin, description = unpinDescription)
+            }
+        }
+    }
+}
+
+@Composable
+private fun UnpinButton(onUnpin: () -> Unit, description: String) {
+    UnderlineButton(
+        text = stringResource(R.string.playlist_unpin),
+        onClick = onUnpin,
+        style = UnderlineButtonStyle.Active,
+        contentDescription = description,
+        // The button pads its label by 8dp; pull it back so the label lines up with the text above.
+        modifier = Modifier.offset(x = (-8).dp),
+    )
+}
+
+/**
+ * One track's art twice: the back print at (-8dp, +6dp) and 45% (like the pinned
+ * tiles' back tile), the front print over it, and, when pinned, the tape. Only
+ * the first track's art is used: nothing in this app blends art from several
+ * tracks, so this is a simplification of the design's "mixed palette".
+ */
+@Composable
+private fun CollageTile(first: Track?, pinned: Boolean) {
+    val cell = cellSizeForTile(TILE_SIZE)
+    val width = TILE_SIZE + COLLAGE_BACK_OFFSET_X
+    Box(modifier = Modifier.size(width = width, height = TILE_TOP + TILE_SIZE + COLLAGE_BACK_OFFSET_Y)) {
+        @Composable
+        fun Print(modifier: Modifier) {
+            if (first != null) {
+                AlbumArt(
+                    contentUri = first.contentUri,
+                    shapeKey = first.id,
+                    cellSize = cell,
+                    contentDescription = null,
+                    modifier = modifier.size(TILE_SIZE),
+                )
+            } else {
+                HalftonePlaceholder(cellSize = cell, shapeKey = 0L, modifier = modifier.size(TILE_SIZE))
+            }
+        }
+        Print(
+            Modifier
+                .offset(x = 0.dp, y = TILE_TOP + COLLAGE_BACK_OFFSET_Y)
+                .alpha(PINNED_BACK_ALPHA),
+        )
+        Print(Modifier.offset(x = COLLAGE_BACK_OFFSET_X, y = TILE_TOP))
+        if (pinned) {
+            // Decorative accent (SonataShock is rules and fills only), the same strip as the pinned tiles.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .offset(x = COLLAGE_BACK_OFFSET_X + (TILE_SIZE - TAPE_WIDTH) / 2, y = TAPE_TILT_HEADROOM)
+                    .size(width = TAPE_WIDTH, height = TAPE_HEIGHT)
+                    .graphicsLayer { rotationZ = TAPE_ROTATION_DEGREES }
+                    .background(SonataShock.copy(alpha = TAPE_ALPHA)),
+            )
+        }
+    }
+}
+
+/** `play all` (solid), `shuffle` (dashed) on the left; `edit` (dashed) on the right, or `done` in edit mode. */
+@Composable
+private fun PlaylistActions(
+    editMode: Boolean,
+    onEditModeChange: (Boolean) -> Unit,
+    onPlayAll: () -> Unit,
+    onShuffle: () -> Unit,
 ) {
-    Layout(
-        content = {
-            Row(
-                modifier = modifier,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            // UnderlineButton pads its label by 8dp; pull back so the text sits on the 22dp margin.
+            .padding(horizontal = SCREEN_SIDE_PADDING - 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (!editMode) {
+            UnderlineButton(
+                text = stringResource(R.string.playlist_detail_play_all),
+                onClick = onPlayAll,
+                style = UnderlineButtonStyle.Neutral,
+            )
+            UnderlineButton(
+                text = stringResource(R.string.playlist_detail_shuffle),
+                onClick = onShuffle,
+                style = UnderlineButtonStyle.Muted,
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        if (editMode) {
+            UnderlineButton(
+                text = stringResource(R.string.playlist_detail_done),
+                onClick = { onEditModeChange(false) },
+                style = UnderlineButtonStyle.Neutral,
+                contentDescription = stringResource(R.string.playlist_detail_done_content_description),
+            )
+        } else {
+            UnderlineButton(
+                text = stringResource(R.string.playlist_detail_edit),
+                onClick = { onEditModeChange(true) },
+                style = UnderlineButtonStyle.Muted,
+                contentDescription = stringResource(R.string.playlist_detail_edit_content_description),
+            )
+        }
+    }
+}
+
+/**
+ * An edit-mode row: `≡` drag handle, 40dp art, title and artist, `remove`. Not
+ * tappable. The handle is the one place to drag and the one TalkBack stop for
+ * reordering (it carries the move up / move down actions). Lifted (while
+ * dragged): 6dp right, on the paper-2 fill, with no divider. The insertion rule,
+ * drawn on the row the drop would land next to, is accentStrong (`primary`, not the
+ * decorative accent): it tells you where the track will go, so it is information
+ * rather than decoration.
+ */
+@Composable
+private fun EditRow(
+    track: Track,
+    isDragged: Boolean,
+    showDivider: Boolean,
+    insertionRule: InsertionRule?,
+    onRemove: () -> Unit,
+    onDragStart: () -> Unit,
+    onDrag: (deltaY: Float) -> Unit,
+    onDragEnd: () -> Unit,
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val moveUpLabel = stringResource(R.string.move_up_action_label)
+    val moveDownLabel = stringResource(R.string.move_down_action_label)
+    val handleDescription = stringResource(R.string.playlist_detail_reorder_content_description, track.title)
+    val removeDescription = stringResource(R.string.playlist_detail_remove_content_description, track.title)
+    val ruleColor = colors.primary
+
+    LedgerRow(
+        title = track.title,
+        secondary = track.artist,
+        onClick = null,
+        showDivider = showDivider,
+        modifier = modifier
+            .then(if (isDragged) Modifier.background(colors.surfaceVariant).offset(x = LIFT_OFFSET_X) else Modifier)
+            .drawWithContent {
+                drawContent()
+                val stroke = INSERTION_RULE_HEIGHT.toPx()
+                when (insertionRule) {
+                    InsertionRule.Above ->
+                        drawLine(ruleColor, Offset(0f, stroke / 2), Offset(size.width, stroke / 2), stroke)
+                    InsertionRule.Below ->
+                        drawLine(ruleColor, Offset(0f, size.height - stroke / 2), Offset(size.width, size.height - stroke / 2), stroke)
+                    null -> Unit
+                }
+            },
+        leading = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        // Detect on the handle only (not the whole row), consuming so the list does not scroll.
+                        .pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = { onDragStart() },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    onDrag(dragAmount.y)
+                                },
+                                onDragEnd = onDragEnd,
+                                onDragCancel = onDragEnd,
+                            )
+                        }
+                        .semantics {
+                            contentDescription = handleDescription
+                            customActions = buildList {
+                                if (onMoveUp != null) add(CustomAccessibilityAction(moveUpLabel) { onMoveUp(); true })
+                                if (onMoveDown != null) add(CustomAccessibilityAction(moveDownLabel) { onMoveDown(); true })
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = track.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Text(
-                        text = track.artist,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "≡",
+                        style = HandleStyle,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.clearAndSetSemantics {},
                     )
                 }
-
-                Text(
-                    text = formatDuration(track.durationMs),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp),
+                AlbumArt(
+                    contentUri = track.contentUri,
+                    shapeKey = track.id,
+                    cellSize = cellSizeForTile(EDIT_ART_SIZE),
+                    contentDescription = null,
+                    modifier = Modifier.padding(start = 4.dp).size(EDIT_ART_SIZE),
                 )
             }
         },
-        modifier = Modifier.fillMaxWidth(),
-    ) { measurables, constraints ->
-        val placeable = measurables[0].measure(constraints)
-        val width = placeable.width
-        val height = placeable.height
-        onLayout(androidx.compose.ui.unit.IntSize(width, height))
-        layout(width, height) {
-            placeable.placeRelative(0, 0)
-        }
-    }
+        trailing = {
+            UnderlineButton(
+                text = stringResource(R.string.playlist_detail_remove),
+                onClick = onRemove,
+                style = UnderlineButtonStyle.Destructive,
+                contentDescription = removeDescription,
+            )
+        },
+        // The handle has its own 48dp box, so the row's own start padding is trimmed to keep it on the margin.
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            start = SCREEN_SIDE_PADDING - 12.dp,
+            end = SCREEN_SIDE_PADDING - 8.dp,
+            top = 8.dp,
+            bottom = 8.dp,
+        ),
+    )
 }
 
-/**
- * Formats duration in milliseconds as "m:ss" (e.g., "3:45").
- */
-private fun formatDuration(durationMs: Long): String {
-    val totalSeconds = durationMs / 1000
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return String.format(Locale.US, "%d:%02d", minutes, seconds)
-}
+// Previews
+
+private fun previewTrack(id: Long, title: String) = Track(
+    id = id,
+    title = title,
+    artist = "Artist $id",
+    artistId = 10 + id,
+    album = "Album $id",
+    albumId = 100 + id,
+    durationMs = 200_000L + id * 7_000,
+    trackNumber = id.toInt(),
+    dateAddedSeconds = 0,
+    contentUri = Uri.parse("content://media/external/audio/media/$id"),
+    albumArtUri = Uri.parse("content://media/external/audio/albumart/${100 + id}"),
+)
+
+private val previewTracks = listOf(previewTrack(1, "First Song"), previewTrack(2, "Second Song"), previewTrack(3, "Third Song"))
 
 @Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
 private fun PlaylistDetailScreenLoadingPreview() {
     SonataTheme {
-        PlaylistDetailScreen(
-            state = PlaylistDetailUiState.Loading,
-            onReorder = { _, _ -> },
-            onNotFound = {},
-        )
+        PlaylistDetailScreen(state = PlaylistDetailUiState.Loading, onReorder = { _, _ -> }, onNotFound = {})
     }
 }
 
@@ -317,11 +560,7 @@ private fun PlaylistDetailScreenLoadingPreview() {
 @Composable
 private fun PlaylistDetailScreenNotFoundPreview() {
     SonataTheme {
-        PlaylistDetailScreen(
-            state = PlaylistDetailUiState.NotFound,
-            onReorder = { _, _ -> },
-            onNotFound = {},
-        )
+        PlaylistDetailScreen(state = PlaylistDetailUiState.NotFound, onReorder = { _, _ -> }, onNotFound = {})
     }
 }
 
@@ -330,7 +569,7 @@ private fun PlaylistDetailScreenNotFoundPreview() {
 private fun PlaylistDetailScreenEmptyPreview() {
     SonataTheme {
         PlaylistDetailScreen(
-            state = PlaylistDetailUiState.Loaded("My Playlist", emptyList()),
+            state = PlaylistDetailUiState.Loaded("Empty Mix", emptyList()),
             onReorder = { _, _ -> },
             onNotFound = {},
         )
@@ -341,49 +580,8 @@ private fun PlaylistDetailScreenEmptyPreview() {
 @Composable
 private fun PlaylistDetailScreenLoadedPreview() {
     SonataTheme {
-        val fakeTracks = listOf(
-            Track(
-                id = 1,
-                title = "Song Title One",
-                artist = "Artist Name",
-                artistId = 10,
-                album = "Album Name",
-                albumId = 100,
-                durationMs = 225000, // 3:45
-                trackNumber = 1,
-                dateAddedSeconds = 1234567890,
-                contentUri = Uri.parse("content://media/external/audio/media/1"),
-                albumArtUri = Uri.parse("content://media/external/audio/albumart/100"),
-            ),
-            Track(
-                id = 2,
-                title = "Another Song",
-                artist = "Different Artist",
-                artistId = 11,
-                album = "Different Album",
-                albumId = 101,
-                durationMs = 180000, // 3:00
-                trackNumber = 2,
-                dateAddedSeconds = 1234567900,
-                contentUri = Uri.parse("content://media/external/audio/media/2"),
-                albumArtUri = Uri.parse("content://media/external/audio/albumart/101"),
-            ),
-            Track(
-                id = 3,
-                title = "Yet Another Track",
-                artist = "Yet Another Artist",
-                artistId = 12,
-                album = "Yet Another Album",
-                albumId = 102,
-                durationMs = 300000, // 5:00
-                trackNumber = 3,
-                dateAddedSeconds = 1234567910,
-                contentUri = Uri.parse("content://media/external/audio/media/3"),
-                albumArtUri = Uri.parse("content://media/external/audio/albumart/102"),
-            ),
-        )
         PlaylistDetailScreen(
-            state = PlaylistDetailUiState.Loaded("My Playlist", fakeTracks),
+            state = PlaylistDetailUiState.Loaded("Evening Mix", previewTracks, isPinned = true, totalDurationMs = 660_000),
             onReorder = { _, _ -> },
             onNotFound = {},
         )

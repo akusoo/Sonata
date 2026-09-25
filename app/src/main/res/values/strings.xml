@@ -202,4 +202,21 @@
     </plurals>
     <!-- 1$ = albums ("3 albums"), 2$ = tracks ("24 tracks") -->
     <string name="library_artist_secondary">%1$s · %2$s</string>
+
+    <!-- Playlist detail restyle and edit mode (3c-5b). One block at the end of the file. -->
+    <string name="playlist_detail_play_all">play all</string>
+    <string name="playlist_detail_shuffle">shuffle</string>
+    <string name="playlist_detail_edit">edit</string>
+    <string name="playlist_detail_edit_content_description">Edit playlist</string>
+    <string name="playlist_detail_done">done</string>
+    <string name="playlist_detail_done_content_description">Done editing</string>
+    <string name="playlist_detail_remove">remove</string>
+    <string name="playlist_detail_remove_content_description">Remove %1$s from playlist</string>
+    <string name="playlist_detail_reorder_content_description">Reorder %1$s</string>
+    <plurals name="playlist_detail_track_count">
+        <item quantity="one">%d track</item>
+        <item quantity="other">%d tracks</item>
+    </plurals>
+    <!-- 1$ = track count ("12 tracks"), 2$ = total time ("1h 40m") -->
+    <string name="playlist_detail_meta">%1$s · %2$s</string>
 </resources>

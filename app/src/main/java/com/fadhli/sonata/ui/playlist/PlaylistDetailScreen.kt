@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +47,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -155,6 +158,11 @@ fun PlaylistDetailScreen(
             }
 
             is PlaylistDetailUiState.Loaded -> {
+                // Removing the last track leaves nothing to edit (and no `done` button on the empty
+                // state), so leave edit mode.
+                LaunchedEffect(state.tracks.isEmpty()) {
+                    if (state.tracks.isEmpty()) editMode = false
+                }
                 if (state.tracks.isEmpty()) {
                     PlaylistHeader(state, onUnpin)
                     EmptyState(
@@ -200,8 +208,13 @@ private fun TrackList(
     var draggedIndex by remember { mutableStateOf<Int?>(null) }
     var dragOffsetPx by remember { mutableFloatStateOf(0f) }
     var itemHeightPx by remember { mutableFloatStateOf(0f) }
-    // Where the dragged row would land if dropped now (the same maths as the drop itself).
-    val dropTarget = draggedIndex?.let { dragTargetIndex(it, dragOffsetPx, itemHeightPx, tracks.size) }
+    // Where the dragged row would land if dropped now (the same maths as the drop itself). A derived
+    // state, so the list recomposes when the TARGET changes, not on every pointer delta.
+    val dropTarget by remember(tracks.size) {
+        derivedStateOf {
+            draggedIndex?.let { dragTargetIndex(it, dragOffsetPx, itemHeightPx, tracks.size) }
+        }
+    }
 
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item(key = "header") { PlaylistHeader(state, onUnpin) }
@@ -238,11 +251,14 @@ private fun TrackList(
                     },
                 )
             } else {
-                val isDragged = draggedIndex == index
+                // Read once, so the comparisons below smart-cast (these are delegated properties).
+                val dragged = draggedIndex
+                val target = dropTarget
+                val isDragged = dragged == index
                 val rule = when {
-                    draggedIndex == null || dropTarget == null || dropTarget == draggedIndex -> null
-                    index == dropTarget && dropTarget > draggedIndex!! -> InsertionRule.Below
-                    index == dropTarget && dropTarget < draggedIndex!! -> InsertionRule.Above
+                    dragged == null || target == null || target == dragged -> null
+                    index == target && target > dragged -> InsertionRule.Below
+                    index == target && target < dragged -> InsertionRule.Above
                     else -> null
                 }
                 EditRow(
@@ -252,9 +268,11 @@ private fun TrackList(
                     showDivider = showsDividerAfter(index, tracks.size) && !isDragged,
                     insertionRule = rule,
                     onRemove = { onRemove(track.id) },
-                    onDragStart = {
+                    onDragStart = { rowHeightPx ->
                         draggedIndex = index
                         dragOffsetPx = 0f
+                        // The dragged row's own height (rows vary: a title can wrap to two lines).
+                        itemHeightPx = rowHeightPx
                     },
                     onDrag = { delta -> dragOffsetPx += delta },
                     onDragEnd = {
@@ -266,10 +284,14 @@ private fun TrackList(
                         draggedIndex = null
                         dragOffsetPx = 0f
                     },
+                    // A cancelled gesture (the system took the touch) must not reorder.
+                    onDragCancel = {
+                        draggedIndex = null
+                        dragOffsetPx = 0f
+                    },
                     onMoveUp = if (index > 0) ({ onReorder(index, index - 1) }) else null,
                     onMoveDown = if (index < tracks.lastIndex) ({ onReorder(index, index + 1) }) else null,
                     modifier = Modifier
-                        .onGloballyPositioned { itemHeightPx = it.size.height.toFloat() }
                         .graphicsLayer { translationY = if (isDragged) dragOffsetPx else 0f }
                         .zIndex(if (isDragged) 1f else 0f),
                 )
@@ -307,6 +329,11 @@ private fun PlaylistHeader(state: PlaylistDetailUiState.Loaded, onUnpin: () -> U
                 color = colors.onBackground,
                 maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
+                // TalkBack reads the natural-case name, as a heading.
+                modifier = Modifier.semantics {
+                    heading()
+                    contentDescription = state.playlistName
+                },
             )
             Spacer(Modifier.height(6.dp))
             Text(text = meta, style = MetaStyle, color = colors.onSurfaceVariant)
@@ -438,9 +465,10 @@ private fun EditRow(
     showDivider: Boolean,
     insertionRule: InsertionRule?,
     onRemove: () -> Unit,
-    onDragStart: () -> Unit,
+    onDragStart: (rowHeightPx: Float) -> Unit,
     onDrag: (deltaY: Float) -> Unit,
     onDragEnd: () -> Unit,
+    onDragCancel: () -> Unit,
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -451,6 +479,14 @@ private fun EditRow(
     val handleDescription = stringResource(R.string.playlist_detail_reorder_content_description, track.title)
     val removeDescription = stringResource(R.string.playlist_detail_remove_content_description, track.title)
     val ruleColor = colors.primary
+    // The handle's pointerInput coroutine is NOT relaunched when a reorder changes this row's index or
+    // the list size (rows are keyed by track id, so a row survives a reorder), so it must read the
+    // current callbacks through these states, at the point of use, or a later drag lifts the wrong row.
+    val currentOnDragStart by rememberUpdatedState(onDragStart)
+    val currentOnDrag by rememberUpdatedState(onDrag)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
+    val currentOnDragCancel by rememberUpdatedState(onDragCancel)
+    var rowHeightPx by remember { mutableFloatStateOf(0f) }
 
     LedgerRow(
         title = track.title,
@@ -458,7 +494,9 @@ private fun EditRow(
         onClick = null,
         showDivider = showDivider,
         modifier = modifier
-            .then(if (isDragged) Modifier.background(colors.surfaceVariant).offset(x = LIFT_OFFSET_X) else Modifier)
+            .onGloballyPositioned { rowHeightPx = it.size.height.toFloat() }
+            // Offset first, fill second: the paper-2 fill moves with the lifted row.
+            .then(if (isDragged) Modifier.offset(x = LIFT_OFFSET_X).background(colors.surfaceVariant) else Modifier)
             .drawWithContent {
                 drawContent()
                 val stroke = INSERTION_RULE_HEIGHT.toPx()
@@ -478,13 +516,13 @@ private fun EditRow(
                         // Detect on the handle only (not the whole row), consuming so the list does not scroll.
                         .pointerInput(Unit) {
                             detectDragGestures(
-                                onDragStart = { onDragStart() },
+                                onDragStart = { currentOnDragStart(rowHeightPx) },
                                 onDrag = { change, dragAmount ->
                                     change.consume()
-                                    onDrag(dragAmount.y)
+                                    currentOnDrag(dragAmount.y)
                                 },
-                                onDragEnd = onDragEnd,
-                                onDragCancel = onDragEnd,
+                                onDragEnd = { currentOnDragEnd() },
+                                onDragCancel = { currentOnDragCancel() },
                             )
                         }
                         .semantics {
@@ -521,7 +559,7 @@ private fun EditRow(
             )
         },
         // The handle has its own 48dp box, so the row's own start padding is trimmed to keep it on the margin.
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+        contentPadding = PaddingValues(
             start = SCREEN_SIDE_PADDING - 12.dp,
             end = SCREEN_SIDE_PADDING - 8.dp,
             top = 8.dp,
@@ -585,5 +623,30 @@ private fun PlaylistDetailScreenLoadedPreview() {
             onReorder = { _, _ -> },
             onNotFound = {},
         )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
+@Composable
+private fun PlaylistDetailScreenEditPreview() {
+    SonataTheme {
+        // Enter edit mode through the real toggle so the preview shows the edit rows.
+        Column {
+            EditRow(
+                track = previewTracks[0], isDragged = false, showDivider = true, insertionRule = null,
+                onRemove = {}, onDragStart = {}, onDrag = {}, onDragEnd = {}, onDragCancel = {},
+                onMoveUp = null, onMoveDown = {},
+            )
+            EditRow(
+                track = previewTracks[1], isDragged = true, showDivider = false, insertionRule = null,
+                onRemove = {}, onDragStart = {}, onDrag = {}, onDragEnd = {}, onDragCancel = {},
+                onMoveUp = {}, onMoveDown = {},
+            )
+            EditRow(
+                track = previewTracks[2], isDragged = false, showDivider = false, insertionRule = InsertionRule.Above,
+                onRemove = {}, onDragStart = {}, onDrag = {}, onDragEnd = {}, onDragCancel = {},
+                onMoveUp = {}, onMoveDown = null,
+            )
+        }
     }
 }

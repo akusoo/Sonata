@@ -18,13 +18,14 @@ sealed interface LibraryUiState {
      * [favoritesOnly] — genuinely no tracks on the device vs. the
      * favorites-only filter matching nothing.
      *
-     * [tracks] is already sorted/filtered per [sortOrder] and [favoritesOnly]
-     * — see `sortAndFilterTracks` in `LibraryViewModel.kt`.
+     * [tracks] is already sorted/filtered per [sortOrder], [sortDirection],
+     * and [favoritesOnly] — see `sortAndFilterTracks` in `LibraryViewModel.kt`.
      */
     data class Loaded(
         val tracks: List<Track>,
         val favoriteTrackIds: Set<Long> = emptySet(),
         val sortOrder: SortOrder = SortOrder.TITLE,
         val favoritesOnly: Boolean = false,
+        val sortDirection: SortDirection = SortDirection.DEFAULT,
     ) : LibraryUiState
 }

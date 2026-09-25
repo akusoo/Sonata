@@ -44,12 +44,20 @@ class LibraryViewModel(
         favoriteRepository.favoriteTrackIds(),
         preferencesRepository.sortOrder,
         preferencesRepository.favoritesOnly,
-    ) { tracks, favoriteIds, currentSortOrder, currentFavoritesOnly ->
+        preferencesRepository.sortDirection,
+    ) { tracks, favoriteIds, currentSortOrder, currentFavoritesOnly, currentSortDirection ->
         LibraryUiState.Loaded(
-            tracks = sortAndFilterTracks(tracks, favoriteIds, currentSortOrder, currentFavoritesOnly),
+            tracks = sortAndFilterTracks(
+                tracks,
+                favoriteIds,
+                currentSortOrder,
+                currentFavoritesOnly,
+                currentSortDirection,
+            ),
             favoriteTrackIds = favoriteIds,
             sortOrder = currentSortOrder,
             favoritesOnly = currentFavoritesOnly,
+            sortDirection = currentSortDirection,
         ) as LibraryUiState
     }
         // Sorting/filtering is CPU work (comparator over the whole library on

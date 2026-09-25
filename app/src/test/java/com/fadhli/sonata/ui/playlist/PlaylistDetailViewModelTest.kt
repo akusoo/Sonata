@@ -138,7 +138,7 @@ class PlaylistDetailViewModelTest {
 
         viewModel.uiState.test {
             assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
-            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loaded("Mix", tracks))
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loaded("Mix", tracks, totalDurationMs = tracks.sumOf { it.durationMs }))
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -186,7 +186,7 @@ class PlaylistDetailViewModelTest {
 
         viewModel.uiState.test {
             assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
-            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loaded("Mix", tracks))
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loaded("Mix", tracks, totalDurationMs = tracks.sumOf { it.durationMs }))
 
             // Delete: the playlist row goes, and its membership cascades away.
             playlists.value = listOf(playlist(2L))
@@ -214,7 +214,7 @@ class PlaylistDetailViewModelTest {
 
         viewModel.uiState.test {
             assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loading)
-            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loaded("Mix", tracks))
+            assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loaded("Mix", tracks, totalDurationMs = tracks.sumOf { it.durationMs }))
 
             playlistTracks.value = emptyList()
             assertThat(awaitItem()).isEqualTo(PlaylistDetailUiState.Loaded("Mix", emptyList()))

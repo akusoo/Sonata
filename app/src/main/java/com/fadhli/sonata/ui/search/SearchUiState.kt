@@ -28,5 +28,9 @@ sealed interface SearchUiState {
         val favoriteTrackIds: Set<Long> = emptySet(),
         val artistResults: List<Artist> = emptyList(),
         val albumResults: List<Album> = emptyList(),
-    ) : SearchUiState
+    ) : SearchUiState {
+        /** True when any of the three groups has a match ("no results" means all three are empty). */
+        val hasResults: Boolean
+            get() = results.isNotEmpty() || artistResults.isNotEmpty() || albumResults.isNotEmpty()
+    }
 }

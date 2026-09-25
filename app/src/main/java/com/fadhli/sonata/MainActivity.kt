@@ -50,6 +50,12 @@ import com.fadhli.sonata.ui.library.LibraryCollectionsViewModel
 import com.fadhli.sonata.ui.library.LibraryScreen
 import com.fadhli.sonata.ui.library.LibraryUiState
 import com.fadhli.sonata.ui.library.LibraryViewModel
+import com.fadhli.sonata.ui.detail.AlbumDetailScreen
+import com.fadhli.sonata.ui.detail.AlbumDetailViewModel
+import com.fadhli.sonata.ui.detail.ArtistDetailScreen
+import com.fadhli.sonata.ui.detail.ArtistDetailViewModel
+import com.fadhli.sonata.ui.navigation.ROUTE_ALBUM_DETAIL_PATTERN
+import com.fadhli.sonata.ui.navigation.ROUTE_ARTIST_DETAIL_PATTERN
 import com.fadhli.sonata.ui.navigation.ROUTE_LIBRARY
 import com.fadhli.sonata.ui.navigation.ROUTE_NOW_PLAYING
 import com.fadhli.sonata.ui.navigation.ROUTE_PLAYLISTS
@@ -57,6 +63,8 @@ import com.fadhli.sonata.ui.navigation.ROUTE_PLAYLIST_DETAIL_PATTERN
 import com.fadhli.sonata.ui.navigation.ROUTE_QUEUE
 import com.fadhli.sonata.ui.navigation.ROUTE_SEARCH
 import com.fadhli.sonata.ui.navigation.RouteHeader
+import com.fadhli.sonata.ui.navigation.albumDetailRoute
+import com.fadhli.sonata.ui.navigation.artistDetailRoute
 import com.fadhli.sonata.ui.navigation.navTabAction
 import com.fadhli.sonata.ui.navigation.navigateToSearch
 import com.fadhli.sonata.ui.navigation.NavTabAction
@@ -312,6 +320,8 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             },
                                             onFavoritesOnlyChange = libraryViewModel::onFavoritesOnlyChange,
+                                            onAlbumClick = { album -> navController.navigate(albumDetailRoute(album.id)) },
+                                            onArtistClick = { artist -> navController.navigate(artistDetailRoute(artist.id)) },
                                             header = { NavControllerHeader(ROUTE_LIBRARY, navController) },
                                         )
                                     }
@@ -372,6 +382,8 @@ class MainActivity : ComponentActivity() {
                                                 addToPlaylistTrackId = loaded?.results?.getOrNull(index)?.id
                                             },
                                             onPlayNextClick = searchViewModel::onPlayNextClick,
+                                            onArtistClick = { artist -> navController.navigate(artistDetailRoute(artist.id)) },
+                                            onAlbumClick = { album -> navController.navigate(albumDetailRoute(album.id)) },
                                             onToggleFavoriteClick = { index ->
                                                 val loaded = searchState as? SearchUiState.Loaded
                                                 loaded?.results?.getOrNull(index)?.id?.let { trackId ->
@@ -451,6 +463,72 @@ class MainActivity : ComponentActivity() {
                                             LaunchedEffect(Unit) {
                                                 navController.popBackStack()
                                             }
+                                        }
+                                    }
+                                    composable(
+                                        route = ROUTE_ALBUM_DETAIL_PATTERN,
+                                        arguments = listOf(navArgument("albumId") { type = NavType.LongType }),
+                                    ) { backStackEntry ->
+                                        val albumId = backStackEntry.arguments?.getLong("albumId")
+                                        if (albumId != null) {
+                                            val albumDetailViewModel: AlbumDetailViewModel = viewModel(
+                                                key = "albumDetail_$albumId",
+                                                factory = AlbumDetailViewModel.Factory(
+                                                    albumId,
+                                                    app.mediaLibraryRepository,
+                                                    app.playbackController,
+                                                ),
+                                            )
+                                            val albumDetailState by albumDetailViewModel.uiState
+                                                .collectAsStateWithLifecycle()
+                                            AlbumDetailScreen(
+                                                state = albumDetailState,
+                                                onPlayAll = albumDetailViewModel::onPlayAll,
+                                                onShuffle = albumDetailViewModel::onShuffle,
+                                                onTrackClick = albumDetailViewModel::onTrackClick,
+                                                // The album's files are gone: leave the screen.
+                                                onNotFound = { navController.popBackStack() },
+                                                header = {
+                                                    NavControllerHeader(albumDetailRoute(albumId), navController)
+                                                },
+                                            )
+                                        } else {
+                                            // Only albumDetailRoute() builds this route and it always supplies a Long.
+                                            LaunchedEffect(Unit) { navController.popBackStack() }
+                                        }
+                                    }
+                                    composable(
+                                        route = ROUTE_ARTIST_DETAIL_PATTERN,
+                                        arguments = listOf(navArgument("artistId") { type = NavType.LongType }),
+                                    ) { backStackEntry ->
+                                        val artistId = backStackEntry.arguments?.getLong("artistId")
+                                        if (artistId != null) {
+                                            val artistDetailViewModel: ArtistDetailViewModel = viewModel(
+                                                key = "artistDetail_$artistId",
+                                                factory = ArtistDetailViewModel.Factory(
+                                                    artistId,
+                                                    app.mediaLibraryRepository,
+                                                    app.playbackController,
+                                                ),
+                                            )
+                                            val artistDetailState by artistDetailViewModel.uiState
+                                                .collectAsStateWithLifecycle()
+                                            ArtistDetailScreen(
+                                                state = artistDetailState,
+                                                onPlayAll = artistDetailViewModel::onPlayAll,
+                                                onShuffle = artistDetailViewModel::onShuffle,
+                                                onTrackClick = artistDetailViewModel::onTrackClick,
+                                                // The strip pushes that album's own detail (a nested push).
+                                                onAlbumClick = { album ->
+                                                    navController.navigate(albumDetailRoute(album.id))
+                                                },
+                                                onNotFound = { navController.popBackStack() },
+                                                header = {
+                                                    NavControllerHeader(artistDetailRoute(artistId), navController)
+                                                },
+                                            )
+                                        } else {
+                                            LaunchedEffect(Unit) { navController.popBackStack() }
                                         }
                                     }
                                 }

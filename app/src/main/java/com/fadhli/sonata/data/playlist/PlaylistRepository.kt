@@ -7,6 +7,7 @@ import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Track
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 /**
  * Joins Room's playlist membership/ordering data ([PlaylistDao]) with the
@@ -50,7 +51,8 @@ class PlaylistRepository(
      * map (read it as 0). Counts stored entries, so a track deleted from disk still counts until it is
      * removed from the playlist.
      */
-    fun playlistTrackCounts(): Flow<Map<Long, Int>> = TODO("3c-3: not implemented yet")
+    fun playlistTrackCounts(): Flow<Map<Long, Int>> =
+        playlistDao.playlistTrackCounts().map { rows -> rows.associate { it.playlistId to it.trackCount } }
 
     /** Creates a playlist named [name], returning its new row ID. */
     suspend fun createPlaylist(name: String): Long =

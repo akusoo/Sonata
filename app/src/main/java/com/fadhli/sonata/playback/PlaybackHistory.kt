@@ -1,5 +1,7 @@
 package com.fadhli.sonata.playback
 
+import androidx.media3.common.Player
+
 /** The controller keeps at most this many played tracks; older ones fall off the end. */
 internal const val HISTORY_CAP = 50
 
@@ -21,4 +23,9 @@ internal fun pushHistory(
     incoming: QueueItem?,
     reason: Int,
     cap: Int = HISTORY_CAP,
-): List<QueueItem> = TODO("3c-5c revision: not implemented yet")
+): List<QueueItem> {
+    if (outgoing == null) return history
+    if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) return history
+    if (incoming != null && incoming.trackId == outgoing.trackId) return history
+    return (listOf(outgoing) + history).take(cap)
+}

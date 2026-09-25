@@ -41,6 +41,11 @@ import androidx.media3.common.Player
  *   by [QueueItem.trackId] — a TODO for whichever of Now Playing/queue-view
  *   ends up needing that (`docs/ROADMAP.md` Phase 2's "Queue management
  *   UI"), not solved speculatively here.
+ * @property history tracks already played this session, most recent first
+ *   (up to 50). In memory only, kept by [PlaybackController]: it survives
+ *   the app being backgrounded but not being killed, and resets on
+ *   [PlaybackController.release]. [playerStateToUiState] leaves it empty;
+ *   the controller fills it in.
  */
 data class PlaybackUiState(
     val isConnected: Boolean = false,
@@ -52,6 +57,7 @@ data class PlaybackUiState(
     val queue: List<QueueItem> = emptyList(),
     val shuffleModeEnabled: Boolean = false,
     val repeatMode: RepeatMode = RepeatMode.OFF,
+    val history: List<QueueItem> = emptyList(),
 ) {
     companion object {
         /** The disconnected/nothing-loaded state — see the class kdoc. */

@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.util.Log
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -119,7 +120,21 @@ class PlaybackController(
     /** Current playback state. See the class kdoc for the connection-lifecycle contract. */
     val state: StateFlow<PlaybackUiState> = _state.asStateFlow()
 
+    // Tracks already played, most recent first. Pushed from onMediaItemTransition and merged into every
+    // state the controller publishes (playerStateToUiState knows nothing about it). In memory only.
+    private var history: List<QueueItem> = emptyList()
+
     private val playerListener = object : Player.Listener {
+        // Fires before onEvents refreshes _state, so _state.value.currentTrack is still the outgoing track.
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            history = pushHistory(
+                history = history,
+                outgoing = _state.value.currentTrack,
+                incoming = mediaItem?.let { QueueItem.from(it) },
+                reason = reason,
+            )
+        }
+
         override fun onEvents(player: Player, events: Player.Events) {
             if (events.containsAny(
                     Player.EVENT_IS_PLAYING_CHANGED,
@@ -136,7 +151,7 @@ class PlaybackController(
                     Player.EVENT_POSITION_DISCONTINUITY,
                 )
             ) {
-                _state.value = playerStateToUiState(player, isConnected = true)
+                _state.value = playerStateToUiState(player, isConnected = true).copy(history = history)
                 persistPlaybackState(player)
             }
             if (events.contains(Player.EVENT_IS_PLAYING_CHANGED)) {
@@ -176,7 +191,7 @@ class PlaybackController(
 
                 controller = connected
                 connected.addListener(playerListener)
-                _state.value = playerStateToUiState(connected, isConnected = true)
+                _state.value = playerStateToUiState(connected, isConnected = true).copy(history = history)
                 restartPositionTicker(connected.isPlaying)
             },
             MoreExecutors.directExecutor(),
@@ -191,6 +206,7 @@ class PlaybackController(
         controller = null
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
+        history = emptyList()
         _state.value = PlaybackUiState.DISCONNECTED
     }
 

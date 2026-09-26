@@ -82,3 +82,35 @@ internal fun tornBarPath(
         close()
     }
 }
+
+/** Steps in one full repeat of the wave: lcm(7 half-period factors, 8 = 2 parities x 4 depth entries). */
+private const val CYCLE_STEPS = 56
+
+/**
+ * Length in pixels after which the wave repeats exactly: 56 half-periods (see [CYCLE_STEPS]). A scroll offset
+ * is taken modulo this, so a wave scrolled by a full cycle is the same wave.
+ */
+internal fun tornEdgeCycleLength(basePeriodPx: Float): Float = TODO("3c-9 correction: not implemented yet")
+
+/**
+ * The same irregular wave as [tornEdgePoints], but as a continuous, endlessly repeating pattern viewed through
+ * a window [widthPx] wide that starts [offsetPx] into it. Increasing [offsetPx] slides the pattern left;
+ * decreasing it slides it right; any offset (negative or past one cycle, see [tornEdgeCycleLength]) is valid.
+ * The polyline runs from x = 0 to x = [widthPx], y in `0..amplitudePx`, and a small change of offset moves it
+ * smoothly (nothing pops), so animating the offset scrolls the same texture across the bar.
+ */
+internal fun scrolledTornEdgePoints(
+    widthPx: Float,
+    amplitudePx: Float,
+    basePeriodPx: Float,
+    offsetPx: Float,
+): List<Offset> = TODO("3c-9 correction: not implemented yet")
+
+/** [tornBarPath] for the scrolled wave: one closed path, the bar body under the moving edge. */
+internal fun scrolledTornBarPath(
+    widthPx: Float,
+    heightPx: Float,
+    amplitudePx: Float,
+    basePeriodPx: Float,
+    offsetPx: Float,
+): Path = TODO("3c-9 correction: not implemented yet")

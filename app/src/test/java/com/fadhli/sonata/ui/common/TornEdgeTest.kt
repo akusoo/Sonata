@@ -211,3 +211,128 @@ class TornEdgeTest {
         assertThat(pointsAt400.size).isGreaterThan(pointsAt200.size)
     }
 }
+
+/** The scrolling (animated) variant used by the mini player while a track plays. */
+class ScrolledTornEdgeTest {
+
+    private val width = 390f
+    private val amplitude = 8.4f
+    private val period = 67.2f
+    private val tol = 0.01f
+
+    private fun points(offset: Float, w: Float = width) =
+        scrolledTornEdgePoints(w, amplitude, period, offset)
+
+    /** y of the polyline at [x] by linear interpolation. */
+    private fun yAt(points: List<Offset>, x: Float): Float {
+        val i = points.indexOfLast { it.x <= x }.coerceAtMost(points.size - 2)
+        val a = points[i]
+        val b = points[i + 1]
+        return a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x)
+    }
+
+    @Test
+    fun `cycle length is 28 periods`() {
+        assertThat(tornEdgeCycleLength(period)).isWithin(0.01f).of(28f * period)
+        assertThat(tornEdgeCycleLength(48f)).isWithin(0.01f).of(28f * 48f)
+    }
+
+    @Test
+    fun `the window starts at 0 and ends at the width`() {
+        for (offset in listOf(0f, 13.7f, 500f, 1500f)) {
+            val p = points(offset)
+            assertThat(p.first().x).isEqualTo(0f)
+            assertThat(p.last().x).isEqualTo(width)
+        }
+    }
+
+    @Test
+    fun `x strictly increases`() {
+        for (offset in listOf(0f, 13.7f, 500f, 1500f)) {
+            val xs = points(offset).map { it.x }
+            assertThat(xs.zipWithNext().all { (a, b) -> b > a }).isTrue()
+        }
+    }
+
+    @Test
+    fun `y stays inside 0 to the amplitude`() {
+        var offset = -200f
+        while (offset < 2500f) {
+            for (pt in points(offset)) {
+                assertThat(pt.y).isAtLeast(-tol)
+                assertThat(pt.y).isAtMost(amplitude + tol)
+            }
+            offset += 37f
+        }
+    }
+
+    @Test
+    fun `scrolling by a whole cycle gives the same wave`() {
+        val cycle = tornEdgeCycleLength(period)
+        for (offset in listOf(0f, 91.3f, 700f)) {
+            val a = points(offset)
+            val b = points(offset + cycle)
+            assertThat(b).hasSize(a.size)
+            a.zip(b).forEach { (p, q) ->
+                assertThat(q.x).isWithin(0.05f).of(p.x)
+                assertThat(q.y).isWithin(0.05f).of(p.y)
+            }
+        }
+    }
+
+    @Test
+    fun `a negative offset is the same as one cycle later`() {
+        val cycle = tornEdgeCycleLength(period)
+        val a = points(-25f)
+        val b = points(cycle - 25f)
+        assertThat(b).hasSize(a.size)
+        a.zip(b).forEach { (p, q) ->
+            assertThat(q.x).isWithin(0.05f).of(p.x)
+            assertThat(q.y).isWithin(0.05f).of(p.y)
+        }
+    }
+
+    @Test
+    fun `advancing the offset slides the same wave sideways`() {
+        // The wave at offset + d, seen at x, is the wave at offset seen at x + d.
+        val d = 20f
+        for (offset in listOf(0f, 250f, 1300f)) {
+            val base = points(offset, w = width + d)
+            val shifted = points(offset + d)
+            var x = 0f
+            while (x <= width) {
+                assertThat(yAt(shifted, x)).isWithin(0.02f).of(yAt(base, x + d))
+                x += 7.3f
+            }
+        }
+    }
+
+    @Test
+    fun `a tiny offset step moves the edge only a little`() {
+        val a = points(300f)
+        val b = points(300.5f)
+        var x = 0f
+        while (x <= width) {
+            // Slope of the wave is at most amplitude / shortest half-period, so half a pixel moves y at most this.
+            assertThat(kotlin.math.abs(yAt(a, x) - yAt(b, x))).isAtMost(0.5f * amplitude / (period / 2f * 0.85f) + tol)
+            x += 5f
+        }
+    }
+
+    @Test
+    fun `a zero width is rejected`() {
+        val result = runCatching { scrolledTornEdgePoints(0f, amplitude, period, 0f) }
+        assertThat(result.isFailure).isTrue()
+    }
+
+    @Test
+    fun `the bar path is one closed shape under the edge`() {
+        val path = scrolledTornBarPath(width, 81f, amplitude, period, 120f)
+        val bounds = path.getBounds()
+        assertThat(bounds.left).isWithin(tol).of(0f)
+        assertThat(bounds.right).isWithin(tol).of(width)
+        assertThat(bounds.bottom).isWithin(tol).of(81f)
+        assertThat(bounds.top).isAtLeast(-tol)
+        assertThat(bounds.top).isAtMost(amplitude + tol)
+    }
+}

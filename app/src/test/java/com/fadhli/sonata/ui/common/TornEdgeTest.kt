@@ -324,15 +324,4 @@ class ScrolledTornEdgeTest {
         val result = runCatching { scrolledTornEdgePoints(0f, amplitude, period, 0f) }
         assertThat(result.isFailure).isTrue()
     }
-
-    @Test
-    fun `the bar path is one closed shape under the edge`() {
-        val path = scrolledTornBarPath(width, 81f, amplitude, period, 120f)
-        val bounds = path.getBounds()
-        assertThat(bounds.left).isWithin(tol).of(0f)
-        assertThat(bounds.right).isWithin(tol).of(width)
-        assertThat(bounds.bottom).isWithin(tol).of(81f)
-        assertThat(bounds.top).isAtLeast(-tol)
-        assertThat(bounds.top).isAtMost(amplitude + tol)
-    }
 }

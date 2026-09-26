@@ -90,7 +90,22 @@ private const val CYCLE_STEPS = 56
  * Length in pixels after which the wave repeats exactly: 56 half-periods (see [CYCLE_STEPS]). A scroll offset
  * is taken modulo this, so a wave scrolled by a full cycle is the same wave.
  */
-internal fun tornEdgeCycleLength(basePeriodPx: Float): Float = TODO("3c-9 correction: not implemented yet")
+internal fun tornEdgeCycleLength(basePeriodPx: Float): Float {
+    var factorSum = 0f
+    for (step in 0 until CYCLE_STEPS) factorSum += HALF_PERIOD_FACTORS[step % HALF_PERIOD_FACTORS.size]
+    return basePeriodPx / 2f * factorSum
+}
+
+/** y of the wave's node for [step] (any step; the tables repeat every [CYCLE_STEPS]). */
+private fun nodeY(step: Int, amplitudePx: Float): Float {
+    val s = step % CYCLE_STEPS
+    val depth = if (s % 2 == 0) {
+        VALLEY_DEPTHS[(s / 2) % VALLEY_DEPTHS.size]
+    } else {
+        PEAK_LIFTS[(s / 2) % PEAK_LIFTS.size]
+    }
+    return amplitudePx * depth
+}
 
 /**
  * The same irregular wave as [tornEdgePoints], but as a continuous, endlessly repeating pattern viewed through
@@ -104,7 +119,43 @@ internal fun scrolledTornEdgePoints(
     amplitudePx: Float,
     basePeriodPx: Float,
     offsetPx: Float,
-): List<Offset> = TODO("3c-9 correction: not implemented yet")
+): List<Offset> {
+    require(widthPx > 0f) { "widthPx must be positive, got $widthPx" }
+    require(amplitudePx >= 0f) { "amplitudePx must not be negative, got $amplitudePx" }
+    require(basePeriodPx >= 1f) { "basePeriodPx must be at least 1px, got $basePeriodPx" }
+
+    val cycle = tornEdgeCycleLength(basePeriodPx)
+    val offset = ((offsetPx % cycle) + cycle) % cycle
+    val end = offset + widthPx
+    val points = mutableListOf<Offset>()
+    // The wave is a repeating chain of nodes; the node at x = 0 carries the last step's height, so the chain
+    // joins itself at every cycle boundary.
+    var previousX = 0f
+    var previousY = nodeY(CYCLE_STEPS - 1, amplitudePx)
+    var step = 0
+    var started = false
+    while (true) {
+        val x = previousX + basePeriodPx / 2f * HALF_PERIOD_FACTORS[step % HALF_PERIOD_FACTORS.size]
+        val y = nodeY(step, amplitudePx)
+        if (!started && x > offset) {
+            // The segment (previous, this) holds the window's left edge: start on it.
+            val t = (offset - previousX) / (x - previousX)
+            points += Offset(0f, previousY + (y - previousY) * t)
+            started = true
+        }
+        if (started) {
+            if (x >= end) {
+                val t = (end - previousX) / (x - previousX)
+                points += Offset(widthPx, previousY + (y - previousY) * t)
+                return points
+            }
+            points += Offset(x - offset, y)
+        }
+        previousX = x
+        previousY = y
+        step++
+    }
+}
 
 /** [tornBarPath] for the scrolled wave: one closed path, the bar body under the moving edge. */
 internal fun scrolledTornBarPath(
@@ -113,4 +164,13 @@ internal fun scrolledTornBarPath(
     amplitudePx: Float,
     basePeriodPx: Float,
     offsetPx: Float,
-): Path = TODO("3c-9 correction: not implemented yet")
+): Path {
+    val edge = scrolledTornEdgePoints(widthPx, amplitudePx, basePeriodPx, offsetPx)
+    return Path().apply {
+        moveTo(edge.first().x, edge.first().y)
+        for (i in 1 until edge.size) lineTo(edge[i].x, edge[i].y)
+        lineTo(widthPx, heightPx)
+        lineTo(0f, heightPx)
+        close()
+    }
+}

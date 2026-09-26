@@ -116,6 +116,10 @@ class PlaybackController(
     private var controller: MediaController? = null
     private var positionTickerJob: Job? = null
 
+    // A play request that arrived before the MediaController connected (the first tap after a cold launch): kept,
+    // last one wins, and replayed the moment the controller is up rather than silently dropped.
+    private val pendingPlayback = PendingAction()
+
     private val _state = MutableStateFlow(PlaybackUiState.DISCONNECTED)
 
     /** Current playback state. See the class kdoc for the connection-lifecycle contract. */
@@ -219,6 +223,9 @@ class PlaybackController(
                 connected.addListener(playerListener)
                 _state.value = publishedState(connected)
                 restartPositionTicker(connected.isPlaying)
+                // A tap that came in before now plays; the cold-start restore then sees a non-empty queue and
+                // leaves it alone.
+                pendingPlayback.runAndClear()
             },
             MoreExecutors.directExecutor(),
         )
@@ -232,6 +239,7 @@ class PlaybackController(
         controller = null
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
+        pendingPlayback.clear()
         history = emptyList()
         lastTransitionTrack = null
         stopSmartShuffle()
@@ -246,8 +254,11 @@ class PlaybackController(
      * No-ops if [tracks] is empty or the controller isn't connected yet.
      */
     fun playQueue(tracks: List<Track>, startIndex: Int = 0) {
-        val mediaController = controller ?: return
         if (tracks.isEmpty()) return
+        val mediaController = controller ?: run {
+            pendingPlayback.offer { playQueue(tracks, startIndex) }
+            return
+        }
         stopSmartShuffle()
         val clampedIndex = clampQueueStartIndex(tracks, startIndex)
         mediaController.setMediaItems(tracks.map { it.toMediaItem() }, clampedIndex, C.TIME_UNSET)
@@ -264,8 +275,11 @@ class PlaybackController(
      * No-ops if [tracks] is empty or the controller isn't connected yet.
      */
     fun playQueueShuffled(tracks: List<Track>) {
-        val mediaController = controller ?: return
         if (tracks.isEmpty()) return
+        val mediaController = controller ?: run {
+            pendingPlayback.offer { playQueueShuffled(tracks) }
+            return
+        }
         stopSmartShuffle()
         mediaController.shuffleModeEnabled = true
         // resetPosition = true starts at the default position of the first window IN SHUFFLE ORDER
@@ -499,6 +513,10 @@ class PlaybackController(
         val mediaController = controller ?: return
         if (mediaController.mediaItemCount > 0) return
         val saved = preferencesRepository.readLastPlayedState() ?: return
+        // The read above suspends, and the user can tap a track in that gap. Check again now, with nothing
+        // suspending between this check and setMediaItems below, so a restore never overwrites playback the user
+        // just started with the old queue (paused).
+        if (mediaController.mediaItemCount > 0) return
         val result = reconcileRestoredQueue(saved.queueTrackIds, saved.currentIndex, availableTracks) ?: return
         // Set shuffle/repeat BEFORE setMediaItems so Media3 computes its
         // shuffle order against the final flag state in one pass, rather

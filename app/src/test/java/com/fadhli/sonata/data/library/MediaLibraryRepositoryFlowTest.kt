@@ -98,6 +98,7 @@ class MediaLibraryRepositoryFlowTest {
             context = context,
             ioDispatcher = UnconfinedTestDispatcher(testScheduler),
             observerHandler = observerHandler,
+            sharingScope = backgroundScope,
         )
 
         repository.tracks().test {
@@ -117,6 +118,7 @@ class MediaLibraryRepositoryFlowTest {
             context = context,
             ioDispatcher = UnconfinedTestDispatcher(testScheduler),
             observerHandler = observerHandler,
+            sharingScope = backgroundScope,
         )
 
         repository.tracks().test {
@@ -133,18 +135,22 @@ class MediaLibraryRepositoryFlowTest {
     }
 
     @Test
-    fun `unregisters the content observer when the flow is cancelled`() = runTest {
+    fun `unregisters the content observer once the last subscriber has gone`() = runTest {
         stubResolver()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val repository = MediaLibraryRepository(
             context = context,
-            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+            ioDispatcher = dispatcher,
             observerHandler = observerHandler,
+            sharingScope = backgroundScope,
         )
 
         repository.tracks().test {
             awaitItem()
             cancelAndIgnoreRemainingEvents()
         }
+        testScheduler.advanceTimeBy(6_000)
+        testScheduler.runCurrent()
 
         verify { resolver.unregisterContentObserver(observerSlot.captured) }
     }

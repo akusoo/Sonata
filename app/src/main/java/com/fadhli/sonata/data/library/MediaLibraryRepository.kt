@@ -18,10 +18,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 
 /**
@@ -56,14 +58,32 @@ class MediaLibraryRepository(
     // a caller doesn't supply one.
     private val observerHandler: Handler = Handler(Looper.getMainLooper()),
     // The scope the shared track flow lives in (see [tracks]); tests pass a virtual-time scope.
-    @Suppress("unused") private val sharingScope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
+    private val sharingScope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
 ) {
 
     /**
      * All music tracks on the device. Emits once on subscribe and again
      * every time MediaStore's external audio collection changes.
+     *
+     * ONE query and ONE [ContentObserver] serve every subscriber (the Tracks, Albums and Artists tabs, Search,
+     * the detail screens, playlists, favorites, the shuffle button): the flow is shared, with the latest list
+     * replayed to a late subscriber. It keeps running for 5 seconds after the last subscriber leaves, so a quick
+     * tab or screen switch does not tear the observer down and re-query; after that the upstream stops and the
+     * cached list is dropped, so the next subscriber always starts from a fresh query, never a stale list.
+     * Callers must hold the media permission before collecting: a failing query is not delivered to a collector
+     * but to the sharing scope.
      */
-    fun tracks(): Flow<List<Track>> = callbackFlow {
+    fun tracks(): Flow<List<Track>> = sharedTracks
+
+    private val sharedTracks: Flow<List<Track>> by lazy {
+        observeTracks().shareIn(
+            scope = sharingScope,
+            started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000, replayExpirationMillis = 0),
+            replay = 1,
+        )
+    }
+
+    private fun observeTracks(): Flow<List<Track>> = callbackFlow {
         val resolver = context.contentResolver
 
         // ContentObserver only takes a Handler, not an arbitrary Executor/

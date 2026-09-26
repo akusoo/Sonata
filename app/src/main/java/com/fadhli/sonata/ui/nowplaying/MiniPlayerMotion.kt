@@ -1,5 +1,8 @@
 package com.fadhli.sonata.ui.nowplaying
 
+import kotlin.math.PI
+import kotlin.math.cos
+
 /** Bars in the mini player's traveling-wave EQ. */
 internal const val WAVE_BAR_COUNT = 5
 
@@ -13,8 +16,11 @@ internal const val WAVE_SWING = 0.4f
  * so as [phase] grows the peak travels from the left bars to the right. At phase 0 the middle bar is the peak
  * (the resting silhouette the wave freezes at), and the value repeats every 2 pi.
  */
-internal fun waveBarFraction(phase: Float, barIndex: Int, barCount: Int = WAVE_BAR_COUNT): Float =
-    TODO("3c-9: not implemented yet")
+internal fun waveBarFraction(phase: Float, barIndex: Int, barCount: Int = WAVE_BAR_COUNT): Float {
+    val step = (2.0 * PI / barCount).toFloat()
+    val centre = (barCount - 1) / 2f
+    return WAVE_REST + WAVE_SWING * cos(phase - (barIndex - centre) * step)
+}
 
 /** Which way the wave wipes on a track change. */
 internal enum class WipeDirection { FORWARD, BACKWARD }
@@ -23,7 +29,8 @@ internal enum class WipeDirection { FORWARD, BACKWARD }
  * FORWARD when the queue position went up (or is unknown or unchanged), BACKWARD when it went down: skip next
  * wipes right and skip previous the mirror. Decided from the position, not from which control caused the change.
  */
-internal fun wipeDirection(previousIndex: Int, newIndex: Int): WipeDirection = TODO("3c-9: not implemented yet")
+internal fun wipeDirection(previousIndex: Int, newIndex: Int): WipeDirection =
+    if (previousIndex >= 0 && newIndex in 0 until previousIndex) WipeDirection.BACKWARD else WipeDirection.FORWARD
 
 internal enum class SwipeAction { NONE, SKIP_NEXT, SKIP_PREVIOUS }
 
@@ -31,4 +38,8 @@ internal enum class SwipeAction { NONE, SKIP_NEXT, SKIP_PREVIOUS }
  * What a finished horizontal drag of [totalDragPx] (negative = finger moved left) means: a left swipe of at
  * least [thresholdPx] skips to the next track, a right swipe the previous one, anything shorter is nothing.
  */
-internal fun swipeAction(totalDragPx: Float, thresholdPx: Float): SwipeAction = TODO("3c-9: not implemented yet")
+internal fun swipeAction(totalDragPx: Float, thresholdPx: Float): SwipeAction = when {
+    totalDragPx <= -thresholdPx -> SwipeAction.SKIP_NEXT
+    totalDragPx >= thresholdPx -> SwipeAction.SKIP_PREVIOUS
+    else -> SwipeAction.NONE
+}

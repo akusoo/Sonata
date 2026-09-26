@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.util.Log
 import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Artist
 import com.fadhli.sonata.data.model.Track
@@ -20,6 +21,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -30,7 +32,8 @@ import kotlinx.coroutines.launch
  * Reads the device's local music library from [MediaStore].
  *
  * `MediaStore` is the single source of truth for what tracks exist — this
- * repository never hands out a stale cached copy. [tracks] re-queries
+ * repository never keeps a list past its use: [tracks] shares one live query among its subscribers and drops it
+ * shortly after the last one leaves. [tracks] re-queries
  * whenever the audio media collection changes (via a [ContentObserver]), so
  * a collector's view of the library converges on what MediaStore currently
  * reports rather than drifting from it (see `docs/ARCHITECTURE.md`).
@@ -42,7 +45,7 @@ import kotlinx.coroutines.launch
  * Callers are assumed to already hold `READ_MEDIA_AUDIO` /
  * `READ_EXTERNAL_STORAGE` — this repository does no permission checking.
  * Without it, [ContentResolver.query] typically throws [SecurityException]
- * (surfaced by closing the flow with that exception) or returns an empty
+ * (logged and ended: the shared flow stops instead of crashing the app) or returns an empty
  * cursor, depending on the OS version/OEM. The runtime permission request
  * flow is a separate roadmap item.
  */
@@ -76,7 +79,11 @@ class MediaLibraryRepository(
     fun tracks(): Flow<List<Track>> = sharedTracks
 
     private val sharedTracks: Flow<List<Track>> by lazy {
-        observeTracks().shareIn(
+        observeTracks()
+            // The sharing scope has no collector to hand a failure to, so an uncaught one would kill the process.
+            // Log it and end the flow; a later subscriber after the grace period starts a fresh attempt.
+            .catch { error -> Log.w("MediaLibraryRepository", "Track query failed", error) }
+            .shareIn(
             scope = sharingScope,
             started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000, replayExpirationMillis = 0),
             replay = 1,

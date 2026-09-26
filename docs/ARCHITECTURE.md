@@ -211,6 +211,14 @@ equalizer bars, the scrub playhead, the torn edges and Now Playing's and the min
 The launcher icon, its themed layer and the splash reuse `drawable/ic_launcher_foreground.xml` (paper
 `sonata_paper` behind it); there is no separate splash art and no `androidx.core.splashscreen` dependency.
 
+### One shared library query (3c-11, `data/library/MediaLibraryRepository`)
+
+`tracks()` is a shared flow: ONE MediaStore query and ONE `ContentObserver` serve every subscriber (screens,
+`FavoriteRepository`, `PlaylistRepository`, the shuffle button), with the latest list replayed to a late subscriber.
+It keeps running 5 seconds after the last subscriber leaves and then drops its cache, so a quick screen switch does
+not re-query and the next cold subscriber always starts from a fresh query. `albums()`, `artists()`,
+`tracksForAlbum()` and `tracksForArtist()` derive from it. Subscribe only after the media permission is held.
+
 ## Package layout (package-by-feature, not package-by-layer)
 
 ```

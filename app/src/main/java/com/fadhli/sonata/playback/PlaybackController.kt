@@ -251,7 +251,8 @@ class PlaybackController(
      * playback at [startIndex]. This — not each screen keeping its own
      * ordering — is how a playlist/library screen hands off "what plays
      * next" to the controller, per `docs/ARCHITECTURE.md`'s queue design.
-     * No-ops if [tracks] is empty or the controller isn't connected yet.
+     * No-ops if [tracks] is empty. Before the controller has connected the request is kept (the latest one) and
+     * replayed on connect.
      */
     fun playQueue(tracks: List<Track>, startIndex: Int = 0) {
         if (tracks.isEmpty()) return
@@ -272,7 +273,8 @@ class PlaybackController(
      * order. (`playQueue` with an explicit start index cannot do this: with
      * shuffle on, playback continues along the shuffled order from that item's
      * slot, so the slots before it are never reached unless repeat-all is on.)
-     * No-ops if [tracks] is empty or the controller isn't connected yet.
+     * No-ops if [tracks] is empty. Before the controller has connected the request is kept (the latest one) and
+     * replayed on connect.
      */
     fun playQueueShuffled(tracks: List<Track>) {
         if (tracks.isEmpty()) return

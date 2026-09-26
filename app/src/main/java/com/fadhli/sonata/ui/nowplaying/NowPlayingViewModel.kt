@@ -5,11 +5,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewModelScope
 import com.fadhli.sonata.data.favorites.FavoriteRepository
+import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.playback.PlaybackController
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -30,6 +32,7 @@ import kotlinx.coroutines.launch
 class NowPlayingViewModel(
     private val playbackController: PlaybackController,
     private val favoriteRepository: FavoriteRepository,
+    private val mediaLibraryRepository: MediaLibraryRepository,
 ) : ViewModel() {
 
     val uiState: StateFlow<NowPlayingUiState> = playbackController.state
@@ -54,6 +57,8 @@ class NowPlayingViewModel(
             ),
         )
 
+    private var shuffleOnInFlight = false
+
     fun onPlayPauseClick() = playbackController.togglePlayPause()
 
     fun onSkipNextClick() = playbackController.skipToNext()
@@ -62,7 +67,27 @@ class NowPlayingViewModel(
 
     fun onSeek(positionMs: Long) = playbackController.seekTo(positionMs)
 
-    fun onShuffleClick() = playbackController.toggleShuffle()
+    /**
+     * Turning shuffle on hands the whole library to the controller (it starts smart shuffle when Up Next is
+     * empty); turning it off needs no library. Reads [PlaybackController.state] directly for the same reason
+     * [onToggleFavoriteClick] does.
+     */
+    fun onShuffleClick() {
+        if (playbackController.state.value.shuffleModeEnabled) {
+            playbackController.toggleShuffle(emptyList())
+        } else {
+            // A second tap while the library read is still running would reach the controller as a toggle-off.
+            if (shuffleOnInFlight) return
+            shuffleOnInFlight = true
+            viewModelScope.launch {
+                try {
+                    playbackController.toggleShuffle(mediaLibraryRepository.tracks().first())
+                } finally {
+                    shuffleOnInFlight = false
+                }
+            }
+        }
+    }
 
     fun onRepeatClick() = playbackController.cycleRepeatMode()
 
@@ -85,10 +110,11 @@ class NowPlayingViewModel(
     class Factory(
         private val playbackController: PlaybackController,
         private val favoriteRepository: FavoriteRepository,
+        private val mediaLibraryRepository: MediaLibraryRepository,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
-            return NowPlayingViewModel(playbackController, favoriteRepository) as T
+            return NowPlayingViewModel(playbackController, favoriteRepository, mediaLibraryRepository) as T
         }
     }
 }

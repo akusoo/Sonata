@@ -216,6 +216,7 @@ class MainActivity : ComponentActivity() {
                                 factory = NowPlayingViewModel.Factory(
                                     app.playbackController,
                                     app.favoriteRepository,
+                                    app.mediaLibraryRepository,
                                 ),
                             )
                             val playbackState by nowPlayingViewModel.uiState.collectAsStateWithLifecycle()

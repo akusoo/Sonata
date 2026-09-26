@@ -4,6 +4,8 @@ import android.net.Uri
 import app.cash.turbine.test
 import com.fadhli.sonata.MainDispatcherRule
 import com.fadhli.sonata.data.favorites.FavoriteRepository
+import com.fadhli.sonata.data.library.MediaLibraryRepository
+import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.playback.PlaybackController
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
@@ -36,7 +38,12 @@ class NowPlayingViewModelTest {
     }
     private val favoriteRepository = mockk<FavoriteRepository>(relaxed = true)
 
-    private val viewModel = NowPlayingViewModel(controller, favoriteRepository)
+    private val libraryTracks = listOf<Track>(mockk(relaxed = true), mockk(relaxed = true))
+    private val libraryRepository = mockk<MediaLibraryRepository> {
+        every { tracks() } returns flowOf(libraryTracks)
+    }
+
+    private val viewModel = NowPlayingViewModel(controller, favoriteRepository, libraryRepository)
 
     // --- Transport intent forwarding ---
 
@@ -65,9 +72,24 @@ class NowPlayingViewModelTest {
     }
 
     @Test
+    fun `onShuffleClick with shuffle off hands the whole library to toggleShuffle`() {
+        controllerState.value = PlaybackUiState(isConnected = true, shuffleModeEnabled = false)
+        viewModel.onShuffleClick()
+        verify(exactly = 1) { controller.toggleShuffle(libraryTracks) }
+    }
+
+    @Test
+    fun `onShuffleClick with shuffle on turns it off without reading the library`() {
+        controllerState.value = PlaybackUiState(isConnected = true, shuffleModeEnabled = true)
+        viewModel.onShuffleClick()
+        verify(exactly = 1) { controller.toggleShuffle(emptyList()) }
+        verify(exactly = 0) { libraryRepository.tracks() }
+    }
+
+    @Test
     fun `onShuffleClick calls toggleShuffle`() {
         viewModel.onShuffleClick()
-        verify(exactly = 1) { controller.toggleShuffle() }
+        verify(exactly = 1) { controller.toggleShuffle(any()) }
     }
 
     @Test

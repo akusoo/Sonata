@@ -97,6 +97,13 @@ class LibraryViewModel(
         }
     }
 
+    /** Commits the Sort & Filter sheet's [draft]: sort order, direction and the favorites filter, together. */
+    internal fun onApplySortFilter(draft: SortFilterDraft) {
+        viewModelScope.launch {
+            preferencesRepository.setSortAndFilter(draft.sortOrder, draft.direction, draft.favoritesOnly)
+        }
+    }
+
     fun onPlayNextClick(index: Int) {
         val state = uiState.value
         if (state is LibraryUiState.Loaded) {

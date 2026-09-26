@@ -18,5 +18,7 @@ sealed interface AddToPlaylistUiState {
     data class Loaded(
         val playlists: List<PlaylistEntity>,
         val checkedPlaylistIds: Set<Long>,
+        /** Tracks per playlist id; a playlist that is not in the map has none. */
+        val trackCounts: Map<Long, Int> = emptyMap(),
     ) : AddToPlaylistUiState
 }

@@ -6,6 +6,7 @@ import coil3.SingletonImageLoader
 import com.fadhli.sonata.data.db.SonataDatabase
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
+import com.fadhli.sonata.data.library.TrackDetailsReader
 import com.fadhli.sonata.data.playlist.PlaylistRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.fadhli.sonata.playback.PlaybackController
@@ -49,6 +50,11 @@ class SonataApplication : Application() {
 
     val mediaLibraryRepository: MediaLibraryRepository by lazy {
         MediaLibraryRepository(applicationContext)
+    }
+
+    /** Reads a track's format details on demand, for the track info sheet. */
+    val trackDetailsReader: TrackDetailsReader by lazy {
+        TrackDetailsReader(applicationContext)
     }
 
     val preferencesRepository: PreferencesRepository by lazy {

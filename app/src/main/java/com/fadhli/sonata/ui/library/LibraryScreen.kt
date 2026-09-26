@@ -20,8 +20,6 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicOff
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +47,7 @@ import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.LoadingIndicator
 import com.fadhli.sonata.ui.common.ROW_ART_CELL
 import com.fadhli.sonata.ui.common.showsDividerAfter
+import com.fadhli.sonata.ui.sheets.SortFilterSheet
 import com.fadhli.sonata.ui.theme.SonataTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -76,11 +75,9 @@ fun LibraryScreen(
     albumsState: StateFlow<CollectionUiState<Album>>,
     artistsState: StateFlow<CollectionUiState<Artist>>,
     onTrackClick: (index: Int) -> Unit,
-    onAddToPlaylistClick: (index: Int) -> Unit = {},
-    onPlayNextClick: (index: Int) -> Unit = {},
-    onToggleFavoriteClick: (index: Int) -> Unit = {},
+    onTrackOverflowClick: (index: Int) -> Unit = {},
     onFavoritesOnlyChange: (Boolean) -> Unit = {},
-    onSortOrderChange: (SortOrder) -> Unit = {},
+    onSortFilterApply: (SortOrder, SortDirection, Boolean) -> Unit = { _, _, _ -> },
     onAlbumClick: (Album) -> Unit = {},
     onArtistClick: (Artist) -> Unit = {},
     header: @Composable () -> Unit = {},
@@ -94,6 +91,9 @@ fun LibraryScreen(
     val albumsGridState = rememberLazyGridState()
     val artistsListState = rememberLazyListState()
 
+    // The Sort & Filter sheet is local UI state: it only reads the current choices and reports `apply`.
+    var showSortSheet by rememberSaveable { mutableStateOf(false) }
+
     Column(modifier = modifier.fillMaxSize()) {
         header()
 
@@ -105,12 +105,7 @@ fun LibraryScreen(
             onSelect = { selectedTab = it },
             trailing = if (sortIconInTabRow && loaded != null) {
                 {
-                    SortIconButton(
-                        sortOrder = loaded.sortOrder,
-                        favoritesOnly = loaded.favoritesOnly,
-                        onSortOrderChange = onSortOrderChange,
-                        onFavoritesOnlyChange = onFavoritesOnlyChange,
-                    )
+                    SortIconButton(onClick = { showSortSheet = true })
                 }
             } else {
                 null
@@ -121,11 +116,9 @@ fun LibraryScreen(
             LibraryTab.TRACKS -> TracksTab(
                 state = state,
                 onTrackClick = onTrackClick,
-                onAddToPlaylistClick = onAddToPlaylistClick,
-                onPlayNextClick = onPlayNextClick,
-                onToggleFavoriteClick = onToggleFavoriteClick,
+                onTrackOverflowClick = onTrackOverflowClick,
                 onFavoritesOnlyChange = onFavoritesOnlyChange,
-                onSortOrderChange = onSortOrderChange,
+                onOpenSort = { showSortSheet = true },
                 listState = tracksListState,
             )
             LibraryTab.ALBUMS -> {
@@ -159,6 +152,16 @@ fun LibraryScreen(
                 }
             }
         }
+
+        if (showSortSheet && loaded != null) {
+            SortFilterSheet(
+                sortOrder = loaded.sortOrder,
+                direction = loaded.sortDirection,
+                favoritesOnly = loaded.favoritesOnly,
+                onApply = onSortFilterApply,
+                onDismiss = { showSortSheet = false },
+            )
+        }
     }
 }
 
@@ -174,11 +177,9 @@ private fun LibraryLoading() {
 private fun TracksTab(
     state: LibraryUiState,
     onTrackClick: (index: Int) -> Unit,
-    onAddToPlaylistClick: (index: Int) -> Unit,
-    onPlayNextClick: (index: Int) -> Unit,
-    onToggleFavoriteClick: (index: Int) -> Unit,
+    onTrackOverflowClick: (index: Int) -> Unit,
     onFavoritesOnlyChange: (Boolean) -> Unit,
-    onSortOrderChange: (SortOrder) -> Unit,
+    onOpenSort: () -> Unit,
     listState: LazyListState,
 ) {
     when (state) {
@@ -191,7 +192,7 @@ private fun TracksTab(
                     sortOrder = state.sortOrder,
                     sortDirection = state.sortDirection,
                     favoritesOnly = state.favoritesOnly,
-                    onSortOrderChange = onSortOrderChange,
+                    onOpenSort = onOpenSort,
                     onFavoritesOnlyChange = onFavoritesOnlyChange,
                 )
             }
@@ -219,12 +220,9 @@ private fun TracksTab(
                     ) { index, track ->
                         LedgerTrackRow(
                             track = track,
-                            isFavorited = track.id in state.favoriteTrackIds,
                             showDivider = showsDividerAfter(index, state.tracks.size),
                             onClick = { onTrackClick(index) },
-                            onAddToPlaylistClick = { onAddToPlaylistClick(index) },
-                            onPlayNextClick = { onPlayNextClick(index) },
-                            onToggleFavoriteClick = { onToggleFavoriteClick(index) },
+                            onOverflowClick = { onTrackOverflowClick(index) },
                         )
                     }
                 }
@@ -235,18 +233,15 @@ private fun TracksTab(
 
 /**
  * A Tracks-tab row: a [LedgerRow] with the art, title, artist and duration,
- * then the heart and overflow menu (kept from the old row: taking them away
- * would be a regression, not a restyle).
+ * then the overflow button, which opens the track overflow sheet (the inline
+ * heart and the dropdown are gone: favoriting lives in that sheet).
  */
 @Composable
 private fun LedgerTrackRow(
     track: Track,
-    isFavorited: Boolean,
     showDivider: Boolean,
     onClick: () -> Unit,
-    onAddToPlaylistClick: () -> Unit,
-    onPlayNextClick: () -> Unit,
-    onToggleFavoriteClick: () -> Unit,
+    onOverflowClick: () -> Unit,
 ) {
     LedgerRow(
         title = track.title,
@@ -277,11 +272,7 @@ private fun LedgerTrackRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TrackFavoriteButton(isFavorited = isFavorited, onClick = onToggleFavoriteClick)
-                TrackOverflowMenu(
-                    onAddToPlaylistClick = onAddToPlaylistClick,
-                    onPlayNextClick = onPlayNextClick,
-                )
+                TrackOverflowButton(title = track.title, onClick = onOverflowClick)
             }
         },
     )
@@ -299,11 +290,8 @@ private fun LedgerTrackRow(
 @Composable
 internal fun TrackRow(
     track: Track,
-    isFavorited: Boolean,
     onClick: () -> Unit,
-    onAddToPlaylistClick: () -> Unit,
-    onPlayNextClick: () -> Unit,
-    onToggleFavoriteClick: () -> Unit,
+    onOverflowClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -348,72 +336,23 @@ internal fun TrackRow(
             modifier = Modifier.padding(start = 16.dp),
         )
 
-        TrackFavoriteButton(
-            isFavorited = isFavorited,
-            onClick = onToggleFavoriteClick,
-            modifier = Modifier.padding(start = 8.dp),
-        )
-
-        TrackOverflowMenu(
-            onAddToPlaylistClick = onAddToPlaylistClick,
-            onPlayNextClick = onPlayNextClick,
-            modifier = Modifier.padding(start = 8.dp),
-        )
+        TrackOverflowButton(title = track.title, onClick = onOverflowClick, modifier = Modifier.padding(start = 8.dp))
     }
 }
 
+/** The row's `⋯` button: opens the track overflow sheet (play next, queue, playlist, favorite, album, artist, info). */
 @Composable
-private fun TrackFavoriteButton(
-    isFavorited: Boolean,
+private fun TrackOverflowButton(
+    title: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     IconButton(onClick = onClick, modifier = modifier) {
         Icon(
-            imageVector = if (isFavorited) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-            contentDescription = stringResource(
-                if (isFavorited) R.string.track_unfavorite_content_description
-                else R.string.track_favorite_content_description,
-            ),
-            tint = MaterialTheme.colorScheme.primary,
+            imageVector = Icons.Filled.MoreVert,
+            // Names the track, so TalkBack users can tell one row's button from the next.
+            contentDescription = stringResource(R.string.track_overflow_named_content_description, title),
         )
-    }
-}
-
-@Composable
-private fun TrackOverflowMenu(
-    onAddToPlaylistClick: () -> Unit,
-    onPlayNextClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val (showMenu, setShowMenu) = remember { mutableStateOf(false) }
-    Box(modifier = modifier) {
-        IconButton(onClick = { setShowMenu(true) }) {
-            Icon(
-                imageVector = Icons.Filled.MoreVert,
-                contentDescription = stringResource(R.string.track_overflow_content_description),
-            )
-        }
-
-        DropdownMenu(
-            expanded = showMenu,
-            onDismissRequest = { setShowMenu(false) },
-        ) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.track_overflow_add_to_playlist)) },
-                onClick = {
-                    setShowMenu(false)
-                    onAddToPlaylistClick()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.track_overflow_play_next)) },
-                onClick = {
-                    setShowMenu(false)
-                    onPlayNextClick()
-                },
-            )
-        }
     }
 }
 

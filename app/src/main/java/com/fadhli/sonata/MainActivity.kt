@@ -15,12 +15,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -79,6 +77,13 @@ import com.fadhli.sonata.ui.permission.LibraryPermissionViewModel
 import com.fadhli.sonata.ui.permission.SharedPrefsPermissionRequestTracker
 import com.fadhli.sonata.ui.permission.libraryAudioPermission
 import com.fadhli.sonata.ui.playlist.AddToPlaylistEvent
+import com.fadhli.sonata.ui.sheets.BottomSheetFrame
+import com.fadhli.sonata.ui.sheets.TrackInfoSheet
+import com.fadhli.sonata.ui.sheets.TrackOverflowSheet
+import com.fadhli.sonata.ui.library.SortFilterDraft
+import com.fadhli.sonata.data.library.TrackDetails
+import com.fadhli.sonata.data.model.Track
+import androidx.compose.runtime.produceState
 import com.fadhli.sonata.ui.playlist.AddToPlaylistSheetContent
 import com.fadhli.sonata.ui.playlist.AddToPlaylistViewModel
 import com.fadhli.sonata.ui.playlist.PlaylistDetailScreen
@@ -269,6 +274,10 @@ class MainActivity : ComponentActivity() {
                             // here (not in a nav destination) since the sheet needs to stay
                             // reachable regardless of which screen is underneath it.
                             var addToPlaylistTrackId by remember { mutableStateOf<Long?>(null) }
+                            // The track whose overflow sheet, and then whose info sheet, is open. Same reason as
+                            // above: these sheets open from Library and Search rows alike.
+                            var overflowTrack by remember { mutableStateOf<Track?>(null) }
+                            var infoTrack by remember { mutableStateOf<Track?>(null) }
 
                             // No topBar: every screen draws its own Concept C header (RouteHeader)
                             // through its `header` slot. With no topBar the Scaffold's innerPadding
@@ -298,7 +307,6 @@ class MainActivity : ComponentActivity() {
                                             state = libraryState,
                                             albumsState = collectionsViewModel.albumsState,
                                             artistsState = collectionsViewModel.artistsState,
-                                            onSortOrderChange = libraryViewModel::onSortOrderChange,
                                             onTrackClick = { index ->
                                                 // playQueue hands the whole tapped list to
                                                 // the controller as the new queue, starting
@@ -310,18 +318,16 @@ class MainActivity : ComponentActivity() {
                                                     app.playbackController.playQueue(it.tracks, index)
                                                 }
                                             },
-                                            onAddToPlaylistClick = { index ->
+                                            onTrackOverflowClick = { index ->
                                                 val loaded = libraryState as? LibraryUiState.Loaded
-                                                addToPlaylistTrackId = loaded?.tracks?.getOrNull(index)?.id
-                                            },
-                                            onPlayNextClick = libraryViewModel::onPlayNextClick,
-                                            onToggleFavoriteClick = { index ->
-                                                val loaded = libraryState as? LibraryUiState.Loaded
-                                                loaded?.tracks?.getOrNull(index)?.id?.let { trackId ->
-                                                    libraryViewModel.onToggleFavorite(trackId)
-                                                }
+                                                overflowTrack = loaded?.tracks?.getOrNull(index)
                                             },
                                             onFavoritesOnlyChange = libraryViewModel::onFavoritesOnlyChange,
+                                            onSortFilterApply = { order, direction, favoritesOnly ->
+                                                libraryViewModel.onApplySortFilter(
+                                                    SortFilterDraft(order, direction, favoritesOnly),
+                                                )
+                                            },
                                             onAlbumClick = { album -> navController.navigate(albumDetailRoute(album.id)) { launchSingleTop = true } },
                                             onArtistClick = { artist -> navController.navigate(artistDetailRoute(artist.id)) { launchSingleTop = true } },
                                             header = { NavControllerHeader(ROUTE_LIBRARY, navController) },
@@ -380,19 +386,12 @@ class MainActivity : ComponentActivity() {
                                                     app.playbackController.playQueue(it.results, index)
                                                 }
                                             },
-                                            onAddToPlaylistClick = { index ->
+                                            onTrackOverflowClick = { index ->
                                                 val loaded = searchState as? SearchUiState.Loaded
-                                                addToPlaylistTrackId = loaded?.results?.getOrNull(index)?.id
+                                                overflowTrack = loaded?.results?.getOrNull(index)
                                             },
-                                            onPlayNextClick = searchViewModel::onPlayNextClick,
                                             onArtistClick = { artist -> navController.navigate(artistDetailRoute(artist.id)) { launchSingleTop = true } },
                                             onAlbumClick = { album -> navController.navigate(albumDetailRoute(album.id)) { launchSingleTop = true } },
-                                            onToggleFavoriteClick = { index ->
-                                                val loaded = searchState as? SearchUiState.Loaded
-                                                loaded?.results?.getOrNull(index)?.id?.let { trackId ->
-                                                    searchViewModel.onToggleFavorite(trackId)
-                                                }
-                                            },
                                             header = {
                                                 // queryText is synchronous snapshot state, so the field
                                                 // never lags its own edits (docs/CONVENTIONS.md).
@@ -407,7 +406,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     composable(ROUTE_PLAYLISTS) {
                                         val playlistsViewModel: PlaylistsViewModel = viewModel(
-                                            factory = PlaylistsViewModel.Factory(app.playlistRepository),
+                                            factory = PlaylistsViewModel.Factory(app.playlistRepository, app.playbackController),
                                         )
                                         val playlistsState by playlistsViewModel.uiState.collectAsStateWithLifecycle()
                                         PlaylistsScreen(
@@ -420,6 +419,9 @@ class MainActivity : ComponentActivity() {
                                             onDeleteConfirm = playlistsViewModel::onDeletePlaylist,
                                             onPinClick = playlistsViewModel::onPinClick,
                                             onUnpinClick = playlistsViewModel::onUnpinClick,
+                                            onPlayClick = playlistsViewModel::onPlay,
+                                            onShuffleClick = playlistsViewModel::onShuffle,
+                                            playlistTracks = playlistsViewModel::playlistTracks,
                                             header = { NavControllerHeader(ROUTE_PLAYLISTS, navController) },
                                         )
                                     }
@@ -549,9 +551,41 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
 
+                            // Track overflow sheet: hosted here (spans every screen above) because Library and
+                            // Search rows both open it. Every action closes it first, so navigation and the
+                            // follow-on sheets (add to playlist, track info) never open underneath it.
+                            overflowTrack?.let { track ->
+                                val isFavorite by remember(track.id) { app.favoriteRepository.isFavorite(track.id) }
+                                    .collectAsStateWithLifecycle(initialValue = false)
+                                TrackOverflowSheet(
+                                    track = track,
+                                    isFavorite = isFavorite,
+                                    onPlayNext = { app.playbackController.playNext(track) },
+                                    onAddToQueue = { app.playbackController.addToQueue(track) },
+                                    onAddToPlaylist = { addToPlaylistTrackId = track.id },
+                                    onToggleFavorite = { libraryViewModel.onToggleFavorite(track.id) },
+                                    onGoToAlbum = {
+                                        navController.navigate(albumDetailRoute(track.albumId)) { launchSingleTop = true }
+                                    },
+                                    onGoToArtist = {
+                                        navController.navigate(artistDetailRoute(track.artistId)) { launchSingleTop = true }
+                                    },
+                                    onTrackInfo = { infoTrack = track },
+                                    onDismiss = { overflowTrack = null },
+                                )
+                            }
+
+                            // Track info sheet: the file details are read on demand, off the main thread, when it opens.
+                            infoTrack?.let { track ->
+                                val details by produceState<TrackDetails?>(initialValue = null, track.id) {
+                                    value = app.trackDetailsReader.read(track)
+                                }
+                                TrackInfoSheet(details = details, onDismiss = { infoTrack = null })
+                            }
+
                             // Add-to-playlist sheet — hosted here (spans every screen
                             // above), not as a NavHost destination, since it's a modal
-                            // overlay a track's overflow menu can open regardless of
+                            // overlay a track's overflow sheet can open regardless of
                             // which screen is currently showing underneath it.
                             val trackId = addToPlaylistTrackId
                             if (trackId != null) {
@@ -560,8 +594,7 @@ class MainActivity : ComponentActivity() {
                                     factory = AddToPlaylistViewModel.Factory(trackId, app.playlistRepository),
                                 )
                                 val addToPlaylistState by addToPlaylistViewModel.uiState.collectAsStateWithLifecycle()
-                                val sheetState = rememberModalBottomSheetState()
-                                // ModalBottomSheet renders in its own window, layered
+                                // The sheet renders in its own window, layered
                                 // above the Scaffold — a snackbar shown on the Scaffold's
                                 // SnackbarHost would compose and time out invisibly
                                 // behind the sheet. Give the sheet its own host so
@@ -589,21 +622,20 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
 
-                                ModalBottomSheet(
-                                    onDismissRequest = { addToPlaylistTrackId = null },
-                                    sheetState = sheetState,
-                                ) {
+                                BottomSheetFrame(onDismiss = { addToPlaylistTrackId = null }) {
                                     Box(modifier = Modifier.fillMaxWidth()) {
                                         AddToPlaylistSheetContent(
                                             state = addToPlaylistState,
                                             onToggle = addToPlaylistViewModel::onToggle,
                                             onCreateAndAdd = addToPlaylistViewModel::onCreateAndAdd,
+                                            onDone = { addToPlaylistTrackId = null },
                                         )
                                         SnackbarHost(
                                             hostState = sheetSnackbarHostState,
                                             modifier = Modifier
                                                 .align(Alignment.BottomCenter)
-                                                .padding(bottom = 16.dp),
+                                                // Clear of the `done` row at the sheet's foot.
+                                                .padding(bottom = 64.dp),
                                         )
                                     }
                                 }

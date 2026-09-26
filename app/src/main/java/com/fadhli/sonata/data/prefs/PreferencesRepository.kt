@@ -53,6 +53,18 @@ class PreferencesRepository(
         dataStore.edit { preferences -> preferences[KEY_SORT_DIRECTION] = direction.name }
     }
 
+    /**
+     * Writes sort order, direction and the favorites filter in ONE [DataStore.edit], so the library sees the
+     * three change together (one re-sort, never a new field with the old direction).
+     */
+    suspend fun setSortAndFilter(sortOrder: SortOrder, direction: SortDirection, favoritesOnly: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[KEY_SORT_ORDER] = sortOrder.name
+            preferences[KEY_SORT_DIRECTION] = direction.name
+            preferences[KEY_FAVORITES_ONLY] = favoritesOnly
+        }
+    }
+
     /** Whether the library is currently filtered to favorites only, defaulting to false. */
     val favoritesOnly: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[KEY_FAVORITES_ONLY] ?: false

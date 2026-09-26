@@ -99,10 +99,10 @@ class PinnedPlaylistsTest {
 
         rule.onNodeWithText(context.getString(R.string.playlist_pinned_header)).assertDoesNotExist()
         rule.onNodeWithTag(PINNED_SECTION_TAG).assertDoesNotExist()
-        // Both rows are there, offering "pin".
+        // Both rows are there; pin / unpin lives in the overflow sheet now, not on the row.
         rule.onNodeWithText("Late Shift").assertIsDisplayed()
-        rule.onAllNodesWithText(context.getString(R.string.playlist_pin)).assertCountEquals(2)
-        rule.onAllNodesWithText(context.getString(R.string.playlist_unpin)).assertCountEquals(0)
+        rule.onNodeWithText("Sunday Reset").assertIsDisplayed()
+        rule.onAllNodesWithText(context.getString(R.string.playlist_pin)).assertCountEquals(0)
     }
 
     @Test
@@ -221,9 +221,9 @@ class PinnedPlaylistsTest {
     fun aPinnedPlaylistStaysInTheFullListToo() {
         setScreen(loaded(lateShift.copy(pinnedAt = 10L), sundayReset))
 
-        // Tile's control and the row's control: same label, one each.
-        rule.onAllNodesWithContentDescription(unpinLabel("Late Shift")).assertCountEquals(2)
-        rowControl(unpinLabel("Late Shift")).assertExists()
+        // The tile and the full-list row both show the name; the tile also has its own unpin.
+        rule.onAllNodesWithText("Late Shift").assertCountEquals(2)
+        rule.onAllNodesWithContentDescription(unpinLabel("Late Shift")).assertCountEquals(1)
     }
 
     // ----- tile: open, unpin -----
@@ -275,15 +275,21 @@ class PinnedPlaylistsTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
-    // ----- rows: pin / unpin, and their own action -----
+    // ----- rows: pin / unpin live in the overflow sheet -----
+
+    private fun openOverflow(index: Int) {
+        rule.onAllNodes(hasContentDescription("Actions for ", substring = true))[index].performClick()
+    }
+
+    private fun sheetAction(label: String) = rule.onNode(hasText(label) and !inSection())
 
     @Test
-    fun unpinnedRowOffersPinAndFiresOnPinWithItsIdWithoutOpening() {
+    fun unpinnedRowOffersPinInTheSheetAndFiresOnPinWithItsIdWithoutOpening() {
         setScreen(loaded(lateShift, sundayReset))
 
-        val control = rowControl(pinLabel("Sunday Reset"))
-        control.assert(hasText(context.getString(R.string.playlist_pin)))
-        control.performClick()
+        // Rows are newest first in the real app; here the list order is the given order: index 1 is Sunday Reset.
+        openOverflow(1)
+        sheetAction(context.getString(R.string.sheet_playlist_pin)).performClick()
 
         assertThat(pinned).containsExactly(2L)
         assertThat(opened).isEmpty()
@@ -291,12 +297,11 @@ class PinnedPlaylistsTest {
     }
 
     @Test
-    fun pinnedRowOffersUnpinAndFiresOnUnpinWithItsId() {
+    fun pinnedRowOffersUnpinInTheSheetAndFiresOnUnpinWithItsId() {
         setScreen(loaded(lateShift.copy(pinnedAt = 10L), sundayReset))
 
-        val control = rowControl(unpinLabel("Late Shift"))
-        control.assert(hasText(context.getString(R.string.playlist_unpin)))
-        control.performClick()
+        openOverflow(0)
+        sheetAction(context.getString(R.string.sheet_playlist_unpin)).performClick()
 
         assertThat(unpinned).containsExactly(1L)
         assertThat(pinned).isEmpty()
@@ -304,21 +309,21 @@ class PinnedPlaylistsTest {
     }
 
     @Test
-    fun rowControlsAreSeparateFromTheRowsOpenAction() {
+    fun theOverflowButtonIsSeparateFromTheRowsOpenAction() {
         setScreen(loaded(lateShift))
 
-        val control = rowControl(pinLabel("Late Shift"))
+        val control = rule.onNode(hasContentDescription("Actions for Late Shift"))
         control.assert(hasClickAction())
         assertThat(control.getBoundsInRoot().height.value).isAtLeast(47.99f)
 
-        // Tapping the name opens; the control doesn't.
+        // Tapping the name opens; the overflow button doesn't.
         rule.onNode(hasText("Late Shift") and !inSection()).performClick()
         assertThat(opened).containsExactly(1L)
         assertThat(pinned).isEmpty()
     }
 
     @Test
-    fun rowControlLabelFlipsWithPinState() {
+    fun theSectionAppearsAndDisappearsWithPinState() {
         var state by mutableStateOf<PlaylistsUiState>(loaded(lateShift))
         rule.setContent {
             SonataTheme {
@@ -333,34 +338,30 @@ class PinnedPlaylistsTest {
                 )
             }
         }
-        rowControl(pinLabel("Late Shift")).assertExists()
+        rule.onNodeWithTag(PINNED_SECTION_TAG).assertDoesNotExist()
 
         state = loaded(lateShift.copy(pinnedAt = 10L))
         rule.waitForIdle()
 
-        rowControl(unpinLabel("Late Shift")).assertExists()
-        rule.onAllNodesWithContentDescription(pinLabel("Late Shift")).assertCountEquals(0)
         rule.onNodeWithTag(PINNED_SECTION_TAG).assertIsDisplayed()
 
         state = loaded(lateShift)
         rule.waitForIdle()
 
-        rowControl(pinLabel("Late Shift")).assertExists()
         rule.onNodeWithTag(PINNED_SECTION_TAG).assertDoesNotExist()
     }
 
-    // ----- rename / delete stay in the overflow menu -----
+    // ----- rename / delete stay in the overflow sheet -----
 
     @Test
-    fun renameAndDeleteStayInTheRowOverflowMenu() {
+    fun renameAndDeleteLiveInTheRowOverflowSheet() {
         setScreen(loaded(lateShift))
 
-        rule.onNodeWithText(context.getString(R.string.playlist_overflow_rename)).assertDoesNotExist()
-        rule.onNodeWithContentDescription(context.getString(R.string.playlist_overflow_content_description))
-            .performClick()
+        rule.onNodeWithText(context.getString(R.string.sheet_playlist_rename)).assertDoesNotExist()
+        openOverflow(0)
 
-        rule.onNodeWithText(context.getString(R.string.playlist_overflow_rename)).assertIsDisplayed()
-        rule.onNodeWithText(context.getString(R.string.playlist_overflow_delete)).assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.sheet_playlist_rename)).assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.sheet_playlist_delete)).assertIsDisplayed()
     }
 
     // ----- the copy -----

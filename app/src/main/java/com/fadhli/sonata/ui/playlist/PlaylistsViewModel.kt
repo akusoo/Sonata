@@ -4,8 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewModelScope
+import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.playlist.PlaylistRepository
+import com.fadhli.sonata.playback.PlaybackController
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -21,6 +25,7 @@ import kotlinx.coroutines.launch
  */
 class PlaylistsViewModel(
     private val playlistRepository: PlaylistRepository,
+    private val playbackController: PlaybackController,
 ) : ViewModel() {
 
     val uiState: StateFlow<PlaylistsUiState> = playlistRepository.playlists()
@@ -83,13 +88,37 @@ class PlaylistsViewModel(
         }
     }
 
+    /** The playlist's tracks in order, for the overflow sheet's meta line (count and total time). */
+    fun playlistTracks(playlistId: Long): Flow<List<Track>> = playlistRepository.playlistTracks(playlistId)
+
+    /** Plays the playlist in order from the first track (shuffle is turned off first). */
+    fun onPlay(playlistId: Long) {
+        viewModelScope.launch {
+            val tracks = playlistRepository.playlistTracks(playlistId).first()
+            if (tracks.isEmpty()) return@launch
+            playbackController.setShuffleModeEnabled(false)
+            playbackController.playQueue(tracks, 0)
+        }
+    }
+
+    /** Plays the whole playlist once in random order. */
+    fun onShuffle(playlistId: Long) {
+        viewModelScope.launch {
+            val tracks = playlistRepository.playlistTracks(playlistId).first()
+            if (tracks.isEmpty()) return@launch
+            playbackController.playQueueShuffled(tracks)
+        }
+    }
+
     class Factory(
         private val playlistRepository: PlaylistRepository,
+        private val playbackController: PlaybackController,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
             return PlaylistsViewModel(
                 playlistRepository = playlistRepository,
+                playbackController = playbackController,
             ) as T
         }
     }

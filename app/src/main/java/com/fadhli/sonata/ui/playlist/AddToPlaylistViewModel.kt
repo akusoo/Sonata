@@ -36,8 +36,9 @@ class AddToPlaylistViewModel(
     val uiState: StateFlow<AddToPlaylistUiState> = combine(
         playlistRepository.playlists(),
         _checkedPlaylistIds,
-    ) { playlists, checkedIds ->
-        AddToPlaylistUiState.Loaded(playlists, checkedIds)
+        playlistRepository.playlistTrackCounts(),
+    ) { playlists, checkedIds, counts ->
+        AddToPlaylistUiState.Loaded(playlists, checkedIds, counts)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),

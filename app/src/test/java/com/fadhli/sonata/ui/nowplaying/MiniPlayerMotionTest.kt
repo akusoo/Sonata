@@ -80,6 +80,35 @@ class MiniPlayerMotionTest {
         assertThat(wipeDirection(previousIndex = -1, newIndex = 0)).isEqualTo(WipeDirection.FORWARD)
     }
 
+    @Test
+    fun `with repeat all, skipping next off the last track wraps forward`() {
+        assertThat(wipeDirection(previousIndex = 4, newIndex = 0, queueSize = 5, repeatAll = true))
+            .isEqualTo(WipeDirection.FORWARD)
+    }
+
+    @Test
+    fun `with repeat all, skipping previous off the first track wraps backward`() {
+        assertThat(wipeDirection(previousIndex = 0, newIndex = 4, queueSize = 5, repeatAll = true))
+            .isEqualTo(WipeDirection.BACKWARD)
+    }
+
+    @Test
+    fun `without repeat all the wrap shape is an ordinary jump`() {
+        assertThat(wipeDirection(previousIndex = 4, newIndex = 0, queueSize = 5, repeatAll = false))
+            .isEqualTo(WipeDirection.BACKWARD)
+        assertThat(wipeDirection(previousIndex = 0, newIndex = 4, queueSize = 5, repeatAll = false))
+            .isEqualTo(WipeDirection.FORWARD)
+    }
+
+    @Test
+    fun `a two-track queue is ambiguous so it is never treated as a wrap`() {
+        // 1 to 0 is an ordinary skip previous, 0 to 1 an ordinary skip next, repeat all or not.
+        assertThat(wipeDirection(previousIndex = 1, newIndex = 0, queueSize = 2, repeatAll = true))
+            .isEqualTo(WipeDirection.BACKWARD)
+        assertThat(wipeDirection(previousIndex = 0, newIndex = 1, queueSize = 2, repeatAll = true))
+            .isEqualTo(WipeDirection.FORWARD)
+    }
+
     // ---- swipeAction
 
     @Test

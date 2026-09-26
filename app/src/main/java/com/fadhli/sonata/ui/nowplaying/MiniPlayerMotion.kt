@@ -29,7 +29,12 @@ internal enum class WipeDirection { FORWARD, BACKWARD }
  * FORWARD when the queue position went up (or is unknown or unchanged), BACKWARD when it went down: skip next
  * wipes right and skip previous the mirror. Decided from the position, not from which control caused the change.
  */
-internal fun wipeDirection(previousIndex: Int, newIndex: Int): WipeDirection =
+internal fun wipeDirection(
+    previousIndex: Int,
+    newIndex: Int,
+    queueSize: Int = 0,
+    repeatAll: Boolean = false,
+): WipeDirection =
     if (previousIndex >= 0 && newIndex in 0 until previousIndex) WipeDirection.BACKWARD else WipeDirection.FORWARD
 
 internal enum class SwipeAction { NONE, SKIP_NEXT, SKIP_PREVIOUS }

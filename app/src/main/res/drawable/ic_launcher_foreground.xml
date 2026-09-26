@@ -21,7 +21,7 @@
     </group>
     <path
         android:fillColor="#FF2F6B"
-        android:pathData="M48,83L60,83L60,86L48,86Z" />
+        android:pathData="M48,82L60,82L60,85L48,85Z" />
     <path
         android:fillColor="#00000000"
         android:pathData="M73,33L73,37.2M70.9,35.1L75.1,35.1"

@@ -19,6 +19,14 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.fadhli.sonata.ui.common.tornEdgeCycleLength
+import com.fadhli.sonata.ui.common.scrolledTornBarPath
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.State
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -40,12 +48,11 @@ import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
-import com.fadhli.sonata.playback.RepeatMode
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.cellSizeForTile
+import com.fadhli.sonata.ui.common.EqualizerBars
 import com.fadhli.sonata.ui.common.contentUriForArt
 import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
-import com.fadhli.sonata.ui.common.tornBarPath
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataInk
 import com.fadhli.sonata.ui.theme.SonataPaper
@@ -56,6 +63,9 @@ private val BAR_HEIGHT = 81.2.dp
 
 /** Depth of the wave along the bar's top edge; the content sits below it. */
 private val WAVE_AMPLITUDE = 8.4.dp
+
+/** How fast the torn edge drifts while playing: unhurried, one full pattern repeat takes about 78 seconds. */
+private val EDGE_SCROLL_SPEED = 24.dp
 
 /** Mean peak-to-peak distance of the wave (the design's 40 to 55dp, scaled 1.4x with the bar). */
 private val WAVE_PERIOD = 67.2.dp
@@ -90,7 +100,7 @@ private val ArtistStyle = TextStyle(
 /**
  * Persistent mini-player shown in the Scaffold's bottomBar on every screen
  * except Now Playing: a dark ink bar with a torn top edge, a halftone
- * thumbnail, title over artist, the 5-bar traveling-wave EQ and an accent play/pause circle.
+ * thumbnail, title over artist, the 3-bar EQ and an accent play/pause circle.
  *
  * Structure and TalkBack: the info area (thumbnail, text, EQ) is ONE clickable
  * focus stop that opens Now Playing ([onClick]) and reads an explicit
@@ -118,13 +128,17 @@ fun MiniPlayer(
         stringResource(R.string.mini_player_content_description, track.title)
     }
 
+    // The torn top edge drifts sideways while a track plays and stands still when paused (or with system
+    // animations off): the pattern's scroll offset in px, advanced by wall-clock time, kept when playback stops.
+    val scrollOffset = rememberTornEdgeScroll(playing = state.isPlaying)
+
     // Ripple color follows LocalContentColor, which would be ink on the ink bar.
     CompositionLocalProvider(LocalContentColor provides SonataPaper) {
         Row(
             modifier = modifier
                 .fillMaxWidth()
                 .height(BAR_HEIGHT)
-                .tornBarBackground(),
+                .tornBarBackground(scrollOffset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Info area: spans the full bar height (the wave strip included) so the
@@ -158,11 +172,7 @@ fun MiniPlayer(
                         .clearAndSetSemantics {},
                 )
                 Spacer(Modifier.width(14.dp))
-                MiniPlayerWave(
-                    trackId = track.trackId,
-                    queueIndex = state.currentMediaItemIndex,
-                    queueSize = state.queue.size,
-                    repeatAll = state.repeatMode == RepeatMode.ALL,
+                EqualizerBars(
                     isPlaying = state.isPlaying,
                     height = 19.6.dp,
                     baseColor = SonataPaper,
@@ -191,16 +201,49 @@ fun MiniPlayer(
  * Paints the ink bar, with its wave along the top, as one filled path built
  * once per size. No Modifier.clip: it would cost a clip layer on every frame.
  */
-private fun Modifier.tornBarBackground(): Modifier = drawWithCache {
-    // A zero-width draw pass (transient during layout) must not reach tornBarPath's require.
+private fun Modifier.tornBarBackground(scrollOffset: State<Float>): Modifier = drawWithCache {
+    // A zero-width draw pass (transient during layout) must not reach the path builder's require.
     if (size.width <= 0f) return@drawWithCache onDrawBehind {}
-    val path = tornBarPath(
-        widthPx = size.width,
-        heightPx = size.height,
-        amplitudePx = WAVE_AMPLITUDE.toPx(),
-        basePeriodPx = WAVE_PERIOD.toPx(),
-    )
-    onDrawBehind { drawPath(path, SonataInk) }
+    val amplitudePx = WAVE_AMPLITUDE.toPx()
+    val periodPx = WAVE_PERIOD.toPx()
+    onDrawBehind {
+        // The scroll offset is read here, in the draw phase, so it redraws without recomposing. The path is
+        // rebuilt every frame while it scrolls: about a dozen points, one bar on screen, so this is cheap.
+        val path = scrolledTornBarPath(
+            widthPx = size.width,
+            heightPx = size.height,
+            amplitudePx = amplitudePx,
+            basePeriodPx = periodPx,
+            offsetPx = scrollOffset.value,
+        )
+        drawPath(path, SonataInk)
+    }
+}
+
+/**
+ * The scroll offset of the torn edge, in px, as a [State] read only at draw time. While [playing] (and system
+ * animations are on) it advances every frame at [EDGE_SCROLL_SPEED] so the pattern drifts left to right;
+ * otherwise it is left where it is, so the edge freezes in place and carries on from there. Wrapped to one
+ * pattern cycle so the number stays small.
+ */
+@Composable
+private fun rememberTornEdgeScroll(playing: Boolean): State<Float> {
+    val offset = remember { mutableFloatStateOf(0f) }
+    val animate = playing && rememberAnimationsEnabled()
+    val density = LocalDensity.current
+    LaunchedEffect(animate, density) {
+        if (!animate) return@LaunchedEffect
+        val speedPx = with(density) { EDGE_SCROLL_SPEED.toPx() }
+        val cycle = tornEdgeCycleLength(with(density) { WAVE_PERIOD.toPx() })
+        var last = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            // Decreasing offset slides the pattern to the right.
+            offset.floatValue = ((offset.floatValue - speedPx * (now - last) / 1_000_000_000f) % cycle + cycle) % cycle
+            last = now
+        }
+    }
+    return offset
 }
 
 @Composable

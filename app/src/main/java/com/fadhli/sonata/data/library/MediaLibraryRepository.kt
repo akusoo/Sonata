@@ -13,6 +13,8 @@ import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Artist
 import com.fadhli.sonata.data.model.Track
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -53,6 +55,8 @@ class MediaLibraryRepository(
     // constructor at all — this default expression is only evaluated when
     // a caller doesn't supply one.
     private val observerHandler: Handler = Handler(Looper.getMainLooper()),
+    // The scope the shared track flow lives in (see [tracks]); tests pass a virtual-time scope.
+    @Suppress("unused") private val sharingScope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
 ) {
 
     /**

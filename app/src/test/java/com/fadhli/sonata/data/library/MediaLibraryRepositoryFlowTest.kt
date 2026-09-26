@@ -148,4 +148,116 @@ class MediaLibraryRepositoryFlowTest {
 
         verify { resolver.unregisterContentObserver(observerSlot.captured) }
     }
+
+    // ---- one shared query for every subscriber
+
+    private fun sharedRepository(scope: kotlinx.coroutines.CoroutineScope, dispatcher: kotlinx.coroutines.CoroutineDispatcher) =
+        MediaLibraryRepository(
+            context = context,
+            ioDispatcher = dispatcher,
+            observerHandler = observerHandler,
+            sharingScope = scope,
+        )
+
+    @Test
+    fun `several subscribers share one query and one observer`() = runTest {
+        stubResolver()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repository = sharedRepository(backgroundScope, dispatcher)
+
+        repository.tracks().test {
+            awaitItem()
+            repository.tracks().test {
+                awaitItem()
+                repository.albums().test {
+                    awaitItem()
+                    cancelAndIgnoreRemainingEvents()
+                }
+                cancelAndIgnoreRemainingEvents()
+            }
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(exactly = 1) { resolver.query(any(), any(), any(), any(), any()) }
+        verify(exactly = 1) { resolver.registerContentObserver(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a late subscriber gets the current list without a new query`() = runTest {
+        stubResolver()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repository = sharedRepository(backgroundScope, dispatcher)
+
+        repository.tracks().test {
+            awaitItem()
+            // A second subscriber while the first is still active: served from the replay.
+            repository.tracks().test {
+                assertThat(awaitItem()).isEmpty()
+                cancelAndIgnoreRemainingEvents()
+            }
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(exactly = 1) { resolver.query(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `one MediaStore change re-queries once for all subscribers`() = runTest {
+        stubResolver()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repository = sharedRepository(backgroundScope, dispatcher)
+
+        repository.tracks().test {
+            awaitItem()
+            repository.tracks().test {
+                awaitItem()
+                observerSlot.captured.onChange(false)
+                awaitItem()
+                cancelAndIgnoreRemainingEvents()
+            }
+            awaitItem()
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(exactly = 2) { resolver.query(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `the observer stays registered for a grace period after the last subscriber leaves`() = runTest {
+        stubResolver()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repository = sharedRepository(backgroundScope, dispatcher)
+
+        repository.tracks().test {
+            awaitItem()
+            cancelAndIgnoreRemainingEvents()
+        }
+        testScheduler.advanceTimeBy(4_000)
+        verify(exactly = 0) { resolver.unregisterContentObserver(any()) }
+
+        testScheduler.advanceTimeBy(2_000)
+        testScheduler.runCurrent()
+        verify(exactly = 1) { resolver.unregisterContentObserver(observerSlot.captured) }
+    }
+
+    @Test
+    fun `resubscribing after the grace period queries fresh and does not replay the old list`() = runTest {
+        stubResolver()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repository = sharedRepository(backgroundScope, dispatcher)
+
+        repository.tracks().test {
+            awaitItem()
+            cancelAndIgnoreRemainingEvents()
+        }
+        testScheduler.advanceTimeBy(6_000)
+        testScheduler.runCurrent()
+
+        repository.tracks().test {
+            awaitItem()
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(exactly = 2) { resolver.query(any(), any(), any(), any(), any()) }
+    }
 }

@@ -201,6 +201,16 @@ surface drawn by hand with the mini-player's torn top edge (`tornBarPath`, one f
   (`PreferencesRepository.setSortAndFilter`), so the library re-sorts once.
 - Pure display logic (track info strings) is in `TrackInfoFormat.kt`, unit-tested.
 
+### Icons (3c-7, `ui/icons/SonataIcons.kt`)
+
+Every glyph in the app comes from `SonataIcons`: feather-style `ImageVector`s (24x24, 2px stroke, round caps
+and joins, outline, colour-neutral) used through `Icon(imageVector, tint = ...)`, so tinting works as it did
+with Material icons. Do not add `androidx.compose.material.icons` imports (the extended-icons dependency was
+removed); add a new glyph to `SonataIcons` instead. Bespoke shapes stay drawn where they are used: the
+equalizer bars, the scrub playhead, the torn edges and Now Playing's and the mini-player's play/pause.
+The launcher icon, its themed layer and the splash reuse `drawable/ic_launcher_foreground.xml` (paper
+`sonata_paper` behind it); there is no separate splash art and no `androidx.core.splashscreen` dependency.
+
 ## Package layout (package-by-feature, not package-by-layer)
 
 ```

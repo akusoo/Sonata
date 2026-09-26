@@ -85,10 +85,10 @@ object SonataIcons {
         icon("HeartFilled", filled = true) { heart() }
     }
 
-    /** `⋯` kebab: three dots in a row. */
+    /** `⋯` kebab: three small rings in a row (r=1 with the 2px stroke: solid discs about 4 units across). */
     val Kebab: ImageVector by lazy {
         icon("Kebab") {
-            dot(5f, 12f); dot(12f, 12f); dot(19f, 12f)
+            circle(5f, 12f, 1f); circle(12f, 12f, 1f); circle(19f, 12f, 1f)
         }
     }
 

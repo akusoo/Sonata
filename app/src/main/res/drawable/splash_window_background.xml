@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cold-start window background below Android 12 (which has its own splash, see values-v31/themes.xml):
+     paper with the launcher foreground (the S mark) centred. The same two assets as the launcher icon, no
+     separate splash art. Compose draws over it from the first frame. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/sonata_paper" />
+    <item
+        android:width="192dp"
+        android:height="192dp"
+        android:gravity="center"
+        android:drawable="@drawable/ic_launcher_foreground" />
+</layer-list>

@@ -54,6 +54,8 @@ private const val CROSSFADE_MS = 200
 internal fun MiniPlayerWave(
     trackId: Long,
     queueIndex: Int,
+    queueSize: Int,
+    repeatAll: Boolean,
     isPlaying: Boolean,
     height: Dp,
     baseColor: Color,
@@ -63,7 +65,7 @@ internal fun MiniPlayerWave(
     // The queue position seen by the previous composition. The direction is decided once per track id (remember
     // keyed on it), while the holder still has the OLD position; it is updated after composition.
     val lastIndex = remember { intArrayOf(queueIndex) }
-    val direction = remember(trackId) { wipeDirection(lastIndex[0], queueIndex) }
+    val direction = remember(trackId) { wipeDirection(lastIndex[0], queueIndex, queueSize, repeatAll) }
     SideEffect { lastIndex[0] = queueIndex }
 
     AnimatedContent(

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
+import com.fadhli.sonata.playback.RepeatMode
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.cellSizeForTile
 import com.fadhli.sonata.ui.common.contentUriForArt
@@ -103,9 +104,9 @@ fun MiniPlayer(
     state: PlaybackUiState,
     onPlayPauseClick: () -> Unit,
     onClick: () -> Unit,
+    onSkipNextClick: () -> Unit,
+    onSkipPreviousClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onSkipNextClick: () -> Unit = {},
-    onSkipPreviousClick: () -> Unit = {},
 ) {
     // Only render if there's a current track — the call site in MainActivity
     // checks this, but defend against null anyway.
@@ -160,6 +161,8 @@ fun MiniPlayer(
                 MiniPlayerWave(
                     trackId = track.trackId,
                     queueIndex = state.currentMediaItemIndex,
+                    queueSize = state.queue.size,
+                    repeatAll = state.repeatMode == RepeatMode.ALL,
                     isPlaying = state.isPlaying,
                     height = 19.6.dp,
                     baseColor = SonataPaper,
@@ -323,6 +326,8 @@ private fun MiniPlayerPreview(
                 ),
                 onPlayPauseClick = {},
                 onClick = {},
+                onSkipNextClick = {},
+                onSkipPreviousClick = {},
             )
         }
     }

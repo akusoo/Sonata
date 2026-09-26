@@ -40,7 +40,13 @@ class MiniPlayerSemanticsTest {
 
     private fun show(state: PlaybackUiState, onPlayPause: () -> Unit = {}, onClick: () -> Unit = {}) {
         composeRule.setContent {
-            SonataTheme { MiniPlayer(state = state, onPlayPauseClick = onPlayPause, onClick = onClick) }
+            SonataTheme { MiniPlayer(
+                    state = state,
+                    onPlayPauseClick = onPlayPause,
+                    onClick = onClick,
+                    onSkipNextClick = {},
+                    onSkipPreviousClick = {},
+                ) }
         }
     }
 

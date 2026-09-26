@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -137,6 +138,10 @@ fun NowPlayingScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    // A left swipe skips to the next track, a right swipe to the previous one, anywhere on the
+                    // screen content. The scrub line consumes its own horizontal drags first, so scrubbing
+                    // never skips.
+                    .swipeToSkip(onSkipNext = onSkipNextClick, onSkipPrevious = onSkipPreviousClick)
                     .verticalScroll(rememberScrollState()),
             ) {
                 ArtAndControlsLayout(
@@ -240,7 +245,7 @@ private fun Eyebrow() {
         style = TextStyle(
             fontFamily = JetBrainsMono,
             fontWeight = FontWeight.Bold,
-            fontSize = 10.sp,
+            fontSize = 13.sp,
             letterSpacing = 0.1.em,
             textAlign = TextAlign.Center,
         ),
@@ -383,6 +388,9 @@ private fun TrackInfo(
 ) {
     val track = state.playback.currentTrack
     val title = track?.title ?: stringResource(R.string.now_playing_nothing_playing)
+    // Two lines of the title, always: a one-line title leaves the second line blank instead of pulling everything
+    // below it up. Density-aware (the line height is in sp), so it follows the system font scale.
+    val titleHeight = with(LocalDensity.current) { (TitleStyle.lineHeight * TITLE_MAX_LINES).toDp() }
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -391,13 +399,16 @@ private fun TrackInfo(
             text = title.uppercase(),
             style = TitleStyle,
             color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 2,
+            maxLines = TITLE_MAX_LINES,
             overflow = TextOverflow.Ellipsis,
             // TalkBack reads the natural-case string, as a heading (same as the screen headers).
-            modifier = Modifier.semantics {
-                heading()
-                contentDescription = title
-            },
+            // heightIn(min): top-aligned, and never clipped if a font's lines run taller than the line height.
+            modifier = Modifier
+                .heightIn(min = titleHeight)
+                .semantics {
+                    heading()
+                    contentDescription = title
+                },
         )
 
         // No artist row, bars or divider when there's no track, rather than a
@@ -435,6 +446,9 @@ private fun TrackInfo(
         }
     }
 }
+
+/** The title wraps to at most this many lines; its area is always this tall. */
+private const val TITLE_MAX_LINES = 2
 
 private val TitleStyle = TextStyle(
     fontFamily = ArchivoBlack,

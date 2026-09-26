@@ -2,6 +2,7 @@ package com.fadhli.sonata.ui.nowplaying
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,9 +41,9 @@ import com.fadhli.sonata.R
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
 import com.fadhli.sonata.ui.common.AlbumArt
-import com.fadhli.sonata.ui.common.EqualizerBars
 import com.fadhli.sonata.ui.common.cellSizeForTile
 import com.fadhli.sonata.ui.common.contentUriForArt
+import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
 import com.fadhli.sonata.ui.common.tornBarPath
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataInk
@@ -59,6 +60,10 @@ private val WAVE_AMPLITUDE = 8.4.dp
 private val WAVE_PERIOD = 67.2.dp
 
 private val SIDE_PADDING = 22.dp
+
+/** The marquee: 12dp/s with a 2s pause at each end (the design's M-04 values). */
+private val MARQUEE_VELOCITY = 12.dp
+private const val MARQUEE_PAUSE_MS = 2000
 private val THUMBNAIL_SIZE = 47.6.dp
 private val TOUCH_TARGET = 67.2.dp
 private val PLAY_CIRCLE_SIZE = 33.6.dp
@@ -84,7 +89,7 @@ private val ArtistStyle = TextStyle(
 /**
  * Persistent mini-player shown in the Scaffold's bottomBar on every screen
  * except Now Playing: a dark ink bar with a torn top edge, a halftone
- * thumbnail, title over artist, the 3-bar EQ and an accent play/pause circle.
+ * thumbnail, title over artist, the 5-bar traveling-wave EQ and an accent play/pause circle.
  *
  * Structure and TalkBack: the info area (thumbnail, text, EQ) is ONE clickable
  * focus stop that opens Now Playing ([onClick]) and reads an explicit
@@ -99,6 +104,8 @@ fun MiniPlayer(
     onPlayPauseClick: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onSkipNextClick: () -> Unit = {},
+    onSkipPreviousClick: () -> Unit = {},
 ) {
     // Only render if there's a current track — the call site in MainActivity
     // checks this, but defend against null anyway.
@@ -126,6 +133,9 @@ fun MiniPlayer(
                     .weight(1f)
                     .fillMaxHeight()
                     .clickable(role = Role.Button, onClick = onClick)
+                    // A left swipe skips to the next track, a right swipe to the previous one; a tap still opens
+                    // Now Playing (the drag only starts past the touch slop and only counts past 64dp).
+                    .swipeToSkip(onSkipNext = onSkipNextClick, onSkipPrevious = onSkipPreviousClick)
                     .semantics { contentDescription = description }
                     .padding(start = SIDE_PADDING, top = WAVE_AMPLITUDE),
                 verticalAlignment = Alignment.CenterVertically,
@@ -147,7 +157,9 @@ fun MiniPlayer(
                         .clearAndSetSemantics {},
                 )
                 Spacer(Modifier.width(14.dp))
-                EqualizerBars(
+                MiniPlayerWave(
+                    trackId = track.trackId,
+                    queueIndex = state.currentMediaItemIndex,
                     isPlaying = state.isPlaying,
                     height = 19.6.dp,
                     baseColor = SonataPaper,
@@ -192,12 +204,26 @@ private fun Modifier.tornBarBackground(): Modifier = drawWithCache {
 private fun TrackText(lines: List<String>, modifier: Modifier = Modifier) {
     // One line (artist empty) is centered vertically by the parent Row.
     Column(modifier = modifier) {
+        // A title that does not fit scrolls (12dp/s, 2s pause at each end); one that fits sits still. With system
+        // animations off it falls back to the ellipsis.
+        val animate = rememberAnimationsEnabled()
         Text(
             text = lines[0],
             style = TitleStyle,
             color = SonataPaper,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            softWrap = false,
+            overflow = if (animate) TextOverflow.Clip else TextOverflow.Ellipsis,
+            modifier = if (animate) {
+                Modifier.basicMarquee(
+                    iterations = Int.MAX_VALUE,
+                    initialDelayMillis = MARQUEE_PAUSE_MS,
+                    repeatDelayMillis = MARQUEE_PAUSE_MS,
+                    velocity = MARQUEE_VELOCITY,
+                )
+            } else {
+                Modifier
+            },
         )
         if (lines.size > 1) {
             Text(

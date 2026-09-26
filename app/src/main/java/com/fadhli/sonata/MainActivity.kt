@@ -288,6 +288,8 @@ class MainActivity : ComponentActivity() {
                                         MiniPlayer(
                                             state = playbackState.playback,
                                             onPlayPauseClick = nowPlayingViewModel::onPlayPauseClick,
+                                            onSkipNextClick = nowPlayingViewModel::onSkipNextClick,
+                                            onSkipPreviousClick = nowPlayingViewModel::onSkipPreviousClick,
                                             onClick = {
                                                 navController.navigate(ROUTE_NOW_PLAYING) {
                                                     launchSingleTop = true

@@ -4,21 +4,27 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Brand mark: Archivo Black "S" in ink, its bottom-right corner torn away along a jagged edge, a 3-unit
-         accent stripe under it and a small + registration mark. Everything sits inside the adaptive icon's
-         66% safe zone (18..90 of 108). The S outline is the real Archivo Black glyph. -->
+    <!-- Brand mark (3c-10): a violin in ink, drawn as one bold silhouette with two f-hole slits; the bottom-right
+         of the body is torn away along a jagged edge, with a short accent stripe under it and a small + registration
+         mark. Inside the adaptive icon's 66% safe circle (radius 33 of 108). Hand-authored geometry. -->
     <group>
-        <clip-path android:pathData="M0,0L108,0L108,47L78,47L74.9,50.6L75.6,53.6L71.6,56.2L72,59.4L67.8,61.4L68.2,64.6L63.8,66.4L63.9,69.6L59.5,72L59.5,108L0,108Z" />
+        <clip-path android:pathData="M0,0L108,0L108,68.77L67.28,68.77L65.6,70.65L66.35,72.52L64.1,74.01L64.66,75.98L62.42,77.1L62.79,79.06L60.17,80.19L59.8,80.94L59.8,108L0,108Z" />
         <path
             android:fillColor="#111111"
-            android:pathData="M72.69,41.85L72.69,42.59L59.9,42.59L59.9,42.35Q59.9,40.49,58.54,39.26Q57.18,38.02,54.4,38.02Q51.68,38.02,50.23,38.82Q48.78,39.63,48.78,40.8Q48.78,42.47,50.76,43.27Q52.73,44.08,57.12,44.94Q62.25,45.99,65.56,47.13Q68.86,48.28,71.33,50.87Q73.81,53.47,73.87,57.92Q73.87,65.46,68.77,69.1Q63.67,72.75,55.14,72.75Q45.19,72.75,39.66,69.41Q34.13,66.08,34.13,57.61L47.05,57.61Q47.05,60.82,48.72,61.9Q50.38,62.99,53.91,62.99Q56.5,62.99,58.2,62.43Q59.9,61.87,59.9,60.14Q59.9,58.6,58.02,57.83Q56.13,57.05,51.87,56.19Q46.68,55.08,43.28,53.87Q39.88,52.67,37.35,49.88Q34.81,47.1,34.81,42.35Q34.81,35.36,40.22,32.06Q45.63,28.75,53.91,28.75Q62.06,28.75,67.32,32.06Q72.57,35.36,72.69,41.85Z" />
+            android:pathData="M54,46.32C60.17,46.32,64.29,49.32,64.29,53.81C64.29,56.8,62.42,58.86,61.11,60.17C60.17,61.2,59.61,62.13,59.61,63.35C59.61,64.85,60.74,65.97,62.42,67.46C64.85,69.52,66.63,72.14,66.63,75.14C66.63,78.69,61.86,80,54,80C46.14,80,41.37,78.69,41.37,75.14C41.37,72.14,43.15,69.52,45.58,67.46C47.26,65.97,48.39,64.85,48.39,63.35C48.39,62.13,47.83,61.2,46.89,60.17C45.58,58.86,43.71,56.8,43.71,53.81C43.71,49.32,47.83,46.32,54,46.32ZM51.94,28.08L56.06,28.08L57.18,48.19L50.82,48.19ZM51.01,25.46a3.46,3.46 0 1,1 6.92,0a3.46,3.46 0 1,1 -6.92,0Z" />
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M48.01,64.47C46.89,66.15,48.76,67.84,47.64,69.9M59.99,64.47C61.11,66.15,59.24,67.84,60.36,69.9"
+            android:strokeColor="#E9E6DF"
+            android:strokeWidth="1.3"
+            android:strokeLineCap="round" />
     </group>
     <path
         android:fillColor="#FF2F6B"
-        android:pathData="M34.13,76.25L73.87,76.25L73.87,79.25L34.13,79.25Z" />
+        android:pathData="M48,83L60,83L60,86L48,86Z" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M78,34.2L78,37.8M76.2,36L79.8,36"
+        android:pathData="M73,33L73,37.2M70.9,35.1L75.1,35.1"
         android:strokeColor="#111111"
         android:strokeWidth="1.5"
         android:strokeLineCap="round" />

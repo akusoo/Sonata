@@ -1,7 +1,7 @@
 <resources>
     <!-- Base application theme. Compose owns all real theming (see ui/theme/Theme.kt);
          this only needs to exist for the manifest/launch splash. Below Android 12 the window background is the
-         paper-and-S splash drawable; on Android 12+ values-v31/themes.xml uses the platform splash instead. -->
+         paper-and-lockup splash drawable; on Android 12+ values-v31/themes.xml uses the platform splash instead. -->
     <style name="Theme.Sonata" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@drawable/splash_window_background</item>
     </style>

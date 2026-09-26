@@ -1,30 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:pathData="M31,63.928c0,0 6.4,-11 12.1,-13.1c7.2,-2.6 26,-1.4 26,-1.4l38.1,38.1L107,108.928l-32,-1L31,63.928z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="85.84757"
-                android:endY="92.4963"
-                android:startX="42.9492"
-                android:startY="49.59793"
-                android:type="linear">
-                <item
-                    android:color="#44000000"
-                    android:offset="0.0" />
-                <item
-                    android:color="#00000000"
-                    android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
+    <!-- Brand mark: Archivo Black "S" in ink, its bottom-right corner torn away along a jagged edge, a 3-unit
+         accent stripe under it and a small + registration mark. Everything sits inside the adaptive icon's
+         66% safe zone (18..90 of 108). The S outline is the real Archivo Black glyph. -->
+    <group>
+        <clip-path android:pathData="M0,0L108,0L108,47L78,47L74.9,50.6L75.6,53.6L71.6,56.2L72,59.4L67.8,61.4L68.2,64.6L63.8,66.4L63.9,69.6L59.5,72L59.5,108L0,108Z" />
+        <path
+            android:fillColor="#111111"
+            android:pathData="M72.69,41.85L72.69,42.59L59.9,42.59L59.9,42.35Q59.9,40.49,58.54,39.26Q57.18,38.02,54.4,38.02Q51.68,38.02,50.23,38.82Q48.78,39.63,48.78,40.8Q48.78,42.47,50.76,43.27Q52.73,44.08,57.12,44.94Q62.25,45.99,65.56,47.13Q68.86,48.28,71.33,50.87Q73.81,53.47,73.87,57.92Q73.87,65.46,68.77,69.1Q63.67,72.75,55.14,72.75Q45.19,72.75,39.66,69.41Q34.13,66.08,34.13,57.61L47.05,57.61Q47.05,60.82,48.72,61.9Q50.38,62.99,53.91,62.99Q56.5,62.99,58.2,62.43Q59.9,61.87,59.9,60.14Q59.9,58.6,58.02,57.83Q56.13,57.05,51.87,56.19Q46.68,55.08,43.28,53.87Q39.88,52.67,37.35,49.88Q34.81,47.1,34.81,42.35Q34.81,35.36,40.22,32.06Q45.63,28.75,53.91,28.75Q62.06,28.75,67.32,32.06Q72.57,35.36,72.69,41.85Z" />
+    </group>
     <path
-        android:fillColor="#FFFFFF"
-        android:fillType="nonZero"
-        android:pathData="M65.3,45.828l3.8,-6.6c0.2,-0.4 0.1,-0.9 -0.3,-1.1c-0.4,-0.2 -0.9,-0.1 -1.1,0.3l-3.9,6.7c-6.3,-2.8 -13.4,-2.8 -19.7,0l-3.9,-6.7c-0.2,-0.4 -0.7,-0.5 -1.1,-0.3C38.8,38.328 38.7,38.828 38.9,39.228l3.8,6.6C36.2,49.428 31.7,56.028 31,63.928h46C76.3,56.028 71.8,49.428 65.3,45.828zM43.4,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2c-0.3,-0.7 -0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C45.3,56.528 44.5,57.328 43.4,57.328L43.4,57.328zM64.6,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2s-0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C66.5,56.528 65.6,57.328 64.6,57.328L64.6,57.328z"
-        android:strokeWidth="1"
-        android:strokeColor="#00000000" />
+        android:fillColor="#FF2F6B"
+        android:pathData="M34.13,76.25L73.87,76.25L73.87,79.25L34.13,79.25Z" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M78,34.2L78,37.8M76.2,36L79.8,36"
+        android:strokeColor="#111111"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round" />
 </vector>

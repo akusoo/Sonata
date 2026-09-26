@@ -7,9 +7,6 @@
     <color name="sonata_background_light">#FFFBFE</color>
     <color name="sonata_background_dark">#1C1B1F</color>
 
-    <!-- Adaptive launcher icon background (mipmap-anydpi-v26/ic_launcher*.xml
-         reference this) — was missing from the Phase 0 scaffold, only
-         surfaced once the build could actually run resource linking.
-         Brand color, not the Android Studio default template green. -->
-    <color name="ic_launcher_background">#6750A4</color>
+    <!-- Brand paper: the launcher icon ground and the splash background (3c-7). Same value as SonataPaper. -->
+    <color name="sonata_paper">#E9E6DF</color>
 </resources>

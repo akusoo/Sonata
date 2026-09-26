@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.sheets.PlaylistOverflowSheet
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -128,7 +126,7 @@ fun PlaylistsScreen(
                 }
                 if (state.playlists.isEmpty()) {
                     EmptyState(
-                        icon = Icons.Filled.LibraryMusic,
+                        icon = SonataIcons.Queue,
                         title = stringResource(R.string.playlist_empty_title),
                         body = stringResource(R.string.playlist_empty_body),
                         actionLabel = stringResource(R.string.playlist_empty_button),
@@ -333,7 +331,7 @@ private fun PlaylistRow(
 
         IconButton(onClick = onOverflowClick) {
             Icon(
-                imageVector = Icons.Filled.MoreVert,
+                imageVector = SonataIcons.Kebab,
                 contentDescription = stringResource(R.string.playlist_overflow_named_content_description, playlist.name),
             )
         }

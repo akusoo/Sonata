@@ -30,12 +30,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -84,6 +78,7 @@ import com.fadhli.sonata.ui.common.EqualizerBars
 import com.fadhli.sonata.ui.common.HalftonePlaceholder
 import com.fadhli.sonata.ui.common.contentUriForArt
 import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
+import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.theme.ArchivoBlack
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataInk
@@ -595,7 +590,7 @@ private fun TransportRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TransportIconButton(
-                icon = Icons.Filled.Shuffle,
+                icon = SonataIcons.Shuffle,
                 iconSize = 22.dp,
                 description = stringResource(
                     if (state.shuffleModeEnabled) {
@@ -608,7 +603,7 @@ private fun TransportRow(
                 onClick = onShuffleClick,
             )
             TransportIconButton(
-                icon = Icons.Filled.SkipPrevious,
+                icon = SonataIcons.SkipPrev,
                 iconSize = 26.dp,
                 description = stringResource(R.string.now_playing_previous_content_description),
                 tint = colors.onBackground,
@@ -621,7 +616,7 @@ private fun TransportRow(
                 onClick = onPlayPauseClick,
             )
             TransportIconButton(
-                icon = Icons.Filled.SkipNext,
+                icon = SonataIcons.SkipNext,
                 iconSize = 26.dp,
                 description = stringResource(R.string.now_playing_next_content_description),
                 tint = colors.onBackground,
@@ -630,8 +625,8 @@ private fun TransportRow(
             )
             TransportIconButton(
                 icon = when (state.repeatMode) {
-                    RepeatMode.ONE -> Icons.Filled.RepeatOne
-                    else -> Icons.Filled.Repeat
+                    RepeatMode.ONE -> SonataIcons.RepeatOne
+                    else -> SonataIcons.Repeat
                 },
                 iconSize = 22.dp,
                 description = stringResource(

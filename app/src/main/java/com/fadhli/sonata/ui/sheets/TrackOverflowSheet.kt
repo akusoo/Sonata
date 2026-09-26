@@ -3,15 +3,6 @@ package com.fadhli.sonata.ui.sheets
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.Album
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -21,6 +12,7 @@ import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.cellSizeForTile
+import com.fadhli.sonata.ui.icons.SonataIcons
 
 private val HEADER_ART = 40.dp
 
@@ -63,19 +55,19 @@ fun TrackOverflowSheet(
         )
         SheetActionRow(
             label = stringResource(R.string.sheet_track_play_next),
-            icon = Icons.Outlined.SkipNext,
+            icon = SonataIcons.SkipNext,
             onClick = act(onPlayNext),
             showDivider = true,
         )
         SheetActionRow(
             label = stringResource(R.string.sheet_track_add_to_queue),
-            icon = Icons.AutoMirrored.Outlined.QueueMusic,
+            icon = SonataIcons.Queue,
             onClick = act(onAddToQueue),
             showDivider = true,
         )
         SheetActionRow(
             label = stringResource(R.string.sheet_track_add_to_playlist),
-            icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
+            icon = SonataIcons.Plus,
             onClick = act(onAddToPlaylist),
             showDivider = true,
         )
@@ -83,7 +75,7 @@ fun TrackOverflowSheet(
             label = stringResource(
                 if (isFavorite) R.string.sheet_track_unfavorite else R.string.sheet_track_favorite,
             ),
-            icon = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+            icon = if (isFavorite) SonataIcons.HeartFilled else SonataIcons.HeartOutline,
             // accentStrong when favorited, muted outline when not; the label stays ink.
             iconTint = if (isFavorite) colors.primary else colors.onSurfaceVariant,
             onClick = act(onToggleFavorite),
@@ -91,19 +83,19 @@ fun TrackOverflowSheet(
         )
         SheetActionRow(
             label = stringResource(R.string.sheet_track_go_to_album),
-            icon = Icons.Outlined.Album,
+            icon = SonataIcons.Album,
             onClick = act(onGoToAlbum),
             showDivider = true,
         )
         SheetActionRow(
             label = stringResource(R.string.sheet_track_go_to_artist),
-            icon = Icons.Outlined.Person,
+            icon = SonataIcons.Artist,
             onClick = act(onGoToArtist),
             showDivider = true,
         )
         SheetActionRow(
             label = stringResource(R.string.sheet_track_info),
-            icon = Icons.Outlined.Info,
+            icon = SonataIcons.Info,
             onClick = act(onTrackInfo),
             showDivider = false,
         )

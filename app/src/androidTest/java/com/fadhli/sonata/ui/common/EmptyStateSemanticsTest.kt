@@ -1,7 +1,5 @@
 package com.fadhli.sonata.ui.common
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -13,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.theme.SonataTheme
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
@@ -39,7 +38,7 @@ class EmptyStateSemanticsTest {
         composeRule.setContent {
             SonataTheme {
                 EmptyState(
-                    icon = Icons.Filled.MusicOff,
+                    icon = SonataIcons.FolderOff,
                     title = "Library access needed",
                     body = "Grant access to continue.",
                     actionLabel = actionLabel,

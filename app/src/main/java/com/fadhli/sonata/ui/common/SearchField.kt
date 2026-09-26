@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,6 +42,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
+import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.navigation.searchFieldDisplay
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataTheme
@@ -117,7 +116,7 @@ private fun IdleField(onClick: () -> Unit) {
                 .clearAndSetSemantics {},
         ) {
             Icon(
-                imageVector = Icons.Filled.Search,
+                imageVector = SonataIcons.Search,
                 contentDescription = null,
                 tint = colors.onSurfaceVariant,
                 modifier = Modifier
@@ -175,7 +174,7 @@ private fun ActiveField(
                 .background(colors.surfaceVariant),
         ) {
             Icon(
-                imageVector = Icons.Filled.Search,
+                imageVector = SonataIcons.Search,
                 contentDescription = null,
                 tint = colors.onBackground,
                 modifier = Modifier

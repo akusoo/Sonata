@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.theme.ArchivoBlack
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataTheme
@@ -122,7 +121,7 @@ fun EmptyState(
 private fun EmptyStateWithActionPreview() {
     SonataTheme {
         EmptyState(
-            icon = Icons.Filled.MusicOff,
+            icon = SonataIcons.FolderOff,
             title = "Library access needed",
             body = "Sonata reads your device's music library to build your collection. Grant access to continue.",
             actionLabel = "grant access",
@@ -136,7 +135,7 @@ private fun EmptyStateWithActionPreview() {
 private fun EmptyStateWithoutActionPreview() {
     SonataTheme {
         EmptyState(
-            icon = Icons.Filled.MusicOff,
+            icon = SonataIcons.FolderOff,
             title = "No tracks found",
             body = "We looked, but your library came up empty. Add some audio files to your device and they will show up here.",
         )

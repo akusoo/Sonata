@@ -16,8 +16,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,6 +62,7 @@ import com.fadhli.sonata.ui.common.UnderlineButtonStyle
 import com.fadhli.sonata.ui.common.cellSizeForTile
 import com.fadhli.sonata.ui.common.contentUriForArt
 import com.fadhli.sonata.ui.common.showsDividerAfter
+import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataTheme
 import kotlin.math.roundToInt
@@ -74,12 +74,6 @@ private val MoreLineStyle = TextStyle(
     fontFamily = JetBrainsMono,
     fontWeight = FontWeight.Bold,
     fontSize = 11.sp,
-)
-
-private val HandleStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 16.sp,
 )
 
 /**
@@ -129,7 +123,7 @@ fun QueueScreen(
 
         if (state.queue.isEmpty()) {
             EmptyState(
-                icon = Icons.Filled.QueueMusic,
+                icon = SonataIcons.Queue,
                 title = stringResource(R.string.queue_empty_title),
                 body = stringResource(R.string.queue_empty_body),
                 modifier = Modifier.weight(1f),
@@ -401,11 +395,11 @@ private fun UpNextRow(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = "≡",
-                        style = HandleStyle,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.clearAndSetSemantics {},
+                    Icon(
+                        imageVector = SonataIcons.DragHandle,
+                        contentDescription = null,
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp).clearAndSetSemantics {},
                     )
                 }
                 AlbumArt(

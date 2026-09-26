@@ -1,0 +1,10 @@
+<resources>
+    <!-- Android 12+ platform splash (no androidx.core.splashscreen dependency needed): paper background and the
+         launcher foreground (the S mark) as the icon. Text-free; the platform crops the icon to its circle. -->
+    <style name="Theme.Sonata" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- The splash covers cold start; this paper is what shows behind Compose afterwards (rotation, gaps). -->
+        <item name="android:windowBackground">@color/sonata_paper</item>
+        <item name="android:windowSplashScreenBackground">@color/sonata_paper</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+</resources>

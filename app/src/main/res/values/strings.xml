@@ -294,4 +294,8 @@
     <string name="sheet_info_added">added</string>
     <string name="sheet_info_path">path</string>
 
+
+    <!-- Now Playing: the `more` link opens the track overflow sheet (3c-11). -->
+    <string name="now_playing_more_link">more</string>
+    <string name="now_playing_more_content_description">More actions for this track</string>
 </resources>

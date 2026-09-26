@@ -22,13 +22,13 @@ import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.common.LoadingIndicator
 import com.fadhli.sonata.ui.common.LedgerRow
+import com.fadhli.sonata.ui.common.LedgerTrackRow
 import com.fadhli.sonata.ui.common.ROW_ART_CELL
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.SectionHeader
 import com.fadhli.sonata.ui.common.showsDividerAfter
 import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.library.ArtistLedgerRow
-import com.fadhli.sonata.ui.library.TrackRow
 import com.fadhli.sonata.ui.common.truncateWithEllipsis
 import com.fadhli.sonata.ui.theme.SonataTheme
 
@@ -91,13 +91,12 @@ fun SearchScreen(
                     if (state.results.isNotEmpty()) {
                         item(key = "songsHeader") { SectionHeader(stringResource(R.string.detail_section_songs)) }
                         itemsIndexed(state.results, key = { _, track -> "t${track.id}" }) { index, track ->
-                            TrackRow(
+                            // The same shared row as the Library's Tracks tab.
+                            LedgerTrackRow(
                                 track = track,
+                                showDivider = showsDividerAfter(index, state.results.size),
                                 onClick = { onTrackClick(index) },
                                 onOverflowClick = { onTrackOverflowClick(index) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 12.dp),
                             )
                         }
                     }

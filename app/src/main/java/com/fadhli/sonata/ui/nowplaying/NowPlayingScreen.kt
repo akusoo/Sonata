@@ -123,6 +123,7 @@ fun NowPlayingScreen(
     onToggleFavoriteClick: () -> Unit,
     header: @Composable () -> Unit = {},
     onQueueClick: () -> Unit = {},
+    onMoreClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -223,6 +224,7 @@ fun NowPlayingScreen(
                                 isFavorite = state.isCurrentTrackFavorite,
                                 onQueueClick = onQueueClick,
                                 onToggleFavoriteClick = onToggleFavoriteClick,
+                                onMoreClick = onMoreClick,
                             )
                         }
                     },
@@ -766,9 +768,8 @@ private fun PlayPauseButton(
 }
 
 /**
- * The `queue` and `save` text links, centred under the transport row. `more`
- * is not here: it opens the track overflow sheet, which arrives in 3c-3.
- * Save is hidden when there is no track (see [saveLinkSpec]).
+ * The `queue`, `save` and `more` text links, centred under the transport row. `more` opens the track overflow
+ * sheet for the playing track. Save and more are hidden when there is no track (see [saveLinkSpec]).
  */
 @Composable
 private fun QueueSaveRow(
@@ -776,6 +777,7 @@ private fun QueueSaveRow(
     isFavorite: Boolean,
     onQueueClick: () -> Unit,
     onToggleFavoriteClick: () -> Unit,
+    onMoreClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -804,6 +806,15 @@ private fun QueueSaveRow(
                 underlineColor = if (save.isSaved) colors.primary else SonataInkSoft,
                 dashed = !save.isSaved,
                 onClick = onToggleFavoriteClick,
+            )
+            // `more` opens the same track overflow sheet the Library and Search rows use; like `save`, it needs a track.
+            TextLink(
+                text = stringResource(R.string.now_playing_more_link),
+                description = stringResource(R.string.now_playing_more_content_description),
+                textColor = colors.onBackground,
+                underlineColor = SonataInkSoft,
+                dashed = true,
+                onClick = onMoreClick,
             )
         }
     }

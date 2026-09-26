@@ -25,6 +25,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -278,6 +281,7 @@ class MainActivity : ComponentActivity() {
                             // above: these sheets open from Library and Search rows alike.
                             var overflowTrack by remember { mutableStateOf<Track?>(null) }
                             var infoTrack by remember { mutableStateOf<Track?>(null) }
+                            val moreScope = rememberCoroutineScope()
 
                             // No topBar: every screen draws its own Concept C header (RouteHeader)
                             // through its `header` slot. With no topBar the Scaffold's innerPadding
@@ -349,6 +353,19 @@ class MainActivity : ComponentActivity() {
                                             // Interim: 3c-6 replaces this with the queue / save / more row.
                                             onQueueClick = {
                                                 navController.navigate(ROUTE_QUEUE) { launchSingleTop = true }
+                                            },
+                                            // The same overflow sheet as a Library / Search row, for the playing
+                                            // track. The sheet needs the full Track (album and artist ids), which the
+                                            // queue item lacks, so look it up in the whole library (not the filtered
+                                            // Library list).
+                                            onMoreClick = {
+                                                val currentId = playbackState.playback.currentTrack?.trackId
+                                                if (currentId != null) {
+                                                    moreScope.launch {
+                                                        overflowTrack = app.mediaLibraryRepository.tracks().first()
+                                                            .firstOrNull { it.id == currentId }
+                                                    }
+                                                }
                                             },
                                         )
                                     }

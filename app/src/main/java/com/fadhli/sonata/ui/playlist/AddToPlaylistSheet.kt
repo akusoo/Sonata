@@ -194,7 +194,7 @@ private fun PlaylistToggleRow(
             .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        StackedTile(contentUri = null, shapeKey = playlist.id, size = 32.dp, modifier = Modifier.clearAndSetSemantics {})
+        StackedTile(contentUri = null, shapeKey = playlist.id, size = 36.dp, modifier = Modifier.clearAndSetSemantics {})
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f).clearAndSetSemantics {}) {
             Text(

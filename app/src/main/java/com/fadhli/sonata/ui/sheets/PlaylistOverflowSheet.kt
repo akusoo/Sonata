@@ -51,7 +51,7 @@ fun PlaylistOverflowSheet(
         SheetHeader(
             title = playlist.name,
             subtitle = meta,
-            art = { StackedTile(contentUri = first?.contentUri, shapeKey = first?.id ?: playlist.id, size = 36.dp) },
+            art = { StackedTile(contentUri = first?.contentUri, shapeKey = first?.id ?: playlist.id, size = 40.dp) },
         )
         SheetActionRow(
             label = stringResource(R.string.sheet_playlist_play),

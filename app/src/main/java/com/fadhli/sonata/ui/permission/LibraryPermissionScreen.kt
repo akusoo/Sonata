@@ -1,13 +1,11 @@
 package com.fadhli.sonata.ui.permission
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MusicOff
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.fadhli.sonata.ui.common.EmptyState
+import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 /**
@@ -31,8 +29,8 @@ fun LibraryPermissionScreen(
     EmptyState(
         icon = when (state) {
             LibraryPermissionUiState.NotGranted.NotRequested,
-            LibraryPermissionUiState.NotGranted.RationaleNeeded -> Icons.Filled.MusicOff
-            LibraryPermissionUiState.NotGranted.PermanentlyDenied -> Icons.Filled.Settings
+            LibraryPermissionUiState.NotGranted.RationaleNeeded -> SonataIcons.LockOpen
+            LibraryPermissionUiState.NotGranted.PermanentlyDenied -> SonataIcons.LockOpen
         },
         title = stringResource(spec.titleRes),
         body = stringResource(spec.bodyRes),

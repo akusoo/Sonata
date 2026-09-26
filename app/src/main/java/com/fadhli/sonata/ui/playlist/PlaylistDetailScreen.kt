@@ -19,8 +19,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +68,7 @@ import com.fadhli.sonata.ui.common.UnderlineButtonStyle
 import com.fadhli.sonata.ui.common.cellSizeForTile
 import com.fadhli.sonata.ui.common.formatHoursMinutes
 import com.fadhli.sonata.ui.common.showsDividerAfter
+import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.nowplaying.formatDuration
 import com.fadhli.sonata.ui.queue.dragTargetIndex
 import com.fadhli.sonata.ui.theme.ArchivoBlack
@@ -97,12 +97,6 @@ private val MetaStyle = TextStyle(
     fontFamily = JetBrainsMono,
     fontWeight = FontWeight.Normal,
     fontSize = 10.5.sp,
-)
-
-private val HandleStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 16.sp,
 )
 
 /**
@@ -166,7 +160,7 @@ fun PlaylistDetailScreen(
                 if (state.tracks.isEmpty()) {
                     PlaylistHeader(state, onUnpin)
                     EmptyState(
-                        icon = Icons.Filled.PlaylistAdd,
+                        icon = SonataIcons.Plus,
                         title = stringResource(R.string.playlist_detail_empty_title),
                         body = stringResource(R.string.playlist_detail_empty_body),
                         actionLabel = stringResource(R.string.playlist_detail_empty_button),
@@ -534,11 +528,11 @@ private fun EditRow(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = "≡",
-                        style = HandleStyle,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.clearAndSetSemantics {},
+                    Icon(
+                        imageVector = SonataIcons.DragHandle,
+                        contentDescription = null,
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp).clearAndSetSemantics {},
                     )
                 }
                 AlbumArt(

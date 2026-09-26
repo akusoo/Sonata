@@ -8,9 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -29,6 +26,7 @@ import com.fadhli.sonata.ui.common.ROW_ART_CELL
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.SectionHeader
 import com.fadhli.sonata.ui.common.showsDividerAfter
+import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.library.ArtistLedgerRow
 import com.fadhli.sonata.ui.library.TrackRow
 import com.fadhli.sonata.ui.common.truncateWithEllipsis
@@ -72,13 +70,13 @@ fun SearchScreen(
 
             is SearchUiState.Loaded -> when {
                 state.query.isBlank() -> EmptyState(
-                    icon = Icons.Filled.Search,
+                    icon = SonataIcons.Search,
                     title = stringResource(R.string.search_idle_title),
                     body = stringResource(R.string.search_idle_body),
                 )
 
                 !state.hasResults -> EmptyState(
-                    icon = Icons.Filled.SearchOff,
+                    icon = SonataIcons.Search,
                     title = stringResource(R.string.search_no_results_title),
                     // A long query is cut so it cannot blow up the block.
                     body = stringResource(

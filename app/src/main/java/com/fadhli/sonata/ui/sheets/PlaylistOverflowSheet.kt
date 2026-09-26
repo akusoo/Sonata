@@ -2,12 +2,6 @@ package com.fadhli.sonata.ui.sheets
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -18,6 +12,7 @@ import com.fadhli.sonata.R
 import com.fadhli.sonata.data.db.PlaylistEntity
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.common.formatHoursMinutes
+import com.fadhli.sonata.ui.icons.SonataIcons
 
 /**
  * SHEET / PLAYLIST OVERFLOW: play, shuffle, rename, pin/unpin and delete for one playlist, replacing the row's
@@ -60,31 +55,31 @@ fun PlaylistOverflowSheet(
         )
         SheetActionRow(
             label = stringResource(R.string.sheet_playlist_play),
-            icon = Icons.Filled.PlayArrow,
+            icon = SonataIcons.Play,
             onClick = act(onPlay),
             showDivider = true,
         )
         SheetActionRow(
             label = stringResource(R.string.sheet_playlist_shuffle),
-            icon = Icons.Outlined.Shuffle,
+            icon = SonataIcons.Shuffle,
             onClick = act(onShuffle),
             showDivider = true,
         )
         SheetActionRow(
             label = stringResource(R.string.sheet_playlist_rename),
-            icon = Icons.Outlined.Edit,
+            icon = SonataIcons.Pencil,
             onClick = act(onRename),
             showDivider = true,
         )
         SheetActionRow(
             label = stringResource(if (pinned) R.string.sheet_playlist_unpin else R.string.sheet_playlist_pin),
-            icon = Icons.Outlined.PushPin,
+            icon = SonataIcons.Pin,
             onClick = act(onTogglePin),
             showDivider = true,
         )
         SheetActionRow(
             label = stringResource(R.string.sheet_playlist_delete),
-            icon = Icons.Outlined.Delete,
+            icon = SonataIcons.Trash,
             // The destructive row: label and icon in accentStrong.
             tint = MaterialTheme.colorScheme.primary,
             onClick = act(onDelete),

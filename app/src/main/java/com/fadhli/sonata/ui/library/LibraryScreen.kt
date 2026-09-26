@@ -15,11 +15,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +42,7 @@ import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.LoadingIndicator
 import com.fadhli.sonata.ui.common.ROW_ART_CELL
 import com.fadhli.sonata.ui.common.showsDividerAfter
+import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.sheets.SortFilterSheet
 import com.fadhli.sonata.ui.theme.SonataTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -127,7 +123,7 @@ fun LibraryScreen(
                     is CollectionUiState.Loading -> LibraryLoading()
                     is CollectionUiState.Loaded -> if (current.items.isEmpty()) {
                         EmptyState(
-                            icon = Icons.Filled.MusicOff,
+                            icon = SonataIcons.FolderOff,
                             title = stringResource(R.string.library_albums_empty_title),
                             body = stringResource(R.string.library_albums_empty_body),
                         )
@@ -142,7 +138,7 @@ fun LibraryScreen(
                     is CollectionUiState.Loading -> LibraryLoading()
                     is CollectionUiState.Loaded -> if (current.items.isEmpty()) {
                         EmptyState(
-                            icon = Icons.Filled.MusicOff,
+                            icon = SonataIcons.FolderOff,
                             title = stringResource(R.string.library_artists_empty_title),
                             body = stringResource(R.string.library_artists_empty_body),
                         )
@@ -199,7 +195,7 @@ private fun TracksTab(
             if (state.tracks.isEmpty()) {
                 if (state.favoritesOnly) {
                     EmptyState(
-                        icon = Icons.Filled.FavoriteBorder,
+                        icon = SonataIcons.HeartOutline,
                         title = stringResource(R.string.library_empty_favorites_title),
                         body = stringResource(R.string.library_empty_favorites_body),
                         actionLabel = stringResource(R.string.library_empty_favorites_button),
@@ -207,7 +203,7 @@ private fun TracksTab(
                     )
                 } else {
                     EmptyState(
-                        icon = Icons.Filled.MusicOff,
+                        icon = SonataIcons.FolderOff,
                         title = stringResource(R.string.library_empty_title),
                         body = stringResource(R.string.library_empty_body),
                     )
@@ -349,7 +345,7 @@ private fun TrackOverflowButton(
 ) {
     IconButton(onClick = onClick, modifier = modifier) {
         Icon(
-            imageVector = Icons.Filled.MoreVert,
+            imageVector = SonataIcons.Kebab,
             // Names the track, so TalkBack users can tell one row's button from the next.
             contentDescription = stringResource(R.string.track_overflow_named_content_description, title),
         )

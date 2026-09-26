@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +37,7 @@ import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.rememberPressStamp
 import com.fadhli.sonata.ui.common.UnderlineButton
 import com.fadhli.sonata.ui.common.UnderlineButtonStyle
+import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataTheme
 
@@ -81,7 +80,7 @@ internal fun SortIconButton(
     Box(modifier = modifier.offset(x = 12.dp, y = 6.dp)) {
         IconButton(onClick = onClick) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.Sort,
+                imageVector = SonataIcons.Sort,
                 contentDescription = stringResource(R.string.library_sort_content_description),
             )
         }

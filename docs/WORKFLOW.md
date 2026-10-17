@@ -1,66 +1,58 @@
-# Sonata - autonomous workflow (PM chat + Code sessions)
+# Sonata - autonomous workflow
 
-Two agents share this repo and never talk live. The repo is the handoff. This file is the contract; `CLAUDE.md` points here.
+This file is the contract for every Claude Code session working on this repo. `CLAUDE.md` points here.
 
-Changed 2026-10-18: code work moved from a local Claude Code loop on Fadli's Mac to Claude Code cloud sessions (one session per slice, cloned from GitHub). The PM chat still works on the Mac checkout through the Cowork device bridge. GitHub (`origin`, akusoo/Sonata) is now the meeting point, so anything either side commits only reaches the other after a push or fetch.
+Changed 2026-10-18: Sonata is now developed fully autonomously. Fadli is the user only: he uses the app and reports bugs and wishes. He does not review code, test builds by hand, merge, or push. Claude Code cloud sessions (started by a Routine or by Fadli with a one-line prompt) do everything else: plan, implement, verify, merge, release. The quality gate that used to be "Fadli's look on his phone" is now automated checks plus an independent review, described below.
 
-## Roles and who edits what
+## Roles
 
-- PM chat (Claude in the Cowork desktop app, the "Sonata App" Project): owns `docs/ROADMAP.md`, `docs/PRD.md`, `docs/WORKFLOW.md`, `docs/handoffs/*`, and ticking ROADMAP boxes. Reviews every slice branch. Never edits application source. Commits to the Mac checkout's master; Fadli pushes them.
-- Code session (a Claude Code cloud session, one per slice): owns application source, tests, and its own `docs/status/<slice>.md`. Works only on its slice branch `claude/<slice>-<worktree-name>` (e.g. `claude/3c-12-library-polish`, built from the handoff's `Worktree:` name; the old `worktree-<name>` branch name in older handoffs is ignored). Never edits `docs/ROADMAP.md` or `docs/handoffs/*`. Never pushes to master.
-- Fadli: the gate. His look on a real device (and TalkBack for anything new and custom) decides what merges. He starts each cloud session, pushes/pulls on the Mac, and clicks Merge on GitHub. Nothing merges on a green build alone.
+- Fadli (user): reports through GitHub Issues on akusoo/Sonata, in Indonesian or English, as loosely as he likes. Answers questions only when an issue is labelled `needs-fadli`. Receives releases on his phone through Obtainium.
+- Worker session (Claude Code cloud session, environment "Sonata Android"): the PM and the engineer in one. Owns everything in the repo, including `docs/ROADMAP.md`, `docs/PRD.md`, `docs/handoffs/`, application source, tests, CI and this file. Uses the repo's subagents in `.claude/agents/` for the actual work.
+- The Cowork "Sonata App" project chat: optional advisor for bigger discussions with Fadli. It cannot push, so it is not part of the delivery path.
 
-## What "merged" means
+## The queue (what to work on next)
 
-A slice is merged when its PR is merged into master on GitHub AND its box is ticked in `docs/ROADMAP.md` on master (`- [x] 3c-0 ...`). Only the PM chat ticks boxes, right after the merge. A session decides "is this dependency met" by reading `docs/ROADMAP.md` on `origin/master` (fetch first).
+1. Open issues on akusoo/Sonata without the `needs-fadli` or `wontfix` label, oldest first. Bugs before features.
+2. Then unticked slices in `docs/ROADMAP.md` that have a handoff in `docs/handoffs/` and whose "Depends on" ids are ticked, in ROADMAP order.
 
-## Handoff files
+Handoffs written before 2026-10-18 still say things like "Commit on worktree-<name> only", "do not merge, do not touch docs/ROADMAP.md", "JAVA_HOME = Android Studio JBR" and "Gate: Fadli's look". Read them through this file: branch `claude/<id>-<name>`, you merge and update ROADMAP yourself per the steps below, the environment's JDK and `ANDROID_HOME` are already set, and the gate is the automated one below. Their "needs Fadli's look" lists become the things you must cover with screenshots or tests, or state as unverified.
 
-`docs/handoffs/<slice>-<name>.md`, written by the PM chat, committed to master and pushed by Fadli. Each starts with a header block:
+An item is in progress if a `claude/<id>-<name>` branch already exists on origin; continue it rather than starting a second one. One item per session. Never start an item that touches the same files as another open `claude/*` PR; pick the next one.
 
-    Slice: 3c-0
-    Worktree: screen-chrome        (branch name becomes claude/3c-0-screen-chrome)
-    Depends on: none | 3c-0, 3c-D  (slice ids that must be ticked on master first)
-    Parallel with: 3c-0m, 3c-D     (may run at the same time; files are disjoint)
-    Gate: Fadli's look + TalkBack   (what he checks before merge)
+## A worker session's steps
 
-then the full prompt for that slice. A slice is runnable when it is not yet started (no `claude/<slice>-*` branch on origin), every "Depends on" id is ticked on master, and no in-progress slice touches the same files.
+1. `git fetch origin`. Pick the item (see The queue). For an issue, the id is `i<number>` (e.g. `i12`); for a slice, the slice id.
+2. Understand it. For an issue: read it and its comments, reproduce from the code, and write a short plan (scope, files, what "done" means) as a comment on the issue. If it is genuinely ambiguous in a way that changes what gets built (not a detail you can decide sensibly), ask ONE clear question in an issue comment, add `needs-fadli`, and stop. Otherwise decide, and state the assumption in the plan. For a slice, the handoff is the plan.
+3. Branch `claude/<id>-<short-name>` from origin/master. Work through the CLAUDE.md pipeline: `test-writer` first for real logic, then `ui-implementer` / `playback-engineer`, then `code-reviewer` over the whole diff. Fix what the reviewer finds.
+4. Verify locally: `./gradlew testDebugUnitTest assembleDebug` and the screenshot tests (`./gradlew verifyRoborazziDebug`, or `recordRoborazziDebug` when a change is intended, then LOOK at the changed PNGs yourself and judge them against `concept-c` design rules in `docs/` and the issue). A UI change without a screenshot you have looked at is not done.
+5. Write `docs/status/<id>.md` (template `docs/status/TEMPLATE.md`): what changed, assumptions, what was verified, what could not be verified without a device.
+6. Push the branch, open a PR into master (title `<id>: <summary>`, body `Closes #<n>` for issues), and wait for the `ci` check. If it fails, fix and push again.
+7. When `ci` is green and the reviewer has no unresolved blocker, merge the PR with a merge commit (not squash; the test-first history is kept). The push to master triggers the release workflow, which builds a signed APK and publishes a GitHub Release that Obtainium installs.
+8. On master after the merge: tick or add the line in `docs/ROADMAP.md` (for issues, one line under "Autonomous changes" with the issue number and what landed), commit and push. Comment on the issue with what changed and the release tag, and close it.
 
-Older handoffs say "Commit on worktree-<name> only" and "JAVA_HOME = Android Studio JBR". In a cloud session read those as "commit on your `claude/<slice>-<name>` branch" and "the environment's default JDK with `ANDROID_HOME` already set".
+If something is blocked by a missing secret, a GitHub setting, or a decision only Fadli can make, label the issue `needs-fadli` with a plain-language explanation of exactly what he needs to do, and move on.
 
-If the PM chat has a reply to a blocker or a revision request, it commits `docs/handoffs/<slice>-answers.md` to master (Fadli pushes). The session, or a new session for the same slice, reads it from `origin/master`.
+## Automated quality gate (replaces Fadli's manual look)
 
-## A cloud session's steps (standing prompt; Fadli pastes it with the slice id)
+A PR may merge only when ALL of these hold:
+- `ci` is green on GitHub: unit tests, `assembleDebug`, `assembleRelease`, lint errors (not warnings) and the screenshot verification.
+- `code-reviewer` ran over the final diff and nothing it flagged as a blocker is unresolved.
+- Any Room schema change ships with a migration and a migration test, and the exported schema JSON is committed. Losing Fadli's favorites or playlists is the one failure that cannot be undone; treat it that way.
+- UI changes have reviewed screenshots (step 4).
+- The status file lists honestly what was not verified on a device.
 
-    You are a Sonata Code session for slice <SLICE>. Read docs/WORKFLOW.md and CLAUDE.md first.
-    1. git fetch origin. Read docs/ROADMAP.md and docs/handoffs/ from origin/master.
-       Confirm <SLICE> is runnable (dependencies ticked). If not, stop and say why.
-    2. If origin already has claude/<SLICE>-<name>, check it out and continue it
-       (read its docs/status/<SLICE>.md and any docs/handoffs/<SLICE>-answers.md on origin/master).
-       Otherwise create claude/<SLICE>-<name> from origin/master.
-    3. Run the CLAUDE.md pipeline: test-writer, then implementer, then code-reviewer over the whole diff.
-       TDD for real logic. Run ./gradlew testDebugUnitTest and ./gradlew assembleDebug.
-    4. Commit on the slice branch, including docs/status/<SLICE>.md with status ready-for-review,
-       push the branch, and open a draft PR into master titled "<SLICE> <name>".
-    5. If blocked, set status blocked with the exact question, commit, push, and stop.
-
-One slice per session. Do not start a slice whose dependencies are not ticked on master.
-
-## Status file
-
-`docs/status/<slice>.md`, committed on the slice branch with the work (template: `docs/status/TEMPLATE.md`). Statuses: in-progress, ready-for-review, blocked. Every commit that changes the branch's behavior after "ready-for-review" must update the commit id in the file. The file merges to master with the slice and stays as the record.
-
-## Review and merge (PM chat + Fadli)
-
-1. Fadli fetches on the Mac (`git fetch origin`) and checks the branch out in Android Studio to run it on his phone.
-2. The PM chat reads `origin/claude/<slice>-<name>` from the Mac checkout: `git --no-optional-locks show <branch>:docs/status/<slice>.md`, `git --no-optional-locks diff origin/master...<branch>`. It reports to Fadli; revisions go back through `docs/handoffs/<slice>-answers.md`.
-3. After Fadli's look and the PM chat's OK, Fadli merges the PR on GitHub with a merge commit (keeps the test-first history), then `git checkout master && git pull` on the Mac.
-4. The PM chat ticks the ROADMAP box with the landed details and commits on master; Fadli pushes. Merged `claude/*` branches can be deleted on GitHub.
+Master is protected by a ruleset requiring `ci`, and blocking force pushes and deletion.
 
 ## Hard rules
 
-- Code sessions: push only your own `claude/<slice>-<name>` branch. Never push to or force-push master, never force-push any branch, never `git reset --hard`, `git clean`, or delete branches, never edit `docs/ROADMAP.md` or `docs/handoffs/`. Merging `origin/master` into your own branch to resolve a conflict is fine; rebasing a pushed branch is not.
-- PM chat: never edits application source; uses `git --no-optional-locks` for read-only git through the device bridge; never pushes (it has no GitHub credentials on the device).
-- Room schema changes are migrations, never resets. Accent #FF2F6B is decorative only; text and icons use accentStrong #CF003C. 48dp touch targets. No Modifier.clip on torn shapes. Dispatcher injection for any combine/flowOn.
-- Cloud sessions have no emulator or device: say plainly what was not verified on a device. Items that need Fadli's eyes are not blockers; mark them for review and continue.
-- Gradle in the cloud: if a build is killed for memory, lower `org.gradle.jvmargs` for that run with `-Dorg.gradle.jvmargs=...` rather than changing gradle.properties, and say so in the status file.
+- Never force-push, never rewrite pushed history, never push to master except merges of green PRs and the ROADMAP/status bookkeeping commit right after a merge.
+- Never commit secrets. Signing uses GitHub Actions secrets only; the keystore never enters the repo or a session.
+- Room schema changes are migrations, never destructive. `minSdk 26`, `compileSdk`/`targetSdk 36`.
+- Accent #FF2F6B is decorative only; text and icons use accentStrong #CF003C. 48dp touch targets. No `Modifier.clip` on torn shapes. Dispatcher injection for any `combine`/`flowOn`.
+- No network calls in the app. New dependencies are allowed when needed but must be stated in the PR and status file with the reason.
+- No session has an emulator or device. Say so plainly for anything that needs one; do not claim it works.
+- If a release turns out broken, the fix is a new PR, not a revert of history. Fadli can roll back to an older release in Obtainium meanwhile.
+
+## Status file
+
+`docs/status/<id>.md`, committed on the branch and merged with it. Statuses: in-progress, ready-for-merge, blocked, merged.

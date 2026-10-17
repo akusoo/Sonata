@@ -13,7 +13,7 @@ Read these before touching code, in this order:
 
 ## How to work a task
 
-- Autonomous runs (Claude Code cloud sessions, one per slice) follow `docs/WORKFLOW.md` instead of "pick the next unchecked item": slices come from `docs/handoffs/`, work happens on a `claude/<slice>-<name>` branch that you push and open a draft PR from, you never push to master, and only the PM chat ticks `docs/ROADMAP.md`.
+- All work is autonomous (since 2026-10-18): Claude Code cloud sessions follow `docs/WORKFLOW.md` instead of "pick the next unchecked item". The queue is open GitHub issues on akusoo/Sonata, then unticked ROADMAP slices with handoffs. Work on a `claude/<id>-<name>` branch, open a PR, merge it yourself once the `ci` check is green and the code-reviewer has no blockers, then update `docs/ROADMAP.md`. There is no human reviewer: the automated gate in WORKFLOW.md is the gate.
 - Pick the next unchecked item from the **current phase** in `docs/ROADMAP.md`
   unless you were told to work on something specific.
 - Keep the change scoped to that task. Don't invent scope beyond `docs/PRD.md`

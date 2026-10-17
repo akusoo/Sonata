@@ -13,7 +13,7 @@ Read these before touching code, in this order:
 
 ## How to work a task
 
-- Autonomous or loop runs follow `docs/WORKFLOW.md` instead of "pick the next unchecked item": slices come from `docs/handoffs/`, work happens in a worktree, and only the PM chat ticks `docs/ROADMAP.md` and merges.
+- Autonomous runs (Claude Code cloud sessions, one per slice) follow `docs/WORKFLOW.md` instead of "pick the next unchecked item": slices come from `docs/handoffs/`, work happens on a `claude/<slice>-<name>` branch that you push and open a draft PR from, you never push to master, and only the PM chat ticks `docs/ROADMAP.md`.
 - Pick the next unchecked item from the **current phase** in `docs/ROADMAP.md`
   unless you were told to work on something specific.
 - Keep the change scoped to that task. Don't invent scope beyond `docs/PRD.md`
@@ -33,12 +33,15 @@ Read these before touching code, in this order:
 
 - `./gradlew assembleDebug` — compiles the app.
 - `./gradlew testDebugUnitTest` — runs unit tests.
-- There is no Android SDK/emulator available to headless sessions running
-  this repo through the Claude Cowork device bridge — you cannot run
-  instrumented tests or install/launch the app yourself from there. If a task
-  needs a real device/emulator to verify (playback behavior, notification
-  controls, animations), say so explicitly in your summary instead of
-  claiming it works.
+- Cloud sessions: the environment's setup script installs the Android SDK
+  (`ANDROID_HOME` is set) and the image's default JDK is used; no
+  JAVA_HOME change is needed. If `ANDROID_HOME` is missing or a build fails
+  on a missing SDK package, say so in the status file instead of working
+  around it.
+- No session has an emulator or device: you cannot run instrumented tests or
+  install/launch the app. If a task needs a real device to verify (playback
+  behavior, notification controls, animations), say so explicitly in your
+  summary instead of claiming it works.
 
 ## Working-tree safety
 

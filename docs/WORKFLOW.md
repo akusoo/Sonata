@@ -25,10 +25,10 @@ An item is in progress if a `claude/<id>-<name>` branch already exists on origin
 2. Understand it. For an issue: read it and its comments, reproduce from the code, and write a short plan (scope, files, what "done" means) as a comment on the issue. If it is genuinely ambiguous in a way that changes what gets built (not a detail you can decide sensibly), ask ONE clear question in an issue comment, add `needs-fadli`, and stop. Otherwise decide, and state the assumption in the plan. For a slice, the handoff is the plan.
 3. Branch `claude/<id>-<short-name>` from origin/master. Work through the CLAUDE.md pipeline: `test-writer` first for real logic, then `ui-implementer` / `playback-engineer`, then `code-reviewer` over the whole diff. Fix what the reviewer finds.
 4. Verify locally: `./gradlew testDebugUnitTest assembleDebug` and the screenshot tests (`./gradlew verifyRoborazziDebug`, or `recordRoborazziDebug` when a change is intended, then LOOK at the changed PNGs yourself and judge them against `concept-c` design rules in `docs/` and the issue). A UI change without a screenshot you have looked at is not done.
-5. Write `docs/status/<id>.md` (template `docs/status/TEMPLATE.md`): what changed, assumptions, what was verified, what could not be verified without a device.
+5. Write `docs/status/<id>.md` (template `docs/status/TEMPLATE.md`): what changed, assumptions, what was verified, what could not be verified without a device. In the same branch, tick or add the line in `docs/ROADMAP.md` (for issues, one line under "Autonomous changes" with the issue number and what landed). Bookkeeping travels inside the PR, so nothing is ever pushed to master directly.
 6. Push the branch, open a PR into master (title `<id>: <summary>`, body `Closes #<n>` for issues), and wait for the `ci` check. If it fails, fix and push again.
-7. When `ci` is green and the reviewer has no unresolved blocker, merge the PR with a merge commit (not squash; the test-first history is kept). The push to master triggers the release workflow, which builds a signed APK and publishes a GitHub Release that Obtainium installs.
-8. On master after the merge: tick or add the line in `docs/ROADMAP.md` (for issues, one line under "Autonomous changes" with the issue number and what landed), commit and push. Comment on the issue with what changed and the release tag, and close it.
+7. When `ci` is green and the reviewer has no unresolved blocker, merge the PR with a merge commit (not squash; the test-first history is kept). The merge triggers the release workflow, which builds a signed APK and publishes a GitHub Release that Obtainium installs.
+8. Wait for the release run. Comment on the issue in plain Indonesian with what changed and the release tag, then close it. If the release failed, open a `bug` issue for it (or `needs-fadli` if it needs a secret or setting).
 
 If something is blocked by a missing secret, a GitHub setting, or a decision only Fadli can make, label the issue `needs-fadli` with a plain-language explanation of exactly what he needs to do, and move on.
 
@@ -41,11 +41,11 @@ A PR may merge only when ALL of these hold:
 - UI changes have reviewed screenshots (step 4).
 - The status file lists honestly what was not verified on a device.
 
-Master is protected by a ruleset requiring `ci`, and blocking force pushes and deletion.
+Master is protected by a ruleset requiring a pull request and the `ci` check, and blocking force pushes and deletion.
 
 ## Hard rules
 
-- Never force-push, never rewrite pushed history, never push to master except merges of green PRs and the ROADMAP/status bookkeeping commit right after a merge.
+- Never force-push, never rewrite pushed history, never push to master. Master changes only through merged green PRs.
 - Never commit secrets. Signing uses GitHub Actions secrets only; the keystore never enters the repo or a session.
 - Room schema changes are migrations, never destructive. `minSdk 26`, `compileSdk`/`targetSdk 36`.
 - Accent #FF2F6B is decorative only; text and icons use accentStrong #CF003C. 48dp touch targets. No `Modifier.clip` on torn shapes. Dispatcher injection for any `combine`/`flowOn`.

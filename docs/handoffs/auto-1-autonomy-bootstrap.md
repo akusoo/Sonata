@@ -41,7 +41,7 @@ PART 5 — MIGRATION TESTS
 PART 6 — REPO HOUSEKEEPING
 - Create issue labels if missing: `bug`, `enhancement`, `needs-fadli`, `wontfix`.
 - Add `.github/ISSUE_TEMPLATE/laporan.md`: one free-form template (Indonesian) with optional prompts "Apa yang terjadi / apa yang kamu mau", "Di layar mana", "Screenshot (opsional)". Fadli should be able to ignore it and just write.
-- Try to create the master ruleset via the GitHub API (require status check `ci`, block force pushes and deletion, allow merge commits). If the session lacks permission, open an issue labelled `needs-fadli` with exact click-by-click steps instead.
+- Try to create the master ruleset via the GitHub API (require a pull request and the status check `ci` for master, block force pushes and deletion, allow merge commits). If the session lacks permission, open an issue labelled `needs-fadli` with exact click-by-click steps instead.
 - Update `CLAUDE.md`'s "Build & verify" section to list the screenshot and migration test commands.
 
 AFTER MERGE

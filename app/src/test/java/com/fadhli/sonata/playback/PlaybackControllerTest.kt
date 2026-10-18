@@ -85,7 +85,7 @@ class PlaybackControllerTest {
     fun `restoreLastPlayedState no-ops safely before connect() is called`() = runTest {
         val controller = newDisconnectedController()
 
-        controller.restoreLastPlayedState(emptyList())
+        controller.restoreLastPlayedState(emptyList(), emptyList())
 
         assertThat(controller.state.value).isEqualTo(PlaybackUiState.DISCONNECTED)
     }

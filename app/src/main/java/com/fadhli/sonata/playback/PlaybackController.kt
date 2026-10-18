@@ -338,6 +338,7 @@ class PlaybackController(
         stopSmartShuffle()
         mediaController.shuffleModeEnabled = enabled
         _state.update { it.copy(shuffleModeEnabled = mediaController.shuffleModeEnabled) }
+        persistPlaybackState(mediaController)
     }
 
     /**
@@ -498,6 +499,7 @@ class PlaybackController(
         for (range in ranges) {
             mediaController.removeMediaItems(range.first, range.last + 1)
         }
+        persistPlaybackState(mediaController)
     }
 
     /**
@@ -527,7 +529,7 @@ class PlaybackController(
      * "Untestable-headlessly parts" section). The pure logic it depends on,
      * [reconcileRestoredQueue], is what's actually tested.
      */
-    suspend fun restoreLastPlayedState(availableTracks: List<Track>, libraryTracks: List<Track> = availableTracks) {
+    suspend fun restoreLastPlayedState(availableTracks: List<Track>, libraryTracks: List<Track>) {
         val mediaController = controller ?: return
         if (mediaController.mediaItemCount > 0) return
         val saved = preferencesRepository.readLastPlayedState() ?: return
@@ -540,7 +542,7 @@ class PlaybackController(
         // shuffle order against the final flag state in one pass, rather
         // than reshuffling right after load.
         // Media3 flag and smart shuffle are never both on; the Media3 flag wins, same as in onEvents.
-        val restoreSmartShuffle = saved.smartShuffleEnabled && !saved.shuffleEnabled
+        val restoreSmartShuffle = shouldRestoreSmartShuffle(saved.smartShuffleEnabled, saved.shuffleEnabled)
         mediaController.shuffleModeEnabled = saved.shuffleEnabled
         mediaController.repeatMode = saved.repeatMode.toPlayerRepeatMode()
         mediaController.setMediaItems(result.tracks.map { it.toMediaItem() }, result.currentIndex, saved.positionMs)
@@ -627,6 +629,10 @@ internal fun playNextInsertIndex(currentMediaItemIndex: Int, queueSize: Int): In
 /** Index to append a track to the queue at: always the end (mediaItemCount), or 0 if nothing is loaded. */
 internal fun addToQueueInsertIndex(currentMediaItemIndex: Int, queueSize: Int): Int =
     queueSize
+
+/** Smart shuffle comes back on restore only if it was on and the Media3 flag was not (the flag wins, as in onEvents). */
+internal fun shouldRestoreSmartShuffle(smartShuffleEnabled: Boolean, media3ShuffleEnabled: Boolean): Boolean =
+    smartShuffleEnabled && !media3ShuffleEnabled
 
 /**
  * Computes the physical index ranges to remove when clearing the queue:

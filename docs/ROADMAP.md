@@ -1483,5 +1483,6 @@ Not included, deliberately: the three Figma-only documentation boards (component
 - [ ] Lyrics (embedded tag, then `.lrc` sidecar).
 - [ ] Home screen widget.
 - [ ] Equalizer / audio effects.
+  - [ ] i16 System equalizer link (issue #16) — see docs/handoffs/i16.md. Depends on nothing. An `eq` link in Now Playing opens Android's own audio effects panel for Sonata's audio session; hidden when the phone has no panel. No in-app equalizer.
 - [ ] Playlist import/export (`.m3u`).
 - [ ] Android Auto support.

@@ -9,7 +9,7 @@ import com.fadhli.sonata.playback.PlaybackController
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 /**
@@ -40,7 +40,7 @@ class QueueViewModel(
     /** Replays the tapped HISTORY row; a track that has left the library (file deleted) is a no-op. */
     fun onHistoryItemClick(item: QueueItem) {
         viewModelScope.launch {
-            val track = mediaLibraryRepository.tracks().first().firstOrNull { it.id == item.trackId } ?: return@launch
+            val track = mediaLibraryRepository.tracks().firstOrNull()?.firstOrNull { it.id == item.trackId } ?: return@launch
             playbackController.replayTrack(track)
         }
     }

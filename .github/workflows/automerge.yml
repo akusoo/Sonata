@@ -55,6 +55,9 @@ jobs:
       - name: Merge (merge commit)
         if: steps.gate.outputs.go == 'true'
         run: |
+          # If another PR merged first and this branch now conflicts, the merge fails and the
+          # last step says so. (Bringing the branch up to date with GITHUB_TOKEN would not start
+          # ci again, so a session does it: see docs/WORKFLOW.md.)
           gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$HEAD_SHA" --jq '.message'
 
       - name: Start the release when the app changed
@@ -92,4 +95,4 @@ jobs:
         if: failure() && steps.gate.outputs.go == 'true'
         run: |
           gh api -X POST "repos/$REPO/issues/$PR/comments" \
-            -f body="Penggabungan otomatis gagal (konflik atau aturan repo). Lihat run automerge di tab Actions."
+            -f body="Penggabungan otomatis gagal, kemungkinan konflik dengan master. Perlu satu session yang menggabungkan origin/master ke branch ini dan menyelesaikan konflik (docs/WORKFLOW.md, Engineer steps), atau lihat run automerge di tab Actions."

@@ -8,20 +8,39 @@ on:
   issues:
     types: [labeled]
 
-permissions: {}
+permissions:
+  pull-requests: read
+
+# Debounce: when several issues get the label within a few minutes, a newer run
+# cancels the older one while it is still waiting, so only one engineer session
+# starts. The next waiting item is started by automerge.yml after each merge.
+concurrency:
+  group: fire-engineer
+  cancel-in-progress: true
 
 jobs:
   fire:
     if: github.event.label.name == 'siap-kecil'
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
     steps:
+      - name: Wait for the labelling to settle
+        run: sleep 150
+
       - name: Fire the engineer Routine
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
           FIRE_URL: ${{ secrets.ENGINEER_FIRE_URL }}
           FIRE_TOKEN: ${{ secrets.ENGINEER_FIRE_TOKEN }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         run: |
+          # The lock: one claude/* PR at a time. automerge.yml starts the next item after it merges.
+          open=$(gh api "repos/$REPO/pulls?state=open&per_page=100" --jq '[.[] | select(.head.ref | startswith("claude/"))] | length')
+          if [ "$open" != "0" ]; then
+            echo "$open claude/* PR(s) open: not firing, the chain continues after the merge"
+            exit 0
+          fi
           if [ -z "$FIRE_URL" ] || [ -z "$FIRE_TOKEN" ]; then
             echo "ENGINEER_FIRE_URL or ENGINEER_FIRE_TOKEN is not set" >&2
             exit 1

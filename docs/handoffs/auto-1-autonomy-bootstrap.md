@@ -24,8 +24,8 @@ PART 2 — SIGNING AND VERSIONS (`app/build.gradle.kts`)
 
 PART 3 — RELEASES (`.github/workflows/release.yml`)
 - Trigger: push to master, with `paths-ignore: ['docs/**', '**/*.md']` so bookkeeping commits don't cut a release. Also `workflow_dispatch` for manual re-runs.
-- Signing: decode the repo secret `SIGNING_KEYSTORE_B64` to a temp file and set the env vars above. The keystore is Fadli's Android debug keystore (his choice, so the app already installed on his phone updates in place and keeps its data): store password `android`, alias `androiddebugkey`, key password `android` (public defaults, fine to put in the workflow; the keystore file itself is the secret). If the secret is missing, fail with a clear message.
-- Version: `versionCode = 100 + github.run_number` (must stay above the installed debug build's 1 and always increase), `versionName = "0.2.<run_number>"`.
+- Signing: decode the repo secret `SIGNING_KEYSTORE_B64` to a temp file and set the env vars above from the repo secrets `SIGNING_KEYSTORE_PASSWORD`, `SIGNING_KEY_ALIAS` and `SIGNING_KEY_PASSWORD`. The keystore is Fadli's own release key (certificate CN=Aqsha Azhim, O=Articster, SHA-256 3D:DF:6C:55:13:CA:01:19:12:7B:B2:49:F4:2C:DE:5A:3A:D0:A7:43:66:17:E9:5D:8E:0B:7E:E4:9E:E7:07:AC). It is the key that signed the build installed on his phone (verified 2026-10-18 with apksigner on the installed APK: versionCode 1, versionName 0.1.0, not debuggable) and, he says, the one registered in the Android Developer Console, so every release must be signed with exactly this key or Android refuses the update and he would lose his data. The release workflow must verify this: after `assembleRelease`, run `apksigner verify --print-certs` on the APK, compare the SHA-256 with the value above and fail the run with a clear message if it differs, before anything is published. If any secret is missing, fail with a clear message too. Never print the secrets.
+- Version: `versionCode = 100 + github.run_number` (must stay above the installed build's 1 and always increase), `versionName = "0.2.<run_number>"`.
 - Build `assembleRelease`, then create a GitHub Release with tag `v<versionName>`, notes taken from the `## Catatan rilis` section of the merged PR's body (find the PR with `gh api repos/{owner}/{repo}/commits/<sha>/pulls`; fall back to the commit message if the section is missing), and the APK attached as `sonata-<versionName>.apk` (Obtainium matches on that). Use `gh release create` with `GITHUB_TOKEN` and `permissions: contents: write`.
 - Keep old releases (Fadli can roll back in Obtainium).
 
@@ -46,7 +46,7 @@ PART 6 — REPO HOUSEKEEPING
 - Update `CLAUDE.md`'s "Build & verify" section to list the screenshot and migration test commands.
 
 AFTER MERGE
-- Watch the first release workflow run. If it fails only because `SIGNING_KEYSTORE_B64` is not set yet, open a `needs-fadli` issue with the exact steps (see the PM note in the ROADMAP line). If it succeeds, comment the release URL on that issue or in the status file.
+- Watch the first release workflow run. If it fails only because one of the signing secrets (`SIGNING_KEYSTORE_B64`, `SIGNING_KEYSTORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`) is not set yet, open a `needs-fadli` issue with the exact steps (see the PM note in the ROADMAP line). If it succeeds, comment the release URL on that issue or in the status file.
 - Then stop. From here the PM labels items and the engineer Routines pick them up per docs/WORKFLOW.md; 3c-12, 3c-14 and 3c-13 are besar, so they run on Fridays. Fadli's setup steps for the Routines are in docs/ROUTINES.md.
 
 REPORT (docs/status/auto-1.md)

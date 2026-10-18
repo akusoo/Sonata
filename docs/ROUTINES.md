@@ -1,14 +1,18 @@
 # Sonata - Routines (setup by Fadli, once)
 
-Sessions cannot create Routines, so Fadli sets them up in Claude Code on the web. All three use the environment "Sonata Android" and the repo akusoo/Sonata. Do this after the commits are pushed and the repo settings, the ruleset and the SIGNING_KEYSTORE_B64 secret are in place.
+Sessions cannot create Routines, so Fadli sets them up in Claude Code on the web. All three use the environment "Sonata Android" and the repo akusoo/Sonata. Do this after the commits are pushed and the repo settings, the ruleset and the four signing secrets (SIGNING_KEYSTORE_B64, SIGNING_KEYSTORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD) are in place.
 
 Prerequisites: the Claude GitHub App is installed on akusoo/Sonata (needed for GitHub event triggers). Routines can only push to `claude/`-prefixed branches by default, which matches WORKFLOW.md; leave "Allow unrestricted branch pushes" off.
 
 Daily run limits depend on the plan (Pro 5, Max 15, Team 25). One issue normally costs two runs (PM and engineer). Check the numbers after the first week.
 
-## 1. Sonata engineer - first run is auto-1, by hand
+## 1. First run is auto-1, by hand
 
-Create the engineer Routine first (prompt below, no trigger yet), press "Run now" and add the text "Run auto-1 now." Nothing else can start before auto-1 is merged.
+Start a normal Claude Code cloud session on akusoo/Sonata with the environment "Sonata Android" and the prompt: "Run auto-1 now. Follow docs/WORKFLOW.md." Nothing else can start before auto-1 is merged. (A hand-started session is not a Routine run; it most likely does not count against the daily Routine limit.)
+
+## 1b. Optional: see a Friday run on another day
+
+After auto-1 is merged, start a normal session with the prompt: "Act as the Friday engineer per docs/WORKFLOW.md. I (Fadli) explicitly override the Friday rule for this one run. Work only slice 3c-12, then stop and do not chain." This shows what a besar run produces without waiting for Friday. It does release a new APK to the phone.
 
 ## 2. Routine "Sonata PM"
 

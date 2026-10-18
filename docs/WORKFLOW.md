@@ -35,7 +35,7 @@ The PM decides, Fadli never has to. Fadli may override by writing "kecil" or "be
 
 ## Friday rule
 
-`siap-besar` items and unticked ROADMAP slices (which are all besar) start only on Friday, Asia/Jakarta time. All slices of one big update run in that Friday window, one slice per session, in order. A slice that does not finish waits for the next Friday. `siap-kecil` items may run on any day. If a session finds it is not Friday and the only eligible item is besar, it stops without changes.
+`siap-besar` items and unticked ROADMAP slices (which are all besar) start only on Friday, Asia/Jakarta time. All slices of one big update run in that Friday window, one slice per session, in order. A slice that does not finish waits for the next Friday. `siap-kecil` items may run on any day. If a session finds it is not Friday and the only eligible item is besar, it stops without changes. Exception: if Fadli's manual prompt explicitly says to override the Friday rule for this run, the session works one besar item (or the slice he names) and does not chain.
 
 ## Pause
 

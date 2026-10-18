@@ -583,8 +583,8 @@ private const val DISABLED_ALPHA = 0.4f
  * screen too narrow for it.
  *
  * Shuffle and repeat are ink when off and accentStrong (the theme's primary)
- * when on; they stay enabled while disconnected, as before. Previous, next and
- * play/pause follow [PlaybackUiState.isConnected].
+ * when on. All five controls follow [PlaybackUiState.isConnected]: before the controller connects a tap
+ * would be dropped (transport taps are never replayed, so a late play/pause cannot flip the user's intent).
  */
 @Composable
 private fun TransportRow(
@@ -616,6 +616,7 @@ private fun TransportRow(
                     },
                 ),
                 tint = if (state.shuffleModeEnabled) colors.primary else colors.onBackground,
+                enabled = state.isConnected,
                 onClick = onShuffleClick,
             )
             TransportIconButton(
@@ -653,6 +654,7 @@ private fun TransportRow(
                     },
                 ),
                 tint = if (state.repeatMode != RepeatMode.OFF) colors.primary else colors.onBackground,
+                enabled = state.isConnected,
                 onClick = onRepeatClick,
             )
         }

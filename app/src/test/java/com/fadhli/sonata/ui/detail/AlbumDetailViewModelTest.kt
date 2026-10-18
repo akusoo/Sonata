@@ -3,6 +3,7 @@ package com.fadhli.sonata.ui.detail
 import android.net.Uri
 import app.cash.turbine.test
 import com.fadhli.sonata.MainDispatcherRule
+import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Track
@@ -69,6 +70,10 @@ class AlbumDetailViewModelTest {
         )
     }
 
+    private fun noFavorites(): FavoriteRepository = mockk<FavoriteRepository> {
+        every { favoriteTrackIds() } returns flowOf(emptySet())
+    }
+
     // ========== State transitions ==========
 
     @Test
@@ -82,6 +87,7 @@ class AlbumDetailViewModelTest {
         val viewModel = AlbumDetailViewModel(
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = noFavorites(),
             playbackController = mockk(relaxed = true),
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -106,13 +112,14 @@ class AlbumDetailViewModelTest {
         val viewModel = AlbumDetailViewModel(
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = noFavorites(),
             playbackController = mockk(relaxed = true),
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
             assertThat(awaitItem()).isEqualTo(AlbumDetailUiState.Loading)
-            assertThat(awaitItem()).isEqualTo(AlbumDetailUiState.Loaded(album, tracks))
+            assertThat(awaitItem()).isEqualTo(AlbumDetailUiState.Loaded(album, tracks, emptySet()))
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -127,6 +134,7 @@ class AlbumDetailViewModelTest {
         val viewModel = AlbumDetailViewModel(
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = noFavorites(),
             playbackController = mockk(relaxed = true),
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -147,6 +155,7 @@ class AlbumDetailViewModelTest {
         val viewModel = AlbumDetailViewModel(
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = noFavorites(),
             playbackController = mockk(relaxed = true),
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -174,14 +183,15 @@ class AlbumDetailViewModelTest {
         val viewModel = AlbumDetailViewModel(
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = noFavorites(),
             playbackController = mockk(relaxed = true),
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
 
         viewModel.uiState.test {
             assertThat(awaitItem()).isEqualTo(AlbumDetailUiState.Loading)
-            assertThat(awaitItem()).isEqualTo(AlbumDetailUiState.Loaded(initialAlbum, tracks1))
-            assertThat(awaitItem()).isEqualTo(AlbumDetailUiState.Loaded(updatedAlbum, tracks2))
+            assertThat(awaitItem()).isEqualTo(AlbumDetailUiState.Loaded(initialAlbum, tracks1, emptySet()))
+            assertThat(awaitItem()).isEqualTo(AlbumDetailUiState.Loaded(updatedAlbum, tracks2, emptySet()))
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -204,6 +214,7 @@ class AlbumDetailViewModelTest {
             val viewModel = AlbumDetailViewModel(
                 albumId = 1L,
                 mediaLibraryRepository = mediaLibraryRepository,
+                favoriteRepository = noFavorites(),
                 playbackController = playbackController,
                 derivationDispatcher = mainDispatcherRule.dispatcher,
             )
@@ -234,6 +245,7 @@ class AlbumDetailViewModelTest {
         val viewModel = AlbumDetailViewModel(
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = noFavorites(),
             playbackController = playbackController,
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -258,6 +270,7 @@ class AlbumDetailViewModelTest {
         val viewModel = AlbumDetailViewModel(
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = noFavorites(),
             playbackController = playbackController,
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -284,6 +297,7 @@ class AlbumDetailViewModelTest {
         val viewModel = AlbumDetailViewModel(
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = noFavorites(),
             playbackController = playbackController,
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -318,6 +332,7 @@ class AlbumDetailViewModelTest {
             val viewModel = AlbumDetailViewModel(
                 albumId = 1L,
                 mediaLibraryRepository = mediaLibraryRepository,
+                favoriteRepository = noFavorites(),
                 playbackController = playbackController,
                 derivationDispatcher = mainDispatcherRule.dispatcher,
             )
@@ -347,6 +362,7 @@ class AlbumDetailViewModelTest {
         val viewModel = AlbumDetailViewModel(
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = noFavorites(),
             playbackController = playbackController,
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -372,6 +388,7 @@ class AlbumDetailViewModelTest {
         val viewModel = AlbumDetailViewModel(
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = noFavorites(),
             playbackController = playbackController,
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -399,6 +416,7 @@ class AlbumDetailViewModelTest {
         val viewModel = AlbumDetailViewModel(
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = noFavorites(),
             playbackController = playbackController,
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -433,6 +451,7 @@ class AlbumDetailViewModelTest {
         val viewModel = AlbumDetailViewModel(
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = noFavorites(),
             playbackController = playbackController,
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -463,6 +482,7 @@ class AlbumDetailViewModelTest {
         val viewModel = AlbumDetailViewModel(
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = noFavorites(),
             playbackController = playbackController,
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -490,6 +510,7 @@ class AlbumDetailViewModelTest {
         val viewModel = AlbumDetailViewModel(
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = noFavorites(),
             playbackController = playbackController,
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -520,6 +541,7 @@ class AlbumDetailViewModelTest {
         val viewModel = AlbumDetailViewModel(
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = noFavorites(),
             playbackController = playbackController,
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -547,6 +569,7 @@ class AlbumDetailViewModelTest {
         val viewModel = AlbumDetailViewModel(
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = noFavorites(),
             playbackController = playbackController,
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -571,6 +594,7 @@ class AlbumDetailViewModelTest {
         val viewModel = AlbumDetailViewModel(
             albumId = 1L,
             mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = noFavorites(),
             playbackController = playbackController,
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -584,5 +608,102 @@ class AlbumDetailViewModelTest {
         viewModel.onTrackClick(0)
 
         verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
+    }
+
+    // ========== Favorites ==========
+
+    @Test
+    fun `Loaded carries the favorited track ids from the favorites flow`() = runTest(mainDispatcherRule.dispatcher) {
+        val album = createFakeAlbum(1, "Test Album")
+        val tracks = listOf(
+            createFakeTrack(1, "Track 1", albumId = 1L),
+            createFakeTrack(2, "Track 2", albumId = 1L),
+        )
+        val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+            every { albums() } returns flowOf(listOf(album))
+            every { tracksForAlbum(1L) } returns flowOf(tracks)
+        }
+        val favoriteRepository = mockk<FavoriteRepository> {
+            every { favoriteTrackIds() } returns flowOf(setOf(2L))
+        }
+        val viewModel = AlbumDetailViewModel(
+            albumId = 1L,
+            mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = favoriteRepository,
+            playbackController = mockk(relaxed = true),
+            derivationDispatcher = mainDispatcherRule.dispatcher,
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(AlbumDetailUiState.Loading)
+            assertThat(awaitItem()).isEqualTo(AlbumDetailUiState.Loaded(album, tracks, setOf(2L)))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `uiState stays Loading until the favorites flow has emitted`() = runTest(mainDispatcherRule.dispatcher) {
+        val album = createFakeAlbum(1, "Test Album")
+        val favoriteIds = MutableSharedFlow<Set<Long>>()
+        val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+            every { albums() } returns flowOf(listOf(album))
+            every { tracksForAlbum(1L) } returns flowOf(emptyList())
+        }
+        val favoriteRepository = mockk<FavoriteRepository> {
+            every { favoriteTrackIds() } returns favoriteIds
+        }
+        val viewModel = AlbumDetailViewModel(
+            albumId = 1L,
+            mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = favoriteRepository,
+            playbackController = mockk(relaxed = true),
+            derivationDispatcher = mainDispatcherRule.dispatcher,
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(AlbumDetailUiState.Loading)
+            expectNoEvents()
+            favoriteIds.emit(setOf(1L))
+            assertThat(awaitItem()).isEqualTo(AlbumDetailUiState.Loaded(album, emptyList(), setOf(1L)))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `Loaded favoriteTrackIds updates when the favorites flow emits a new set`() = runTest(mainDispatcherRule.dispatcher) {
+        val album = createFakeAlbum(1, "Test Album")
+        val tracks = listOf(
+            createFakeTrack(1, "Track 1", albumId = 1L),
+            createFakeTrack(2, "Track 2", albumId = 1L),
+        )
+        // replay = 1 so the initial empty set is already there when the ViewModel starts collecting.
+        val favoriteIds = MutableSharedFlow<Set<Long>>(replay = 1)
+        favoriteIds.emit(emptySet())
+        val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+            every { albums() } returns flowOf(listOf(album))
+            every { tracksForAlbum(1L) } returns flowOf(tracks)
+        }
+        val favoriteRepository = mockk<FavoriteRepository> {
+            every { favoriteTrackIds() } returns favoriteIds
+        }
+        val viewModel = AlbumDetailViewModel(
+            albumId = 1L,
+            mediaLibraryRepository = mediaLibraryRepository,
+            favoriteRepository = favoriteRepository,
+            playbackController = mockk(relaxed = true),
+            derivationDispatcher = mainDispatcherRule.dispatcher,
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(AlbumDetailUiState.Loading)
+            assertThat(awaitItem()).isEqualTo(AlbumDetailUiState.Loaded(album, tracks, emptySet()))
+            favoriteIds.emit(setOf(1L))
+            assertThat(awaitItem()).isEqualTo(AlbumDetailUiState.Loaded(album, tracks, setOf(1L)))
+            favoriteIds.emit(setOf(1L, 2L))
+            assertThat(awaitItem()).isEqualTo(AlbumDetailUiState.Loaded(album, tracks, setOf(1L, 2L)))
+            favoriteIds.emit(emptySet())
+            assertThat(awaitItem()).isEqualTo(AlbumDetailUiState.Loaded(album, tracks, emptySet()))
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 }

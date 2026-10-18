@@ -21,12 +21,13 @@ import java.util.Locale
 /**
  * The one track row of the app (Library's Tracks tab and Search's Songs): a [LedgerRow] with 48dp art, the title
  * and artist, then the duration and the overflow button, which opens the track overflow sheet (favoriting lives
- * in that sheet).
+ * in that sheet). A favorite gets a small [FavoriteMark] left of the duration.
  */
 @Composable
 fun LedgerTrackRow(
     track: Track,
     showDivider: Boolean,
+    isFavorite: Boolean,
     onClick: () -> Unit,
     onOverflowClick: () -> Unit,
 ) {
@@ -54,6 +55,7 @@ fun LedgerTrackRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (isFavorite) FavoriteMark()
                 Text(
                     text = formatDuration(track.durationMs),
                     style = MaterialTheme.typography.bodySmall,

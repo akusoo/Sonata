@@ -229,6 +229,7 @@ private fun TracksTab(
                         LedgerTrackRow(
                             track = track,
                             showDivider = showsDividerAfter(index, state.tracks.size),
+                            isFavorite = track.id in state.favoriteTrackIds,
                             onClick = { onTrackClick(index) },
                             onOverflowClick = { onTrackOverflowClick(index) },
                         )

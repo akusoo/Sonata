@@ -95,6 +95,7 @@ fun SearchScreen(
                             LedgerTrackRow(
                                 track = track,
                                 showDivider = showsDividerAfter(index, state.results.size),
+                                isFavorite = track.id in state.favoriteTrackIds,
                                 onClick = { onTrackClick(index) },
                                 onOverflowClick = { onTrackOverflowClick(index) },
                             )

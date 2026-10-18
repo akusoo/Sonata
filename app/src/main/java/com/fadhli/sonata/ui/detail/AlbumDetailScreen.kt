@@ -2,6 +2,7 @@ package com.fadhli.sonata.ui.detail
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,7 @@ import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.common.AlbumArt
+import com.fadhli.sonata.ui.common.FavoriteMark
 import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.LoadingIndicator
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
@@ -112,11 +114,17 @@ fun AlbumDetailScreen(
                             )
                         },
                         trailing = {
-                            Text(
-                                text = formatDuration(track.durationMs),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (track.id in state.favoriteTrackIds) FavoriteMark()
+                                Text(
+                                    text = formatDuration(track.durationMs),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         },
                     )
                 }
@@ -209,6 +217,7 @@ private fun AlbumDetailLoadedPreview() {
                     representativeTrackUri = Uri.parse("content://media/external/audio/media/1"),
                 ),
                 tracks = listOf(previewTrack(1, "First Song"), previewTrack(2, "Second Song"), previewTrack(3, "Third Song")),
+                favoriteTrackIds = setOf(2L),
             ),
             onPlayAll = {}, onShuffle = {}, onTrackClick = {}, onNotFound = {},
             header = { Text("Back header") },

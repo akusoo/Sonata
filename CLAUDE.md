@@ -30,7 +30,10 @@ Read these before touching code, in this order:
 ## Build & verify
 
 - `./gradlew assembleDebug` — compiles the app.
-- `./gradlew testDebugUnitTest` — runs unit tests.
+- `./gradlew testDebugUnitTest` — runs unit tests, including the JVM Room migration tests (`data/db/SonataDatabaseMigrationTest`, Robolectric against the exported schemas in `app/schemas`).
+- `./gradlew verifyRoborazziDebug` — screenshot tests (`app/src/test/.../screenshot/`) against the baselines in `app/src/test/screenshots/`. After an intended UI change run `./gradlew recordRoborazziDebug`, then LOOK at the changed PNGs.
+- `./gradlew testDebugUnitTest assembleDebug assembleRelease lintDebug verifyRoborazziDebug` — exactly what the `ci` check runs.
+- Release signing and version come from env/Gradle properties only (`SONATA_KEYSTORE_*`, `-PsonataVersionCode`, `-PsonataVersionName`); locally `assembleRelease` is unsigned.
 - Cloud sessions: the environment's setup script installs the Android SDK
   (`ANDROID_HOME` is set) and the image's default JDK is used; no
   JAVA_HOME change is needed. If `ANDROID_HOME` is missing or a build fails

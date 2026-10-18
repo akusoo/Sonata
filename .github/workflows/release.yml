@@ -1,0 +1,100 @@
+name: release
+
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPECTED_SHA256: "3D:DF:6C:55:13:CA:01:19:12:7B:B2:49:F4:2C:DE:5A:3A:D0:A7:43:66:17:E9:5D:8E:0B:7E:E4:9E:E7:07:AC"
+      RUN_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Compute version
+        run: |
+          echo "VERSION_CODE=$((100 + RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=0.2.$RUN_NUMBER" >> "$GITHUB_ENV"
+
+      - name: Check signing secrets are present
+        env:
+          B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          KSPASS: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          KALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KPASS: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$B64" ] || missing="$missing SIGNING_KEYSTORE_B64"
+          [ -n "$KSPASS" ] || missing="$missing SIGNING_KEYSTORE_PASSWORD"
+          [ -n "$KALIAS" ] || missing="$missing SIGNING_KEY_ALIAS"
+          [ -n "$KPASS" ] || missing="$missing SIGNING_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing. Add them under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Decode keystore
+        env:
+          B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          echo "$B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          echo "SONATA_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        env:
+          SONATA_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SONATA_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SONATA_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease -PsonataVersionCode="$VERSION_CODE" -PsonataVersionName="$VERSION_NAME" --stacktrace
+
+      - name: Verify signing certificate
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n1)
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n1)
+          ACTUAL=$("$APKSIGNER" verify --print-certs "$APK" | grep -i 'certificate SHA-256 digest' | head -n1 | sed 's/.*: *//' | tr -d ':' | tr 'a-f' 'A-F')
+          WANT=$(echo "$EXPECTED_SHA256" | tr -d ':')
+          if [ "$ACTUAL" != "$WANT" ]; then
+            echo "::error::APK is signed with the wrong key (SHA-256 $ACTUAL, expected $WANT). Not publishing: Android would refuse the update."
+            exit 1
+          fi
+          cp "$APK" "sonata-$VERSION_NAME.apk"
+
+      - name: Build release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" --jq '.[0].body // ""' > pr_body.txt || : > pr_body.txt
+          awk '/^## Catatan rilis/{f=1;next} /^## /{f=0} f' pr_body.txt | sed '/^[[:space:]]*$/d' > notes.md
+          if [ ! -s notes.md ]; then
+            git log -1 --format=%B "${{ github.sha }}" > notes.md
+          fi
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION_NAME" "sonata-$VERSION_NAME.apk" \
+            --title "Sonata $VERSION_NAME" --notes-file notes.md --target "${{ github.sha }}"

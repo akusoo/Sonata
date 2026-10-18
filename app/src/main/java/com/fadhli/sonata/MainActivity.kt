@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -234,6 +235,7 @@ class MainActivity : ComponentActivity() {
                                 .value?.destination?.route
 
                             val context = LocalContext.current
+                            val resources = LocalResources.current
 
                             // One-shot cold-start restore: waits for the controller to
                             // actually be connected (playQueue/etc. no-op before then) and
@@ -628,11 +630,11 @@ class MainActivity : ComponentActivity() {
                                 LaunchedEffect(addToPlaylistViewModel) {
                                     addToPlaylistViewModel.events.collect { event ->
                                         val message = when (event) {
-                                            is AddToPlaylistEvent.Added -> context.getString(
+                                            is AddToPlaylistEvent.Added -> resources.getString(
                                                 R.string.add_to_playlist_added_toast,
                                                 event.playlistName,
                                             )
-                                            is AddToPlaylistEvent.Removed -> context.getString(
+                                            is AddToPlaylistEvent.Removed -> resources.getString(
                                                 R.string.add_to_playlist_removed_toast,
                                                 event.playlistName,
                                             )

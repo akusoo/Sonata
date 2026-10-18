@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.roborazzi)
 }
 
 android {
@@ -15,14 +16,33 @@ android {
         applicationId = "com.fadhli.sonata"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // Local builds default to 1 / 0.1.0; the release workflow overrides both
+        // with -PsonataVersionCode / -PsonataVersionName (see .github/workflows/release.yml).
+        versionCode = (findProperty("sonataVersionCode") as String?)?.toInt() ?: 1
+        versionName = (findProperty("sonataVersionName") as String?) ?: "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Release signing comes ONLY from the environment (CI secrets); with
+    // SONATA_KEYSTORE_PATH unset the release build stays unsigned (PR CI, local).
+    val keystorePath: String? = System.getenv("SONATA_KEYSTORE_PATH")
+    if (!keystorePath.isNullOrBlank()) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("SONATA_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SONATA_KEY_ALIAS")
+                keyPassword = System.getenv("SONATA_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (!keystorePath.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -35,7 +55,18 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        unitTests {
+            // Robolectric needs merged resources/assets (Compose screenshots, Room schemas).
+            isIncludeAndroidResources = true
+            all { it.systemProperty("robolectric.pixelCopyRenderMode", "hardware") }
+        }
+    }
     sourceSets {
+        // Robolectric unit tests read the debug variant's merged assets, so the
+        // exported Room schemas go in as debug assets for the JVM migration test.
+        // Debug builds only; the release APK does not carry them.
+        getByName("debug").assets.srcDir("$projectDir/schemas")
         // Exported Room schemas (app/schemas/) as androidTest assets, so
         // MigrationTestHelper can create the database at an old version.
         getByName("androidTest").assets.srcDir("$projectDir/schemas")
@@ -77,8 +108,11 @@ ksp {
 // but the androidTest classpath is aligned to the app's own runtime classpath,
 // which resolves 1.7.3 (Navigation/Lifecycle) — MigrationTestHelper then dies
 // with AbstractMethodError in room-migration's schema bundle serializers.
-// Pin androidTest only; the shipped app's classpath is untouched.
-configurations.matching { it.name.contains("AndroidTest", ignoreCase = true) }.configureEach {
+// Pin androidTest and the JVM unit-test classpath only (the JVM migration test
+// hits the same error); the shipped app's classpath is untouched.
+configurations.matching {
+    it.name.contains("AndroidTest", ignoreCase = true) || it.name.contains("UnitTest", ignoreCase = true)
+}.configureEach {
     resolutionStrategy.eachDependency {
         if (requested.group == "org.jetbrains.kotlinx" && requested.name.startsWith("kotlinx-serialization-core")) {
             useVersion("1.8.1")
@@ -130,6 +164,15 @@ dependencies {
     testImplementation(libs.mockk)
     testImplementation(libs.turbine)
     testImplementation(libs.truth)
+    // JVM screenshot + migration tests (Robolectric native graphics)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.junit)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.room.testing)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

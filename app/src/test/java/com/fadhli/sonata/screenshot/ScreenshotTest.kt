@@ -1,0 +1,205 @@
+package com.fadhli.sonata.screenshot
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.screenshot.ScreenshotFixtures.albums
+import com.fadhli.sonata.screenshot.ScreenshotFixtures.artists
+import com.fadhli.sonata.screenshot.ScreenshotFixtures.playback
+import com.fadhli.sonata.screenshot.ScreenshotFixtures.tracks
+import com.fadhli.sonata.ui.common.ConfirmationDialog
+import com.fadhli.sonata.ui.common.EmptyState
+import com.fadhli.sonata.ui.icons.SonataIcons
+import com.fadhli.sonata.ui.library.CollectionUiState
+import com.fadhli.sonata.ui.library.LibraryScreen
+import com.fadhli.sonata.ui.library.LibraryTab
+import com.fadhli.sonata.ui.library.LibraryUiState
+import com.fadhli.sonata.ui.nowplaying.MiniPlayer
+import com.fadhli.sonata.ui.nowplaying.NowPlayingScreen
+import com.fadhli.sonata.ui.nowplaying.NowPlayingUiState
+import com.fadhli.sonata.ui.search.SearchScreen
+import com.fadhli.sonata.ui.search.SearchUiState
+import com.fadhli.sonata.ui.sheets.TrackOverflowSheet
+import com.fadhli.sonata.ui.theme.SonataPaper
+import com.fadhli.sonata.ui.theme.SonataTheme
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * JVM screenshot tests (Roborazzi + Robolectric native graphics): the sessions' eyes.
+ *
+ * Baselines live in `app/src/test/screenshots/`. Record with
+ * `./gradlew recordRoborazziDebug`, check with `./gradlew verifyRoborazziDebug`.
+ * Phone size 390x844dp, default font scale unless the name says otherwise.
+ * The clock is paused so animations (equalizer bars, sheet slide-in) sit on a
+ * deterministic frame.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi", application = android.app.Application::class)
+class ScreenshotTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val options = RoborazziOptions(
+        compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f),
+    )
+
+    private fun shoot(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                SonataTheme {
+                    Box(Modifier.fillMaxSize().background(SonataPaper)) { content() }
+                }
+            }
+        }
+        // Fixed virtual time so the sheet slide-in has landed and loops sit on one frame.
+        composeRule.mainClock.advanceTimeBy(1_000)
+        composeRule.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/$name.png", roborazziOptions = options)
+    }
+
+    private fun library(
+        state: LibraryUiState,
+        tab: LibraryTab = LibraryTab.TRACKS,
+    ): @Composable () -> Unit = {
+        LibraryScreen(
+            state = state,
+            albumsState = MutableStateFlow(CollectionUiState.Loaded(albums)),
+            artistsState = MutableStateFlow(CollectionUiState.Loaded(artists)),
+            onTrackClick = {},
+            header = { Text("Library", Modifier.padding(16.dp)) },
+            initialTab = tab,
+        )
+    }
+
+    @Test
+    fun library_tracks() = shoot("library_tracks", content = library(LibraryUiState.Loaded(tracks, setOf(1L, 3L))))
+
+    @Test
+    fun library_albums() = shoot("library_albums", content = library(LibraryUiState.Loaded(tracks), LibraryTab.ALBUMS))
+
+    @Test
+    fun library_artists() = shoot("library_artists", content = library(LibraryUiState.Loaded(tracks), LibraryTab.ARTISTS))
+
+    @Test
+    fun search_withResults() = shoot("search_with_results") {
+        SearchScreen(
+            state = SearchUiState.Loaded(
+                query = "a",
+                results = tracks.take(4),
+                favoriteTrackIds = setOf(2L),
+                artistResults = artists.take(2),
+                albumResults = albums.take(2),
+            ),
+            onTrackClick = {},
+            onTrackOverflowClick = {},
+            header = { Text("Search", Modifier.padding(16.dp)) },
+        )
+    }
+
+    private fun nowPlaying(isPlaying: Boolean) = @Composable {
+        NowPlayingScreen(
+            state = NowPlayingUiState(
+                playback = playback("Song Title", "Artist Name", isPlaying),
+                isCurrentTrackFavorite = true,
+            ),
+            onPlayPauseClick = {},
+            onSkipNextClick = {},
+            onSkipPreviousClick = {},
+            onSeek = {},
+            onShuffleClick = {},
+            onRepeatClick = {},
+            onToggleFavoriteClick = {},
+        )
+    }
+
+    @Test
+    fun nowPlaying_playing() = shoot("now_playing_playing", content = nowPlaying(true))
+
+    @Test
+    fun nowPlaying_paused() = shoot("now_playing_paused", content = nowPlaying(false))
+
+    @Test
+    fun nowPlaying_playing_fontScale1_3() = shoot("now_playing_playing_font1_3", fontScale = 1.3f, content = nowPlaying(true))
+
+    private fun miniPlayer(title: String, artist: String) = @Composable {
+        Box(Modifier.padding(top = 24.dp)) {
+            MiniPlayer(
+                state = playback(title, artist, isPlaying = true),
+                onPlayPauseClick = {},
+                onClick = {},
+                onSkipNextClick = {},
+                onSkipPreviousClick = {},
+            )
+        }
+    }
+
+    @Test
+    fun miniPlayer_shortTitle() = shoot("mini_player_short_title", content = miniPlayer("Song Title", "Artist Name"))
+
+    @Test
+    fun miniPlayer_longTitle() = shoot(
+        "mini_player_long_title",
+        content = miniPlayer("A Very Long Song Title That Definitely Should Ellipsize", "An Artist With A Long Name Too"),
+    )
+
+    @Test
+    fun sheet_trackOverflow() = shoot("sheet_track_overflow") {
+        val track: Track = tracks.first()
+        TrackOverflowSheet(
+            track = track,
+            isFavorite = true,
+            onPlayNext = {},
+            onAddToQueue = {},
+            onAddToPlaylist = {},
+            onToggleFavorite = {},
+            onGoToAlbum = {},
+            onGoToArtist = {},
+            onTrackInfo = {},
+            onDismiss = {},
+        )
+    }
+
+    @Test
+    fun emptyState() = shoot("empty_state") {
+        EmptyState(
+            icon = SonataIcons.FolderOff,
+            title = "No music found",
+            body = "Put some MP3s on this phone and they will show up here.",
+        )
+    }
+
+    @Test
+    fun dialog_confirmation() = shoot("dialog_confirmation") {
+        ConfirmationDialog(
+            title = "Delete playlist?",
+            body = "This cannot be undone.",
+            dismissLabel = "cancel",
+            confirmLabel = "delete",
+            onDismissRequest = {},
+            onConfirm = {},
+            destructive = true,
+        )
+    }
+}

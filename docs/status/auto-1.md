@@ -1,7 +1,7 @@
 Slice: auto-1
 Branch: claude/auto-1-autonomy-bootstrap
 Commit: (filled in at merge)
-Status: ready-for-merge
+Status: merged
 Updated: 2026-10-18
 
 Summary: the machinery that makes autonomous development safe. A `ci` check on every PR, a signed-release workflow, Roborazzi screenshot tests as the sessions' eyes, JVM Room migration tests with a schema-bump guard, repo labels and an issue template.
@@ -39,8 +39,7 @@ The repo's `code-reviewer` agent was not registered in the session at the time, 
 
 ## Not verified
 - Anything on a device or emulator; the release APK was not signed or installed (no keystore in any session).
-- The workflows themselves have not run on GitHub yet (see below).
-- Rendering on the GitHub runner may differ from the cloud environment's.
+- `ci` ran on GitHub for this PR and passed, including `verifyRoborazziDebug` against the baselines recorded in the cloud environment (no artifact swap needed). `release.yml` had not run when this was written (see below).
 
 ## Housekeeping and handoff
 (filled in after merge: labels, "Ringkasan mingguan", ruleset, first release run)

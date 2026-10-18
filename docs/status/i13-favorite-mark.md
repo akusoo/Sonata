@@ -1,7 +1,7 @@
 Slice: i13 (issue #13)
 Branch: claude/i13-favorite-mark
 Commit: see the last commit on the branch
-Status: ready-for-review
+Status: ready-for-merge
 Updated: 2026-10-18
 
 Summary: favorite tracks now show a small filled heart (12dp, accentStrong via colorScheme.primary) left of the duration, in Library Tracks, Search Songs, album detail and artist detail. Display only: no touch target, so a tap still plays the row; favoriting stays in the ⋯ sheet. New shared composable `FavoriteMark` in `ui/common`; `LedgerTrackRow` takes `isFavorite`. `AlbumDetailViewModel` and `ArtistDetailViewModel` take `FavoriteRepository` and carry `favoriteTrackIds` in `Loaded`, combined into the existing flow (dispatcher injection unchanged). Playlist detail, queue and Most Played are not included, per the plan.

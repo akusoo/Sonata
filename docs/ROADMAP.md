@@ -1477,6 +1477,7 @@ One line per GitHub issue, added inside its PR by the worker session: `- [x] #<n
 - [x] #19 Taps on play next / add to queue before the player connects are kept in order and replayed on connect (`PendingActions`, replaces the single-slot `PendingAction`); shuffle and repeat are disabled until connected like the other transport controls (merged 2026-10-18)
 - [x] #18 Tapping a HISTORY row on the Queue screen replays that track: inserted after the current one and played, Up Next kept, stays on Queue, counted in most-played (`PlaybackController.replayTrack`, `QueueViewModel.onHistoryItemClick`) (merged 2026-10-18)
 - [x] #20 Now Playing more shows a snackbar when the playing song is gone from the library; playlist delete dialog states the song count (plurals); idle search copy mentions playlists (merged 2026-10-18)
+- [x] #25 README.md rewritten: screenshots, features, install via Obtainium, build commands, tech stack, development workflow, privacy (merged 2026-10-18)
 
 Not included, deliberately: the three Figma-only documentation boards (component sheet, motion frame-strips, notification spec) and the Settings board.
 

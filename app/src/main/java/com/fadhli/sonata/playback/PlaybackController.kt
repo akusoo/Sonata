@@ -47,18 +47,15 @@ import kotlin.random.Random
  *    (`isConnected = false`), so a collector can gate transport controls
  *    (e.g. disable the play button) on that flag rather than ever seeing a
  *    null/undefined state.
- *  - every transport method (`play`, `seekTo`, `playQueue`, ...) no-oping
- *    safely — not throwing — if called before [controller] is set, per this
- *    task's brief ("don't crash or silently drop calls"). "Silently" is the
- *    operative word: because [isConnected] is visible in [state], a caller
- *    that actually checks it (as the eventual Now Playing/mini-player
- *    ViewModels are expected to, e.g. to disable transport buttons pre­
- *    connect) never hits the no-op path in the first place. Queuing calls
- *    made during the connect window and replaying them once bound was
- *    considered and rejected for now — it adds real complexity (ordering,
- *    de-duplicating a rapid double-tap) for a window that's normally a few
- *    milliseconds; revisit if real-device testing shows it's actually
- *    needed.
+ *  - every transport method (`play`, `seekTo`, ...) no-oping safely — not
+ *    throwing — if called before [controller] is set. Because [isConnected]
+ *    is visible in [state], the transport controls (play/pause, previous,
+ *    next, shuffle, repeat) are disabled until it is true, so they never hit
+ *    the no-op path; a replayed play/pause could also flip the user's intent.
+ *  - queue requests (`playQueue`, `playQueueShuffled`, `playNext`,
+ *    `addToQueue`) made during the connect window being kept in [PendingActions]
+ *    and replayed in tap order once bound. Playing a list replaces the pending
+ *    ones; play next / add to queue append, so every tap runs.
  *
  * [connect] must be called once before use (not from `init` — callers
  * decide when binding should happen, e.g. an `Application`-scoped instance
@@ -122,9 +119,10 @@ class PlaybackController(
     private var controller: MediaController? = null
     private var positionTickerJob: Job? = null
 
-    // A play request that arrived before the MediaController connected (the first tap after a cold launch): kept,
-    // last one wins, and replayed the moment the controller is up rather than silently dropped.
-    private val pendingPlayback = PendingAction()
+    // Queue requests that arrived before the MediaController connected (taps right after a cold launch): kept in
+    // tap order and replayed the moment the controller is up rather than silently dropped. Playing a list replaces
+    // the pending ones (it replaces the queue anyway); play next / add to queue append.
+    private val pendingPlayback = PendingActions()
 
     private val _state = MutableStateFlow(PlaybackUiState.DISCONNECTED)
 
@@ -271,7 +269,7 @@ class PlaybackController(
         // tap before the controller connects is still one tap, and auto-advance is never a pick.
         if (countAsUserPick) onUserPick?.invoke(tracks[clampQueueStartIndex(tracks, startIndex)])
         val mediaController = controller ?: run {
-            pendingPlayback.offer { playQueue(tracks, startIndex) }
+            pendingPlayback.replaceAll { playQueue(tracks, startIndex) }
             return
         }
         stopSmartShuffle()
@@ -293,7 +291,7 @@ class PlaybackController(
     fun playQueueShuffled(tracks: List<Track>) {
         if (tracks.isEmpty()) return
         val mediaController = controller ?: run {
-            pendingPlayback.offer { playQueueShuffled(tracks) }
+            pendingPlayback.replaceAll { playQueueShuffled(tracks) }
             return
         }
         stopSmartShuffle()
@@ -448,10 +446,13 @@ class PlaybackController(
      * Inserts [track] to play right after the current item, per
      * `docs/ARCHITECTURE.md`'s queue design. If nothing is loaded yet, starts
      * a fresh queue with just [track] instead (there's no "after" to insert
-     * into). No-ops if the controller isn't connected yet.
+     * into). Before the controller has connected the request is kept and replayed, in tap order, on connect.
      */
     fun playNext(track: Track) {
-        val mediaController = controller ?: return
+        val mediaController = controller ?: run {
+            pendingPlayback.append { playNext(track) }
+            return
+        }
         if (mediaController.mediaItemCount == 0) {
             playQueue(listOf(track))
             return
@@ -462,8 +463,8 @@ class PlaybackController(
 
     /**
      * Appends [track] to the end of the queue. If nothing is loaded yet,
-     * starts a fresh queue with just [track] instead. No-ops if the controller
-     * isn't connected yet.
+     * starts a fresh queue with just [track] instead. Before the controller has
+     * connected the request is kept and replayed, in tap order, on connect.
      *
      * With shuffle on this is the end of the queue, not of the play order:
      * Media3's default shuffle order (1.5.1, `DefaultShuffleOrder.cloneAndInsert`)
@@ -471,7 +472,10 @@ class PlaybackController(
      * [playNext].
      */
     fun addToQueue(track: Track) {
-        val mediaController = controller ?: return
+        val mediaController = controller ?: run {
+            pendingPlayback.append { addToQueue(track) }
+            return
+        }
         if (mediaController.mediaItemCount == 0) {
             playQueue(listOf(track))
             return

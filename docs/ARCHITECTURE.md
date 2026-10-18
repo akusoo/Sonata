@@ -296,6 +296,10 @@ need enterprise modularization.
   Concept C is a fixed light theme (see `ui/theme/`'s module comment), so
   there's nothing there for this layer to store.
 
+### Play counts ("most played")
+
+`play_counts` (Room, DB v3: `trackId` PK, `count`, `lastTappedAt`) holds how often the user tapped a track to play it. Only a deliberate row tap counts: call sites pass `playQueue(tracks, index, countAsUserPick = true)` and `PlaybackController` reports the tapped track to `onUserPick`, which `SonataApplication` wires to `PlayCountRepository.recordTap`. Auto-advance, smart-shuffle top-ups, play all, shuffle and overflow actions never pass the flag, so a new playback entry point is uncounted unless it opts in. `PlayCountRepository.mostPlayed()` joins the counts with the live library (deleted files drop out, no cleanup job).
+
 ## Performance rules (this is the whole point of the app)
 
 - Library queries and any file I/O happen on `Dispatchers.IO`, never the main

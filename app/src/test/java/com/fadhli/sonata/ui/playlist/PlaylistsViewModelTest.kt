@@ -384,7 +384,7 @@ class PlaylistsViewModelTest {
         viewModel.onShuffle(5L)
 
         testScheduler.advanceUntilIdle()
-        verify(exactly = 0) { controller.playQueue(any(), any()) }
+        verify(exactly = 0) { controller.playQueue(any(), any(), any()) }
         verify(exactly = 0) { controller.playQueueShuffled(any()) }
         verify(exactly = 0) { controller.setShuffleModeEnabled(any()) }
     }

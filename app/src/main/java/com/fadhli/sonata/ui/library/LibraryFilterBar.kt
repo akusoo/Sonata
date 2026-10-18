@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
@@ -68,20 +69,26 @@ private val FavoritesOnlyStyle = TextStyle(
 
 /**
  * The 48dp sort icon for the sub-tab row. The IconButton is a 48dp target with a
- * 24dp icon centred in it; it is nudged into the row's end padding so the icon's
- * right edge lines up with the 22dp margin, and down so the icon centres on the
+ * [SORT_ICON_SIZE] (18dp, to sit with the 12sp tab labels) icon centred in it; it is
+ * nudged into the row's end padding so the icon's right edge lines up with the 22dp
+ * margin (the inset is `(48 - glyph) / 2`, so it follows the glyph size), and down so
+ * the icon centres on the
  * tab labels (which sit at the bottom of their 48dp boxes) rather than on the box.
  */
+/** The sort glyph, shrunk from the 24dp default to read at the scale of the 12sp sub-tab labels. The touch target stays 48dp. */
+internal val SORT_ICON_SIZE = 18.dp
+
 @Composable
 internal fun SortIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.offset(x = 12.dp, y = 6.dp)) {
+    Box(modifier = modifier.offset(x = (48.dp - SORT_ICON_SIZE) / 2, y = 6.dp)) {
         IconButton(onClick = onClick) {
             Icon(
                 imageVector = SonataIcons.Sort,
                 contentDescription = stringResource(R.string.library_sort_content_description),
+                modifier = Modifier.size(SORT_ICON_SIZE),
             )
         }
     }

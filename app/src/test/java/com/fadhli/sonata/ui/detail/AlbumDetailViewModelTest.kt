@@ -245,7 +245,7 @@ class AlbumDetailViewModelTest {
 
         viewModel.onPlayAll()
 
-        verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+        verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
     }
 
     @Test
@@ -270,7 +270,7 @@ class AlbumDetailViewModelTest {
 
         viewModel.onPlayAll()
 
-        verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+        verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
     }
 
     @Test
@@ -296,7 +296,7 @@ class AlbumDetailViewModelTest {
 
         viewModel.onPlayAll()
 
-        verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+        verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
     }
 
     // ========== onShuffle ==========
@@ -332,7 +332,7 @@ class AlbumDetailViewModelTest {
 
             verify(exactly = 1) { playbackController.playQueueShuffled(tracks) }
             // Never an explicit start index: with shuffle on that would skip the slots before it.
-            verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+            verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
         }
 
     @Test
@@ -358,7 +358,7 @@ class AlbumDetailViewModelTest {
 
         viewModel.onShuffle()
 
-        verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+        verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
         verify(exactly = 0) { playbackController.playQueueShuffled(any()) }
     }
 
@@ -384,7 +384,7 @@ class AlbumDetailViewModelTest {
 
         viewModel.onShuffle()
 
-        verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+        verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
         verify(exactly = 0) { playbackController.playQueueShuffled(any()) }
     }
 
@@ -411,7 +411,7 @@ class AlbumDetailViewModelTest {
 
         viewModel.onShuffle()
 
-        verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+        verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
         verify(exactly = 0) { playbackController.playQueueShuffled(any()) }
     }
 
@@ -445,7 +445,7 @@ class AlbumDetailViewModelTest {
 
         viewModel.onTrackClick(1)
 
-        verify(exactly = 1) { playbackController.playQueue(tracks, 1) }
+        verify(exactly = 1) { playbackController.playQueue(tracks, 1, true) }
     }
 
     @Test
@@ -475,7 +475,7 @@ class AlbumDetailViewModelTest {
 
         viewModel.onTrackClick(0)
 
-        verify(exactly = 1) { playbackController.playQueue(tracks, 0) }
+        verify(exactly = 1) { playbackController.playQueue(tracks, 0, true) }
     }
 
     @Test
@@ -502,7 +502,7 @@ class AlbumDetailViewModelTest {
 
         viewModel.onTrackClick(-1)
 
-        verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+        verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
     }
 
     @Test
@@ -532,7 +532,7 @@ class AlbumDetailViewModelTest {
 
         viewModel.onTrackClick(2)
 
-        verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+        verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
     }
 
     @Test
@@ -558,7 +558,7 @@ class AlbumDetailViewModelTest {
 
         viewModel.onTrackClick(0)
 
-        verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+        verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
     }
 
     @Test
@@ -583,6 +583,6 @@ class AlbumDetailViewModelTest {
 
         viewModel.onTrackClick(0)
 
-        verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+        verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
     }
 }

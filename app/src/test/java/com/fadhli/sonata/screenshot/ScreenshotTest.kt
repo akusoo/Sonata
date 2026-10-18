@@ -82,6 +82,7 @@ class ScreenshotTest {
     private fun library(
         state: LibraryUiState,
         tab: LibraryTab = LibraryTab.TRACKS,
+        mostPlayed: List<Track> = emptyList(),
     ): @Composable () -> Unit = {
         LibraryScreen(
             state = state,
@@ -90,11 +91,18 @@ class ScreenshotTest {
             onTrackClick = {},
             header = { Text("Library", Modifier.padding(16.dp)) },
             initialTab = tab,
+            mostPlayed = mostPlayed,
         )
     }
 
     @Test
     fun library_tracks() = shoot("library_tracks", content = library(LibraryUiState.Loaded(tracks, setOf(1L, 3L))))
+
+    @Test
+    fun library_tracks_mostPlayed() = shoot(
+        "library_tracks_most_played",
+        content = library(LibraryUiState.Loaded(tracks, setOf(1L, 3L)), mostPlayed = listOf(tracks[3], tracks[0], tracks[4], tracks[2], tracks[1])),
+    )
 
     @Test
     fun library_albums() = shoot("library_albums", content = library(LibraryUiState.Loaded(tracks), LibraryTab.ALBUMS))

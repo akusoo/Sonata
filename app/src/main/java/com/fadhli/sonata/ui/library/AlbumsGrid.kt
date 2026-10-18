@@ -3,13 +3,11 @@ package com.fadhli.sonata.ui.library
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,12 +16,11 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -38,20 +35,17 @@ import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.rememberPressStamp
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 
-/** Album tile size on the board (140 x 140dp), shrunk only on a screen too narrow for two of them. */
-internal val ALBUM_TILE_SIZE = 140.dp
+/** Gap between the two tile columns (the outer margins stay [SCREEN_SIDE_PADDING]). */
+internal val ALBUM_COLUMN_GAP = 16.dp
 
-/** Vertical drop of the right column against the left (the plan gives 12 to 14dp; 13dp is the midpoint). */
-internal val ALBUM_RIGHT_COLUMN_OFFSET = 13.dp
-
-/** Halftone cell of an album tile: the board's explicit 9dp, not `cellSizeForTile(140.dp)` (which would derive ~13dp). */
-internal val ALBUM_TILE_CELL = 9.dp
+/**
+ * Halftone cell of an album tile, kept proportional to the tile: the board's 9dp cell at its 140dp
+ * tile, so a tile that now fills its column shows the same number of dots (~15) as before.
+ */
+internal fun albumTileCell(tileSize: Dp): Dp = tileSize * (9f / 140f)
 
 private const val GRID_COLUMNS = 2
-private val MIN_TILE_GAP = 12.dp
-// 11dp + the 13dp right-column drop = 24dp of air between tiles in either column: the drop adds to
-// every row's height, so the spacing is not the whole gap.
-private val ROW_SPACING = 11.dp
+private val ROW_SPACING = 20.dp
 
 private val AlbumTitleStyle = TextStyle(
     fontFamily = JetBrainsMono,
@@ -66,15 +60,11 @@ private val AlbumArtistStyle = TextStyle(
 )
 
 /**
- * The Albums tab: a "broken" two-column grid of 140dp tiles with the right
- * column dropped 13dp. The two outer margins are both [SCREEN_SIDE_PADDING]
- * (an earlier build had a lopsided margin): each column cell is half the
- * width inside the margins, the left tile hugs the left edge of its cell and
- * the right tile the right edge of its cell, so on a 390dp screen the tiles
- * sit at x = 22 and x = 228 with a 66dp gap between them.
+ * The Albums tab: a level two-column grid. Both outer margins are [SCREEN_SIDE_PADDING], the
+ * columns are [ALBUM_COLUMN_GAP] apart, and each tile fills its column (on a 390dp screen:
+ * 165dp tiles at x = 22 and x = 203), both columns top-aligned.
  *
- * Tiles are drawn torn (baked into the bitmap), never clipped. [onAlbumClick]
- * is a no-op until the album detail screen (3c-5a) supplies it.
+ * Tiles are drawn torn (baked into the bitmap), never clipped.
  */
 @Composable
 fun AlbumsGrid(
@@ -84,25 +74,17 @@ fun AlbumsGrid(
     gridState: LazyGridState = rememberLazyGridState(),
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        // Narrow screens: shrink the tile rather than let the tiles touch or the margins change.
-        val tileSize = minOf(ALBUM_TILE_SIZE, (maxWidth - SCREEN_SIDE_PADDING * 2 - MIN_TILE_GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS)
+        val tileSize = albumTileSize(maxWidth, SCREEN_SIDE_PADDING, ALBUM_COLUMN_GAP, GRID_COLUMNS)
         LazyVerticalGrid(
             columns = GridCells.Fixed(GRID_COLUMNS),
             state = gridState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = SCREEN_SIDE_PADDING, vertical = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(ALBUM_COLUMN_GAP),
             verticalArrangement = Arrangement.spacedBy(ROW_SPACING),
         ) {
-            itemsIndexed(items = albums, key = { _, album -> album.id }) { index, album ->
-                val isRight = isRightColumnTile(index, GRID_COLUMNS)
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = if (isRight) ALBUM_RIGHT_COLUMN_OFFSET else 0.dp),
-                    contentAlignment = if (isRight) Alignment.TopEnd else Alignment.TopStart,
-                ) {
-                    AlbumTile(album = album, tileSize = tileSize, onClick = { onAlbumClick(album) })
-                }
+            items(items = albums, key = { album -> album.id }) { album ->
+                AlbumTile(album = album, tileSize = tileSize, onClick = { onAlbumClick(album) })
             }
         }
     }
@@ -130,7 +112,7 @@ private fun AlbumTile(
             // The representative track's URI: the legacy albumArtUri is unreliable (see Track.kt).
             contentUri = album.representativeTrackUri,
             shapeKey = album.id,
-            cellSize = ALBUM_TILE_CELL,
+            cellSize = albumTileCell(tileSize),
             contentDescription = null,
             modifier = Modifier.size(tileSize),
         )

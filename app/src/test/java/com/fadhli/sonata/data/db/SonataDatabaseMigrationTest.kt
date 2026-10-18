@@ -116,6 +116,124 @@ class SonataDatabaseMigrationTest {
         }
     }
 
+    /**
+     * 2 -> 3 adds the `play_counts` table (most-played tracking). It must
+     * arrive empty and leave every existing playlist, pinned or not, and
+     * favorite untouched.
+     */
+    @Test
+    fun migrate2To3_preservesEveryRowAndAddsAnEmptyPlayCountsTable() {
+        helper.createDatabase(TEST_DB, 2).use { db -> seedVersion2(db) }
+
+        helper.runMigrationsAndValidate(TEST_DB, 3, true).use { db ->
+            assertThat(db.rows("SELECT id, name, createdAt, pinnedAt FROM playlists ORDER BY id"))
+                .containsExactly(
+                    listOf(1L, "Road trip", 1_000L, 5_000L),
+                    listOf(2L, "Gym", 2_000L, null),
+                    listOf(3L, "Sleep", 3_000L, null),
+                ).inOrder()
+            assertThat(db.rows("SELECT playlistId, trackId, position FROM playlist_tracks ORDER BY playlistId, position"))
+                .containsExactly(
+                    listOf(1L, 501L, 0L),
+                    listOf(1L, 502L, 1L),
+                    listOf(1L, 503L, 2L),
+                    listOf(2L, 502L, 0L),
+                    listOf(2L, 504L, 1L),
+                ).inOrder()
+            assertThat(db.rows("SELECT trackId, addedAt FROM favorites ORDER BY trackId"))
+                .containsExactly(
+                    listOf(501L, 9_001L),
+                    listOf(504L, 9_002L),
+                ).inOrder()
+            // Selecting from a missing table throws, so this also proves play_counts exists.
+            assertThat(db.rows("SELECT COUNT(*) FROM play_counts")).containsExactly(listOf(0L))
+        }
+    }
+
+    @Test
+    fun migrate2To3_acceptsPlayCountRowsAfterMigration() {
+        helper.createDatabase(TEST_DB, 2).use { db -> seedVersion2(db) }
+
+        helper.runMigrationsAndValidate(TEST_DB, 3, true).use { db ->
+            db.execSQL("INSERT INTO play_counts (trackId, count, lastTappedAt) VALUES (501, 4, 10000)")
+            db.execSQL("INSERT INTO play_counts (trackId, count, lastTappedAt) VALUES (504, 1, 11000)")
+            db.execSQL("UPDATE play_counts SET count = count + 1, lastTappedAt = 12000 WHERE trackId = 501")
+
+            assertThat(db.rows("SELECT trackId, count, lastTappedAt FROM play_counts ORDER BY trackId"))
+                .containsExactly(
+                    listOf(501L, 5L, 12_000L),
+                    listOf(504L, 1L, 11_000L),
+                ).inOrder()
+        }
+    }
+
+    /**
+     * The migrated file opened through the production [SonataDatabase.build]
+     * (no destructive fallback) still serves the existing favorites and
+     * playlists through their DAOs, so the migration does not hide rows
+     * from the app.
+     */
+    @Test
+    fun migrate2To3_productionBuilderOpensTheMigratedFileWithoutLosingRows() {
+        runBlocking {
+        helper.createDatabase(TEST_DB, 2).use { db -> seedVersion2(db) }
+
+        val database = SonataDatabase.build(ApplicationProvider.getApplicationContext(), TEST_DB)
+        try {
+            // Ordered by addedAt DESC: 504 was liked after 501.
+            assertThat(database.favoriteDao().favoriteTrackIds().first()).containsExactly(504L, 501L).inOrder()
+            // Order of the playlists list is not what this test pins; only that every row (and its pin) survives.
+            assertThat(database.playlistDao().playlists().first().map { it.name to it.pinnedAt })
+                .containsExactly("Road trip" to 5_000L, "Gym" to null, "Sleep" to null)
+        } finally {
+            database.close()
+        }
+        }
+    }
+
+    /** 1 -> 3 chains the 1 -> 2 and 2 -> 3 migrations on a user who skipped updates. */
+    @Test
+    fun migrate1To3_chainsBothMigrationsAndPreservesEveryRow() {
+        helper.createDatabase(TEST_DB, 1).use { db -> seedVersion1(db) }
+
+        helper.runMigrationsAndValidate(TEST_DB, 3, true).use { db ->
+            assertThat(db.rows("SELECT id, name, createdAt, pinnedAt FROM playlists ORDER BY id"))
+                .containsExactly(
+                    listOf(1L, "Road trip", 1_000L, null),
+                    listOf(2L, "Gym", 2_000L, null),
+                    listOf(3L, "Sleep", 3_000L, null),
+                ).inOrder()
+            assertThat(db.rows("SELECT playlistId, trackId, position FROM playlist_tracks ORDER BY playlistId, position"))
+                .containsExactly(
+                    listOf(1L, 501L, 0L),
+                    listOf(1L, 502L, 1L),
+                    listOf(1L, 503L, 2L),
+                    listOf(2L, 502L, 0L),
+                    listOf(2L, 504L, 1L),
+                ).inOrder()
+            assertThat(db.rows("SELECT trackId, addedAt FROM favorites ORDER BY trackId"))
+                .containsExactly(
+                    listOf(501L, 9_001L),
+                    listOf(504L, 9_002L),
+                ).inOrder()
+            assertThat(db.rows("SELECT COUNT(*) FROM play_counts")).containsExactly(listOf(0L))
+        }
+    }
+
+    /** Version 2 seed: as [seedVersion1], plus one pinned playlist (`pinnedAt` = 5000). */
+    private fun seedVersion2(db: SupportSQLiteDatabase) {
+        db.execSQL("INSERT INTO playlists (id, name, createdAt, pinnedAt) VALUES (1, 'Road trip', 1000, 5000)")
+        db.execSQL("INSERT INTO playlists (id, name, createdAt, pinnedAt) VALUES (2, 'Gym', 2000, NULL)")
+        db.execSQL("INSERT INTO playlists (id, name, createdAt, pinnedAt) VALUES (3, 'Sleep', 3000, NULL)")
+        db.execSQL("INSERT INTO playlist_tracks (playlistId, trackId, position) VALUES (1, 501, 0)")
+        db.execSQL("INSERT INTO playlist_tracks (playlistId, trackId, position) VALUES (1, 502, 1)")
+        db.execSQL("INSERT INTO playlist_tracks (playlistId, trackId, position) VALUES (1, 503, 2)")
+        db.execSQL("INSERT INTO playlist_tracks (playlistId, trackId, position) VALUES (2, 502, 0)")
+        db.execSQL("INSERT INTO playlist_tracks (playlistId, trackId, position) VALUES (2, 504, 1)")
+        db.execSQL("INSERT INTO favorites (trackId, addedAt) VALUES (501, 9001)")
+        db.execSQL("INSERT INTO favorites (trackId, addedAt) VALUES (504, 9002)")
+    }
+
     private fun seedVersion1(db: SupportSQLiteDatabase) {
         db.execSQL("INSERT INTO playlists (id, name, createdAt) VALUES (1, 'Road trip', 1000)")
         db.execSQL("INSERT INTO playlists (id, name, createdAt) VALUES (2, 'Gym', 2000)")

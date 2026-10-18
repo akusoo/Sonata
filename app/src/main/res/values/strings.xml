@@ -75,6 +75,7 @@
     <string name="now_playing_queue_link">queue</string>
 
     <!-- Library screen: sort -->
+    <string name="library_most_played_label">Most played</string>
     <string name="library_sort_content_description">Sort library</string>
     <string name="library_sort_title">Title</string>
     <string name="library_sort_artist">Artist</string>

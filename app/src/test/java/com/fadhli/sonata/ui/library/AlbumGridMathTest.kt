@@ -1,149 +1,70 @@
 package com.fadhli.sonata.ui.library
 
+import androidx.compose.ui.unit.dp
 import com.google.common.truth.Truth.assertThat
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 /**
- * Covers [isRightColumnTile] logic: determining which tile indices in a
- * grid belong to the right-hand column, given a fixed column count.
- *
- * In a 2-column grid (0=left, 1=right, 2=left, 3=right...), isRightColumnTile
- * is true for 1, 3, 5, etc. With columns=3, it's 2, 5, 8, etc. With columns=1,
- * it's always false (can't be "right" when there's only one column).
+ * [albumTileSize] sizes each album tile so the tiles fill their columns:
+ * (availableWidth - 2 x sidePadding - gap x (columns - 1)) / columns.
+ * Pinned rules: a 390dp screen with 22dp outer margins and a 16dp middle gap
+ * gives 165dp tiles; the result is never negative; `columns` below 1 throws.
  */
 class AlbumGridMathTest {
 
-    // ========== Default columns=2 ==========
-
     @Test
-    fun `isRightColumnTile returns false for index 0 with columns=2`() {
-        val result = isRightColumnTile(index = 0, columns = 2)
-        assertThat(result).isFalse()
+    fun `390dp screen with 22dp margins and 16dp gap gives 165dp tiles`() {
+        assertThat(albumTileSize(390.dp, 22.dp, 16.dp)).isEqualTo(165.dp)
     }
 
     @Test
-    fun `isRightColumnTile returns true for index 1 with columns=2`() {
-        val result = isRightColumnTile(index = 1, columns = 2)
-        assertThat(result).isTrue()
+    fun `default column count is 2`() {
+        assertThat(albumTileSize(390.dp, 22.dp, 16.dp, columns = 2))
+            .isEqualTo(albumTileSize(390.dp, 22.dp, 16.dp))
     }
 
     @Test
-    fun `isRightColumnTile returns false for index 2 with columns=2`() {
-        val result = isRightColumnTile(index = 2, columns = 2)
-        assertThat(result).isFalse()
+    fun `three columns share the width after both gaps`() {
+        // (390 - 44 - 2 x 16) / 3 = 314 / 3
+        val tile = albumTileSize(390.dp, 22.dp, 16.dp, columns = 3)
+
+        assertThat(tile.value).isWithin(0.01f).of(314f / 3f)
     }
 
     @Test
-    fun `isRightColumnTile returns true for index 3 with columns=2`() {
-        val result = isRightColumnTile(index = 3, columns = 2)
-        assertThat(result).isTrue()
+    fun `a single column takes the full inner width with no gap`() {
+        assertThat(albumTileSize(390.dp, 22.dp, 16.dp, columns = 1)).isEqualTo(346.dp)
     }
 
     @Test
-    fun `isRightColumnTile returns true for all odd indices with columns=2`() {
-        for (i in 0..99 step 2) {
-            val result = isRightColumnTile(index = i + 1, columns = 2)
-            assertThat(result).isTrue()
+    fun `zero padding and gap split the width evenly`() {
+        assertThat(albumTileSize(300.dp, 0.dp, 0.dp)).isEqualTo(150.dp)
+    }
+
+    @Test
+    fun `a width narrower than the padding returns zero, not a negative size`() {
+        assertThat(albumTileSize(20.dp, 22.dp, 16.dp)).isEqualTo(0.dp)
+    }
+
+    @Test
+    fun `result is never negative across narrow widths`() {
+        for (width in listOf(0, 10, 30, 44, 60, 80)) {
+            assertThat(albumTileSize(width.dp, 22.dp, 16.dp).value).isAtLeast(0f)
         }
     }
 
     @Test
-    fun `isRightColumnTile returns false for all even indices with columns=2`() {
-        for (i in 0..99 step 2) {
-            val result = isRightColumnTile(index = i, columns = 2)
-            assertThat(result).isFalse()
-        }
-    }
-
-    // ========== columns=3 ==========
-
-    @Test
-    fun `isRightColumnTile returns false for index 0 with columns=3`() {
-        val result = isRightColumnTile(index = 0, columns = 3)
-        assertThat(result).isFalse()
-    }
-
-    @Test
-    fun `isRightColumnTile returns false for index 1 with columns=3`() {
-        val result = isRightColumnTile(index = 1, columns = 3)
-        assertThat(result).isFalse()
-    }
-
-    @Test
-    fun `isRightColumnTile returns true for index 2 with columns=3`() {
-        val result = isRightColumnTile(index = 2, columns = 3)
-        assertThat(result).isTrue()
-    }
-
-    @Test
-    fun `isRightColumnTile returns false for index 3 with columns=3`() {
-        val result = isRightColumnTile(index = 3, columns = 3)
-        assertThat(result).isFalse()
-    }
-
-    @Test
-    fun `isRightColumnTile returns true for indices 2, 5, 8, 11 with columns=3`() {
-        val rightIndices = listOf(2, 5, 8, 11, 14, 17, 20)
-        for (index in rightIndices) {
-            val result = isRightColumnTile(index = index, columns = 3)
-            assertThat(result).isTrue()
-        }
-    }
-
-    // ========== columns=1 ==========
-
-    @Test
-    fun `isRightColumnTile returns false for any index with columns=1`() {
-        for (i in 0..10) {
-            val result = isRightColumnTile(index = i, columns = 1)
-            assertThat(result).isFalse()
-        }
-    }
-
-    // ========== Edge cases and validation ==========
-
-    @Test
-    fun `isRightColumnTile throws IllegalArgumentException for columns=0`() {
-        val exception = kotlin.runCatching {
-            isRightColumnTile(index = 0, columns = 0)
-        }.exceptionOrNull()
-
-        assertThat(exception).isInstanceOf(IllegalArgumentException::class.java)
-    }
-
-    @Test
-    fun `isRightColumnTile throws IllegalArgumentException for negative columns`() {
-        val exception = kotlin.runCatching {
-            isRightColumnTile(index = 0, columns = -1)
-        }.exceptionOrNull()
-
-        assertThat(exception).isInstanceOf(IllegalArgumentException::class.java)
-    }
-
-    @Test
-    fun `isRightColumnTile throws IllegalArgumentException for negative index`() {
-        val exception = kotlin.runCatching {
-            isRightColumnTile(index = -1, columns = 2)
-        }.exceptionOrNull()
-
-        assertThat(exception).isInstanceOf(IllegalArgumentException::class.java)
-    }
-
-    // ========== Large column counts ==========
-
-    @Test
-    fun `isRightColumnTile returns true for index columns-1 regardless of column count`() {
-        for (columns in 2..10) {
-            val result = isRightColumnTile(index = columns - 1, columns = columns)
-            assertThat(result).isTrue()
+    fun `columns of zero throws IllegalArgumentException`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            albumTileSize(390.dp, 22.dp, 16.dp, columns = 0)
         }
     }
 
     @Test
-    fun `isRightColumnTile returns false for index 0 regardless of column count`() {
-        for (columns in 2..10) {
-            val result = isRightColumnTile(index = 0, columns = columns)
-            assertThat(result).isFalse()
+    fun `negative columns throws IllegalArgumentException`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            albumTileSize(390.dp, 22.dp, 16.dp, columns = -1)
         }
     }
 }

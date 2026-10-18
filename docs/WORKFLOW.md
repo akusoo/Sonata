@@ -27,15 +27,15 @@ The PM decides, Fadli never has to. Fadli may override by writing "kecil" or "be
 
 ## Triggers (events, no polling)
 
-- PM: a new issue is opened; or Fadli comments on an issue labelled `needs-fadli` (then the PM continues the triage); or a weekly schedule on Friday 17:00 WIB that writes the weekly summary (what shipped, what is blocked, what waits for Fadli) as a comment on the pinned issue "Ringkasan mingguan".
-- Engineer: an issue is labelled. If the label that was just added is not `siap-kecil`, stop immediately without changing anything. Otherwise work that issue.
-- Engineer Friday: a weekly schedule on Friday 09:00 WIB. It works `siap-besar` items (and the ROADMAP slices with handoffs), then sweeps any `siap-kecil` item that was left waiting.
+- PM: a new issue is opened (Routines have no Issues trigger, so the workflow `fire-pm.yml` calls the Routine's API trigger; comments do not start it); or Fadli starts a session by hand naming the issue, for example after answering a `needs-fadli` question ("Continue triage of issue #N, I answered"); or the weekly Friday schedule (Fadli set 07:00 WIB). The Friday run first sweeps: it continues the triage of every open `needs-fadli` issue whose newest comment is from Fadli, and triages any open issue that has no plan comment and none of the labels `siap-kecil`, `siap-besar`, `needs-fadli`, `perlu-pm`, `wontfix` (a missed event). Then it writes the weekly summary (what shipped, what is blocked, what waits for Fadli) as a comment on the pinned issue "Ringkasan mingguan".
+- Engineer: the label `siap-kecil` is added to an issue (the workflow `fire-engineer.yml` calls the Routine's API trigger). If the payload does not say so, stop immediately without changing anything. Otherwise work that issue.
+- Engineer Friday: a weekly schedule on Friday 04:00 WIB (Fadli's choice). It works through all `siap-besar` items and the ROADMAP slices with handoffs, one slice at a time and each in a fresh session through the chain, then sweeps any `siap-kecil` item that was left waiting (see Friday rule).
 - Chaining: at the end of every engineer run, if more eligible items are waiting, start the next run through the engineer Routine's API endpoint when the environment provides `SONATA_ENGINEER_FIRE_URL` and `SONATA_ENGINEER_FIRE_TOKEN`. If it does not, leave the rest for the next label event or the Friday sweep. Never write the token anywhere in the repo.
 - Fadli can also start any session by hand with a one-line prompt (for example "Run auto-1").
 
 ## Friday rule
 
-`siap-besar` items and unticked ROADMAP slices (which are all besar) start only on Friday, Asia/Jakarta time. All slices of one big update run in that Friday window, one slice per session, in order. A slice that does not finish waits for the next Friday. `siap-kecil` items may run on any day. If a session finds it is not Friday and the only eligible item is besar, it stops without changes. Exception: if Fadli's manual prompt explicitly says to override the Friday rule for this run, the session works one besar item (or the slice he names) and does not chain.
+`siap-besar` items and unticked ROADMAP slices (which are all besar) start only on Friday, Asia/Jakarta time. The Friday run starts at 04:00 (Fadli's choice) and works through ALL eligible besar items in that one window: first `siap-besar` issues, then unticked ROADMAP slices with a handoff whose "Depends on" ids are ticked, in order. Strictly one at a time: finish a slice completely (PR merged, release run checked, issue and ROADMAP updated) before starting the next. After each merged slice, continue in a fresh session through the chain (see Triggers) when the environment provides it. Without the chain, continue in the same session, at most 3 slices, and let the subagents do the work so the context stays small. Stop the run when nothing besar is waiting, or when a slice is blocked (3 failed fix cycles, a failed release, a rate limit); a blocked slice gets `needs-fadli` and its dependents are skipped, independent slices continue. At the end sweep waiting `siap-kecil` items. `siap-kecil` items may run on any day. If a session finds it is not Friday and the only eligible item is besar, it stops without changes. Exception: if Fadli's manual prompt explicitly says to override the Friday rule for this run, the session works one besar item (or the slice he names) and does not chain.
 
 ## Pause
 
@@ -45,7 +45,7 @@ If `docs/PAUSE` exists on origin/master, or any open issue is labelled `pause`, 
 
 Order: (1) auto-1, if it is unticked, and then nothing else; (2) a revert PR for a broken release or a crash or data-loss bug; (3) `siap-kecil` issues, bugs before enhancements, oldest first; (4) on Fridays only: `siap-besar` issues and unticked ROADMAP slices that have a handoff in `docs/handoffs/` and whose "Depends on" ids are ticked, in ROADMAP order.
 
-One lock: if any `claude/*` pull request is open, the engineer starts nothing and stops (the open one is either in progress or is waiting for its own session). An item is in progress if a `claude/<id>-<name>` branch already exists on origin; continue it rather than starting a second one. One item per session. For an issue the id is `i<number>`; for a slice it is the slice id.
+One lock: if any `claude/*` pull request is open, the engineer starts nothing and stops (the open one is either in progress or is waiting for its own session). An item is in progress if a `claude/<id>-<name>` branch already exists on origin; continue it rather than starting a second one. One item per session, except for the Friday run (see Friday rule). For an issue the id is `i<number>`; for a slice it is the slice id.
 
 Handoffs written before 2026-10-18 still say things like "Commit on worktree-<name> only", "do not merge, do not touch docs/ROADMAP.md", "JAVA_HOME = Android Studio JBR" and "Gate: Fadli's look". Read them through this file: branch `claude/<id>-<name>`, you merge and update ROADMAP yourself per the steps below, the environment's JDK and `ANDROID_HOME` are already set, and the gate is the automated one below. Their "needs Fadli's look" lists become the things you must cover with screenshots or tests, or state as unverified.
 
@@ -66,7 +66,7 @@ GraphQL is blocked from Claude Code sessions (HTTP 403), so the `gh pr ...` and 
 
 ## PM steps (per issue)
 
-1. `git fetch origin`. Read the issue and all its comments. Stop if paused.
+1. `git fetch origin`. Read the issue and all its comments. Stop if paused. The pinned issue titled "Ringkasan mingguan" and any issue labelled `wontfix` or `documentation` are not requests: do not plan, comment on (except the weekly summary) or label them, and never mark them `siap-kecil` or `siap-besar`.
 2. Reproduce or locate it in the code far enough to plan. Decide kecil or besar.
 3. If it is ambiguous in a way that changes what gets built (not a detail you can decide sensibly), ask ONE clear question in Indonesian as an issue comment, add `needs-fadli`, and stop. If it contradicts the PRD non-goals, say so plainly and ask the same way.
 4. Write the plan as an issue comment: a two or three line summary in plain Indonesian for Fadli, then scope, files, what "done" means, and the assumptions you made. For besar work, split it into slices, write `docs/handoffs/<id>.md` for each and add the ROADMAP lines, in a docs-only PR `claude/pm-i<number>`; wait for `ci`, then merge it.

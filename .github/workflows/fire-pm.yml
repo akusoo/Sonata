@@ -1,0 +1,37 @@
+name: fire-pm
+
+# Starts the "Sonata PM" Routine when an issue is opened.
+# Routines have no Issues trigger, so this workflow calls the Routine's API trigger.
+# Secrets: PM_FIRE_URL, PM_FIRE_TOKEN (Settings > Secrets and variables > Actions).
+
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  fire:
+    # The pinned weekly-summary issue is not a request.
+    if: github.event.issue.title != 'Ringkasan mingguan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fire the PM Routine
+        env:
+          FIRE_URL: ${{ secrets.PM_FIRE_URL }}
+          FIRE_TOKEN: ${{ secrets.PM_FIRE_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          if [ -z "$FIRE_URL" ] || [ -z "$FIRE_TOKEN" ]; then
+            echo "PM_FIRE_URL or PM_FIRE_TOKEN is not set" >&2
+            exit 1
+          fi
+          # Only the number goes into the payload; the PM reads the issue itself.
+          curl --fail-with-body --silent --show-error --retry 2 --max-time 30 \
+            -X POST "$FIRE_URL" \
+            -H "Authorization: Bearer $FIRE_TOKEN" \
+            -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "Content-Type: application/json" \
+            -d "{\"text\": \"Issue opened: #${ISSUE_NUMBER}. Triage it.\"}"

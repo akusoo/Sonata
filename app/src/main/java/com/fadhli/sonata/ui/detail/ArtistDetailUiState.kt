@@ -21,5 +21,6 @@ sealed interface ArtistDetailUiState {
         val artist: Artist,
         val albums: List<Album>,
         val tracks: List<Track>,
+        val favoriteTrackIds: Set<Long>,
     ) : ArtistDetailUiState
 }

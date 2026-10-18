@@ -527,6 +527,7 @@ class MainActivity : ComponentActivity() {
                                                 factory = AlbumDetailViewModel.Factory(
                                                     albumId,
                                                     app.mediaLibraryRepository,
+                                                    app.favoriteRepository,
                                                     app.playbackController,
                                                 ),
                                             )
@@ -566,6 +567,7 @@ class MainActivity : ComponentActivity() {
                                                 factory = ArtistDetailViewModel.Factory(
                                                     artistId,
                                                     app.mediaLibraryRepository,
+                                                    app.favoriteRepository,
                                                     app.playbackController,
                                                 ),
                                             )

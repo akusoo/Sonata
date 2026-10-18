@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
+import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.playback.PlaybackController
 import kotlinx.coroutines.CoroutineDispatcher
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.stateIn
 class ArtistDetailViewModel(
     private val artistId: Long,
     private val mediaLibraryRepository: MediaLibraryRepository,
+    favoriteRepository: FavoriteRepository,
     playbackController: PlaybackController,
     // Overridable only so tests can pass the TestDispatcher backing MainDispatcherRule (like
     // LibraryViewModel's sortDispatcher).
@@ -42,13 +44,15 @@ class ArtistDetailViewModel(
         mediaLibraryRepository.artists(),
         mediaLibraryRepository.albums(),
         mediaLibraryRepository.tracksForArtist(artistId),
-    ) { artists, albums, tracks ->
+        favoriteRepository.favoriteTrackIds(),
+    ) { artists, albums, tracks, favoriteTrackIds ->
         val artist = artists.firstOrNull { it.id == artistId }
         if (artist != null) {
             ArtistDetailUiState.Loaded(
                 artist = artist,
                 albums = albums.filter { it.artistId == artistId },
                 tracks = tracks,
+                favoriteTrackIds = favoriteTrackIds,
             )
         } else {
             ArtistDetailUiState.NotFound
@@ -77,11 +81,12 @@ class ArtistDetailViewModel(
     class Factory(
         private val artistId: Long,
         private val mediaLibraryRepository: MediaLibraryRepository,
+        private val favoriteRepository: FavoriteRepository,
         private val playbackController: PlaybackController,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
-            return ArtistDetailViewModel(artistId, mediaLibraryRepository, playbackController) as T
+            return ArtistDetailViewModel(artistId, mediaLibraryRepository, favoriteRepository, playbackController) as T
         }
     }
 }

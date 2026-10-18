@@ -19,6 +19,8 @@ import com.fadhli.sonata.screenshot.ScreenshotFixtures.playback
 import com.fadhli.sonata.screenshot.ScreenshotFixtures.tracks
 import com.fadhli.sonata.ui.common.ConfirmationDialog
 import com.fadhli.sonata.ui.common.EmptyState
+import com.fadhli.sonata.ui.detail.AlbumDetailScreen
+import com.fadhli.sonata.ui.detail.AlbumDetailUiState
 import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.library.CollectionUiState
 import com.fadhli.sonata.ui.library.LibraryScreen
@@ -123,6 +125,22 @@ class ScreenshotTest {
             onTrackClick = {},
             onTrackOverflowClick = {},
             header = { Text("Search", Modifier.padding(16.dp)) },
+        )
+    }
+
+    @Test
+    fun albumDetail_withFavorite() = shoot("album_detail_with_favorite") {
+        AlbumDetailScreen(
+            state = AlbumDetailUiState.Loaded(
+                album = albums.first(),
+                tracks = tracks.take(4),
+                favoriteTrackIds = setOf(2L),
+            ),
+            onPlayAll = {},
+            onShuffle = {},
+            onTrackClick = {},
+            onNotFound = {},
+            header = { Text("Album", Modifier.padding(16.dp)) },
         )
     }
 

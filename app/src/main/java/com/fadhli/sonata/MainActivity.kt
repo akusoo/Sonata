@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
@@ -302,7 +303,7 @@ class MainActivity : ComponentActivity() {
                             // through its `header` slot. With no topBar the Scaffold's innerPadding
                             // carries the status-bar inset, so the headers sit below it exactly once.
                             Scaffold(
-                                snackbarHost = { SnackbarHost(snackbarHostState) },
+                                snackbarHost = { SnackbarHost(snackbarHostState, Modifier.navigationBarsPadding()) },
                                 bottomBar = {
                                     if (shouldShowMiniPlayer(currentRoute, playbackState.playback.currentTrack != null)) {
                                         MiniPlayer(
@@ -391,6 +392,7 @@ class MainActivity : ComponentActivity() {
                                                             overflowTrack = found
                                                         } else {
                                                             // Gone from the library (file deleted since it was queued).
+                                                            snackbarHostState.currentSnackbarData?.dismiss()
                                                             snackbarHostState.showSnackbar(
                                                                 resources.getString(R.string.now_playing_more_missing),
                                                             )

@@ -53,7 +53,7 @@ To save tokens, read `docs/ROADMAP.md` from the first unticked slice onward and 
 
 ## PM steps (per issue)
 
-1. `git fetch origin`. Read the issue and all its comments. Stop if paused.
+1. `git fetch origin`. Read the issue and all its comments. Stop if paused. The pinned issue titled "Ringkasan mingguan" and any issue labelled `wontfix` or `documentation` are not requests: do not plan, comment on (except the weekly summary) or label them, and never mark them `siap-kecil` or `siap-besar`.
 2. Reproduce or locate it in the code far enough to plan. Decide kecil or besar.
 3. If it is ambiguous in a way that changes what gets built (not a detail you can decide sensibly), ask ONE clear question in Indonesian as an issue comment, add `needs-fadli`, and stop. If it contradicts the PRD non-goals, say so plainly and ask the same way.
 4. Write the plan as an issue comment: a two or three line summary in plain Indonesian for Fadli, then scope, files, what "done" means, and the assumptions you made. For besar work, split it into slices, write `docs/handoffs/<id>.md` for each and add the ROADMAP lines, in a docs-only PR `claude/pm-i<number>`; wait for `ci`, then merge it.

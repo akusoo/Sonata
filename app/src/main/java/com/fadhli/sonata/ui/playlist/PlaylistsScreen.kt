@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -249,13 +250,19 @@ fun PlaylistsScreen(
 
         // Delete playlist dialog
         if (deleteTarget != null) {
+            val deleteName = truncateWithEllipsis(deleteTarget!!.name, DELETE_BODY_NAME_MAX_CHARS)
+            // null until the flow has emitted, so the body never flashes "0 songs".
+            val deleteCount by remember(deleteTarget!!.id) { playlistTracks(deleteTarget!!.id) }
+                .collectAsStateWithLifecycle(initialValue = null)
+            val count = deleteCount?.size
             ConfirmationDialog(
                 title = stringResource(R.string.playlist_delete_title),
                 // A long name is cut so it cannot push the actions off a short dialog.
-                body = stringResource(
-                    R.string.playlist_delete_body,
-                    truncateWithEllipsis(deleteTarget!!.name, DELETE_BODY_NAME_MAX_CHARS),
-                ),
+                body = if (count == null) {
+                    stringResource(R.string.playlist_delete_body, deleteName)
+                } else {
+                    pluralStringResource(R.plurals.playlist_delete_body_count, count, deleteName, count)
+                },
                 dismissLabel = stringResource(R.string.playlist_dialog_cancel),
                 confirmLabel = stringResource(R.string.playlist_delete_confirm),
                 onDismissRequest = {

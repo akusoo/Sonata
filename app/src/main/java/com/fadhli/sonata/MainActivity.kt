@@ -288,6 +288,7 @@ class MainActivity : ComponentActivity() {
                             var overflowTrack by remember { mutableStateOf<Track?>(null) }
                             var infoTrack by remember { mutableStateOf<Track?>(null) }
                             val moreScope = rememberCoroutineScope()
+                            val snackbarHostState = remember { SnackbarHostState() }
                             // Tapping a song to play it opens Now Playing (same call as the mini player tap).
                             // Back returns to wherever the tap came from.
                             val openNowPlaying: () -> Unit = {
@@ -301,6 +302,7 @@ class MainActivity : ComponentActivity() {
                             // through its `header` slot. With no topBar the Scaffold's innerPadding
                             // carries the status-bar inset, so the headers sit below it exactly once.
                             Scaffold(
+                                snackbarHost = { SnackbarHost(snackbarHostState) },
                                 bottomBar = {
                                     if (shouldShowMiniPlayer(currentRoute, playbackState.playback.currentTrack != null)) {
                                         MiniPlayer(
@@ -383,8 +385,16 @@ class MainActivity : ComponentActivity() {
                                                 val currentId = playbackState.playback.currentTrack?.trackId
                                                 if (currentId != null) {
                                                     moreScope.launch {
-                                                        overflowTrack = app.mediaLibraryRepository.tracks().first()
+                                                        val found = app.mediaLibraryRepository.tracks().first()
                                                             .firstOrNull { it.id == currentId }
+                                                        if (found != null) {
+                                                            overflowTrack = found
+                                                        } else {
+                                                            // Gone from the library (file deleted since it was queued).
+                                                            snackbarHostState.showSnackbar(
+                                                                resources.getString(R.string.now_playing_more_missing),
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             },

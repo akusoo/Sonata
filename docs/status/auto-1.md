@@ -1,7 +1,7 @@
 Slice: auto-1
 Branch: claude/auto-1-autonomy-bootstrap
 Commit: (filled in at merge)
-Status: in-progress
+Status: ready-for-merge
 Updated: 2026-10-18
 
 Summary: the machinery that makes autonomous development safe. A `ci` check on every PR, a signed-release workflow, Roborazzi screenshot tests as the sessions' eyes, JVM Room migration tests with a schema-bump guard, repo labels and an issue template.
@@ -30,6 +30,9 @@ Baselines were recorded in the cloud environment, not on the GitHub runner. If t
 
 ## New dependencies (test only)
 Roborazzi 1.59.0 (plugin + `roborazzi`, `roborazzi-compose`, `roborazzi-junit-rule`), Robolectric 4.16.1, `androidx.test:core` 1.6.1. Reason: JVM screenshot and migration tests. No app runtime dependency changed.
+
+## Review
+The repo's `code-reviewer` agent was not registered in the session at the time, so a general-purpose agent reviewed the diff with that role file's instructions. Its one blocker (the schema guard's `||`/`&&` precedence never flagged a missing schema JSON) is fixed and the guard was run against a fake 2 -> 3 bump (fails) and the unchanged state (passes). Non-blockers applied: `pull-requests: read` and a release concurrency group in `release.yml`, and the release job runs only on master (manual dispatch from another branch is skipped).
 
 ## Verified
 `./gradlew testDebugUnitTest assembleDebug assembleRelease lintDebug verifyRoborazziDebug` passes locally in the cloud environment (JVM, no device).

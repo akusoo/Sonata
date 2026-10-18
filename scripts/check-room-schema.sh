@@ -26,7 +26,7 @@ fi
 echo "Room version bumped $old -> $new; checking schema JSON, migration and migration test."
 fail=0
 
-if [ ! -f "$SCHEMA_DIR/$new.json" ]; then
+if [ ! -f "$SCHEMA_DIR/$new.json" ] || git cat-file -e "$BASE:$SCHEMA_DIR/$new.json" 2>/dev/null; then
   echo "::error::Missing new exported schema $SCHEMA_DIR/$new.json."
   fail=1
 fi

@@ -17,6 +17,7 @@ import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -43,7 +44,15 @@ class NowPlayingViewModelTest {
         every { tracks() } returns flowOf(libraryTracks)
     }
 
-    private val viewModel = NowPlayingViewModel(controller, favoriteRepository, libraryRepository)
+    // Built in @Before, after MainDispatcherRule has installed the test dispatcher: as a field
+    // initializer it ran first, so viewModelScope bound to whatever Dispatchers.Main was
+    // before the rule (order-dependent once a Robolectric test had run in the same JVM).
+    private lateinit var viewModel: NowPlayingViewModel
+
+    @Before
+    fun setUp() {
+        viewModel = NowPlayingViewModel(controller, favoriteRepository, libraryRepository)
+    }
 
     // --- Transport intent forwarding ---
 
@@ -75,6 +84,7 @@ class NowPlayingViewModelTest {
     fun `onShuffleClick with shuffle off hands the whole library to toggleShuffle`() {
         controllerState.value = PlaybackUiState(isConnected = true, shuffleModeEnabled = false)
         viewModel.onShuffleClick()
+        mainDispatcherRule.dispatcher.scheduler.advanceUntilIdle()
         verify(exactly = 1) { controller.toggleShuffle(libraryTracks) }
     }
 
@@ -89,6 +99,7 @@ class NowPlayingViewModelTest {
     @Test
     fun `onShuffleClick calls toggleShuffle`() {
         viewModel.onShuffleClick()
+        mainDispatcherRule.dispatcher.scheduler.advanceUntilIdle()
         verify(exactly = 1) { controller.toggleShuffle(any()) }
     }
 
@@ -224,17 +235,19 @@ class NowPlayingViewModelTest {
             repeatMode = com.fadhli.sonata.playback.RepeatMode.OFF,
         )
 
-        // Ensure uiState has been calculated at least once
+        // Wait until uiState carries the track; a bare awaitItem() raced the
+        // second emission and left it unconsumed (Turbine fails on that).
         viewModel.uiState.test {
-            awaitItem()
-            // At this point, uiState.value should be populated
+            var state = awaitItem()
+            while (state.playback.currentTrack == null) state = awaitItem()
+            cancelAndIgnoreRemainingEvents()
         }
 
         // Now call onToggleFavoriteClick - it should read from uiState.value
         viewModel.onToggleFavoriteClick()
 
-        // Give the viewModelScope.launch coroutine time to run
-        // Since we're in MainDispatcherRule, this should run synchronously
+        // viewModelScope.launch is queued on the test dispatcher; run it.
+        testScheduler.advanceUntilIdle()
         coVerify { favoriteRepository.toggleFavorite(5L) }
     }
 

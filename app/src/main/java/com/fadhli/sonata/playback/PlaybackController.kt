@@ -462,6 +462,25 @@ class PlaybackController(
     }
 
     /**
+     * Replays a [track] picked from the Queue screen's HISTORY: inserts it right after the current item and
+     * jumps to it, so Up Next is untouched and plays on after it. Counts as a user pick ([onUserPick]) once,
+     * here. Smart shuffle stays on (Up Next is not replaced). With nothing loaded it starts a fresh queue of
+     * just [track]. No-op before the controller has connected, like [playNext].
+     */
+    fun replayTrack(track: Track) {
+        val mediaController = controller ?: return
+        if (mediaController.mediaItemCount == 0) {
+            playQueue(listOf(track), countAsUserPick = true)
+            return
+        }
+        onUserPick?.invoke(track)
+        val insertIndex = playNextInsertIndex(mediaController.currentMediaItemIndex, mediaController.mediaItemCount)
+        mediaController.addMediaItem(insertIndex, track.toMediaItem())
+        mediaController.seekTo(insertIndex, 0L)
+        mediaController.play()
+    }
+
+    /**
      * Appends [track] to the end of the queue. If nothing is loaded yet,
      * starts a fresh queue with just [track] instead. Before the controller has
      * connected the request is kept and replayed, in tap order, on connect.

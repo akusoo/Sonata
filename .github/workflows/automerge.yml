@@ -60,6 +60,19 @@ jobs:
           # ci again, so a session does it: see docs/WORKFLOW.md.)
           gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$HEAD_SHA" --jq '.message'
 
+      - name: Close the issues the PR resolves
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          # "Closes #N" in a PR body did not close the issue when the bot merged (seen with #13
+          # and #17), and an issue left open and labelled siap-kecil gets worked a second time.
+          body=$(gh api "repos/$REPO/pulls/$PR" --jq '.body // ""')
+          for n in $(printf '%s' "$body" | grep -oiE '(closes|fixes|resolves) #[0-9]+' | grep -oE '[0-9]+' | sort -un); do
+            if [ "$(gh api "repos/$REPO/issues/$n" --jq '.state + (if .pull_request then " pr" else "" end)')" = "open" ]; then
+              gh api -X POST "repos/$REPO/issues/$n/comments" -f body="Selesai: digabung lewat PR #$PR. Perubahannya ada di rilis berikutnya; cek di HP."
+              gh api -X PATCH "repos/$REPO/issues/$n" -f state=closed -f state_reason=completed --jq '"closed #" + (.number|tostring)'
+            fi
+          done
+
       - name: Start the release when the app changed
         if: steps.gate.outputs.go == 'true'
         run: |

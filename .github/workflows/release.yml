@@ -23,8 +23,7 @@ jobs:
     timeout-minutes: 60
     env:
       EXPECTED_SHA256: "3D:DF:6C:55:13:CA:01:19:12:7B:B2:49:F4:2C:DE:5A:3A:D0:A7:43:66:17:E9:5D:8E:0B:7E:E4:9E:E7:07:AC"
-      VERSION_CODE: ${{ 100 + github.run_number }}
-      VERSION_NAME: 0.2.${{ github.run_number }}
+      RUN_NUMBER: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -34,6 +33,11 @@ jobs:
           java-version: '21'
 
       - uses: gradle/actions/setup-gradle@v4
+
+      - name: Compute version
+        run: |
+          echo "VERSION_CODE=$((100 + RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=0.2.$RUN_NUMBER" >> "$GITHUB_ENV"
 
       - name: Check signing secrets are present
         env:

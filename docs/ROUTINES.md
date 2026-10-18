@@ -4,6 +4,8 @@ Sessions cannot create Routines, so Fadli sets them up in Claude Code on the web
 
 Prerequisites: the Claude GitHub App is installed on akusoo/Sonata (needed for GitHub event triggers). Routines can only push to `claude/`-prefixed branches by default, which matches WORKFLOW.md; leave "Allow unrestricted branch pushes" off.
 
+Permissions: a Routine that has to ask for approval stops at the first merge or push, because nobody is there to answer. For every Routine below, switch the task to automatic approval ("Automatically approve" in its settings, if the organization allows it). Allowed and denied commands for sessions can also be set in the repo's `.claude/settings.json`; that file is Fadli's decision and is not part of this change.
+
 Daily run limits depend on the plan (Pro 5, Max 15, Team 25). One issue normally costs two runs (PM and engineer). Check the numbers after the first week.
 
 ## 1. First run is auto-1, by hand

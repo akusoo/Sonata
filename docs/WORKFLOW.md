@@ -51,6 +51,19 @@ Handoffs written before 2026-10-18 still say things like "Commit on worktree-<na
 
 To save tokens, read `docs/ROADMAP.md` from the first unticked slice onward and the "Autonomous changes" section, not the whole file.
 
+## GitHub from a session: REST only
+
+GraphQL is blocked from Claude Code sessions (HTTP 403), so the `gh pr ...` and `gh issue ...` commands that use it fail. Use the REST API through `gh api`:
+
+- open a PR: `gh api repos/akusoo/Sonata/pulls -f title='<id>: <summary>' -f head=<branch> -f base=master -f body='<body>'`
+- PR state and checks: `gh api repos/akusoo/Sonata/pulls/<n>` and `gh api repos/akusoo/Sonata/commits/<sha>/check-runs`
+- merge with a merge commit: `gh api -X PUT repos/akusoo/Sonata/pulls/<n>/merge -f merge_method=merge`
+- optional, instead of waiting for `ci`: `gh api -X PUT repos/akusoo/Sonata/pulls/<n>/ccr/auto_merge` (the PR merges itself when `ci` is green)
+- comment on an issue or PR: `gh api repos/akusoo/Sonata/issues/<n>/comments -f body='<text>'`
+- add a label: `gh api repos/akusoo/Sonata/issues/<n>/labels -f 'labels[]=siap-kecil'`
+- close an issue: `gh api -X PATCH repos/akusoo/Sonata/issues/<n> -f state=closed`
+- release run after a merge: `gh api 'repos/akusoo/Sonata/actions/runs?branch=master&event=push'`
+
 ## PM steps (per issue)
 
 1. `git fetch origin`. Read the issue and all its comments. Stop if paused.

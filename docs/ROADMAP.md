@@ -1475,6 +1475,7 @@ One line per GitHub issue, added inside its PR by the worker session: `- [x] #<n
 - [x] #17 Smart shuffle is saved with the last-played state and restored on cold start, Up Next refilled, still paused (merged 2026-10-18)
 - [x] #13 Favorite tracks get a small display-only filled heart (accentStrong) left of the duration in Library, Search, album detail and artist detail rows (merged 2026-10-18)
 - [x] #19 Taps on play next / add to queue before the player connects are kept in order and replayed on connect (`PendingActions`, replaces the single-slot `PendingAction`); shuffle and repeat are disabled until connected like the other transport controls (merged 2026-10-18)
+- [x] #18 Tapping a HISTORY row on the Queue screen replays that track: inserted after the current one and played, Up Next kept, stays on Queue, counted in most-played (`PlaybackController.replayTrack`, `QueueViewModel.onHistoryItemClick`) (merged 2026-10-18)
 
 Not included, deliberately: the three Figma-only documentation boards (component sheet, motion frame-strips, notification spec) and the Settings board.
 

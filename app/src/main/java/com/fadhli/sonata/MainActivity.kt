@@ -392,7 +392,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     composable(ROUTE_QUEUE) {
                                         val queueViewModel: QueueViewModel = viewModel(
-                                            factory = QueueViewModel.Factory(app.playbackController),
+                                            factory = QueueViewModel.Factory(app.playbackController, app.mediaLibraryRepository),
                                         )
                                         val queueState by queueViewModel.uiState.collectAsStateWithLifecycle()
                                         QueueScreen(
@@ -401,6 +401,7 @@ class MainActivity : ComponentActivity() {
                                             onReorder = queueViewModel::onReorder,
                                             onRemove = queueViewModel::onRemove,
                                             onClear = queueViewModel::onClear,
+                                            onHistoryItemClick = queueViewModel::onHistoryItemClick,
                                             header = { NavControllerHeader(ROUTE_QUEUE, navController) },
                                         )
                                     }

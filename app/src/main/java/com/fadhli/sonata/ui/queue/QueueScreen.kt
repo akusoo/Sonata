@@ -93,8 +93,8 @@ private val MoreLineStyle = TextStyle(
  *   handed to [onQueueItemClick] / [onReorder] / [onRemove] is mapped back to
  *   the REAL queue index with [upNextQueueIndex]; a drag can only land inside
  *   UP NEXT's listed rows (reorder past row 20 is not supported).
- * - HISTORY: [PlaybackUiState.history] (most recent first, up to 20 shown) as plain informational
- *   rows. The whole section is hidden when there is no history.
+ * - HISTORY: [PlaybackUiState.history] (most recent first, up to 20 shown) as tappable rows
+ *   (tap replays, see [onHistoryItemClick]). The whole section is hidden when there is no history.
  * - `clear` opens a confirmation dialog; confirming calls [onClear] (which
  *   removes everything but the current item and keeps it playing).
  *
@@ -115,6 +115,7 @@ fun QueueScreen(
     onReorder: (from: Int, to: Int) -> Unit,
     onRemove: (index: Int) -> Unit,
     onClear: () -> Unit = {},
+    onHistoryItemClick: (QueueItem) -> Unit = {},
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -258,7 +259,11 @@ fun QueueScreen(
                     items = history,
                     key = { position, item -> "history-$position-${item.trackId}" },
                 ) { position, item ->
-                    HistoryRow(item = item, showDivider = showsDividerAfter(position, history.size))
+                    HistoryRow(
+                        item = item,
+                        showDivider = showsDividerAfter(position, history.size),
+                        onClick = { onHistoryItemClick(item) },
+                    )
                 }
             }
         }
@@ -280,19 +285,14 @@ fun QueueScreen(
     }
 }
 
-/**
- * A HISTORY row: 40dp art, title and artist. Informational only (no tap, handle or remove): the history
- * holds [QueueItem]s, and replaying one would need a full `Track` from a library lookup, which this pass skips.
- */
+/** A HISTORY row: 40dp art, title and artist. Tap replays it ([QueueViewModel.onHistoryItemClick]); no handle or remove. */
 @Composable
-private fun HistoryRow(item: QueueItem, showDivider: Boolean) {
+private fun HistoryRow(item: QueueItem, showDivider: Boolean, onClick: () -> Unit) {
     LedgerRow(
         title = item.title,
         secondary = item.artist,
-        onClick = null,
+        onClick = onClick,
         showDivider = showDivider,
-        // Not clickable, so nothing merges the title and artist by itself: make them one TalkBack stop.
-        modifier = Modifier.semantics(mergeDescendants = true) {},
         leading = {
             AlbumArt(
                 contentUri = item.contentUriForArt(),

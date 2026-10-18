@@ -43,6 +43,7 @@ import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Artist
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.common.AlbumArt
+import com.fadhli.sonata.ui.common.FavoriteMark
 import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.LoadingIndicator
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
@@ -134,11 +135,17 @@ fun ArtistDetailScreen(
                             )
                         },
                         trailing = {
-                            Text(
-                                text = formatDuration(track.durationMs),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (track.id in state.favoriteTrackIds) FavoriteMark()
+                                Text(
+                                    text = formatDuration(track.durationMs),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         },
                     )
                 }

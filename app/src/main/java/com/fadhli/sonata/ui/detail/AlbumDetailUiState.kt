@@ -19,5 +19,6 @@ sealed interface AlbumDetailUiState {
     data class Loaded(
         val album: Album,
         val tracks: List<Track>,
+        val favoriteTrackIds: Set<Long> = emptySet(),
     ) : AlbumDetailUiState
 }

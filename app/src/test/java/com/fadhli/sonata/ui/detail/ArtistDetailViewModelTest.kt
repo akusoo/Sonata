@@ -766,7 +766,7 @@ class ArtistDetailViewModelTest {
     @Test
     fun `uiState stays Loading until the favorites flow has emitted`() = runTest(mainDispatcherRule.dispatcher) {
         val artist = createFakeArtist(1, "Test Artist")
-        val favoriteIds = MutableSharedFlow<Set<Long>>()
+        val favoriteIds = MutableSharedFlow<Set<Long>>(replay = 1)
         val mediaLibraryRepository = mockk<MediaLibraryRepository> {
             every { artists() } returns flowOf(listOf(artist))
             every { albums() } returns flowOf(emptyList())

@@ -2,46 +2,89 @@
 
 This file is the contract for every Claude Code session working on this repo. `CLAUDE.md` points here.
 
-Changed 2026-10-18: Sonata is now developed fully autonomously. Fadli is the user only: he uses the app and reports bugs and wishes. He does not review code, test builds by hand, merge, or push. Claude Code cloud sessions (started by a Routine or by Fadli with a one-line prompt) do everything else: plan, implement, verify, merge, release. The quality gate that used to be "Fadli's look on his phone" is now automated checks plus an independent review, described below.
+Changed 2026-10-18: Sonata is developed fully autonomously. Fadli is the user only: he uses the app and reports bugs and wishes as GitHub Issues. He does not review code, test builds by hand, merge, or push. Planning and engineering are two separate roles run by separate sessions, and sessions are started by events, not by polling. The quality gate that used to be "Fadli's look on his phone" is now automated checks plus a review, described below.
 
 ## Roles
 
-- Fadli (user): reports through GitHub Issues on akusoo/Sonata, in Indonesian or English, as loosely as he likes. Answers questions only when an issue is labelled `needs-fadli`. Receives releases on his phone through Obtainium.
-- Worker session (Claude Code cloud session, environment "Sonata Android"): the PM and the engineer in one. Owns everything in the repo, including `docs/ROADMAP.md`, `docs/PRD.md`, `docs/handoffs/`, application source, tests, CI and this file. Uses the repo's subagents in `.claude/agents/` for the actual work.
+- Fadli (user): reports through GitHub Issues on akusoo/Sonata, in Indonesian or English, as loosely as he likes. Answers questions only when an issue is labelled `needs-fadli`. Receives releases on his phone through Obtainium and checks each new release himself.
+- PM session (Routine "Sonata PM"): triage and planning only. Reads issues, decides kecil or besar, writes the plan, splits big work into slices with handoffs, and marks the item ready. Owns `docs/PRD.md`, `docs/handoffs/`, issue labels and the weekly summary. Never edits application source, tests, CI or the release workflow. Docs-only PRs it opens may be merged by it once `ci` is green.
+- Engineer session (Routines "Sonata engineer" and "Sonata engineer Friday"): implements what the PM marked ready. Owns application source, tests, CI, releases, `docs/status/` and the ROADMAP tick for its own item. Does not re-plan. If the plan is missing, wrong or impossible, it comments on the issue, labels it `perlu-pm` and stops.
 - The Cowork "Sonata App" project chat: optional advisor for bigger discussions with Fadli. It cannot push, so it is not part of the delivery path.
 
-## The queue (what to work on next)
+## Labels
 
-1. Open issues on akusoo/Sonata without the `needs-fadli` or `wontfix` label, oldest first. Bugs before features.
-2. Then unticked slices in `docs/ROADMAP.md` that have a handoff in `docs/handoffs/` and whose "Depends on" ids are ticked, in ROADMAP order.
+- `siap-kecil`, `siap-besar`: set by the PM as the LAST step of triage, exactly one of them, in a single call (every label change is an event that can start a session). It means: plan written, engineer may start.
+- `needs-fadli`: waiting for Fadli. `perlu-pm`: engineer found the plan wrong, PM must re-plan. `bug`, `enhancement`, `wontfix`.
+- `pause`: see Pause.
+
+## Kecil and besar
+
+The PM decides, Fadli never has to. Fadli may override by writing "kecil" or "besar" in the issue.
+
+- besar: a new feature or screen, any Room schema change, a new dependency, a change to the playback architecture, or anything that needs two or more slices. When in doubt, besar.
+- kecil: everything else, such as a bug fix, a copy or visual tweak, or a small behaviour change in one slice.
+- Exceptions: a bug that crashes the app or loses data is always treated as kecil and may run at any time, even if the fix is big. A revert PR for a broken release is also always allowed.
+
+## Triggers (events, no polling)
+
+- PM: a new issue is opened; or Fadli comments on an issue labelled `needs-fadli` (then the PM continues the triage); or a weekly schedule on Friday 17:00 WIB that writes the weekly summary (what shipped, what is blocked, what waits for Fadli) as a comment on the pinned issue "Ringkasan mingguan".
+- Engineer: an issue is labelled. If the label that was just added is not `siap-kecil`, stop immediately without changing anything. Otherwise work that issue.
+- Engineer Friday: a weekly schedule on Friday 09:00 WIB. It works `siap-besar` items (and the ROADMAP slices with handoffs), then sweeps any `siap-kecil` item that was left waiting.
+- Chaining: at the end of every engineer run, if more eligible items are waiting, start the next run through the engineer Routine's API endpoint when the environment provides `SONATA_ENGINEER_FIRE_URL` and `SONATA_ENGINEER_FIRE_TOKEN`. If it does not, leave the rest for the next label event or the Friday sweep. Never write the token anywhere in the repo.
+- Fadli can also start any session by hand with a one-line prompt (for example "Run auto-1").
+
+## Friday rule
+
+`siap-besar` items and unticked ROADMAP slices (which are all besar) start only on Friday, Asia/Jakarta time. All slices of one big update run in that Friday window, one slice per session, in order. A slice that does not finish waits for the next Friday. `siap-kecil` items may run on any day. If a session finds it is not Friday and the only eligible item is besar, it stops without changes.
+
+## Pause
+
+If `docs/PAUSE` exists on origin/master, or any open issue is labelled `pause`, every session stops immediately and changes nothing. Fadli can also switch the Routines off in settings.
+
+## The queue (engineer)
+
+Order: (1) auto-1, if it is unticked, and then nothing else; (2) a revert PR for a broken release or a crash or data-loss bug; (3) `siap-kecil` issues, bugs before enhancements, oldest first; (4) on Fridays only: `siap-besar` issues and unticked ROADMAP slices that have a handoff in `docs/handoffs/` and whose "Depends on" ids are ticked, in ROADMAP order.
+
+One lock: if any `claude/*` pull request is open, the engineer starts nothing and stops (the open one is either in progress or is waiting for its own session). An item is in progress if a `claude/<id>-<name>` branch already exists on origin; continue it rather than starting a second one. One item per session. For an issue the id is `i<number>`; for a slice it is the slice id.
 
 Handoffs written before 2026-10-18 still say things like "Commit on worktree-<name> only", "do not merge, do not touch docs/ROADMAP.md", "JAVA_HOME = Android Studio JBR" and "Gate: Fadli's look". Read them through this file: branch `claude/<id>-<name>`, you merge and update ROADMAP yourself per the steps below, the environment's JDK and `ANDROID_HOME` are already set, and the gate is the automated one below. Their "needs Fadli's look" lists become the things you must cover with screenshots or tests, or state as unverified.
 
-An item is in progress if a `claude/<id>-<name>` branch already exists on origin; continue it rather than starting a second one. One item per session. Never start an item that touches the same files as another open `claude/*` PR; pick the next one.
+To save tokens, read `docs/ROADMAP.md` from the first unticked slice onward and the "Autonomous changes" section, not the whole file.
 
-## A worker session's steps
+## PM steps (per issue)
 
-1. `git fetch origin`. Pick the item (see The queue). For an issue, the id is `i<number>` (e.g. `i12`); for a slice, the slice id.
-2. Understand it. For an issue: read it and its comments, reproduce from the code, and write a short plan (scope, files, what "done" means) as a comment on the issue. If it is genuinely ambiguous in a way that changes what gets built (not a detail you can decide sensibly), ask ONE clear question in an issue comment, add `needs-fadli`, and stop. Otherwise decide, and state the assumption in the plan. For a slice, the handoff is the plan.
+1. `git fetch origin`. Read the issue and all its comments. Stop if paused.
+2. Reproduce or locate it in the code far enough to plan. Decide kecil or besar.
+3. If it is ambiguous in a way that changes what gets built (not a detail you can decide sensibly), ask ONE clear question in Indonesian as an issue comment, add `needs-fadli`, and stop. If it contradicts the PRD non-goals, say so plainly and ask the same way.
+4. Write the plan as an issue comment: a two or three line summary in plain Indonesian for Fadli, then scope, files, what "done" means, and the assumptions you made. For besar work, split it into slices, write `docs/handoffs/<id>.md` for each and add the ROADMAP lines, in a docs-only PR `claude/pm-i<number>`; wait for `ci`, then merge it.
+5. Add exactly one label: `siap-kecil` or `siap-besar`. Stop.
+
+## Engineer steps
+
+1. `git fetch origin`. Check Pause, the Friday rule and the lock. Pick the item (The queue).
+2. Read the PM's plan (the issue comment, or the handoff). If it is missing or wrong, comment, label `perlu-pm`, stop.
 3. Branch `claude/<id>-<short-name>` from origin/master. Work through the CLAUDE.md pipeline: `test-writer` first for real logic, then `ui-implementer` / `playback-engineer`, then `code-reviewer` over the whole diff. Fix what the reviewer finds.
-4. Verify locally: `./gradlew testDebugUnitTest assembleDebug` and the screenshot tests (`./gradlew verifyRoborazziDebug`, or `recordRoborazziDebug` when a change is intended, then LOOK at the changed PNGs yourself and judge them against `concept-c` design rules in `docs/` and the issue). A UI change without a screenshot you have looked at is not done.
+4. Verify locally: `./gradlew testDebugUnitTest assembleDebug` and the screenshot tests (`./gradlew verifyRoborazziDebug`, or `recordRoborazziDebug` when a change is intended, then LOOK at the changed PNGs yourself and judge them against the `concept-c` design rules in `docs/` and the issue). A UI change without a screenshot you have looked at is not done.
 5. Write `docs/status/<id>.md` (template `docs/status/TEMPLATE.md`): what changed, assumptions, what was verified, what could not be verified without a device. In the same branch, tick or add the line in `docs/ROADMAP.md` (for issues, one line under "Autonomous changes" with the issue number and what landed). Bookkeeping travels inside the PR, so nothing is ever pushed to master directly.
-6. Push the branch, open a PR into master (title `<id>: <summary>`, body `Closes #<n>` for issues), and wait for the `ci` check. If it fails, fix and push again.
+6. Push the branch and open a PR into master (title `<id>: <summary>`). The body has a `## Catatan rilis` section with one to three plain Indonesian lines about what changes for Fadli (the release notes are taken from it), and `Closes #<n>` for a kecil issue. For a multi-slice besar issue use `Refs #<n>` on every slice except the last. Wait for the `ci` check. If it fails, fix and push again, at most 3 fix cycles. After the third failure: close the PR (keep the branch, so the lock is released), comment on the issue what failed and what you tried, label it `needs-fadli`, and stop.
 7. When `ci` is green and the reviewer has no unresolved blocker, merge the PR with a merge commit (not squash; the test-first history is kept). The merge triggers the release workflow, which builds a signed APK and publishes a GitHub Release that Obtainium installs.
-8. Wait for the release run. Comment on the issue in plain Indonesian with what changed and the release tag, then close it. If the release failed, open a `bug` issue for it (or `needs-fadli` if it needs a secret or setting).
+8. Wait for the release run. Comment on the issue in plain Indonesian with what changed and the release tag, then close it (a besar issue only after its last slice). If the release failed, open a `bug` issue for it (or `needs-fadli` if it needs a secret or setting).
+9. Chain: if another eligible item is waiting, start the next run (see Triggers).
 
 If something is blocked by a missing secret, a GitHub setting, or a decision only Fadli can make, label the issue `needs-fadli` with a plain-language explanation of exactly what he needs to do, and move on.
 
 ## Automated quality gate (replaces Fadli's manual look)
 
 A PR may merge only when ALL of these hold:
-- `ci` is green on GitHub: unit tests, `assembleDebug`, `assembleRelease`, lint errors (not warnings) and the screenshot verification.
+- `ci` is green on GitHub: unit tests, `assembleDebug`, `assembleRelease`, lint errors (not warnings) and the screenshot verification. The `ci` job has no path filters, so docs-only PRs also report it.
 - `code-reviewer` ran over the final diff and nothing it flagged as a blocker is unresolved.
-- Any Room schema change ships with a migration and a migration test, and the exported schema JSON is committed. Losing Fadli's favorites or playlists is the one failure that cannot be undone; treat it that way.
-- UI changes have reviewed screenshots (step 4).
+- Any change to the Room `@Database` version ships with a migration, a migration test that runs on the JVM, and the exported schema JSON, all committed. CI fails if the version was bumped without them. Losing Fadli's favorites or playlists is the one failure that cannot be undone; treat it that way.
+- UI changes have reviewed screenshots (engineer step 4).
 - The status file lists honestly what was not verified on a device.
 
-Master is protected by a ruleset requiring a pull request and the `ci` check, and blocking force pushes and deletion.
+The reviewer is a subagent of the same session, so it is a second look, not an independent one. The real gate is CI and the tests. Fadli checks each release on his phone himself.
+
+Master is protected by a ruleset requiring a pull request and the `ci` check, and blocking force pushes and deletion. Fadli's account is a bypass actor for pull requests only, so he can unblock a stuck pipeline.
 
 ## Hard rules
 
@@ -51,7 +94,8 @@ Master is protected by a ruleset requiring a pull request and the `ci` check, an
 - Accent #FF2F6B is decorative only; text and icons use accentStrong #CF003C. 48dp touch targets. No `Modifier.clip` on torn shapes. Dispatcher injection for any `combine`/`flowOn`.
 - No network calls in the app. New dependencies are allowed when needed but must be stated in the PR and status file with the reason.
 - No session has an emulator or device. Say so plainly for anything that needs one; do not claim it works.
-- If a release turns out broken, the fix is a new PR, not a revert of history. Fadli can roll back to an older release in Obtainium meanwhile.
+- Do not change release behaviour (minification, shrinking, signing) without saying so in the PR and status file: the release build is the one that reaches the phone and no session can run it.
+- Rollback: Android refuses to install an older versionCode over a newer one unless the app is uninstalled, and that deletes Fadli's data, so rolling back in Obtainium is NOT an option. If a release turns out broken, the fix is a new revert or fix PR (no history rewrite), released with a higher versionCode. It is top priority and ignores the Friday rule.
 
 ## Status file
 

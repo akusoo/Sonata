@@ -140,7 +140,8 @@ class PlaybackController(
     // library tracks. NOT the Media3 shuffle flag: the picks are already random, and Media3 inserts into a
     // shuffled queue at random play-order slots (some before the current track), so appending with Media3
     // shuffle ON would not reliably land "after the current one". The flag is folded into the published
-    // shuffleModeEnabled so the Now Playing icon still shows shuffle as on. In memory only.
+    // shuffleModeEnabled so the Now Playing icon still shows shuffle as on. The flag is persisted with the last-played
+    // state and restored on cold start; the library snapshot itself is not (it is re-read on restore).
     private var smartShuffleActive = false
     private var smartShuffleLibrary: List<Track> = emptyList()
 
@@ -353,6 +354,7 @@ class PlaybackController(
             mediaController.shuffleModeEnabled = false
             stopSmartShuffle()
             _state.update { it.copy(shuffleModeEnabled = false) }
+            persistPlaybackState(mediaController)
             return
         }
         if (isUpNextEmpty(mediaController.currentMediaItemIndex, mediaController.mediaItemCount)) {
@@ -360,6 +362,7 @@ class PlaybackController(
             smartShuffleActive = true
             topUpSmartShuffle()
             _state.update { it.copy(shuffleModeEnabled = true) }
+            persistPlaybackState(mediaController)
         } else {
             mediaController.shuffleModeEnabled = true
         }
@@ -524,7 +527,7 @@ class PlaybackController(
      * "Untestable-headlessly parts" section). The pure logic it depends on,
      * [reconcileRestoredQueue], is what's actually tested.
      */
-    suspend fun restoreLastPlayedState(availableTracks: List<Track>) {
+    suspend fun restoreLastPlayedState(availableTracks: List<Track>, libraryTracks: List<Track> = availableTracks) {
         val mediaController = controller ?: return
         if (mediaController.mediaItemCount > 0) return
         val saved = preferencesRepository.readLastPlayedState() ?: return
@@ -536,10 +539,18 @@ class PlaybackController(
         // Set shuffle/repeat BEFORE setMediaItems so Media3 computes its
         // shuffle order against the final flag state in one pass, rather
         // than reshuffling right after load.
+        // Media3 flag and smart shuffle are never both on; the Media3 flag wins, same as in onEvents.
+        val restoreSmartShuffle = saved.smartShuffleEnabled && !saved.shuffleEnabled
         mediaController.shuffleModeEnabled = saved.shuffleEnabled
         mediaController.repeatMode = saved.repeatMode.toPlayerRepeatMode()
         mediaController.setMediaItems(result.tracks.map { it.toMediaItem() }, result.currentIndex, saved.positionMs)
         mediaController.prepare()
+        if (restoreSmartShuffle) {
+            smartShuffleLibrary = libraryTracks
+            smartShuffleActive = true
+            topUpSmartShuffle()
+            _state.update { it.copy(shuffleModeEnabled = true) }
+        }
         // Deliberately no play() -- restore paused, not auto-playing.
     }
 
@@ -567,6 +578,7 @@ class PlaybackController(
                     positionMs = player.currentPosition,
                     shuffleEnabled = player.shuffleModeEnabled,
                     repeatMode = RepeatMode.fromPlayerRepeatMode(player.repeatMode),
+                    smartShuffleEnabled = smartShuffleActive,
                 ),
             )
         }

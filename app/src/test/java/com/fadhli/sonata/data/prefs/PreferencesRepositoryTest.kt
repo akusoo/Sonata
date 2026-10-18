@@ -336,6 +336,36 @@ class PreferencesRepositoryTest {
     }
 
     @Test
+    fun `smartShuffleEnabled round-trips true and false`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+        val base = LastPlayedState(
+            queueTrackIds = listOf(1L, 2L),
+            currentIndex = 0,
+            positionMs = 0L,
+            shuffleEnabled = false,
+            repeatMode = RepeatMode.OFF,
+        )
+
+        repository.saveLastPlayedState(base.copy(smartShuffleEnabled = true))
+        assertThat(repository.readLastPlayedState()?.smartShuffleEnabled).isTrue()
+
+        repository.saveLastPlayedState(base.copy(smartShuffleEnabled = false))
+        assertThat(repository.readLastPlayedState()?.smartShuffleEnabled).isFalse()
+    }
+
+    @Test
+    fun `state saved by an older version without the smart shuffle key reads as false`() = runTest {
+        val dataStore = createTestDataStore()
+        dataStore.edit { preferences ->
+            preferences[stringPreferencesKey("last_played_queue_track_ids")] = "1,2"
+        }
+
+        val restored = PreferencesRepository(dataStore).readLastPlayedState()
+
+        assertThat(restored?.smartShuffleEnabled).isFalse()
+    }
+
+    @Test
     fun `saveLastPlayedState then readLastPlayedState round-trips with multiple track IDs`() = runTest {
         val dataStore = createTestDataStore()
         val repository = PreferencesRepository(dataStore)

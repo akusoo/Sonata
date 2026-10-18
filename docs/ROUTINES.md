@@ -45,18 +45,17 @@ Prompt:
 ## 4. Routine "Sonata engineer Friday"
 
 Triggers:
-- Schedule: weekly, Friday (Fadli set 04:00 Asia/Jakarta). Each run does one slice and then ends. Without chaining (section 5), add more Friday schedule times, for example 06:00 and 08:00, so three slices fit in one Friday; a run that finds an open claude/* PR stops by itself.
+- Schedule: weekly, Friday 04:00 (Asia/Jakarta). One start; the run then works through all besar items by itself (see WORKFLOW.md, Friday rule). Set up the chain in section 5 so that every slice gets a fresh session.
+- API trigger (section 5), used only by the run itself to start the next slice.
 
 Prompt:
 
     You are the engineer for the Sonata Android app (repo akusoo/Sonata). Read CLAUDE.md and docs/WORKFLOW.md first and follow the role "Engineer session", "Friday rule", "The queue", "Engineer steps", the quality gate and the hard rules exactly.
-    Today is Friday (Asia/Jakarta) if you were started by the schedule. Work the next eligible siap-besar item or ROADMAP slice, one slice only, then chain to the next one as WORKFLOW.md describes. If nothing besar is waiting, sweep one waiting siap-kecil item. If docs/PAUSE exists on origin/master or any open issue is labelled pause, stop. If a claude/* pull request is open, stop.
+    Today is Friday (Asia/Jakarta) if you were started by the schedule or by the chain. Work ALL eligible besar items (siap-besar issues first, then unticked ROADMAP slices with a handoff whose dependencies are ticked), strictly one at a time: finish a slice completely (PR merged, release run checked, issue and ROADMAP updated) before starting the next. After each merged slice, start a fresh session for the next one through the chain (SONATA_ENGINEER_FIRE_URL and SONATA_ENGINEER_FIRE_TOKEN, text "Friday chain: continue with the next besar item.") when the environment provides them; otherwise continue in this session, at most 3 slices, delegating the work to subagents. Stop when nothing besar is waiting or when a slice is blocked (3 failed fix cycles, failed release, rate limit); label a blocked item needs-fadli and skip its dependents. At the end sweep waiting siap-kecil items. If docs/PAUSE exists on origin/master or any open issue is labelled pause, stop. If a claude/* pull request is open when the run starts, stop.
 
-(The two engineer Routines may be one Routine with two triggers: the label event and the Friday schedule. Two Routines make the Friday rule harder to break by accident.)
+## 5. Chaining between runs (recommended for the Friday run)
 
-## 5. Optional: chaining between runs
-
-So that one engineer run can start the next without waiting for the Friday sweep: open the Sonata engineer Routine, add an API trigger, and copy the URL and the token (the token is shown once). Add them to the environment "Sonata Android" as secret variables `SONATA_ENGINEER_FIRE_URL` and `SONATA_ENGINEER_FIRE_TOKEN`. The environment's network access must allow that host. Never put these values in the repo. Without them everything still works; leftover items just wait for the next label event or the Friday sweep.
+So that one run can start the next slice in a fresh session: open the routine "Sonata engineer Friday", add an API trigger and copy the URL and the token (the token is shown once). In the environment "Sonata Android" add them as environment variables `SONATA_ENGINEER_FIRE_URL` and `SONATA_ENGINEER_FIRE_TOKEN`, and add the host of that URL to the environment's allowed network hosts. A fire is a POST to the URL with the header `Authorization: Bearer <token>`, the `anthropic-beta` header shown next to the URL in the trigger panel, and a JSON body such as `{"text": "Friday chain: continue with the next besar item."}`. Never put these values in the repo. Each fire counts as one Routine run against the daily limit. Without the chain the Friday run continues in the same session, at most 3 slices.
 
 ## 6. Check once, after the first PM run
 

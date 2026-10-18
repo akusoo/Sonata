@@ -16,18 +16,19 @@ After auto-1 is merged, start a normal session with the prompt: "Act as the Frid
 
 ## 2. Routine "Sonata PM"
 
-Triggers:
+Triggers (a Routine accepts only one GitHub trigger):
 - GitHub event: Issues, opened.
-- GitHub event: Issue comment, created.
-- Schedule: weekly, Friday 17:00 (Asia/Jakarta).
+- Schedule: weekly, Friday (Fadli set 07:00 Asia/Jakarta; late afternoon makes the summary more complete).
+
+To continue a triage after answering a `needs-fadli` question, start a session by hand: "Continue triage of issue #N, I answered." Otherwise the Friday sweep picks it up.
 
 Prompt:
 
     You are the PM for the Sonata Android app (repo akusoo/Sonata). Read CLAUDE.md and docs/WORKFLOW.md first and follow the role "PM session" and the section "PM steps" exactly. You never edit application source, tests, CI or release workflows.
     Decide from the triggering event what to do:
     - Issue opened: triage that issue.
-    - Issue comment: only if the issue is labelled needs-fadli and the comment author is the repo owner (akusoo); then continue the triage. Otherwise stop without changes.
-    - Scheduled run (Friday): write the weekly summary as a comment on the pinned issue "Ringkasan mingguan": what was released this week, what is blocked, what waits for Fadli. Plain Indonesian, short.
+    - Manual start that names an issue (for example "Continue triage of issue #N, I answered"): read the whole thread and continue the triage of that issue.
+    - Scheduled run (Friday): first sweep. Continue the triage of every open issue labelled needs-fadli whose newest comment is from akusoo (Fadli). Triage any open issue that has no plan comment and none of the labels siap-kecil, siap-besar, needs-fadli, perlu-pm, wontfix. Then write the weekly summary as a comment on the pinned issue "Ringkasan mingguan": what was released this week, what is blocked, what waits for Fadli. Plain Indonesian, short.
     If docs/PAUSE exists on origin/master or any open issue is labelled pause, stop without changes. Write everything Fadli reads in plain, friendly Indonesian.
 
 ## 3. Routine "Sonata engineer"
@@ -44,7 +45,7 @@ Prompt:
 ## 4. Routine "Sonata engineer Friday"
 
 Triggers:
-- Schedule: weekly, Friday 09:00 (Asia/Jakarta).
+- Schedule: weekly, Friday (Fadli set 04:00 Asia/Jakarta). Each run does one slice and then ends. Without chaining (section 5), add more Friday schedule times, for example 06:00 and 08:00, so three slices fit in one Friday; a run that finds an open claude/* PR stops by itself.
 
 Prompt:
 

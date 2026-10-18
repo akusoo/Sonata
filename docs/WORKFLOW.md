@@ -27,9 +27,9 @@ The PM decides, Fadli never has to. Fadli may override by writing "kecil" or "be
 
 ## Triggers (events, no polling)
 
-- PM: a new issue is opened; or Fadli comments on an issue labelled `needs-fadli` (then the PM continues the triage); or a weekly schedule on Friday 17:00 WIB that writes the weekly summary (what shipped, what is blocked, what waits for Fadli) as a comment on the pinned issue "Ringkasan mingguan".
+- PM: a new issue is opened (a Routine can have only one GitHub trigger, so comments do not start it); or Fadli starts a session by hand naming the issue, for example after answering a `needs-fadli` question ("Continue triage of issue #N, I answered"); or the weekly Friday schedule (Fadli set 07:00 WIB). The Friday run first sweeps: it continues the triage of every open `needs-fadli` issue whose newest comment is from Fadli, and triages any open issue that has no plan comment and none of the labels `siap-kecil`, `siap-besar`, `needs-fadli`, `perlu-pm`, `wontfix` (a missed event). Then it writes the weekly summary (what shipped, what is blocked, what waits for Fadli) as a comment on the pinned issue "Ringkasan mingguan".
 - Engineer: an issue is labelled. If the label that was just added is not `siap-kecil`, stop immediately without changing anything. Otherwise work that issue.
-- Engineer Friday: a weekly schedule on Friday 09:00 WIB. It works `siap-besar` items (and the ROADMAP slices with handoffs), then sweeps any `siap-kecil` item that was left waiting.
+- Engineer Friday: weekly schedules on Friday (Fadli set 04:00 WIB; extra times such as 06:00 and 08:00 can be added, one slice per run, and a run that finds an open `claude/*` PR stops). It works `siap-besar` items (and the ROADMAP slices with handoffs), then sweeps any `siap-kecil` item that was left waiting.
 - Chaining: at the end of every engineer run, if more eligible items are waiting, start the next run through the engineer Routine's API endpoint when the environment provides `SONATA_ENGINEER_FIRE_URL` and `SONATA_ENGINEER_FIRE_TOKEN`. If it does not, leave the rest for the next label event or the Friday sweep. Never write the token anywhere in the repo.
 - Fadli can also start any session by hand with a one-line prompt (for example "Run auto-1").
 

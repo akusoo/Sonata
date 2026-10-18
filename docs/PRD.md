@@ -60,6 +60,7 @@ small enough to actually finish.
 - Pinned playlists (added 2026-09-20): pin a playlist to surface it as a tile at the top of the Playlists screen; unpin from the tile or the list. Not in the original scope — added at the owner's decision during the Concept C component pass (see `docs/ROADMAP.md`, Phase 3b).
 - Concept C ("Deconstructed") theming — one fixed light visual identity (no light/dark toggle, no Material You dynamic color): newsprint ground, ink type, shock-pink accent used only as a line/underline. See Design principles above.
 - Album art loading with in-memory + disk caching (no jank on scroll).
+- Settings screen (added 2026-10-18, issue #15): About (app name, version name and code as installed), Library (track count, rescan), Audio (system equalizer, once it exists), open-source licenses shown offline. Room for Backup (export/import) and Crash log later. No theme toggle and no toggles for behaviour that is always on.
 
 ## Phase 2+ (post-MVP, roughly in priority order)
 

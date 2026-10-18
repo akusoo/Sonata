@@ -31,6 +31,11 @@
     <!-- Delete playlist confirmation -->
     <string name="playlist_delete_title">Delete playlist?</string>
     <string name="playlist_delete_body">“%1$s” will be removed from your lists. The audio files stay on your device.</string>
+    <plurals name="playlist_delete_body_count">
+        <item quantity="one">“%1$s” and its %2$d song will be removed from your lists. The audio files stay on your device.</item>
+        <item quantity="other">“%1$s” and its %2$d songs will be removed from your lists. The audio files stay on your device.</item>
+    </plurals>
+    <string name="now_playing_more_missing">This song is no longer in your library.</string>
     <string name="playlist_delete_confirm">delete</string>
 
     <!-- Add-to-playlist bottom sheet, from a track's overflow menu -->
@@ -115,7 +120,7 @@
     <string name="search_no_results_title">No results</string>
     <string name="search_no_results_body">Nothing matches “%1$s.” Try a different spelling or search for an artist instead.</string>
     <string name="search_idle_title">Start typing</string>
-    <string name="search_idle_body">Search your library by song, artist or album.</string>
+    <string name="search_idle_body">Search your library by song, artist, album or playlist.</string>
 
     <!-- Queue screen: empty state -->
     <string name="queue_empty_title">Nothing queued</string>

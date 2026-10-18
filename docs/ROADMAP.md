@@ -1463,6 +1463,8 @@ Order and parallelism are by file overlap: slices that touch `MainActivity`, `Li
 - [x] 3c-12 Library polish — see docs/handoffs/3c-12-library-polish.md. From Fadli's daily use (2026-10-18): sort icon shrunk to match the 12sp sub-tabs; Albums grid tiles fill their columns (no 66dp middle gap) and the right-column drop is removed; a "most played" row at the top of the Tracks tab (new Room table, AutoMigration 2 to 3; only tracks he taps himself count, not auto-advance); tapping a song anywhere opens Now Playing. Parallel with 3c-14. Landed 2026-10-18 (see docs/status/3c-12.md): sort glyph 18dp, albums tiles 165dp level at 390dp, most-played strip (Room v3, AutoMigration 2 to 3), song taps open Now Playing. Needs Fadli's device look, incl. favorites/playlists surviving the update.
 - [ ] 3c-13 Player motion — see docs/handoffs/3c-13-player-motion.md. Depends on 3c-12. Mini player slides its info block between tracks (direction by queue position); the mini player's scrolling top edge becomes rounded waves instead of sharp teeth (sheets keep the torn zigzag); bug: the mini player appears over Now Playing before the back transition finishes; Now Playing art follows the swipe and slides out/in on track change; the artwork rotation freezes at its angle on pause instead of resetting (deliberate departure from M-01).
 - [ ] 3c-14 Artists and search — see docs/handoffs/3c-14-artists-and-search.md. Collaboration artist tags ("A & B", feat., ft., x) are split so a track shows under each artist instead of creating a combined-name artist (accepted trade-off: band names with "&" get split too); synthetic stable artist ids replace MediaStore's ARTIST_ID. Search shows Artists, then Albums, then Songs, ranked exact > prefix > word-prefix > contains. Parallel with 3c-12 or 3c-13.
+- [ ] i15-a Settings screen — see docs/handoffs/i15-a-settings-screen.md. Issue #15. A "settings" link in the Library/Lists header opens a Settings screen built from existing components: About (app name, version name and code read at runtime, so a release shows its tag) and Library (track count; rescan row only if #14 already merged; Audio/equalizer only if #16 already merged). Section list ready for Backup and Crash log later. No theme toggle.
+- [ ] i15-b Open-source licenses — see docs/handoffs/i15-b-open-source-licenses.md. Issue #15. Depends on i15-a. Settings → Licenses: hand-maintained offline list of direct dependencies and the two fonts with full license texts, no new dependency; a unit test fails when an `implementation(...)` has no licenses entry.
 - [ ] i14 Rescan library (issue #14) — see docs/handoffs/i14-rescan.md. Depends on nothing. A "rescan library" action that asks the system media scanner to scan the Music folder; the list refreshes through the existing shared tracks() flow (no new MediaStore query). Entry points: underline button on the Library empty states and one row in the Sort & Filter sheet; short snackbar feedback while scanning.
 
 ### Autonomous changes
@@ -1471,6 +1473,7 @@ One line per GitHub issue, added inside its PR by the worker session: `- [x] #<n
 
 - [x] #8 Rename-dialog title changed from "Rename list" to "Rename playlist" (merged 2026-10-18)
 - [x] #17 Smart shuffle is saved with the last-played state and restored on cold start, Up Next refilled, still paused (merged 2026-10-18)
+- [x] #13 Favorite tracks get a small display-only filled heart (accentStrong) left of the duration in Library, Search, album detail and artist detail rows (merged 2026-10-18)
 
 Not included, deliberately: the three Figma-only documentation boards (component sheet, motion frame-strips, notification spec) and the Settings board.
 
@@ -1484,5 +1487,6 @@ Not included, deliberately: the three Figma-only documentation boards (component
 - [ ] Lyrics (embedded tag, then `.lrc` sidecar).
 - [ ] Home screen widget.
 - [ ] Equalizer / audio effects.
+  - [ ] i16 System equalizer link (issue #16) — see docs/handoffs/i16.md. Depends on nothing. An `eq` link in Now Playing opens Android's own audio effects panel for Sonata's audio session; hidden when the phone has no panel. No in-app equalizer.
 - [ ] Playlist import/export (`.m3u`).
 - [ ] Android Auto support.

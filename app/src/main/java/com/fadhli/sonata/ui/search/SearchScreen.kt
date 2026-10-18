@@ -97,6 +97,7 @@ fun SearchScreen(
                                 showDivider = showsDividerAfter(index, state.results.size),
                                 onClick = { onTrackClick(index) },
                                 onOverflowClick = { onTrackOverflowClick(index) },
+                                isFavorite = track.id in state.favoriteTrackIds,
                             )
                         }
                     }

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
+import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.playback.PlaybackController
 import kotlinx.coroutines.CoroutineDispatcher
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.stateIn
 class AlbumDetailViewModel(
     private val albumId: Long,
     private val mediaLibraryRepository: MediaLibraryRepository,
+    favoriteRepository: FavoriteRepository,
     playbackController: PlaybackController,
     // Overridable only so tests can pass the TestDispatcher backing MainDispatcherRule (like
     // LibraryViewModel's sortDispatcher).
@@ -36,10 +38,11 @@ class AlbumDetailViewModel(
     val uiState: StateFlow<AlbumDetailUiState> = combine(
         mediaLibraryRepository.albums(),
         mediaLibraryRepository.tracksForAlbum(albumId),
-    ) { albums, tracks ->
+        favoriteRepository.favoriteTrackIds(),
+    ) { albums, tracks, favoriteTrackIds ->
         val album = albums.firstOrNull { it.id == albumId }
         if (album != null) {
-            AlbumDetailUiState.Loaded(album, tracks)
+            AlbumDetailUiState.Loaded(album, tracks, favoriteTrackIds)
         } else {
             AlbumDetailUiState.NotFound
         }
@@ -67,11 +70,12 @@ class AlbumDetailViewModel(
     class Factory(
         private val albumId: Long,
         private val mediaLibraryRepository: MediaLibraryRepository,
+        private val favoriteRepository: FavoriteRepository,
         private val playbackController: PlaybackController,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
-            return AlbumDetailViewModel(albumId, mediaLibraryRepository, playbackController) as T
+            return AlbumDetailViewModel(albumId, mediaLibraryRepository, favoriteRepository, playbackController) as T
         }
     }
 }

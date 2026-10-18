@@ -231,6 +231,7 @@ private fun TracksTab(
                             showDivider = showsDividerAfter(index, state.tracks.size),
                             onClick = { onTrackClick(index) },
                             onOverflowClick = { onTrackOverflowClick(index) },
+                            isFavorite = track.id in state.favoriteTrackIds,
                         )
                     }
                 }

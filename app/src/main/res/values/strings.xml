@@ -41,6 +41,7 @@
 
     <!-- Track favorite button -->
     <string name="track_favorite_content_description">Add to favorites</string>
+    <string name="track_favorite_mark_content_description">Favorite</string>
     <string name="track_unfavorite_content_description">Remove from favorites</string>
 
     <!-- Navigation chrome -->

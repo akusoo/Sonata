@@ -269,8 +269,8 @@
     <string name="sheet_add_to_list_new">+ new playlist</string>
     <string name="sheet_add_to_list_new_content_description">New playlist</string>
     <string name="sheet_done">done</string>
-    <!-- 1$ = track title -->
     <string name="favorite_mark_content_description">Favorite</string>
+    <!-- 1$ = track title -->
     <string name="track_overflow_named_content_description">Actions for %1$s</string>
     <!-- 1$ = playlist name -->
     <string name="playlist_overflow_named_content_description">Actions for %1$s</string>

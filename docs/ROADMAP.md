@@ -1468,6 +1468,8 @@ Order and parallelism are by file overlap: slices that touch `MainActivity`, `Li
 
 One line per GitHub issue, added inside its PR by the worker session: `- [x] #<n> <summary> (merged <date>)`.
 
+- [x] #8 Rename-dialog title changed from "Rename list" to "Rename playlist" (merged 2026-10-18)
+
 Not included, deliberately: the three Figma-only documentation boards (component sheet, motion frame-strips, notification spec) and the Settings board.
 
 ## Phase 4 — Extras (pick based on actual daily use, don't do all of these blindly)

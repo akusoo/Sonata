@@ -21,7 +21,7 @@
 
     <!-- Create/rename playlist dialog (shared name field) -->
     <string name="playlist_create_dialog_title">New playlist</string>
-    <string name="playlist_rename_dialog_title">Rename list</string>
+    <string name="playlist_rename_dialog_title">Rename playlist</string>
     <string name="playlist_name_label">Name</string>
     <string name="playlist_name_placeholder">Late Shift, Sunday Reset, anything</string>
     <string name="playlist_create_confirm">create</string>

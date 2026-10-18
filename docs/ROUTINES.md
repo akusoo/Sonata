@@ -16,8 +16,8 @@ After auto-1 is merged, start a normal session with the prompt: "Act as the Frid
 
 ## 2. Routine "Sonata PM"
 
-Triggers (a Routine accepts only one GitHub trigger):
-- GitHub event: Issues, opened.
+Triggers (Routines have no Issues trigger: GitHub events are only Pull request and Release, so do NOT add a GitHub trigger here):
+- API: the workflow `.github/workflows/fire-pm.yml` calls it when an issue is opened. URL and token live in the GitHub Secrets `PM_FIRE_URL` and `PM_FIRE_TOKEN`.
 - Schedule: weekly, Friday (Fadli set 07:00 Asia/Jakarta; late afternoon makes the summary more complete).
 
 To continue a triage after answering a `needs-fadli` question, start a session by hand: "Continue triage of issue #N, I answered." Otherwise the Friday sweep picks it up.
@@ -26,7 +26,7 @@ Prompt:
 
     You are the PM for the Sonata Android app (repo akusoo/Sonata). Read CLAUDE.md and docs/WORKFLOW.md first and follow the role "PM session" and the section "PM steps" exactly. You never edit application source, tests, CI or release workflows.
     Decide from the triggering event what to do:
-    - Issue opened: triage that issue, unless it is the issue titled "Ringkasan mingguan" (it only holds the weekly summaries, it is not a request): then stop without changes.
+    - Started by the API trigger with a payload like "Issue opened: #N" (see the routine-fire-payload block): triage that issue, unless it is the issue titled "Ringkasan mingguan" (it only holds the weekly summaries, it is not a request): then stop without changes.
     - Manual start that names an issue (for example "Continue triage of issue #N, I answered"): read the whole thread and continue the triage of that issue.
     - Scheduled run (Friday): first sweep. Continue the triage of every open issue labelled needs-fadli whose newest comment is from akusoo (Fadli). Triage any open issue that has no plan comment and none of the labels siap-kecil, siap-besar, needs-fadli, perlu-pm, wontfix. Then write the weekly summary as a comment on the pinned issue "Ringkasan mingguan": what was released this week, what is blocked, what waits for Fadli. Plain Indonesian, short.
     If docs/PAUSE exists on origin/master or any open issue is labelled pause, stop without changes. Write everything Fadli reads in plain, friendly Indonesian.
@@ -34,12 +34,12 @@ Prompt:
 ## 3. Routine "Sonata engineer"
 
 Triggers:
-- GitHub event: Issues, labeled.
+- API: the workflow `.github/workflows/fire-engineer.yml` calls it when the label `siap-kecil` is added to an issue. URL and token live in the GitHub Secrets `ENGINEER_FIRE_URL` and `ENGINEER_FIRE_TOKEN`. Remove any GitHub event trigger (Pull request labeled does not fit and wastes runs).
 
 Prompt:
 
     You are the engineer for the Sonata Android app (repo akusoo/Sonata). Read CLAUDE.md and docs/WORKFLOW.md first and follow the role "Engineer session", "The queue", "Engineer steps", the quality gate and the hard rules exactly.
-    You were started by a label event. If the label that was just added is not siap-kecil, stop immediately and change nothing. If docs/PAUSE exists on origin/master or any open issue is labelled pause, stop. If a claude/* pull request is open, stop. Otherwise work the next eligible siap-kecil item, one item only, and at the end chain to the next waiting item as WORKFLOW.md describes.
+    You were started by the API trigger after the label siap-kecil was added (see the routine-fire-payload block). If the payload does not say so, stop immediately and change nothing. If docs/PAUSE exists on origin/master or any open issue is labelled pause, stop. If a claude/* pull request is open, stop. Otherwise work the next eligible siap-kecil item, one item only, and at the end chain to the next waiting item as WORKFLOW.md describes.
     If this prompt was extended with the text "Run auto-1 now.", do only auto-1 (docs/handoffs/auto-1-autonomy-bootstrap.md).
 
 ## 4. Routine "Sonata engineer Friday"
@@ -59,6 +59,7 @@ So that one run can start the next slice in a fresh session: open the routine "S
 
 ## 6. Check once, after the first PM run
 
-- Does the label the PM adds actually start the engineer Routine? Bot-made label changes may not produce an event. If they do not, use section 5 and let the PM call the engineer endpoint after labelling.
-- Does the Issues trigger offer a label filter? If yes, filter the engineer on `siap-kecil` to save runs. If no, the prompt's first lines make an unrelated run stop within a minute.
-- First real item after auto-1: an obviously trivial issue (one string), to prove the whole loop (issue, PM, engineer, ci, merge, release, Obtainium) before the big slices run.
+- Does the label the PM adds actually start `fire-engineer`? Label changes made with the workflow's own GITHUB_TOKEN would not start workflows; changes made through the session's GitHub identity should. Look at the Actions tab for a `fire-engineer` run after the PM labels the issue. If none appears, the PM must call the engineer endpoint itself.
+- A second `siap-kecil` label while a claude/* PR is open makes that engineer run stop. The item stays labelled and is picked up by the chain at the end of an engineer run or by the Friday sweep.
+- Both fire workflows fail loudly (red run) if a secret is missing or the Routine rejects the call.
+- First real item after auto-1: an obviously trivial issue (one string), to prove the whole loop (issue, fire-pm, PM, fire-engineer, engineer, ci, merge, release, Obtainium) before the big slices run.

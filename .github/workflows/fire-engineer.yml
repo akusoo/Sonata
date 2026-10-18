@@ -1,0 +1,35 @@
+name: fire-engineer
+
+# Starts the "Sonata engineer" Routine when the label siap-kecil is added to an issue.
+# Routines have no Issues trigger, so this workflow calls the Routine's API trigger.
+# Secrets: ENGINEER_FIRE_URL, ENGINEER_FIRE_TOKEN.
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  fire:
+    if: github.event.label.name == 'siap-kecil'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fire the engineer Routine
+        env:
+          FIRE_URL: ${{ secrets.ENGINEER_FIRE_URL }}
+          FIRE_TOKEN: ${{ secrets.ENGINEER_FIRE_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          if [ -z "$FIRE_URL" ] || [ -z "$FIRE_TOKEN" ]; then
+            echo "ENGINEER_FIRE_URL or ENGINEER_FIRE_TOKEN is not set" >&2
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --retry 2 --max-time 30 \
+            -X POST "$FIRE_URL" \
+            -H "Authorization: Bearer $FIRE_TOKEN" \
+            -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "Content-Type: application/json" \
+            -d "{\"text\": \"Label siap-kecil added to issue #${ISSUE_NUMBER}. Work the next eligible siap-kecil item.\"}"

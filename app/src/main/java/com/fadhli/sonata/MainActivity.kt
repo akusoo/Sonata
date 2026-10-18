@@ -255,7 +255,11 @@ class MainActivity : ComponentActivity() {
                             LaunchedEffect(playbackState.playback.isConnected, isLibraryLoaded) {
                                 val loaded = libraryState as? LibraryUiState.Loaded
                                 if (!hasRestoredPlayback && playbackState.playback.isConnected && loaded != null) {
-                                    app.playbackController.restoreLastPlayedState(loaded.tracks)
+                                    app.playbackController.restoreLastPlayedState(
+                                        availableTracks = loaded.tracks,
+                                        // loaded.tracks may be filtered (favorites only); smart shuffle needs the whole library.
+                                        libraryTracks = app.mediaLibraryRepository.tracks().first(),
+                                    )
                                     hasRestoredPlayback = true
                                 }
                             }

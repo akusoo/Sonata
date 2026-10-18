@@ -91,6 +91,7 @@ class PreferencesRepository(
             preferences[KEY_POSITION_MS] = state.positionMs
             preferences[KEY_SHUFFLE_ENABLED] = state.shuffleEnabled
             preferences[KEY_REPEAT_MODE] = state.repeatMode.name
+            preferences[KEY_SMART_SHUFFLE_ENABLED] = state.smartShuffleEnabled
         }
     }
 
@@ -119,6 +120,7 @@ class PreferencesRepository(
             positionMs = preferences[KEY_POSITION_MS] ?: 0L,
             shuffleEnabled = preferences[KEY_SHUFFLE_ENABLED] ?: false,
             repeatMode = repeatMode,
+            smartShuffleEnabled = preferences[KEY_SMART_SHUFFLE_ENABLED] ?: false,
         )
     }
 }
@@ -133,6 +135,7 @@ data class LastPlayedState(
     val positionMs: Long,
     val shuffleEnabled: Boolean,
     val repeatMode: RepeatMode,
+    val smartShuffleEnabled: Boolean = false,
 )
 
 private val KEY_SORT_ORDER = stringPreferencesKey("sort_order")
@@ -144,6 +147,7 @@ private val KEY_CURRENT_INDEX = longPreferencesKey("last_played_current_index")
 private val KEY_POSITION_MS = longPreferencesKey("last_played_position_ms")
 private val KEY_SHUFFLE_ENABLED = booleanPreferencesKey("last_played_shuffle_enabled")
 private val KEY_REPEAT_MODE = stringPreferencesKey("last_played_repeat_mode")
+private val KEY_SMART_SHUFFLE_ENABLED = booleanPreferencesKey("last_played_smart_shuffle_enabled")
 
 // Jetpack Preferences DataStore has no native List<Long> preference type --
 // encode as a delimited string in a stringPreferencesKey and decode back.

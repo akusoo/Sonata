@@ -57,8 +57,7 @@ GraphQL is blocked from Claude Code sessions (HTTP 403), so the `gh pr ...` and 
 
 - open a PR: `gh api repos/akusoo/Sonata/pulls -f title='<id>: <summary>' -f head=<branch> -f base=master -f body='<body>'`
 - PR state and checks: `gh api repos/akusoo/Sonata/pulls/<n>` and `gh api repos/akusoo/Sonata/commits/<sha>/check-runs`
-- merge with a merge commit: `gh api -X PUT repos/akusoo/Sonata/pulls/<n>/merge -f merge_method=merge`
-- optional, instead of waiting for `ci`: `gh api -X PUT repos/akusoo/Sonata/pulls/<n>/ccr/auto_merge` (the PR merges itself when `ci` is green)
+- do NOT merge: sessions are not allowed to merge their own PRs (the permission classifier refuses it). The workflow `.github/workflows/automerge.yml` merges a `claude/*` PR with a merge commit when `ci` is green. To see whether it merged: `gh api repos/akusoo/Sonata/pulls/<n> --jq .merged`
 - comment on an issue or PR: `gh api repos/akusoo/Sonata/issues/<n>/comments -f body='<text>'`
 - add a label: `gh api repos/akusoo/Sonata/issues/<n>/labels -f 'labels[]=siap-kecil'`
 - close an issue: `gh api -X PATCH repos/akusoo/Sonata/issues/<n> -f state=closed`
@@ -69,7 +68,7 @@ GraphQL is blocked from Claude Code sessions (HTTP 403), so the `gh pr ...` and 
 1. `git fetch origin`. Read the issue and all its comments. Stop if paused. The pinned issue titled "Ringkasan mingguan" and any issue labelled `wontfix` or `documentation` are not requests: do not plan, comment on (except the weekly summary) or label them, and never mark them `siap-kecil` or `siap-besar`.
 2. Reproduce or locate it in the code far enough to plan. Decide kecil or besar.
 3. If it is ambiguous in a way that changes what gets built (not a detail you can decide sensibly), ask ONE clear question in Indonesian as an issue comment, add `needs-fadli`, and stop. If it contradicts the PRD non-goals, say so plainly and ask the same way.
-4. Write the plan as an issue comment: a two or three line summary in plain Indonesian for Fadli, then scope, files, what "done" means, and the assumptions you made. For besar work, split it into slices, write `docs/handoffs/<id>.md` for each and add the ROADMAP lines, in a docs-only PR `claude/pm-i<number>`; wait for `ci`, then merge it.
+4. Write the plan as an issue comment: a two or three line summary in plain Indonesian for Fadli, then scope, files, what "done" means, and the assumptions you made. For besar work, split it into slices, write `docs/handoffs/<id>.md` for each and add the ROADMAP lines, in a docs-only PR `claude/pm-i<number>`; wait for `ci`; the workflow `automerge.yml` merges it (do not merge it yourself).
 5. Add exactly one label: `siap-kecil` or `siap-besar`. Stop.
 
 ## Engineer steps
@@ -80,15 +79,15 @@ GraphQL is blocked from Claude Code sessions (HTTP 403), so the `gh pr ...` and 
 4. Verify locally: `./gradlew testDebugUnitTest assembleDebug` and the screenshot tests (`./gradlew verifyRoborazziDebug`, or `recordRoborazziDebug` when a change is intended, then LOOK at the changed PNGs yourself and judge them against the `concept-c` design rules in `docs/` and the issue). A UI change without a screenshot you have looked at is not done.
 5. Write `docs/status/<id>.md` (template `docs/status/TEMPLATE.md`): what changed, assumptions, what was verified, what could not be verified without a device. In the same branch, tick or add the line in `docs/ROADMAP.md` (for issues, one line under "Autonomous changes" with the issue number and what landed). Bookkeeping travels inside the PR, so nothing is ever pushed to master directly.
 6. Push the branch and open a PR into master (title `<id>: <summary>`). The body has a `## Catatan rilis` section with one to three plain Indonesian lines about what changes for Fadli (the release notes are taken from it), and `Closes #<n>` for a kecil issue. For a multi-slice besar issue use `Refs #<n>` on every slice except the last. Wait for the `ci` check. If it fails, fix and push again, at most 3 fix cycles. After the third failure: close the PR (keep the branch, so the lock is released), comment on the issue what failed and what you tried, label it `needs-fadli`, and stop.
-7. When `ci` is green and the reviewer has no unresolved blocker, merge the PR with a merge commit (not squash; the test-first history is kept). The merge triggers the release workflow, which builds a signed APK and publishes a GitHub Release that Obtainium installs.
-8. Wait for the release run. Comment on the issue in plain Indonesian with what changed and the release tag, then close it (a besar issue only after its last slice). If the release failed, open a `bug` issue for it (or `needs-fadli` if it needs a secret or setting).
-9. Chain: if another eligible item is waiting, start the next run (see Triggers).
+7. Do not merge. When `ci` is green and the reviewer has no unresolved blocker, stop touching the PR: the workflow `automerge.yml` merges it with a merge commit (not squash; the test-first history is kept) and starts the release workflow, which builds a signed APK and publishes a GitHub Release that Obtainium installs. It merges only `claude/*` PRs whose `ci` is green for their latest commit, and not while `docs/PAUSE` exists, an issue is labelled `pause`, or the PR is labelled `needs-fadli`. `Closes #<n>` in the PR body closes a kecil issue on merge.
+8. A kecil run ends after step 7; the workflow also starts the next engineer run when `siap-kecil` items are waiting (not on Fridays). The Friday run instead polls `gh api repos/akusoo/Sonata/pulls/<n> --jq .merged` once a minute for up to 30 minutes after `ci` is green, then checks the `release` run (`gh api 'repos/akusoo/Sonata/actions/runs?branch=master'`), updates the issue (a besar issue is closed only after its last slice) and continues with the next slice. If the PR is not merged after 30 minutes, or the release failed, label the issue `needs-fadli` with what happened and stop the run.
+9. Chain: the Friday run continues with the next slice (see Triggers).
 
 If something is blocked by a missing secret, a GitHub setting, or a decision only Fadli can make, label the issue `needs-fadli` with a plain-language explanation of exactly what he needs to do, and move on.
 
 ## Automated quality gate (replaces Fadli's manual look)
 
-A PR may merge only when ALL of these hold:
+A PR may merge (by the workflow `automerge.yml`, never by a session) only when ALL of these hold:
 - `ci` is green on GitHub: unit tests, `assembleDebug`, `assembleRelease`, lint errors (not warnings) and the screenshot verification. The `ci` job has no path filters, so docs-only PRs also report it.
 - `code-reviewer` ran over the final diff and nothing it flagged as a blocker is unresolved.
 - Any change to the Room `@Database` version ships with a migration, a migration test that runs on the JVM, and the exported schema JSON, all committed. CI fails if the version was bumped without them. Losing Fadli's favorites or playlists is the one failure that cannot be undone; treat it that way.

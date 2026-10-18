@@ -20,23 +20,48 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Docs-only changes (docs/** and *.md) cannot break the app, so the slow
+      # steps below are skipped. The job still runs and reports `ci`, which the
+      # master ruleset requires; a path filter on the workflow would leave the
+      # required check missing and block the PR.
+      - name: Detect docs-only change
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          docs_only=false
+          if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ] \
+             && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only "$BASE" HEAD)
+            if [ -n "$files" ] && ! echo "$files" | grep -qvE '^docs/|\.md$'; then
+              docs_only=true
+            fi
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "docs_only=$docs_only"
+
       - uses: actions/setup-java@v4
+        if: steps.scope.outputs.docs_only != 'true'
         with:
           distribution: temurin
           java-version: '21'
 
       - uses: gradle/actions/setup-gradle@v4
+        if: steps.scope.outputs.docs_only != 'true'
 
       - name: Ensure Android platform 36
+        if: steps.scope.outputs.docs_only != 'true'
         run: |
           if [ ! -d "$ANDROID_HOME/platforms/android-36" ]; then
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
           fi
 
       - name: Room schema guard
+        if: steps.scope.outputs.docs_only != 'true'
         run: scripts/check-room-schema.sh "${{ github.event.pull_request.base.sha || github.event.before }}"
 
       - name: Unit tests, builds, lint, screenshot verification
+        if: steps.scope.outputs.docs_only != 'true'
         run: ./gradlew testDebugUnitTest assembleDebug assembleRelease lintDebug verifyRoborazziDebug --stacktrace
 
       - name: Upload reports on failure

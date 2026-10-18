@@ -1,0 +1,49 @@
+package com.fadhli.sonata.data.playcount
+
+import com.fadhli.sonata.data.db.PlayCountDao
+import com.fadhli.sonata.data.db.PlayCountEntity
+import com.fadhli.sonata.data.library.MediaLibraryRepository
+import com.fadhli.sonata.data.model.Track
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+
+/** How many tracks the Library's "most played" strip shows. */
+internal const val MOST_PLAYED_LIMIT = 10
+
+/**
+ * Joins Room's tap counts ([PlayCountDao]) with the live library, like
+ * [com.fadhli.sonata.data.favorites.FavoriteRepository]: a count row stores only a track id, so
+ * tracks are resolved against the current library and a deleted file just stops appearing (no
+ * cleanup job).
+ */
+class PlayCountRepository(
+    private val playCountDao: PlayCountDao,
+    private val mediaLibraryRepository: MediaLibraryRepository,
+) {
+
+    /** Up to [MOST_PLAYED_LIMIT] tracks, most tapped first. Re-emits when counts or the library change. */
+    fun mostPlayed(): Flow<List<Track>> =
+        combine(playCountDao.all(), mediaLibraryRepository.tracks()) { counts, tracks ->
+            selectMostPlayed(counts, tracks.associateBy { it.id })
+        }
+
+    /** Counts one deliberate tap of [trackId]; the clock is read here, not in the DAO. */
+    suspend fun recordTap(trackId: Long) {
+        playCountDao.recordTap(trackId, System.currentTimeMillis())
+    }
+}
+
+/**
+ * The tracks for the strip: [counts] ordered by count (desc), ties by [PlayCountEntity.lastTappedAt]
+ * (most recent first), resolved against [tracksById]. A track missing from the library is skipped
+ * and the [limit] applies after skipping, so a deleted file never costs a slot.
+ */
+internal fun selectMostPlayed(
+    counts: List<PlayCountEntity>,
+    tracksById: Map<Long, Track>,
+    limit: Int = MOST_PLAYED_LIMIT,
+): List<Track> =
+    counts
+        .sortedWith(compareByDescending<PlayCountEntity> { it.count }.thenByDescending { it.lastTappedAt })
+        .mapNotNull { tracksById[it.trackId] }
+        .take(limit)

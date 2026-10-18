@@ -284,6 +284,14 @@ class MainActivity : ComponentActivity() {
                             var overflowTrack by remember { mutableStateOf<Track?>(null) }
                             var infoTrack by remember { mutableStateOf<Track?>(null) }
                             val moreScope = rememberCoroutineScope()
+                            // Tapping a song to play it opens Now Playing (same call as the mini player tap).
+                            // Back returns to wherever the tap came from.
+                            val openNowPlaying: () -> Unit = {
+                                navController.navigate(ROUTE_NOW_PLAYING) { launchSingleTop = true }
+                            }
+                            // Tap counts for the Library's "most played" strip.
+                            val mostPlayed by remember(app) { app.playCountRepository.mostPlayed() }
+                                .collectAsStateWithLifecycle(initialValue = emptyList())
 
                             // No topBar: every screen draws its own Concept C header (RouteHeader)
                             // through its `header` slot. With no topBar the Scaffold's innerPadding
@@ -323,8 +331,15 @@ class MainActivity : ComponentActivity() {
                                                 // docs/ARCHITECTURE.md.
                                                 val loaded = libraryState as? LibraryUiState.Loaded
                                                 loaded?.let {
-                                                    app.playbackController.playQueue(it.tracks, index)
+                                                    app.playbackController.playQueue(it.tracks, index, countAsUserPick = true)
+                                                    openNowPlaying()
                                                 }
+                                            },
+                                            mostPlayed = mostPlayed,
+                                            onMostPlayedClick = { index ->
+                                                // The strip's own tracks are the queue, like every tapped list.
+                                                app.playbackController.playQueue(mostPlayed, index, countAsUserPick = true)
+                                                openNowPlaying()
                                             },
                                             onTrackOverflowClick = { index ->
                                                 val loaded = libraryState as? LibraryUiState.Loaded
@@ -404,7 +419,8 @@ class MainActivity : ComponentActivity() {
                                                 // the library's.
                                                 val loaded = searchState as? SearchUiState.Loaded
                                                 loaded?.let {
-                                                    app.playbackController.playQueue(it.results, index)
+                                                    app.playbackController.playQueue(it.results, index, countAsUserPick = true)
+                                                    openNowPlaying()
                                                 }
                                             },
                                             onTrackOverflowClick = { index ->
@@ -467,7 +483,10 @@ class MainActivity : ComponentActivity() {
                                                 onReorder = playlistDetailViewModel::onReorder,
                                                 onPlayAll = playlistDetailViewModel::onPlayAll,
                                                 onShuffle = playlistDetailViewModel::onShuffle,
-                                                onTrackClick = playlistDetailViewModel::onTrackClick,
+                                                onTrackClick = { index ->
+                                                    playlistDetailViewModel.onTrackClick(index)
+                                                    openNowPlaying()
+                                                },
                                                 onRemove = playlistDetailViewModel::onRemove,
                                                 onUnpin = playlistDetailViewModel::onUnpin,
                                                 // Back to the Playlists list (not a bare pop): if the
@@ -517,7 +536,10 @@ class MainActivity : ComponentActivity() {
                                                 state = albumDetailState,
                                                 onPlayAll = albumDetailViewModel::onPlayAll,
                                                 onShuffle = albumDetailViewModel::onShuffle,
-                                                onTrackClick = albumDetailViewModel::onTrackClick,
+                                                onTrackClick = { index ->
+                                                    albumDetailViewModel.onTrackClick(index)
+                                                    openNowPlaying()
+                                                },
                                                 // The album's files are gone: leave this screen (named pop, like the
                                                 // playlist detail: a bare pop would pop the screen underneath if the
                                                 // user had already backed out).
@@ -553,7 +575,10 @@ class MainActivity : ComponentActivity() {
                                                 state = artistDetailState,
                                                 onPlayAll = artistDetailViewModel::onPlayAll,
                                                 onShuffle = artistDetailViewModel::onShuffle,
-                                                onTrackClick = artistDetailViewModel::onTrackClick,
+                                                onTrackClick = { index ->
+                                                    artistDetailViewModel.onTrackClick(index)
+                                                    openNowPlaying()
+                                                },
                                                 // The strip pushes that album's own detail (a nested push).
                                                 onAlbumClick = { album ->
                                                     navController.navigate(albumDetailRoute(album.id)) { launchSingleTop = true }

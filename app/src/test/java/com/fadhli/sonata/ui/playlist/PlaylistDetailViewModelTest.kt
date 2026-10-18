@@ -467,7 +467,7 @@ class PlaylistDetailViewModelTest {
             viewModel.onPlayAll()
             testScheduler.advanceUntilIdle()
 
-            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -493,7 +493,7 @@ class PlaylistDetailViewModelTest {
             viewModel.onPlayAll()
             testScheduler.advanceUntilIdle()
 
-            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -519,7 +519,7 @@ class PlaylistDetailViewModelTest {
             viewModel.onPlayAll()
             testScheduler.advanceUntilIdle()
 
-            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -550,7 +550,7 @@ class PlaylistDetailViewModelTest {
             viewModel.onShuffle()
 
             io.mockk.verify(exactly = 1) { playbackController.playQueueShuffled(tracks) }
-            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -631,7 +631,7 @@ class PlaylistDetailViewModelTest {
 
             viewModel.onTrackClick(1)
 
-            io.mockk.verify(exactly = 1) { playbackController.playQueue(tracks, 1) }
+            io.mockk.verify(exactly = 1) { playbackController.playQueue(tracks, 1, true) }
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -658,7 +658,7 @@ class PlaylistDetailViewModelTest {
             viewModel.onTrackClick(-1)
             testScheduler.advanceUntilIdle()
 
-            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -685,7 +685,7 @@ class PlaylistDetailViewModelTest {
             viewModel.onTrackClick(10)
             testScheduler.advanceUntilIdle()
 
-            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any()) }
+            io.mockk.verify(exactly = 0) { playbackController.playQueue(any(), any(), any()) }
             cancelAndIgnoreRemainingEvents()
         }
     }

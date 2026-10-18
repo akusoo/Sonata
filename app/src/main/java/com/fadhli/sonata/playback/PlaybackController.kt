@@ -112,6 +112,12 @@ class PlaybackController(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 ) {
 
+    /**
+     * Called with the tapped track whenever [playQueue] is invoked with `countAsUserPick = true` (a
+     * row or tile the user tapped). Set once by the application to record play counts; null in tests.
+     */
+    var onUserPick: ((Track) -> Unit)? = null
+
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
     private var positionTickerJob: Job? = null
@@ -253,9 +259,16 @@ class PlaybackController(
      * next" to the controller, per `docs/ARCHITECTURE.md`'s queue design.
      * No-ops if [tracks] is empty. Before the controller has connected the request is kept (the latest one) and
      * replayed on connect.
+     *
+     * [countAsUserPick] is true only for a row/tile the user tapped: the tapped track is then reported to
+     * [onUserPick] (play counts). Everything else (auto-advance, restore, play all, shuffle, overflow actions)
+     * leaves it false and is never counted.
      */
-    fun playQueue(tracks: List<Track>, startIndex: Int = 0) {
+    fun playQueue(tracks: List<Track>, startIndex: Int = 0, countAsUserPick: Boolean = false) {
         if (tracks.isEmpty()) return
+        // Counted here, at the request, and not on the replay below or in onMediaItemTransition: a
+        // tap before the controller connects is still one tap, and auto-advance is never a pick.
+        if (countAsUserPick) onUserPick?.invoke(tracks[clampQueueStartIndex(tracks, startIndex)])
         val mediaController = controller ?: run {
             pendingPlayback.offer { playQueue(tracks, startIndex) }
             return

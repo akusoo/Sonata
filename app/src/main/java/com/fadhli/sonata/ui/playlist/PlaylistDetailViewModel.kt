@@ -111,7 +111,7 @@ class PlaylistDetailViewModel(
     fun onTrackClick(index: Int) {
         val tracks = loadedTracks()
         if (index !in tracks.indices) return
-        playbackController.playQueue(tracks, index)
+        playbackController.playQueue(tracks, index, countAsUserPick = true)
     }
 
     private fun loadedTracks() = (uiState.value as? PlaylistDetailUiState.Loaded)?.tracks.orEmpty()

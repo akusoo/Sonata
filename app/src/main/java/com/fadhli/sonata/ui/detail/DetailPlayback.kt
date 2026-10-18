@@ -31,6 +31,6 @@ internal class DetailPlayback(
 
     fun playFrom(tracks: List<Track>, index: Int) {
         if (index !in tracks.indices) return
-        playbackController.playQueue(tracks, index)
+        playbackController.playQueue(tracks, index, countAsUserPick = true)
     }
 }

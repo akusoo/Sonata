@@ -7,11 +7,16 @@ import com.fadhli.sonata.data.db.SonataDatabase
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.library.TrackDetailsReader
+import com.fadhli.sonata.data.playcount.PlayCountRepository
 import com.fadhli.sonata.data.playlist.PlaylistRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.fadhli.sonata.playback.PlaybackController
 import com.fadhli.sonata.ui.common.AlbumArtFetcher
 import com.fadhli.sonata.ui.common.AlbumArtKeyer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Application entry point and a minimal manual service locator — per
@@ -73,13 +78,23 @@ class SonataApplication : Application() {
         PlaylistRepository(database.playlistDao(), mediaLibraryRepository)
     }
 
+    val playCountRepository: PlayCountRepository by lazy {
+        PlayCountRepository(database.playCountDao(), mediaLibraryRepository)
+    }
+
     val favoriteRepository: FavoriteRepository by lazy {
         FavoriteRepository(database.favoriteDao(), mediaLibraryRepository)
     }
 
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     override fun onCreate() {
         super.onCreate()
         playbackController.connect()
+        // The one place a deliberate track tap becomes a play count (see PlaybackController.playQueue).
+        playbackController.onUserPick = { track ->
+            applicationScope.launch { playCountRepository.recordTap(track.id) }
+        }
 
         // Registers AlbumArtFetcher/AlbumArtKeyer on the singleton ImageLoader
         // that coil-compose's AsyncImage uses by default (see ui/common/AlbumArt.kt).

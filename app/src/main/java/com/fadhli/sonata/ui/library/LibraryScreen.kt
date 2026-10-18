@@ -61,6 +61,7 @@ import java.util.Locale
  *   - [LibraryUiState.Loaded] with an empty list: [EmptyState], branched on
  *     [LibraryUiState.Loaded.favoritesOnly] (no tracks on the device vs. the
  *     favorites filter matching nothing).
+ * - Most played: when [mostPlayed] has tracks and favorites-only is off, a quick-access strip heads the list ([MostPlayedRow]).
  * - Albums: [AlbumsGrid]; Artists: [ArtistsList]. Each collects its own flow only
  *   while its tab is showing, so a tab that is not open costs nothing.
  *   [onAlbumClick] and [onArtistClick] are no-ops until 3c-5a's detail screens.
@@ -76,6 +77,8 @@ fun LibraryScreen(
     onSortFilterApply: (SortOrder, SortDirection, Boolean) -> Unit = { _, _, _ -> },
     onAlbumClick: (Album) -> Unit = {},
     onArtistClick: (Artist) -> Unit = {},
+    mostPlayed: List<Track> = emptyList(),
+    onMostPlayedClick: (index: Int) -> Unit = {},
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
     initialTab: LibraryTab = LibraryTab.TRACKS,
@@ -116,6 +119,8 @@ fun LibraryScreen(
                 onFavoritesOnlyChange = onFavoritesOnlyChange,
                 onOpenSort = { showSortSheet = true },
                 listState = tracksListState,
+                mostPlayed = mostPlayed,
+                onMostPlayedClick = onMostPlayedClick,
             )
             LibraryTab.ALBUMS -> {
                 val albums by albumsState.collectAsStateWithLifecycle()
@@ -177,6 +182,8 @@ private fun TracksTab(
     onFavoritesOnlyChange: (Boolean) -> Unit,
     onOpenSort: () -> Unit,
     listState: LazyListState,
+    mostPlayed: List<Track>,
+    onMostPlayedClick: (index: Int) -> Unit,
 ) {
     when (state) {
         is LibraryUiState.Loading -> LibraryLoading()
@@ -210,6 +217,11 @@ private fun TracksTab(
                 }
             } else {
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                    if (showsMostPlayedRow(mostPlayed, state.favoritesOnly)) {
+                        item(key = "most-played") {
+                            MostPlayedRow(tracks = mostPlayed, onTrackClick = onMostPlayedClick)
+                        }
+                    }
                     itemsIndexed(
                         items = state.tracks,
                         key = { _, track -> track.id },

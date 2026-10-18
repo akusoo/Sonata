@@ -1,0 +1,95 @@
+name: automerge
+
+# Merges a claude/* pull request once `ci` is green, because cloud sessions are not
+# allowed to merge their own PRs. A merge made with GITHUB_TOKEN does not start the
+# push-triggered release workflow, so this workflow starts it itself (unless the PR
+# only changed docs/** and *.md, which never release).
+# Policy (Fadli, 2026-10-18): no human reviewer; the gate is `ci` plus WORKFLOW.md.
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      startsWith(github.event.workflow_run.head_branch, 'claude/') &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Check that the PR may merge
+        id: gate
+        run: |
+          set -eu
+          if [ -z "$PR" ]; then echo "no PR attached to this run"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          state=$(gh api "repos/$REPO/pulls/$PR" --jq '.state + " " + .head.sha + " " + ([.labels[].name]|join(","))')
+          set -- $state
+          if [ "$1" != "open" ]; then echo "PR is $1"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$2" != "$HEAD_SHA" ]; then echo "PR head moved after ci ran; the newer ci run decides"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          case ",${3:-}," in
+            *,needs-fadli,*|*,pause,*) echo "blocked by label"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0;;
+          esac
+          if gh api "repos/$REPO/contents/docs/PAUSE?ref=master" >/dev/null 2>&1; then
+            echo "docs/PAUSE exists"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$(gh api "repos/$REPO/issues?state=open&labels=pause&per_page=1" --jq 'length')" != "0" ]; then
+            echo "an open issue is labelled pause"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+      - name: Merge (merge commit)
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$HEAD_SHA" --jq '.message'
+
+      - name: Start the release when the app changed
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename')
+          if echo "$files" | grep -qvE '^docs/|\.md$'; then
+            gh workflow run release.yml --repo "$REPO" --ref master
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="Digabung. Rilis baru dimulai; cek tab Actions (release) dan halaman Releases."
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="Digabung. Hanya dokumen yang berubah, jadi tidak ada rilis."
+          fi
+
+      - name: Start the next small item
+        if: steps.gate.outputs.go == 'true'
+        env:
+          FIRE_URL: ${{ secrets.ENGINEER_FIRE_URL }}
+          FIRE_TOKEN: ${{ secrets.ENGINEER_FIRE_TOKEN }}
+        run: |
+          # On Fridays the Friday engineer sweeps siap-kecil itself.
+          if [ "$(TZ=Asia/Jakarta date +%u)" = "5" ]; then echo "Friday: no chain"; exit 0; fi
+          waiting=$(gh api "repos/$REPO/issues?state=open&labels=siap-kecil&per_page=100" \
+            --jq '[.[] | select(.pull_request == null) | select([.labels[].name] | index("needs-fadli") | not)] | length')
+          if [ "$waiting" = "0" ]; then echo "nothing waiting"; exit 0; fi
+          if [ -z "$FIRE_URL" ] || [ -z "$FIRE_TOKEN" ]; then echo "engineer secrets missing" >&2; exit 1; fi
+          curl --fail-with-body --silent --show-error --retry 2 --max-time 30 \
+            -X POST "$FIRE_URL" \
+            -H "Authorization: Bearer $FIRE_TOKEN" \
+            -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "Content-Type: application/json" \
+            -d '{"text": "A PR was merged and siap-kecil items are waiting. Work the next eligible siap-kecil item."}'
+
+      - name: Say so when the merge failed
+        if: failure() && steps.gate.outputs.go == 'true'
+        run: |
+          gh api -X POST "repos/$REPO/issues/$PR/comments" \
+            -f body="Penggabungan otomatis gagal (konflik atau aturan repo). Lihat run automerge di tab Actions."

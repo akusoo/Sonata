@@ -11,6 +11,7 @@ import com.fadhli.sonata.data.library.RescanResult
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.fadhli.sonata.playback.PlaybackController
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -108,6 +109,11 @@ class LibraryViewModel(
         viewModelScope.launch {
             try {
                 rescanEvents.send(libraryRescanner.rescan())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A scanner or storage failure must not crash the app; report it like a timeout ("try again").
+                rescanEvents.send(RescanResult(pathsSent = 0, timedOut = true))
             } finally {
                 rescanning.value = false
             }

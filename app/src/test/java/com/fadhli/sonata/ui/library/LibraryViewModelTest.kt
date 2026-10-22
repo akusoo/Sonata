@@ -896,6 +896,20 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun `a rescan that throws does not crash and surfaces as a failed result`() = runTest(mainDispatcherRule.dispatcher) {
+        val libraryRescanner = mockk<LibraryRescanner> {
+            coEvery { rescan() } throws SecurityException("no access")
+        }
+        val viewModel = createRescanViewModel(libraryRescanner)
+
+        viewModel.rescanResults.test {
+            viewModel.rescan()
+            assertThat(awaitItem()).isEqualTo(RescanResult(pathsSent = 0, timedOut = true))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `a second rescan while one is running is ignored`() = runTest(mainDispatcherRule.dispatcher) {
         val scanGate = CompletableDeferred<RescanResult>()
         val libraryRescanner = mockk<LibraryRescanner> {

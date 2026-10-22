@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.stateIn
 class SettingsViewModel(
     mediaLibraryRepository: MediaLibraryRepository,
     versionProvider: VersionProvider,
+    equalizerAvailable: Boolean = false,
 ) : ViewModel() {
 
     private val version: AppVersion = versionProvider.appVersion()
@@ -27,20 +28,25 @@ class SettingsViewModel(
     val uiState: StateFlow<SettingsUiState> = mediaLibraryRepository.tracks()
         .map<_, Int?> { tracks -> tracks.size }
         .onStart { emit(null) }
-        .map { count -> SettingsUiState(sections = buildSettingsSections(version, count)) }
+        .map { count ->
+            SettingsUiState(sections = buildSettingsSections(version, count, equalizerAvailable))
+        }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = SettingsUiState(sections = buildSettingsSections(version, trackCount = null)),
+            initialValue = SettingsUiState(
+                sections = buildSettingsSections(version, trackCount = null, equalizerAvailable = equalizerAvailable),
+            ),
         )
 
     class Factory(
         private val mediaLibraryRepository: MediaLibraryRepository,
         private val versionProvider: VersionProvider,
+        private val equalizerAvailable: Boolean = false,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
-            return SettingsViewModel(mediaLibraryRepository, versionProvider) as T
+            return SettingsViewModel(mediaLibraryRepository, versionProvider, equalizerAvailable) as T
         }
     }
 }

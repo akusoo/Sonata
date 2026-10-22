@@ -315,6 +315,8 @@
 
     <!-- Now Playing: the `more` link opens the track overflow sheet (3c-11). -->
     <string name="now_playing_more_link">more</string>
+    <string name="now_playing_eq_link">eq</string>
+    <string name="now_playing_eq_content_description">Open system equalizer</string>
     <string name="now_playing_more_content_description">More actions for this track</string>
 
     <!-- Settings screen (i15-a): section titles (uppercased in code), row labels, values -->
@@ -333,6 +335,8 @@
     <string name="licenses_footer">Transitive dependencies (AndroidX, Kotlin, Okio and others) are under their own licenses, mostly Apache License 2.0.</string>
     <string name="licenses_text_missing">License text not available.</string>
     <string name="settings_section_licenses">Open-source licenses</string>
+    <string name="settings_section_audio">Audio</string>
+    <string name="settings_label_equalizer">Equalizer sistem</string>
     <string name="settings_label_licenses">Licenses</string>
     <!-- Shown in place of the track count until the library has answered: a placeholder, not zero -->
     <string name="settings_value_loading">…</string>

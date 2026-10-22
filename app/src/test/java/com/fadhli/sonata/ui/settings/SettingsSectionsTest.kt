@@ -72,7 +72,7 @@ class SettingsSectionsTest {
 
     @Test
     fun libraryRows_areTrackCountThenRescan() {
-        // #14 (rescan) has merged, so the Rescan row is in; #16 (equalizer) has not, so no Audio section exists.
+        // The Rescan row (i14) is in; the Audio section is only added when the equalizer panel is available.
         val library = buildSettingsSections(version, trackCount = 42).section(SettingsSectionTitle.LIBRARY)
         assertThat(library.rows).containsExactly(SettingsRow.TrackCount(42), SettingsRow.Rescan).inOrder()
     }
@@ -84,5 +84,25 @@ class SettingsSectionsTest {
             .containsExactly(SettingsSectionTitle.ABOUT, SettingsSectionTitle.LIBRARY, SettingsSectionTitle.LICENSES)
             .inOrder()
         assertWithMessage("no Audio section").that(sections.map { it.title.name }).doesNotContain("AUDIO")
+    }
+
+    @Test
+    fun audioSection_isBetweenLibraryAndLicenses_whenEqualizerIsAvailable() {
+        val sections = buildSettingsSections(version, trackCount = 42, equalizerAvailable = true)
+        assertThat(sections.map { it.title })
+            .containsExactly(
+                SettingsSectionTitle.ABOUT,
+                SettingsSectionTitle.LIBRARY,
+                SettingsSectionTitle.AUDIO,
+                SettingsSectionTitle.LICENSES,
+            )
+            .inOrder()
+    }
+
+    @Test
+    fun audioSection_holdsOnlyTheEqualizerRow() {
+        val audio = buildSettingsSections(version, trackCount = 42, equalizerAvailable = true)
+            .section(SettingsSectionTitle.AUDIO)
+        assertThat(audio.rows).containsExactly(SettingsRow.Equalizer)
     }
 }

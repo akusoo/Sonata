@@ -13,6 +13,8 @@ import com.fadhli.sonata.data.library.TrackDetailsReader
 import com.fadhli.sonata.data.playcount.PlayCountRepository
 import com.fadhli.sonata.data.playlist.PlaylistRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
+import android.media.AudioManager
+import com.fadhli.sonata.playback.AudioSessionProvider
 import com.fadhli.sonata.playback.PlaybackController
 import com.fadhli.sonata.ui.library.LibraryRescanCoordinator
 import com.fadhli.sonata.ui.common.AlbumArtFetcher
@@ -86,6 +88,15 @@ class SonataApplication : Application() {
 
     val preferencesRepository: PreferencesRepository by lazy {
         PreferencesRepository(applicationContext)
+    }
+
+    /**
+     * The one audio session id for the process (i16): `PlaybackService` plays into it and the UI
+     * passes it to the system equalizer. Same process, so no IPC.
+     */
+    val audioSessionProvider: AudioSessionProvider by lazy {
+        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
+        AudioSessionProvider { audioManager.generateAudioSessionId() }
     }
 
     val playbackController: PlaybackController by lazy {

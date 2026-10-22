@@ -219,6 +219,10 @@ It keeps running 5 seconds after the last subscriber leaves and then drops its c
 not re-query and the next cold subscriber always starts from a fresh query. `albums()`, `artists()`,
 `tracksForAlbum()` and `tracksForArtist()` derive from it. Subscribe only after the media permission is held.
 
+### Manual rescan (i14, `data/library/LibraryRescanner`)
+
+`LibraryRescanner.rescan()` asks the system `MediaScannerConnection` to scan the public Music folder (audio files found by extension, the folder path itself as fallback) and returns once every path called back or after 30 s (`RescanResult(pathsSent, timedOut)`). It adds no MediaStore query: the list refreshes through the shared `tracks()` flow and its `ContentObserver`. The Android call is injected as a function so the logic is JVM-testable. `LibraryViewModel.rescan()` ignores a second call while one runs.
+
 ## Package layout (package-by-feature, not package-by-layer)
 
 ```

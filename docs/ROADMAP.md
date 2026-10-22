@@ -1412,7 +1412,7 @@ The first version of this section assumed several things that the code does not 
 ### Decisions (Fadli, 2026-09-21)
 
 - The Favorites screen, its route and the top-bar heart icon are removed in 3c-0 (design call 1). The favorites-only filter in Library stays. Loss accepted: "recently hearted first" ordering.
-- Settings is out of Phase 3c. Its toggles map to behaviors that are already always on (pause on unplug is `setHandleAudioBecomingNoisy(true)`, resume on launch is the cold-start restore) and rescan is automatic through the MediaStore `ContentObserver`. Revisit in Phase 4 if daily use asks for it.
+- Settings is out of Phase 3c. Its toggles map to behaviors that are already always on (pause on unplug is `setHandleAudioBecomingNoisy(true)`, resume on launch is the cold-start restore) and rescan is automatic through the MediaStore `ContentObserver` (a manual "rescan library" action was added later by i14, issue #14). Revisit in Phase 4 if daily use asks for it.
 - Slice order below approved.
 - Repo naming stays: Phase 3c, slices 3c-1 to 3c-7, plus new 3c-0, 3c-0m, 3c-D. The existing "Phase 4 - Extras" stays after this. The Project's `phase4-handoff-package.md` is superseded by this section.
 - Components are built in the first slice that uses them, not in a component-only slice, so each can be judged on the device.
@@ -1465,7 +1465,7 @@ Order and parallelism are by file overlap: slices that touch `MainActivity`, `Li
 - [ ] 3c-14 Artists and search — see docs/handoffs/3c-14-artists-and-search.md. Collaboration artist tags ("A & B", feat., ft., x) are split so a track shows under each artist instead of creating a combined-name artist (accepted trade-off: band names with "&" get split too); synthetic stable artist ids replace MediaStore's ARTIST_ID. Search shows Artists, then Albums, then Songs, ranked exact > prefix > word-prefix > contains. Parallel with 3c-12 or 3c-13.
 - [ ] i15-a Settings screen — see docs/handoffs/i15-a-settings-screen.md. Issue #15. A "settings" link in the Library/Lists header opens a Settings screen built from existing components: About (app name, version name and code read at runtime, so a release shows its tag) and Library (track count; rescan row only if #14 already merged; Audio/equalizer only if #16 already merged). Section list ready for Backup and Crash log later. No theme toggle.
 - [ ] i15-b Open-source licenses — see docs/handoffs/i15-b-open-source-licenses.md. Issue #15. Depends on i15-a. Settings → Licenses: hand-maintained offline list of direct dependencies and the two fonts with full license texts, no new dependency; a unit test fails when an `implementation(...)` has no licenses entry.
-- [ ] i14 Rescan library (issue #14) — see docs/handoffs/i14-rescan.md. Depends on nothing. A "rescan library" action that asks the system media scanner to scan the Music folder; the list refreshes through the existing shared tracks() flow (no new MediaStore query). Entry points: underline button on the Library empty states and one row in the Sort & Filter sheet; short snackbar feedback while scanning.
+- [x] i14 Rescan library (issue #14) — see docs/handoffs/i14-rescan.md. Depends on nothing. A "rescan library" action that asks the system media scanner to scan the Music folder; the list refreshes through the existing shared tracks() flow (no new MediaStore query). Entry points: underline button on the Library empty states and one row in the Sort & Filter sheet; short snackbar feedback while scanning.
 
 ### Autonomous changes
 
@@ -1478,6 +1478,7 @@ One line per GitHub issue, added inside its PR by the worker session: `- [x] #<n
 - [x] #18 Tapping a HISTORY row on the Queue screen replays that track: inserted after the current one and played, Up Next kept, stays on Queue, counted in most-played (`PlaybackController.replayTrack`, `QueueViewModel.onHistoryItemClick`) (merged 2026-10-18)
 - [x] #20 Now Playing more shows a snackbar when the playing song is gone from the library; playlist delete dialog states the song count (plurals); idle search copy mentions playlists (merged 2026-10-18)
 - [x] #25 README.md rewritten: screenshots, features, install via Obtainium, build commands, tech stack, development workflow, privacy (merged 2026-10-18)
+- [x] #14 "rescan library" button on the Library empty states and in the Sort & Filter sheet asks the system scanner to scan the Music folder, with snackbar feedback (merged 2026-10-23)
 
 Not included, deliberately: the three Figma-only documentation boards (component sheet, motion frame-strips, notification spec) and the Settings board.
 

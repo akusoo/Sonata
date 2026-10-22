@@ -12,6 +12,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.screenshot.ScreenshotFixtures.albums
 import com.fadhli.sonata.screenshot.ScreenshotFixtures.artists
@@ -29,7 +31,9 @@ import com.fadhli.sonata.ui.library.LibraryUiState
 import com.fadhli.sonata.ui.library.SortDirection
 import com.fadhli.sonata.ui.library.SortOrder
 import com.fadhli.sonata.ui.navigation.ROUTE_LIBRARY
+import com.fadhli.sonata.ui.navigation.ROUTE_LICENSES
 import com.fadhli.sonata.ui.navigation.ROUTE_SETTINGS
+import com.fadhli.sonata.ui.navigation.licenseTextRoute
 import com.fadhli.sonata.ui.navigation.RouteHeader
 import com.fadhli.sonata.ui.nowplaying.MiniPlayer
 import com.fadhli.sonata.ui.nowplaying.NowPlayingScreen
@@ -37,6 +41,10 @@ import com.fadhli.sonata.ui.nowplaying.NowPlayingUiState
 import com.fadhli.sonata.ui.search.SearchScreen
 import com.fadhli.sonata.ui.search.SearchUiState
 import com.fadhli.sonata.ui.settings.AppVersion
+import com.fadhli.sonata.ui.settings.LicenseTextScreen
+import com.fadhli.sonata.ui.settings.LicenseTextUiState
+import com.fadhli.sonata.ui.settings.LicensesScreen
+import com.fadhli.sonata.ui.settings.OpenSourceLicenses
 import com.fadhli.sonata.ui.settings.SettingsScreen
 import com.fadhli.sonata.ui.settings.SettingsUiState
 import com.fadhli.sonata.ui.settings.buildSettingsSections
@@ -44,6 +52,7 @@ import com.fadhli.sonata.ui.sheets.SortFilterSheet
 import com.fadhli.sonata.ui.sheets.TrackOverflowSheet
 import com.fadhli.sonata.ui.theme.SonataPaper
 import com.fadhli.sonata.ui.theme.SonataTheme
+import android.content.Context
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -264,6 +273,7 @@ class ScreenshotTest {
             ),
             isRescanning = false,
             onRescan = {},
+            onLicensesClick = {},
             header = {
                 RouteHeader(
                     route = ROUTE_SETTINGS,
@@ -273,6 +283,43 @@ class ScreenshotTest {
                 )
             },
         )
+    }
+
+    @Test
+    fun licenses_list() = shoot("licenses_list") {
+        LicensesScreen(
+            entries = OpenSourceLicenses.entries,
+            onEntryClick = {},
+            header = {
+                RouteHeader(
+                    route = ROUTE_LICENSES,
+                    onTabClick = {},
+                    onSearchClick = {},
+                    onBackClick = {},
+                )
+            },
+        )
+    }
+
+    @Test
+    fun licenseText_apache() {
+        // Read the bundled text here, outside composition; the composable only draws what it is given.
+        val apacheText = ApplicationProvider.getApplicationContext<Context>().resources
+            .openRawResource(R.raw.apache_2_0).bufferedReader().use { it.readText() }
+        shoot("license_text_apache") {
+            LicenseTextScreen(
+                licenseName = "Apache License 2.0",
+                state = LicenseTextUiState.Loaded(apacheText),
+                header = {
+                    RouteHeader(
+                        route = licenseTextRoute("apache_2_0"),
+                        onTabClick = {},
+                        onSearchClick = {},
+                        onBackClick = {},
+                    )
+                },
+            )
+        }
     }
 
     @Test

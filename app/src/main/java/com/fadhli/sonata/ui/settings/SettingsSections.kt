@@ -6,7 +6,7 @@ package com.fadhli.sonata.ui.settings
  */
 
 /** Section titles; the composable maps each to a string resource. */
-enum class SettingsSectionTitle { ABOUT, LIBRARY }
+enum class SettingsSectionTitle { ABOUT, LIBRARY, LICENSES }
 
 /** Labels of the read-only About rows; the composable maps each to a string resource. */
 enum class SettingsLabel { APP_NAME, VERSION_NAME, VERSION_CODE }
@@ -21,6 +21,9 @@ sealed interface SettingsRow {
 
     /** Action row: rescan the library (same action as the Library screen's rescan, i14). */
     data object Rescan : SettingsRow
+
+    /** Navigation row: opens the offline Licenses screen (i15-b). */
+    data object Licenses : SettingsRow
 }
 
 /** An ordered section of the Settings screen. */
@@ -48,5 +51,9 @@ fun buildSettingsSections(version: AppVersion, trackCount: Int?): List<SettingsS
             SettingsRow.TrackCount(trackCount),
             SettingsRow.Rescan,
         ),
+    ),
+    SettingsSection(
+        title = SettingsSectionTitle.LICENSES,
+        rows = listOf(SettingsRow.Licenses),
     ),
 )

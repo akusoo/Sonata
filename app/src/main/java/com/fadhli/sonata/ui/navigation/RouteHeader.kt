@@ -18,6 +18,7 @@ private fun ScreenTitle.stringRes(): Int = when (this) {
     ScreenTitle.SEARCH -> R.string.header_title_search
     ScreenTitle.QUEUE -> R.string.header_title_queue
     ScreenTitle.SETTINGS -> R.string.header_title_settings
+    ScreenTitle.LICENSES -> R.string.header_title_licenses
 }
 
 /**
@@ -66,6 +67,8 @@ fun RouteHeader(
                     BackTarget.LIBRARY -> R.string.back_link_library
                     BackTarget.SEARCH -> R.string.back_link_search
                     BackTarget.BACK -> R.string.back_link_back
+                    BackTarget.SETTINGS -> R.string.back_link_settings
+                    BackTarget.LICENSES -> R.string.back_link_licenses
                 },
             ),
             contentDescription = stringResource(
@@ -75,6 +78,8 @@ fun RouteHeader(
                     BackTarget.LIBRARY -> R.string.nav_back_to_library_content_description
                     BackTarget.SEARCH -> R.string.nav_back_to_search_content_description
                     BackTarget.BACK -> R.string.nav_back_content_description
+                    BackTarget.SETTINGS -> R.string.nav_back_to_settings_content_description
+                    BackTarget.LICENSES -> R.string.nav_back_to_licenses_content_description
                 },
             ),
             onBackClick = onBackClick,

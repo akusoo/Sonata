@@ -4,10 +4,10 @@ package com.fadhli.sonata.ui.navigation
 enum class NavTab { LIBRARY, LISTS }
 
 /** Big Archivo title of a header; the composable maps it to a string and appends the period. */
-enum class ScreenTitle { LIBRARY, PLAYLISTS, SEARCH, QUEUE, SETTINGS }
+enum class ScreenTitle { LIBRARY, PLAYLISTS, SEARCH, QUEUE, SETTINGS, LICENSES }
 
 /** Where a back link goes; the composable maps it to the link label and TalkBack label. */
-enum class BackTarget { NOW_PLAYING, LISTS, LIBRARY, SEARCH, BACK }
+enum class BackTarget { NOW_PLAYING, LISTS, LIBRARY, SEARCH, BACK, SETTINGS, LICENSES }
 
 /** Which header a route gets, and its ghost word / title / back label. */
 sealed interface ScreenHeader {
@@ -33,6 +33,10 @@ fun headerForRoute(route: String?): ScreenHeader? = when {
     route == ROUTE_SEARCH -> ScreenHeader.Nav(ScreenTitle.SEARCH, "FIND", activeTab = null)
     route == ROUTE_QUEUE -> ScreenHeader.Back(BackTarget.NOW_PLAYING, "NEXT", ScreenTitle.QUEUE)
     route == ROUTE_SETTINGS -> ScreenHeader.Back(BackTarget.BACK, "SETUP", ScreenTitle.SETTINGS)
+    route == ROUTE_LICENSES -> ScreenHeader.Back(BackTarget.SETTINGS, "LEGAL", ScreenTitle.LICENSES)
+    route != null && route.startsWith(ROUTE_LICENSE_TEXT_PREFIX) &&
+        route.length > ROUTE_LICENSE_TEXT_PREFIX.length ->
+        ScreenHeader.Back(BackTarget.LICENSES, ghostWord = null, title = null)
     route == ROUTE_NOW_PLAYING -> ScreenHeader.Back(BackTarget.BACK, ghostWord = null, title = null)
     route != null && route.startsWith(ROUTE_PLAYLIST_DETAIL_PREFIX) &&
         route.length > ROUTE_PLAYLIST_DETAIL_PREFIX.length ->

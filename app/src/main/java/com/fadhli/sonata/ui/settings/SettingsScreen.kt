@@ -33,6 +33,7 @@ fun SettingsScreen(
     state: SettingsUiState,
     isRescanning: Boolean,
     onRescan: () -> Unit,
+    onLicensesClick: () -> Unit,
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -52,6 +53,7 @@ fun SettingsScreen(
                         showDivider = showsDividerAfter(index, section.rows.size),
                         isRescanning = isRescanning,
                         onRescan = onRescan,
+                        onLicenses = onLicensesClick,
                     )
                 }
             }
@@ -65,6 +67,7 @@ private fun SettingsRowItem(
     showDivider: Boolean,
     isRescanning: Boolean,
     onRescan: () -> Unit,
+    onLicenses: () -> Unit,
 ) {
     val valueStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     when (row) {
@@ -93,6 +96,11 @@ private fun SettingsRowItem(
                 )
             },
         )
+        SettingsRow.Licenses -> LedgerRow(
+            title = stringResource(R.string.settings_label_licenses),
+            onClick = onLicenses,
+            showDivider = showDivider,
+        )
         SettingsRow.Rescan -> {
             // Same label column as the other rows (no leading icon). Inert while a scan runs; the secondary line says why.
             LedgerRow(
@@ -110,11 +118,13 @@ private fun SettingsRow.stableKey(): String = when (this) {
     is SettingsRow.Info -> "info-${label.name}"
     is SettingsRow.TrackCount -> "track-count"
     SettingsRow.Rescan -> "rescan"
+    SettingsRow.Licenses -> "licenses"
 }
 
 private fun SettingsSectionTitle.stringRes(): Int = when (this) {
     SettingsSectionTitle.ABOUT -> R.string.settings_section_about
     SettingsSectionTitle.LIBRARY -> R.string.settings_section_library
+    SettingsSectionTitle.LICENSES -> R.string.settings_section_licenses
 }
 
 private fun SettingsLabel.stringRes(): Int = when (this) {
@@ -136,6 +146,7 @@ private fun SettingsScreenPreview() {
             ),
             isRescanning = false,
             onRescan = {},
+            onLicensesClick = {},
         )
     }
 }

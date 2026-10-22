@@ -17,11 +17,17 @@ class SettingsSectionsTest {
     }
 
     @Test
-    fun sections_areAboutThenLibrary_inOrder() {
+    fun sections_areAboutLibraryThenLicenses_inOrder() {
         val sections = buildSettingsSections(version, trackCount = 42)
         assertThat(sections.map { it.title })
-            .containsExactly(SettingsSectionTitle.ABOUT, SettingsSectionTitle.LIBRARY)
+            .containsExactly(SettingsSectionTitle.ABOUT, SettingsSectionTitle.LIBRARY, SettingsSectionTitle.LICENSES)
             .inOrder()
+    }
+
+    @Test
+    fun licensesSection_hasOnlyTheLicensesRow() {
+        val licenses = buildSettingsSections(version, trackCount = 42).section(SettingsSectionTitle.LICENSES)
+        assertThat(licenses.rows).containsExactly(SettingsRow.Licenses)
     }
 
     @Test
@@ -75,7 +81,8 @@ class SettingsSectionsTest {
     fun noAudioSection_whileNoEqualizerIsAvailable() {
         val sections = buildSettingsSections(version, trackCount = 42)
         assertThat(sections.map { it.title })
-            .containsExactly(SettingsSectionTitle.ABOUT, SettingsSectionTitle.LIBRARY)
+            .containsExactly(SettingsSectionTitle.ABOUT, SettingsSectionTitle.LIBRARY, SettingsSectionTitle.LICENSES)
             .inOrder()
+        assertWithMessage("no Audio section").that(sections.map { it.title.name }).doesNotContain("AUDIO")
     }
 }

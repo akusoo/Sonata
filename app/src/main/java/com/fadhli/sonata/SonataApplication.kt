@@ -1,6 +1,8 @@
 package com.fadhli.sonata
 
 import android.app.Application
+import android.media.MediaScannerConnection
+import android.os.Environment
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.fadhli.sonata.data.db.SonataDatabase
@@ -58,11 +60,13 @@ class SonataApplication : Application() {
         MediaLibraryRepository(applicationContext)
     }
 
-    /** Manual library rescan (i14). Stub: the scanner wiring is not implemented yet. */
+    /** Manual library rescan (i14): asks the system scanner to index the public Music folder. */
     val libraryRescanner: LibraryRescanner by lazy {
         LibraryRescanner(
-            musicDir = { null },
-            scan = { _, _ -> TODO("i14: MediaScannerConnection wiring not implemented yet") },
+            musicDir = { Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC) },
+            scan = { paths, onScanned ->
+                MediaScannerConnection.scanFile(applicationContext, paths, null) { path, _ -> onScanned(path) }
+            },
         )
     }
 

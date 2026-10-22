@@ -13,11 +13,14 @@ import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.fadhli.sonata.playback.PlaybackController
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -42,6 +45,9 @@ class LibraryViewModel(
     // here would race a test's virtual-time scheduler and drop emissions.
     sortDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
+
+    private val rescanning = MutableStateFlow(false)
+    private val rescanEvents = Channel<RescanResult>(Channel.BUFFERED)
 
     val uiState: StateFlow<LibraryUiState> = combine(
         mediaLibraryRepository.tracks(),
@@ -68,6 +74,9 @@ class LibraryViewModel(
         // every change), not I/O — keep it off Dispatchers.Main.immediate, same
         // reasoning as SearchViewModel's query filter (see its flowOn call).
         .flowOn(sortDispatcher)
+        .combine(rescanning) { state, isRescanning ->
+            if (state is LibraryUiState.Loaded) state.copy(isRescanning = isRescanning) else state
+        }
         .stateIn(
             scope = viewModelScope,
             // WhileSubscribed, not Lazily: the upstream flows hold live
@@ -87,15 +96,22 @@ class LibraryViewModel(
      * One-shot results of [rescan] for the feedback message (i14). Not part of [uiState]: a result is an event,
      * shown once, not state that should replay on recomposition.
      */
-    val rescanResults: Flow<RescanResult>
-        get() = TODO("i14: LibraryViewModel.rescanResults not implemented yet")
+    val rescanResults: Flow<RescanResult> = rescanEvents.receiveAsFlow()
 
     /**
      * Starts a manual library rescan (i14). A call while one is already running is ignored.
      * Progress is reported via [LibraryUiState.Loaded.isRescanning]; the outcome via [rescanResults].
      */
     fun rescan() {
-        TODO("i14: LibraryViewModel.rescan not implemented yet")
+        // Set synchronously (not inside the launched coroutine) so a second call can't slip in first.
+        if (!rescanning.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            try {
+                rescanEvents.send(libraryRescanner.rescan())
+            } finally {
+                rescanning.value = false
+            }
+        }
     }
 
     fun onToggleFavorite(trackId: Long) {

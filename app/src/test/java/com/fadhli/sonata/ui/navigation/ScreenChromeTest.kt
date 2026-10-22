@@ -249,6 +249,31 @@ class ScreenChromeTest {
     }
 
     @Test
+    fun headerForRoute_licenses() {
+        val result = headerForRoute(ROUTE_LICENSES)
+        assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
+        val back = result as ScreenHeader.Back
+        assertThat(back.target).isEqualTo(BackTarget.SETTINGS)
+        assertThat(back.ghostWord).isEqualTo("LEGAL")
+        assertThat(back.title).isEqualTo(ScreenTitle.LICENSES)
+    }
+
+    @Test
+    fun headerForRoute_licenseText_byKey() {
+        val result = headerForRoute(licenseTextRoute("apache_2_0"))
+        assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
+        val back = result as ScreenHeader.Back
+        assertThat(back.target).isEqualTo(BackTarget.LICENSES)
+        assertThat(back.ghostWord).isNull()
+        assertThat(back.title).isNull()
+    }
+
+    @Test
+    fun headerForRoute_licenseText_emptyKeyIsNull() {
+        assertThat(headerForRoute("licenseText/")).isNull()
+    }
+
+    @Test
     fun showsSettingsLink_onLibraryAndListsOnly() {
         assertThat(showsSettingsLink(ROUTE_LIBRARY)).isTrue()
         assertThat(showsSettingsLink(ROUTE_PLAYLISTS)).isTrue()

@@ -229,6 +229,12 @@ The in-flight guard and result channel live in `ui/library/LibraryRescanCoordina
 
 Settings is a `ScreenHeader.Back` route (`ROUTE_SETTINGS`) reached from the "settings" link at the top-right of the Library and Lists headers (`NavHeader`'s `onSettingsClick`; Search has none). Its content is pure: `buildSettingsSections(version, trackCount)` returns an ordered `List<SettingsSection>`, and `SettingsScreen` draws whatever it is given. A new section (Equalizer, Backup, Crash log) is one more entry in that builder, with no screen change. `SettingsViewModel` takes a `VersionProvider` (production: `PackageVersionProvider`, which reads `PackageManager` at runtime) and `MediaLibraryRepository.tracks()`; the track count starts as the null loading placeholder, not 0.
 
+### Licenses (i15-b, `ui/settings/`)
+
+The Licenses screen is a `ScreenHeader.Back` route (`ROUTE_LICENSES`, back link to Settings), reached from the "Open-source licenses" section's "Licenses" row (`SettingsRow.Licenses`). Its rows come from `OpenSourceLicenses.entries`: a hand-maintained, checked-in list, no Gradle plugin. A JVM drift guard (`OpenSourceLicensesTest`) fails if an `implementation(libs.…)` alias in `app/build.gradle.kts` is not covered by an entry (`covers`, exact or `prefix.*`), or if an entry's license text is missing. Adding a dependency means adding it to an entry in the same change.
+
+Each license text is a raw resource (`res/raw/<licenseKey>.txt`, e.g. `apache_2_0`, `ofl_1_1`), shared by every entry under that license. Tapping a row opens a sub-screen route, `licenseText/{licenseKey}` (`ROUTE_LICENSE_TEXT_PATTERN`, built with `licenseTextRoute`), whose `LicenseTextViewModel` reads the raw file lazily through an injected `(Int) -> String` reader on `Dispatchers.IO`, so the read never happens in composition or on launch. It is a sub-screen rather than a bottom sheet because the Apache text is long. Mono, one vertical scroll, no WebView.
+
 ## Package layout (package-by-feature, not package-by-layer)
 
 ```

@@ -1,5 +1,7 @@
 package com.fadhli.sonata.ui.settings
 
+import com.fadhli.sonata.R
+
 /**
  * One row on the Settings → Licenses screen (i15-b).
  *
@@ -7,6 +9,7 @@ package com.fadhli.sonata.ui.settings
  * exactly as they appear after `libs.` (e.g. `"androidx.compose.material3"`, `"kotlinx.coroutines.android"`).
  * An item ending in `.*` covers every accessor under that prefix (e.g. `"androidx.compose.*"`). Use the
  * prefix form for a grouped entry such as "Jetpack Compose"; list exact accessors for everything else.
+ * Fonts have no Gradle alias and cover nothing.
  *
  * [licenseKey] names the license text, which must exist as `app/src/main/res/raw/<licenseKey>.txt`
  * (e.g. `apache_2_0`, `ofl_1_1`). Keys are lowercase with underscores so they are valid raw resource names.
@@ -18,26 +21,102 @@ data class LicenseEntry(
     val licenseKey: String,
 )
 
+private const val APACHE_2_0 = "Apache License 2.0"
+private const val OFL_1_1 = "SIL Open Font License 1.1"
+
 /**
  * Hand-maintained, checked-in license data for the Licenses screen (i15-b). No network, no new dependency.
  *
- * STUB: [entries] is empty and [licenseText] always returns null, so the drift-guard tests in
- * `OpenSourceLicensesTest` fail by assertion. The implementer fills in [entries] (one per direct
- * `implementation(...)` dependency plus the two bundled fonts) and makes [licenseText] resolve the key
- * to its raw resource. Adjust the shape freely as long as the tests still express the same rules.
- *
- * Production lookup: map each key to a `R.raw.<key>` id and read it with
- * `context.resources.openRawResource(id)`. That needs a Context, so the JVM drift test does not call it.
- * It reads the file by path (`app/src/main/res/raw/<key>.txt`) instead.
+ * Every `implementation(...)` alias in `app/build.gradle.kts` must be covered by an entry here; the drift guard
+ * in `OpenSourceLicensesTest` fails otherwise. Each license was checked against the library's own published
+ * POM `<licenses>` block (Apache 2.0 for all of them) and, for the fonts, the SIL OFL 1.1 license note in each
+ * font file's name table. Transitive dependencies are not listed; the screen's footer says so.
  */
 object OpenSourceLicenses {
 
-    /** Every licensed component shown on the screen. Empty in this stub. */
-    val entries: List<LicenseEntry> = emptyList()
+    val entries: List<LicenseEntry> = listOf(
+        LicenseEntry(
+            name = "Jetpack Compose",
+            covers = listOf("androidx.compose.*"),
+            licenseName = APACHE_2_0,
+            licenseKey = "apache_2_0",
+        ),
+        LicenseEntry(
+            name = "Activity",
+            covers = listOf("androidx.activity.compose"),
+            licenseName = APACHE_2_0,
+            licenseKey = "apache_2_0",
+        ),
+        LicenseEntry(
+            name = "Core KTX",
+            covers = listOf("androidx.core.ktx"),
+            licenseName = APACHE_2_0,
+            licenseKey = "apache_2_0",
+        ),
+        LicenseEntry(
+            name = "Lifecycle",
+            covers = listOf(
+                "androidx.lifecycle.runtime.ktx",
+                "androidx.lifecycle.runtime.compose",
+                "androidx.lifecycle.viewmodel.compose",
+            ),
+            licenseName = APACHE_2_0,
+            licenseKey = "apache_2_0",
+        ),
+        LicenseEntry(
+            name = "Navigation",
+            covers = listOf("androidx.navigation.compose"),
+            licenseName = APACHE_2_0,
+            licenseKey = "apache_2_0",
+        ),
+        LicenseEntry(
+            name = "DataStore",
+            covers = listOf("androidx.datastore.preferences"),
+            licenseName = APACHE_2_0,
+            licenseKey = "apache_2_0",
+        ),
+        LicenseEntry(
+            name = "Kotlin coroutines",
+            covers = listOf("kotlinx.coroutines.android"),
+            licenseName = APACHE_2_0,
+            licenseKey = "apache_2_0",
+        ),
+        LicenseEntry(
+            name = "Media3",
+            covers = listOf("androidx.media3.*"),
+            licenseName = APACHE_2_0,
+            licenseKey = "apache_2_0",
+        ),
+        LicenseEntry(
+            name = "Coil",
+            covers = listOf("coil.compose"),
+            licenseName = APACHE_2_0,
+            licenseKey = "apache_2_0",
+        ),
+        LicenseEntry(
+            name = "Room",
+            covers = listOf("androidx.room.runtime", "androidx.room.ktx"),
+            licenseName = APACHE_2_0,
+            licenseKey = "apache_2_0",
+        ),
+        LicenseEntry(
+            name = "Archivo Black",
+            covers = emptyList(),
+            licenseName = OFL_1_1,
+            licenseKey = "ofl_1_1",
+        ),
+        LicenseEntry(
+            name = "JetBrains Mono",
+            covers = emptyList(),
+            licenseName = OFL_1_1,
+            licenseKey = "ofl_1_1",
+        ),
+    )
 
-    /**
-     * Resource id of the full license text for [licenseKey], or null when none is bundled.
-     * Always null in this stub.
-     */
-    fun licenseTextResId(licenseKey: String): Int? = null
+    /** Resource id of the full license text for [licenseKey], or null when none is bundled. */
+    fun licenseTextResId(licenseKey: String): Int? = when (licenseKey) {
+        "apache_2_0" -> R.raw.apache_2_0
+        "ofl_1_1" -> R.raw.ofl_1_1
+        else -> null
+    }
 }

@@ -325,6 +325,15 @@
     <string name="settings_label_version_code">Version code</string>
     <string name="settings_label_track_count">Tracks</string>
     <string name="settings_label_rescan">Rescan library</string>
+    <string name="header_title_licenses">Licenses</string>
+    <string name="back_link_settings">‹ settings</string>
+    <string name="back_link_licenses">‹ licenses</string>
+    <string name="nav_back_to_settings_content_description">Back to Settings</string>
+    <string name="nav_back_to_licenses_content_description">Back to Licenses</string>
+    <string name="licenses_footer">Transitive dependencies (AndroidX, Kotlin, Okio and others) are under their own licenses, mostly Apache License 2.0.</string>
+    <string name="licenses_text_missing">License text not available.</string>
+    <string name="settings_section_licenses">Open-source licenses</string>
+    <string name="settings_label_licenses">Licenses</string>
     <!-- Shown in place of the track count until the library has answered: a placeholder, not zero -->
     <string name="settings_value_loading">…</string>
 </resources>

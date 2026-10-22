@@ -61,6 +61,9 @@ import com.fadhli.sonata.ui.detail.ArtistDetailViewModel
 import com.fadhli.sonata.ui.navigation.ROUTE_ALBUM_DETAIL_PATTERN
 import com.fadhli.sonata.ui.navigation.ROUTE_ARTIST_DETAIL_PATTERN
 import com.fadhli.sonata.ui.navigation.ROUTE_LIBRARY
+import com.fadhli.sonata.ui.navigation.ROUTE_LICENSES
+import com.fadhli.sonata.ui.navigation.ROUTE_LICENSE_TEXT_PATTERN
+import com.fadhli.sonata.ui.navigation.licenseTextRoute
 import com.fadhli.sonata.ui.navigation.ROUTE_NOW_PLAYING
 import com.fadhli.sonata.ui.navigation.ROUTE_PLAYLISTS
 import com.fadhli.sonata.ui.navigation.ROUTE_PLAYLIST_DETAIL_PATTERN
@@ -79,6 +82,10 @@ import com.fadhli.sonata.ui.nowplaying.MiniPlayer
 import com.fadhli.sonata.ui.nowplaying.NowPlayingScreen
 import com.fadhli.sonata.ui.nowplaying.NowPlayingViewModel
 import com.fadhli.sonata.ui.permission.LibraryPermissionScreen
+import com.fadhli.sonata.ui.settings.LicenseTextScreen
+import com.fadhli.sonata.ui.settings.LicenseTextViewModel
+import com.fadhli.sonata.ui.settings.LicensesScreen
+import com.fadhli.sonata.ui.settings.OpenSourceLicenses
 import com.fadhli.sonata.ui.settings.PackageVersionProvider
 import com.fadhli.sonata.ui.settings.SettingsScreen
 import com.fadhli.sonata.ui.settings.SettingsViewModel
@@ -449,7 +456,41 @@ class MainActivity : ComponentActivity() {
                                             state = settingsState,
                                             isRescanning = rescanInProgress,
                                             onRescan = app.libraryRescanCoordinator::rescan,
+                                            onLicensesClick = { navController.navigate(ROUTE_LICENSES) { launchSingleTop = true } },
                                             header = { NavControllerHeader(ROUTE_SETTINGS, navController) },
+                                        )
+                                    }
+                                    composable(ROUTE_LICENSES) {
+                                        LicensesScreen(
+                                            entries = OpenSourceLicenses.entries,
+                                            onEntryClick = { entry ->
+                                                navController.navigate(licenseTextRoute(entry.licenseKey)) { launchSingleTop = true }
+                                            },
+                                            header = { NavControllerHeader(ROUTE_LICENSES, navController) },
+                                        )
+                                    }
+                                    composable(
+                                        route = ROUTE_LICENSE_TEXT_PATTERN,
+                                        arguments = listOf(navArgument("licenseKey") { type = NavType.StringType }),
+                                    ) { backStackEntry ->
+                                        val licenseKey = backStackEntry.arguments?.getString("licenseKey").orEmpty()
+                                        val entry = OpenSourceLicenses.entries.firstOrNull { it.licenseKey == licenseKey }
+                                        // The application's resources, not this Activity's: the ViewModel outlives a rotation.
+                                        val appResources = app.resources
+                                        // Keyed by the license, so each sub-screen gets its own ViewModel and text.
+                                        val licenseTextViewModel: LicenseTextViewModel = viewModel(
+                                            key = licenseKey,
+                                            factory = LicenseTextViewModel.Factory(
+                                                licenseKey = licenseKey,
+                                                readRaw = { id -> appResources.openRawResource(id).bufferedReader().use { it.readText() } },
+                                            ),
+                                        )
+                                        val licenseTextState by licenseTextViewModel.uiState.collectAsStateWithLifecycle()
+                                        LicenseTextScreen(
+                                            name = entry?.name.orEmpty(),
+                                            licenseName = entry?.licenseName.orEmpty(),
+                                            state = licenseTextState,
+                                            header = { NavControllerHeader(ROUTE_LICENSE_TEXT_PATTERN, navController) },
                                         )
                                     }
                                     composable(ROUTE_QUEUE) {

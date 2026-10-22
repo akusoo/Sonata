@@ -1,0 +1,127 @@
+package com.fadhli.sonata.ui.settings
+
+import android.net.Uri
+import app.cash.turbine.test
+import com.fadhli.sonata.MainDispatcherRule
+import com.fadhli.sonata.data.library.MediaLibraryRepository
+import com.fadhli.sonata.data.model.Track
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import org.junit.Rule
+import org.junit.Test
+
+/** [SettingsViewModel]: About from the version provider, Library track count live from the repository (i15-a). */
+class SettingsViewModelTest {
+
+    // viewModelScope.launch under stateIn needs Dispatchers.Main routed through the test scheduler
+    // (see MainDispatcherRule's doc comment for the race this prevents).
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    init {
+        mockkStatic(Uri::class)
+    }
+
+    private val fakeVersion = AppVersion(appName = "Sonata", versionName = "0.2.31", versionCode = 131L)
+    private val versionProvider = VersionProvider { fakeVersion }
+
+    private fun fakeTracks(count: Int): List<Track> = (1..count).map { id ->
+        Track(
+            id = id.toLong(),
+            title = "Title $id",
+            artist = "Artist $id",
+            artistId = 10L + id,
+            album = "Album $id",
+            albumId = 100L + id,
+            durationMs = 180_000L,
+            trackNumber = id,
+            dateAddedSeconds = 1_234_567_890L + id,
+            contentUri = mockk<Uri>(),
+            albumArtUri = mockk<Uri>(),
+        )
+    }
+
+    private fun libraryRowOf(state: SettingsUiState): SettingsRow {
+        val library = state.sections.firstOrNull { it.title == SettingsSectionTitle.LIBRARY }
+        assertWithMessage("Library section").that(library).isNotNull()
+        return library!!.rows.first()
+    }
+
+    @Test
+    fun aboutRows_comeFromTheVersionProvider() = runTest(mainDispatcherRule.dispatcher) {
+        val repository = mockk<MediaLibraryRepository> {
+            every { tracks() } returns flowOf(emptyList())
+        }
+        val viewModel = SettingsViewModel(repository, versionProvider)
+
+        viewModel.uiState.test {
+            // About comes from the synchronous version provider, so it is there on the first state, before the library answers.
+            val first = awaitItem()
+            val about = first.sections.firstOrNull { it.title == SettingsSectionTitle.ABOUT }
+            assertWithMessage("About section").that(about).isNotNull()
+            assertThat(about!!.rows).containsExactly(
+                SettingsRow.Info(SettingsLabel.APP_NAME, "Sonata"),
+                SettingsRow.Info(SettingsLabel.VERSION_NAME, "0.2.31"),
+                SettingsRow.Info(SettingsLabel.VERSION_CODE, "131"),
+            ).inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun trackCount_isLoadingPlaceholderBeforeTheRepositoryEmits() = runTest(mainDispatcherRule.dispatcher) {
+        // Never emits: the library has not answered yet, so the count is the neutral placeholder, not 0.
+        val repository = mockk<MediaLibraryRepository> {
+            every { tracks() } returns MutableSharedFlow()
+        }
+        val viewModel = SettingsViewModel(repository, versionProvider)
+
+        viewModel.uiState.test {
+            assertThat(libraryRowOf(awaitItem())).isEqualTo(SettingsRow.TrackCount(null))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun trackCount_becomesZeroForAnEmptyLibrary() = runTest(mainDispatcherRule.dispatcher) {
+        val repository = mockk<MediaLibraryRepository> {
+            every { tracks() } returns flowOf(emptyList())
+        }
+        val viewModel = SettingsViewModel(repository, versionProvider)
+
+        viewModel.uiState.test {
+            assertThat(libraryRowOf(awaitItem())).isEqualTo(SettingsRow.TrackCount(null))
+            assertThat(libraryRowOf(awaitItem())).isEqualTo(SettingsRow.TrackCount(0))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun trackCount_followsTheLiveTrackFlow() = runTest(mainDispatcherRule.dispatcher) {
+        val tracks = MutableStateFlow<List<Track>>(emptyList())
+        val repository = mockk<MediaLibraryRepository> {
+            every { tracks() } returns tracks
+        }
+        val viewModel = SettingsViewModel(repository, versionProvider)
+
+        viewModel.uiState.test {
+            assertThat(libraryRowOf(awaitItem())).isEqualTo(SettingsRow.TrackCount(null))
+            assertThat(libraryRowOf(awaitItem())).isEqualTo(SettingsRow.TrackCount(0))
+
+            // A MediaStore change (ContentObserver) re-emits; the count updates without reopening the screen.
+            tracks.value = fakeTracks(3)
+            assertThat(libraryRowOf(awaitItem())).isEqualTo(SettingsRow.TrackCount(3))
+
+            tracks.value = fakeTracks(1)
+            assertThat(libraryRowOf(awaitItem())).isEqualTo(SettingsRow.TrackCount(1))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+}

@@ -1,0 +1,81 @@
+package com.fadhli.sonata.ui.settings
+
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import org.junit.Test
+
+/** The pure section builder (i15-a): order, About rows from a given version, Library track count, no Audio yet. */
+class SettingsSectionsTest {
+
+    private val version = AppVersion(appName = "Sonata", versionName = "0.2.31", versionCode = 131L)
+
+    /** The section with [title]; a missing section fails as an assertion, not a NoSuchElementException. */
+    private fun List<SettingsSection>.section(title: SettingsSectionTitle): SettingsSection {
+        val found = firstOrNull { it.title == title }
+        assertWithMessage("section $title").that(found).isNotNull()
+        return found!!
+    }
+
+    @Test
+    fun sections_areAboutThenLibrary_inOrder() {
+        val sections = buildSettingsSections(version, trackCount = 42)
+        assertThat(sections.map { it.title })
+            .containsExactly(SettingsSectionTitle.ABOUT, SettingsSectionTitle.LIBRARY)
+            .inOrder()
+    }
+
+    @Test
+    fun aboutRows_areAppName_versionName_versionCode() {
+        val about = buildSettingsSections(version, trackCount = 0).section(SettingsSectionTitle.ABOUT)
+        assertThat(about.rows).containsExactly(
+            SettingsRow.Info(SettingsLabel.APP_NAME, "Sonata"),
+            SettingsRow.Info(SettingsLabel.VERSION_NAME, "0.2.31"),
+            SettingsRow.Info(SettingsLabel.VERSION_CODE, "131"),
+        ).inOrder()
+    }
+
+    @Test
+    fun aboutRows_reflectTheGivenVersion_notAHardcodedOne() {
+        // A release-style version from the workflow (0.2.<run>, versionCode 100+run), not the debug defaults.
+        val release = AppVersion(appName = "Sonata", versionName = "0.2.7", versionCode = 107L)
+        val about = buildSettingsSections(release, trackCount = 0).section(SettingsSectionTitle.ABOUT)
+        assertThat(about.rows).containsExactly(
+            SettingsRow.Info(SettingsLabel.APP_NAME, "Sonata"),
+            SettingsRow.Info(SettingsLabel.VERSION_NAME, "0.2.7"),
+            SettingsRow.Info(SettingsLabel.VERSION_CODE, "107"),
+        ).inOrder()
+    }
+
+    @Test
+    fun libraryTrackCount_isShownWhenLoaded() {
+        val library = buildSettingsSections(version, trackCount = 42).section(SettingsSectionTitle.LIBRARY)
+        assertThat(library.rows.first()).isEqualTo(SettingsRow.TrackCount(42))
+    }
+
+    @Test
+    fun libraryTrackCount_zeroIsARealCount_notTheLoadingPlaceholder() {
+        val library = buildSettingsSections(version, trackCount = 0).section(SettingsSectionTitle.LIBRARY)
+        assertThat(library.rows.first()).isEqualTo(SettingsRow.TrackCount(0))
+    }
+
+    @Test
+    fun libraryTrackCount_nullMeansLoading() {
+        val library = buildSettingsSections(version, trackCount = null).section(SettingsSectionTitle.LIBRARY)
+        assertThat(library.rows.first()).isEqualTo(SettingsRow.TrackCount(null))
+    }
+
+    @Test
+    fun libraryRows_areTrackCountThenRescan() {
+        // #14 (rescan) has merged, so the Rescan row is in; #16 (equalizer) has not, so no Audio section exists.
+        val library = buildSettingsSections(version, trackCount = 42).section(SettingsSectionTitle.LIBRARY)
+        assertThat(library.rows).containsExactly(SettingsRow.TrackCount(42), SettingsRow.Rescan).inOrder()
+    }
+
+    @Test
+    fun noAudioSection_whileNoEqualizerIsAvailable() {
+        val sections = buildSettingsSections(version, trackCount = 42)
+        assertThat(sections.map { it.title })
+            .containsExactly(SettingsSectionTitle.ABOUT, SettingsSectionTitle.LIBRARY)
+            .inOrder()
+    }
+}

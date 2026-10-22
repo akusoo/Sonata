@@ -151,12 +151,63 @@ fun NavLink(
 }
 
 /**
+ * The "settings" text link at the top-right of [NavHeader] (i15-a). Not a tab: no selected state, no accent.
+ * Lowercase mono ink with a 2dp ink underline, like the nav links it sits beside. The whole 48dp box is the tap
+ * target; the visible text is hidden from semantics so TalkBack reads "Settings" once.
+ */
+@Composable
+private fun SettingsLink(
+    text: String,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ink = MaterialTheme.colorScheme.onBackground
+    Box(
+        modifier = modifier
+            .heightIn(min = TOUCH_TARGET)
+            .widthIn(min = TOUCH_TARGET)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.TopEnd,
+    ) {
+        Text(
+            text = text,
+            style = TextStyle(
+                fontFamily = JetBrainsMono,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                letterSpacing = 0.04.em,
+            ),
+            color = ink,
+            modifier = Modifier
+                .clearAndSetSemantics {}
+                .drawBehind {
+                    val stroke = 2.dp.toPx()
+                    drawLine(
+                        color = ink,
+                        start = Offset(0f, size.height - stroke / 2),
+                        end = Offset(size.width, size.height - stroke / 2),
+                        strokeWidth = stroke,
+                    )
+                }
+                // Top-aligned in the 48dp target so the underline lands on the title's baseline (the title
+                // row's top padding is 6dp, its 36sp line ends near 38dp).
+                .padding(top = 18.dp, bottom = 4.dp),
+        )
+    }
+}
+
+/**
  * Header of Library, Lists and Search: ghost word behind, big title, the
  * Library / Lists nav row with the corner [searchField] at its right end, and
  * a 1dp ink rule under the row. Fixed above the scrolling content; the caller
  * applies the status-bar inset (the Scaffold does).
  *
  * [title] is natural-case ("Library"); uppercase and the period are added here.
+ *
+ * [onSettingsClick] non-null shows the "settings" link at the title row's top-right (Library and Lists only;
+ * Search passes null). The title row is the same height either way, so the headers do not shift between tabs.
  */
 @Composable
 fun NavHeader(
@@ -166,6 +217,7 @@ fun NavHeader(
     onTabClick: (NavTab) -> Unit,
     searchField: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    onSettingsClick: (() -> Unit)? = null,
 ) {
     val libraryLabel = stringResource(R.string.nav_tab_library)
     val listsLabel = stringResource(R.string.nav_tab_lists)
@@ -177,10 +229,27 @@ fun NavHeader(
                 .offset(x = 12.dp, y = (-30).dp),
         )
         Column(modifier = Modifier.fillMaxWidth()) {
-            HeaderTitle(
-                title = title,
-                modifier = Modifier.padding(start = SCREEN_SIDE_PADDING, top = 6.dp),
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = TOUCH_TARGET),
+                verticalAlignment = Alignment.Top,
+            ) {
+                HeaderTitle(
+                    title = title,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = SCREEN_SIDE_PADDING, top = 6.dp),
+                )
+                if (onSettingsClick != null) {
+                    SettingsLink(
+                        text = stringResource(R.string.header_settings_link),
+                        contentDescription = stringResource(R.string.header_settings_link_content_description),
+                        onClick = onSettingsClick,
+                        modifier = Modifier.padding(end = SCREEN_SIDE_PADDING),
+                    )
+                }
+            }
             Spacer(Modifier.height(6.dp))
             Row(
                 modifier = Modifier

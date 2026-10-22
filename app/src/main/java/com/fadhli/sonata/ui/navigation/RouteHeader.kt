@@ -17,6 +17,7 @@ private fun ScreenTitle.stringRes(): Int = when (this) {
     ScreenTitle.PLAYLISTS -> R.string.header_title_playlists
     ScreenTitle.SEARCH -> R.string.header_title_search
     ScreenTitle.QUEUE -> R.string.header_title_queue
+    ScreenTitle.SETTINGS -> R.string.header_title_settings
 }
 
 /**
@@ -37,6 +38,7 @@ fun RouteHeader(
     modifier: Modifier = Modifier,
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
+    onSettingsClick: () -> Unit = {},
 ) {
     when (val header = headerForRoute(route)) {
         null -> Unit
@@ -45,6 +47,7 @@ fun RouteHeader(
             ghostWord = header.ghostWord,
             activeTab = header.activeTab,
             onTabClick = onTabClick,
+            onSettingsClick = if (showsSettingsLink(route)) onSettingsClick else null,
             searchField = {
                 SearchField(
                     query = searchQuery,

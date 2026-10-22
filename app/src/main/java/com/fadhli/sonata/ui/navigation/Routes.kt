@@ -8,6 +8,7 @@ internal const val ROUTE_PLAYLIST_DETAIL_PATTERN = "playlistDetail/{playlistId}"
 internal const val ROUTE_PLAYLIST_DETAIL_PREFIX = "playlistDetail/"
 internal const val ROUTE_SEARCH = "search"
 internal const val ROUTE_QUEUE = "queue"
+internal const val ROUTE_SETTINGS = "settings"
 
 internal const val ROUTE_ALBUM_DETAIL_PATTERN = "albumDetail/{albumId}"
 internal const val ROUTE_ALBUM_DETAIL_PREFIX = "albumDetail/"

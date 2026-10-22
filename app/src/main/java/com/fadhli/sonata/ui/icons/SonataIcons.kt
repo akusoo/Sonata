@@ -149,6 +149,20 @@ object SonataIcons {
         }
     }
 
+    /** Two circular arrows, chasing each other: rescan. */
+    val Refresh: ImageVector by lazy {
+        icon("Refresh") {
+            moveTo(23f, 4f); lineTo(23f, 10f); lineTo(17f, 10f)
+            moveTo(1f, 20f); lineTo(1f, 14f); lineTo(7f, 14f)
+            moveTo(3.51f, 9f)
+            arcToRelative(9f, 9f, 0f, false, true, 14.85f, -3.36f)
+            lineTo(23f, 10f)
+            moveTo(1f, 14f)
+            lineTo(5.64f, 18.36f)
+            arcTo(9f, 9f, 0f, false, false, 20.49f, 15f)
+        }
+    }
+
     /** Three lines, shortening. */
     val Filter: ImageVector by lazy {
         icon("Filter") {

@@ -26,11 +26,14 @@ import com.fadhli.sonata.ui.library.CollectionUiState
 import com.fadhli.sonata.ui.library.LibraryScreen
 import com.fadhli.sonata.ui.library.LibraryTab
 import com.fadhli.sonata.ui.library.LibraryUiState
+import com.fadhli.sonata.ui.library.SortDirection
+import com.fadhli.sonata.ui.library.SortOrder
 import com.fadhli.sonata.ui.nowplaying.MiniPlayer
 import com.fadhli.sonata.ui.nowplaying.NowPlayingScreen
 import com.fadhli.sonata.ui.nowplaying.NowPlayingUiState
 import com.fadhli.sonata.ui.search.SearchScreen
 import com.fadhli.sonata.ui.search.SearchUiState
+import com.fadhli.sonata.ui.sheets.SortFilterSheet
 import com.fadhli.sonata.ui.sheets.TrackOverflowSheet
 import com.fadhli.sonata.ui.theme.SonataPaper
 import com.fadhli.sonata.ui.theme.SonataTheme
@@ -105,6 +108,10 @@ class ScreenshotTest {
         "library_tracks_most_played",
         content = library(LibraryUiState.Loaded(tracks, setOf(1L, 3L)), mostPlayed = listOf(tracks[3], tracks[0], tracks[4], tracks[2], tracks[1])),
     )
+
+    @Test
+    fun library_tracks_empty_rescan() =
+        shoot("library_tracks_empty_rescan", content = library(LibraryUiState.Loaded(emptyList())))
 
     @Test
     fun library_albums() = shoot("library_albums", content = library(LibraryUiState.Loaded(tracks), LibraryTab.ALBUMS))
@@ -204,6 +211,18 @@ class ScreenshotTest {
             onGoToArtist = {},
             onTrackInfo = {},
             onDismiss = {},
+        )
+    }
+
+    @Test
+    fun sheet_sortFilter_rescan() = shoot("sheet_sort_filter_rescan") {
+        SortFilterSheet(
+            sortOrder = SortOrder.TITLE,
+            direction = SortDirection.DEFAULT,
+            favoritesOnly = false,
+            onApply = { _, _, _ -> },
+            onDismiss = {},
+            onRescan = {},
         )
     }
 

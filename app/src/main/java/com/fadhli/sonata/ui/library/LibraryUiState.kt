@@ -27,5 +27,7 @@ sealed interface LibraryUiState {
         val sortOrder: SortOrder = SortOrder.TITLE,
         val favoritesOnly: Boolean = false,
         val sortDirection: SortDirection = SortDirection.DEFAULT,
+        /** True while a manual rescan (i14) is running; drives the disabled rescan actions. */
+        val isRescanning: Boolean = false,
     ) : LibraryUiState
 }

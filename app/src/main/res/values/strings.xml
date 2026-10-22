@@ -101,6 +101,12 @@
     <string name="library_empty_favorites_body">Heart a track to see it here.</string>
     <string name="library_empty_favorites_button">show all tracks</string>
 
+    <!-- Manual rescan (i14): empty-state and Sort & Filter action, plus the snackbar feedback -->
+    <string name="library_rescan_action">rescan library</string>
+    <string name="library_rescan_scanning">scanning your library…</string>
+    <string name="library_rescan_updated">library updated</string>
+    <string name="library_rescan_timed_out">scan took too long, try again</string>
+
     <!-- Playlist row overflow menu -->
 
     <!-- Pinned playlists: section header, the row/tile pin controls, and their TalkBack labels -->

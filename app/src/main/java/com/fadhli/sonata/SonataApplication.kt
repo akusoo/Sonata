@@ -1,10 +1,13 @@
 package com.fadhli.sonata
 
 import android.app.Application
+import android.media.MediaScannerConnection
+import android.os.Environment
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.fadhli.sonata.data.db.SonataDatabase
 import com.fadhli.sonata.data.favorites.FavoriteRepository
+import com.fadhli.sonata.data.library.LibraryRescanner
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.library.TrackDetailsReader
 import com.fadhli.sonata.data.playcount.PlayCountRepository
@@ -55,6 +58,16 @@ class SonataApplication : Application() {
 
     val mediaLibraryRepository: MediaLibraryRepository by lazy {
         MediaLibraryRepository(applicationContext)
+    }
+
+    /** Manual library rescan (i14): asks the system scanner to index the public Music folder. */
+    val libraryRescanner: LibraryRescanner by lazy {
+        LibraryRescanner(
+            musicDir = { Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC) },
+            scan = { paths, onScanned ->
+                MediaScannerConnection.scanFile(applicationContext, paths, null) { path, _ -> onScanned(path) }
+            },
+        )
     }
 
     /** Reads a track's format details on demand, for the track info sheet. */

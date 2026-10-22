@@ -58,6 +58,7 @@
     <string name="header_title_playlists">Playlists</string>
     <string name="header_title_search">Search</string>
     <string name="header_title_queue">Queue</string>
+    <string name="header_title_settings">Settings</string>
 
     <!-- Nav row links (uppercased in code; TalkBack reads these natural-case strings) -->
     <string name="nav_tab_library">Library</string>

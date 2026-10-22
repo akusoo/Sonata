@@ -17,6 +17,7 @@ private fun ScreenTitle.stringRes(): Int = when (this) {
     ScreenTitle.PLAYLISTS -> R.string.header_title_playlists
     ScreenTitle.SEARCH -> R.string.header_title_search
     ScreenTitle.QUEUE -> R.string.header_title_queue
+    ScreenTitle.SETTINGS -> R.string.header_title_settings
 }
 
 /**

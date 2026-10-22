@@ -220,6 +220,34 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(NavTabAction.None::class.java)
     }
 
+    // ====== Settings (i15-a) ======
+
+    @Test
+    fun headerForRoute_settings() {
+        val result = headerForRoute(ROUTE_SETTINGS)
+        assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
+        val back = result as ScreenHeader.Back
+        assertThat(back.target).isEqualTo(BackTarget.BACK)
+        assertThat(back.ghostWord).isEqualTo("SETUP")
+        assertThat(back.title).isEqualTo(ScreenTitle.SETTINGS)
+    }
+
+    @Test
+    fun activeNavTab_settings() {
+        // Settings is not a nav tab: the two-peer nav row (NavTab, navTabAction) is unchanged.
+        assertThat(activeNavTab(ROUTE_SETTINGS)).isNull()
+    }
+
+    @Test
+    fun navTabAction_settingsLibrary() {
+        assertThat(navTabAction(ROUTE_SETTINGS, NavTab.LIBRARY)).isInstanceOf(NavTabAction.None::class.java)
+    }
+
+    @Test
+    fun navTabAction_settingsLists() {
+        assertThat(navTabAction(ROUTE_SETTINGS, NavTab.LISTS)).isInstanceOf(NavTabAction.None::class.java)
+    }
+
     // ====== searchFieldDisplay ======
 
     @Test

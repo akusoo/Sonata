@@ -101,7 +101,7 @@ internal fun saveLinkSpec(hasTrack: Boolean, isFavorite: Boolean): SaveLinkSpec?
  *   - Track and system panel available -> shown
  */
 internal fun equalizerLinkVisible(hasTrack: Boolean, panelAvailable: Boolean): Boolean =
-    TODO("i16: equalizerLinkVisible not implemented")
+    hasTrack && panelAvailable
 
 /**
  * The two glyphs drawn inside the play/pause circle on the Now Playing screen.

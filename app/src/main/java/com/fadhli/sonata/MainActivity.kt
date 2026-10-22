@@ -487,7 +487,6 @@ class MainActivity : ComponentActivity() {
                                         )
                                         val licenseTextState by licenseTextViewModel.uiState.collectAsStateWithLifecycle()
                                         LicenseTextScreen(
-                                            name = entry?.name.orEmpty(),
                                             licenseName = entry?.licenseName.orEmpty(),
                                             state = licenseTextState,
                                             header = { NavControllerHeader(ROUTE_LICENSE_TEXT_PATTERN, navController) },

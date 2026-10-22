@@ -308,7 +308,6 @@ class ScreenshotTest {
             .openRawResource(R.raw.apache_2_0).bufferedReader().use { it.readText() }
         shoot("license_text_apache") {
             LicenseTextScreen(
-                name = "Coil",
                 licenseName = "Apache License 2.0",
                 state = LicenseTextUiState.Loaded(apacheText),
                 header = {

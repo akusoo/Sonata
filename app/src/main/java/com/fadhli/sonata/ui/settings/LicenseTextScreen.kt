@@ -24,13 +24,12 @@ import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 /**
- * One license's full text (i15-b), as a sub-screen under the Licenses list. [licenseName] is the section label,
- * [name] the component under it. The text is plain mono, verbatim from the bundled raw file, in a single
+ * One license's full text (i15-b), as a sub-screen under the Licenses list. [licenseName] is the section label (the route carries only the license key, shared by many
+ * components, so no component name is shown). The text is plain mono, verbatim from the bundled raw file, in a single
  * vertical scroll (no WebView). While [state] is Loading nothing is drawn below the labels.
  */
 @Composable
 fun LicenseTextScreen(
-    name: String,
     licenseName: String,
     state: LicenseTextUiState,
     header: @Composable () -> Unit = {},
@@ -39,12 +38,6 @@ fun LicenseTextScreen(
     Column(modifier = modifier.fillMaxSize()) {
         header()
         SectionHeader(text = licenseName)
-        Text(
-            text = name,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(horizontal = SCREEN_SIDE_PADDING),
-        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -79,7 +72,6 @@ fun LicenseTextScreen(
 private fun LicenseTextScreenPreview() {
     SonataTheme {
         LicenseTextScreen(
-            name = "Coil",
             licenseName = "Apache License 2.0",
             state = LicenseTextUiState.Loaded("Apache License\nVersion 2.0, January 2004"),
         )

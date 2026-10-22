@@ -72,6 +72,8 @@ fun EmptyState(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    /** False greys the action out (e.g. while a rescan is running) without removing it, so the layout holds. */
+    actionEnabled: Boolean = true,
 ) {
     Column(
         modifier = modifier
@@ -111,6 +113,7 @@ fun EmptyState(
                 text = actionLabel,
                 onClick = onAction,
                 style = UnderlineButtonStyle.Neutral,
+                enabled = actionEnabled,
             )
         }
     }

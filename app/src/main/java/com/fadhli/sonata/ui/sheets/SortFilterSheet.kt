@@ -35,6 +35,7 @@ import com.fadhli.sonata.ui.common.SectionHeader
 import com.fadhli.sonata.ui.common.UnderlineButton
 import com.fadhli.sonata.ui.common.UnderlineButtonStyle
 import com.fadhli.sonata.ui.common.rememberPressStamp
+import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.library.SortDirection
 import com.fadhli.sonata.ui.library.SortFilterDraft
 import com.fadhli.sonata.ui.library.SortOrder
@@ -71,6 +72,10 @@ fun SortFilterSheet(
     favoritesOnly: Boolean,
     onApply: (sortOrder: SortOrder, direction: SortDirection, favoritesOnly: Boolean) -> Unit,
     onDismiss: () -> Unit,
+    /** True while a rescan (i14) is running: the rescan row is muted and ignores taps. */
+    isRescanning: Boolean = false,
+    /** Starts a library rescan. The sheet closes first, so the scan's feedback shows on the screen underneath. */
+    onRescan: () -> Unit = {},
 ) {
     var draft by remember { mutableStateOf(SortFilterDraft(sortOrder, direction, favoritesOnly)) }
     BottomSheetFrame(onDismiss = onDismiss) {
@@ -129,6 +134,18 @@ fun SortFilterSheet(
                 style = UnderlineButtonStyle.Neutral,
             )
         }
+
+        // Last row of the sheet: a rescan is an action on the library, not a sort/filter choice, so it does not touch the draft.
+        SheetActionRow(
+            label = stringResource(R.string.library_rescan_action),
+            icon = SonataIcons.Refresh,
+            onClick = {
+                onDismiss()
+                onRescan()
+            },
+            showDivider = false,
+            enabled = !isRescanning,
+        )
     }
 }
 

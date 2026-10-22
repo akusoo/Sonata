@@ -75,6 +75,8 @@ fun LibraryScreen(
     onTrackOverflowClick: (index: Int) -> Unit = {},
     onFavoritesOnlyChange: (Boolean) -> Unit = {},
     onSortFilterApply: (SortOrder, SortDirection, Boolean) -> Unit = { _, _, _ -> },
+    /** Starts a manual library rescan (i14); the empty states and the Sort & Filter sheet offer it. */
+    onRescan: () -> Unit = {},
     onAlbumClick: (Album) -> Unit = {},
     onArtistClick: (Artist) -> Unit = {},
     mostPlayed: List<Track> = emptyList(),
@@ -97,6 +99,8 @@ fun LibraryScreen(
         header()
 
         val loaded = state as? LibraryUiState.Loaded
+        // The rescan actions are disabled while a scan runs (the ViewModel also ignores a second call).
+        val isRescanning = loaded?.isRescanning == true
         val sortIconInTabRow = selectedTab == LibraryTab.TRACKS && loaded != null &&
             !showEntryLine(loaded.favoritesOnly, loaded.sortOrder, loaded.sortDirection)
         LibrarySubTabRow(
@@ -121,6 +125,8 @@ fun LibraryScreen(
                 listState = tracksListState,
                 mostPlayed = mostPlayed,
                 onMostPlayedClick = onMostPlayedClick,
+                isRescanning = isRescanning,
+                onRescan = onRescan,
             )
             LibraryTab.ALBUMS -> {
                 val albums by albumsState.collectAsStateWithLifecycle()
@@ -131,6 +137,9 @@ fun LibraryScreen(
                             icon = SonataIcons.FolderOff,
                             title = stringResource(R.string.library_albums_empty_title),
                             body = stringResource(R.string.library_albums_empty_body),
+                            actionLabel = stringResource(R.string.library_rescan_action),
+                            onAction = onRescan,
+                            actionEnabled = !isRescanning,
                         )
                     } else {
                         AlbumsGrid(albums = current.items, onAlbumClick = onAlbumClick, gridState = albumsGridState)
@@ -146,6 +155,9 @@ fun LibraryScreen(
                             icon = SonataIcons.FolderOff,
                             title = stringResource(R.string.library_artists_empty_title),
                             body = stringResource(R.string.library_artists_empty_body),
+                            actionLabel = stringResource(R.string.library_rescan_action),
+                            onAction = onRescan,
+                            actionEnabled = !isRescanning,
                         )
                     } else {
                         ArtistsList(artists = current.items, onArtistClick = onArtistClick, listState = artistsListState)
@@ -161,6 +173,8 @@ fun LibraryScreen(
                 favoritesOnly = loaded.favoritesOnly,
                 onApply = onSortFilterApply,
                 onDismiss = { showSortSheet = false },
+                isRescanning = isRescanning,
+                onRescan = onRescan,
             )
         }
     }
@@ -184,6 +198,8 @@ private fun TracksTab(
     listState: LazyListState,
     mostPlayed: List<Track>,
     onMostPlayedClick: (index: Int) -> Unit,
+    isRescanning: Boolean,
+    onRescan: () -> Unit,
 ) {
     when (state) {
         is LibraryUiState.Loading -> LibraryLoading()
@@ -213,6 +229,9 @@ private fun TracksTab(
                         icon = SonataIcons.FolderOff,
                         title = stringResource(R.string.library_empty_title),
                         body = stringResource(R.string.library_empty_body),
+                        actionLabel = stringResource(R.string.library_rescan_action),
+                        onAction = onRescan,
+                        actionEnabled = !isRescanning,
                     )
                 }
             } else {

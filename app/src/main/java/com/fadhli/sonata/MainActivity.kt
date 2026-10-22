@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -291,6 +292,29 @@ class MainActivity : ComponentActivity() {
                             var infoTrack by remember { mutableStateOf<Track?>(null) }
                             val moreScope = rememberCoroutineScope()
                             val snackbarHostState = remember { SnackbarHostState() }
+                            // Manual rescan feedback (i14): "scanning…" while the scan runs, then the result once.
+                            // The scanning message is tied to isRescanning, so it goes away when the scan ends; the
+                            // result collector clears whatever is still showing before it posts its own message.
+                            val isRescanning = (libraryState as? LibraryUiState.Loaded)?.isRescanning == true
+                            LaunchedEffect(isRescanning) {
+                                if (isRescanning) {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar(
+                                        message = resources.getString(R.string.library_rescan_scanning),
+                                        duration = SnackbarDuration.Indefinite,
+                                    )
+                                }
+                            }
+                            LaunchedEffect(libraryViewModel) {
+                                libraryViewModel.rescanResults.collect { result ->
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar(
+                                        resources.getString(
+                                            if (result.timedOut) R.string.library_rescan_timed_out else R.string.library_rescan_updated,
+                                        ),
+                                    )
+                                }
+                            }
                             // Tapping a song to play it opens Now Playing (same call as the mini player tap).
                             // Back returns to wherever the tap came from.
                             val openNowPlaying: () -> Unit = {
@@ -361,6 +385,7 @@ class MainActivity : ComponentActivity() {
                                             },
                                             onAlbumClick = { album -> navController.navigate(albumDetailRoute(album.id)) { launchSingleTop = true } },
                                             onArtistClick = { artist -> navController.navigate(artistDetailRoute(artist.id)) { launchSingleTop = true } },
+                                            onRescan = libraryViewModel::rescan,
                                             header = { NavControllerHeader(ROUTE_LIBRARY, navController) },
                                         )
                                     }

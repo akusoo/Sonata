@@ -142,14 +142,20 @@ internal fun SheetActionRow(
     iconTint: Color = tint,
     // A fuller TalkBack label than the visible one ("delete…" alone does not say what it deletes).
     description: String? = null,
+    // False mutes the row (label and icon) and ignores taps, e.g. a rescan that is already running.
+    enabled: Boolean = true,
 ) {
     val dividerColor = MaterialTheme.colorScheme.onBackground.copy(alpha = DIVIDER_ALPHA)
+    val mutedTint = MaterialTheme.colorScheme.onSurfaceVariant
+    val labelTint = if (enabled) tint else mutedTint
+    val glyphTint = if (enabled) iconTint else mutedTint
     Row(
         modifier = modifier
             .fillMaxWidth()
             .dashedDividerBelow(dividerColor, showDivider)
             .heightIn(min = SHEET_ROW_HEIGHT)
             .clickable(
+                enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = rememberPressStamp(),
                 role = Role.Button,
@@ -163,10 +169,10 @@ internal fun SheetActionRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = iconTint,
+            tint = glyphTint,
             modifier = Modifier.size(18.dp),
         )
-        Text(text = label, style = ActionLabelStyle, color = tint)
+        Text(text = label, style = ActionLabelStyle, color = labelTint)
     }
 }
 

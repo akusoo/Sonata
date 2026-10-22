@@ -209,6 +209,7 @@ class MainActivity : ComponentActivity() {
                                     app.favoriteRepository,
                                     app.playbackController,
                                     app.preferencesRepository,
+                                    app.libraryRescanner,
                                 ),
                             )
                             val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()

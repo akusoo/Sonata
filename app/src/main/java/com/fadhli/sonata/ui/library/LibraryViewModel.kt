@@ -5,12 +5,15 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewModelScope
 import com.fadhli.sonata.data.favorites.FavoriteRepository
+import com.fadhli.sonata.data.library.LibraryRescanner
 import com.fadhli.sonata.data.library.MediaLibraryRepository
+import com.fadhli.sonata.data.library.RescanResult
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.fadhli.sonata.playback.PlaybackController
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -32,6 +35,7 @@ class LibraryViewModel(
     private val favoriteRepository: FavoriteRepository,
     private val playbackController: PlaybackController,
     private val preferencesRepository: PreferencesRepository,
+    private val libraryRescanner: LibraryRescanner,
     // Overridable only so tests can pass the same TestDispatcher backing
     // MainDispatcherRule — see the flowOn call below and
     // MainDispatcherRule.kt's doc comment for why a real Dispatchers.Default
@@ -79,6 +83,21 @@ class LibraryViewModel(
             initialValue = LibraryUiState.Loading,
         )
 
+    /**
+     * One-shot results of [rescan] for the feedback message (i14). Not part of [uiState]: a result is an event,
+     * shown once, not state that should replay on recomposition.
+     */
+    val rescanResults: Flow<RescanResult>
+        get() = TODO("i14: LibraryViewModel.rescanResults not implemented yet")
+
+    /**
+     * Starts a manual library rescan (i14). A call while one is already running is ignored.
+     * Progress is reported via [LibraryUiState.Loaded.isRescanning]; the outcome via [rescanResults].
+     */
+    fun rescan() {
+        TODO("i14: LibraryViewModel.rescan not implemented yet")
+    }
+
     fun onToggleFavorite(trackId: Long) {
         viewModelScope.launch {
             favoriteRepository.toggleFavorite(trackId)
@@ -118,6 +137,7 @@ class LibraryViewModel(
         private val favoriteRepository: FavoriteRepository,
         private val playbackController: PlaybackController,
         private val preferencesRepository: PreferencesRepository,
+        private val libraryRescanner: LibraryRescanner,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
@@ -126,6 +146,7 @@ class LibraryViewModel(
                 favoriteRepository = favoriteRepository,
                 playbackController = playbackController,
                 preferencesRepository = preferencesRepository,
+                libraryRescanner = libraryRescanner,
             ) as T
         }
     }

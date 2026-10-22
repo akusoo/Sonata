@@ -5,6 +5,7 @@ import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.fadhli.sonata.data.db.SonataDatabase
 import com.fadhli.sonata.data.favorites.FavoriteRepository
+import com.fadhli.sonata.data.library.LibraryRescanner
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.library.TrackDetailsReader
 import com.fadhli.sonata.data.playcount.PlayCountRepository
@@ -55,6 +56,14 @@ class SonataApplication : Application() {
 
     val mediaLibraryRepository: MediaLibraryRepository by lazy {
         MediaLibraryRepository(applicationContext)
+    }
+
+    /** Manual library rescan (i14). Stub: the scanner wiring is not implemented yet. */
+    val libraryRescanner: LibraryRescanner by lazy {
+        LibraryRescanner(
+            musicDir = { null },
+            scan = { _, _ -> TODO("i14: MediaScannerConnection wiring not implemented yet") },
+        )
     }
 
     /** Reads a track's format details on demand, for the track info sheet. */

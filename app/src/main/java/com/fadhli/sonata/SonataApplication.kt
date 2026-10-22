@@ -14,6 +14,7 @@ import com.fadhli.sonata.data.playcount.PlayCountRepository
 import com.fadhli.sonata.data.playlist.PlaylistRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.fadhli.sonata.playback.PlaybackController
+import com.fadhli.sonata.ui.library.LibraryRescanCoordinator
 import com.fadhli.sonata.ui.common.AlbumArtFetcher
 import com.fadhli.sonata.ui.common.AlbumArtKeyer
 import kotlinx.coroutines.CoroutineScope
@@ -68,6 +69,14 @@ class SonataApplication : Application() {
                 MediaScannerConnection.scanFile(applicationContext, paths, null) { path, _ -> onScanned(path) }
             },
         )
+    }
+
+    /**
+     * The one manual-rescan path (i14), shared by Library and Settings (i15-a): one in-flight guard, so a scan
+     * started from either screen is not duplicated by the other, and it outlives both screens (application scope).
+     */
+    val libraryRescanCoordinator: LibraryRescanCoordinator by lazy {
+        LibraryRescanCoordinator(libraryRescanner, applicationScope)
     }
 
     /** Reads a track's format details on demand, for the track info sheet. */

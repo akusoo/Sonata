@@ -1,8 +1,8 @@
 package com.fadhli.sonata.ui.settings
 
 /**
- * CONTRACT STUB (i15-a): types and signatures only, so the tests compile. The implementer owns the real
- * bodies and may adjust these shapes as long as the tests in SettingsSectionsTest still hold.
+ * The Settings screen's content as an ordered list of sections (i15-a). Adding a section (Audio, Backup,
+ * Crash log) is one more entry in [buildSettingsSections]; the screen composable does not change.
  */
 
 /** Section titles; the composable maps each to a string resource. */
@@ -29,5 +29,24 @@ data class SettingsSection(val title: SettingsSectionTitle, val rows: List<Setti
 /** What the Settings screen draws. */
 data class SettingsUiState(val sections: List<SettingsSection>)
 
-/** Builds the ordered Settings sections from the inputs. Pure. */
-fun buildSettingsSections(version: AppVersion, trackCount: Int?): List<SettingsSection> = emptyList()
+/**
+ * Builds the ordered Settings sections from the inputs. Pure. [trackCount] null means the library has not
+ * answered yet (the screen shows a placeholder, not 0).
+ */
+fun buildSettingsSections(version: AppVersion, trackCount: Int?): List<SettingsSection> = listOf(
+    SettingsSection(
+        title = SettingsSectionTitle.ABOUT,
+        rows = listOf(
+            SettingsRow.Info(SettingsLabel.APP_NAME, version.appName),
+            SettingsRow.Info(SettingsLabel.VERSION_NAME, version.versionName),
+            SettingsRow.Info(SettingsLabel.VERSION_CODE, version.versionCode.toString()),
+        ),
+    ),
+    SettingsSection(
+        title = SettingsSectionTitle.LIBRARY,
+        rows = listOf(
+            SettingsRow.TrackCount(trackCount),
+            SettingsRow.Rescan,
+        ),
+    ),
+)

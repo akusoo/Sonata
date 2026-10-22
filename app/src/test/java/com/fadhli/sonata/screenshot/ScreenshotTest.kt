@@ -28,11 +28,18 @@ import com.fadhli.sonata.ui.library.LibraryTab
 import com.fadhli.sonata.ui.library.LibraryUiState
 import com.fadhli.sonata.ui.library.SortDirection
 import com.fadhli.sonata.ui.library.SortOrder
+import com.fadhli.sonata.ui.navigation.ROUTE_LIBRARY
+import com.fadhli.sonata.ui.navigation.ROUTE_SETTINGS
+import com.fadhli.sonata.ui.navigation.RouteHeader
 import com.fadhli.sonata.ui.nowplaying.MiniPlayer
 import com.fadhli.sonata.ui.nowplaying.NowPlayingScreen
 import com.fadhli.sonata.ui.nowplaying.NowPlayingUiState
 import com.fadhli.sonata.ui.search.SearchScreen
 import com.fadhli.sonata.ui.search.SearchUiState
+import com.fadhli.sonata.ui.settings.AppVersion
+import com.fadhli.sonata.ui.settings.SettingsScreen
+import com.fadhli.sonata.ui.settings.SettingsUiState
+import com.fadhli.sonata.ui.settings.buildSettingsSections
 import com.fadhli.sonata.ui.sheets.SortFilterSheet
 import com.fadhli.sonata.ui.sheets.TrackOverflowSheet
 import com.fadhli.sonata.ui.theme.SonataPaper
@@ -232,6 +239,39 @@ class ScreenshotTest {
             icon = SonataIcons.FolderOff,
             title = "No music found",
             body = "Put some MP3s on this phone and they will show up here.",
+        )
+    }
+
+    @Test
+    fun library_header_settingsLink() = shoot("library_header_settings_link") {
+        RouteHeader(
+            route = ROUTE_LIBRARY,
+            onTabClick = {},
+            onSearchClick = {},
+            onBackClick = {},
+            onSettingsClick = {},
+        )
+    }
+
+    @Test
+    fun settings_screen() = shoot("settings_screen") {
+        SettingsScreen(
+            state = SettingsUiState(
+                sections = buildSettingsSections(
+                    version = AppVersion(appName = "Sonata", versionName = "0.2.31", versionCode = 131L),
+                    trackCount = 128,
+                ),
+            ),
+            isRescanning = false,
+            onRescan = {},
+            header = {
+                RouteHeader(
+                    route = ROUTE_SETTINGS,
+                    onTabClick = {},
+                    onSearchClick = {},
+                    onBackClick = {},
+                )
+            },
         )
     }
 

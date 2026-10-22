@@ -66,6 +66,7 @@ import com.fadhli.sonata.ui.navigation.ROUTE_PLAYLISTS
 import com.fadhli.sonata.ui.navigation.ROUTE_PLAYLIST_DETAIL_PATTERN
 import com.fadhli.sonata.ui.navigation.ROUTE_QUEUE
 import com.fadhli.sonata.ui.navigation.ROUTE_SEARCH
+import com.fadhli.sonata.ui.navigation.ROUTE_SETTINGS
 import com.fadhli.sonata.ui.navigation.RouteHeader
 import com.fadhli.sonata.ui.navigation.albumDetailRoute
 import com.fadhli.sonata.ui.navigation.artistDetailRoute
@@ -78,6 +79,9 @@ import com.fadhli.sonata.ui.nowplaying.MiniPlayer
 import com.fadhli.sonata.ui.nowplaying.NowPlayingScreen
 import com.fadhli.sonata.ui.nowplaying.NowPlayingViewModel
 import com.fadhli.sonata.ui.permission.LibraryPermissionScreen
+import com.fadhli.sonata.ui.settings.PackageVersionProvider
+import com.fadhli.sonata.ui.settings.SettingsScreen
+import com.fadhli.sonata.ui.settings.SettingsViewModel
 import com.fadhli.sonata.ui.permission.LibraryPermissionUiState
 import com.fadhli.sonata.ui.permission.LibraryPermissionViewModel
 import com.fadhli.sonata.ui.permission.SharedPrefsPermissionRequestTracker
@@ -125,6 +129,7 @@ private fun NavControllerHeader(
         onBackClick = { navController.popBackStack() },
         searchQuery = searchQuery,
         onSearchQueryChange = onSearchQueryChange,
+        onSettingsClick = { navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
     )
 }
 
@@ -210,7 +215,7 @@ class MainActivity : ComponentActivity() {
                                     app.favoriteRepository,
                                     app.playbackController,
                                     app.preferencesRepository,
-                                    app.libraryRescanner,
+                                    app.libraryRescanCoordinator,
                                 ),
                             )
                             val libraryState by libraryViewModel.uiState.collectAsStateWithLifecycle()
@@ -295,7 +300,9 @@ class MainActivity : ComponentActivity() {
                             // Manual rescan feedback (i14): "scanning…" while the scan runs, then the result once.
                             // The scanning message is tied to isRescanning, so it goes away when the scan ends; the
                             // result collector clears whatever is still showing before it posts its own message.
-                            val isRescanning = (libraryState as? LibraryUiState.Loaded)?.isRescanning == true
+                            // Read from the shared coordinator, not libraryState: a scan started from Settings must show
+                            // the same feedback, and the Library's state is not collected while Settings is on top.
+                            val isRescanning by app.libraryRescanCoordinator.isRescanning.collectAsStateWithLifecycle()
                             LaunchedEffect(isRescanning) {
                                 if (isRescanning) {
                                     snackbarHostState.currentSnackbarData?.dismiss()
@@ -305,8 +312,8 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
-                            LaunchedEffect(libraryViewModel) {
-                                libraryViewModel.rescanResults.collect { result ->
+                            LaunchedEffect(app.libraryRescanCoordinator) {
+                                app.libraryRescanCoordinator.results.collect { result ->
                                     snackbarHostState.currentSnackbarData?.dismiss()
                                     snackbarHostState.showSnackbar(
                                         resources.getString(
@@ -426,6 +433,23 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 }
                                             },
+                                        )
+                                    }
+                                    composable(ROUTE_SETTINGS) {
+                                        val settingsViewModel: SettingsViewModel = viewModel(
+                                            factory = SettingsViewModel.Factory(
+                                                app.mediaLibraryRepository,
+                                                PackageVersionProvider(app),
+                                            ),
+                                        )
+                                        val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+                                        val rescanInProgress by app.libraryRescanCoordinator.isRescanning
+                                            .collectAsStateWithLifecycle()
+                                        SettingsScreen(
+                                            state = settingsState,
+                                            isRescanning = rescanInProgress,
+                                            onRescan = app.libraryRescanCoordinator::rescan,
+                                            header = { NavControllerHeader(ROUTE_SETTINGS, navController) },
                                         )
                                     }
                                     composable(ROUTE_QUEUE) {

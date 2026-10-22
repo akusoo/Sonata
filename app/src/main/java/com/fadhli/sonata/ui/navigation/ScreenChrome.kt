@@ -32,6 +32,7 @@ fun headerForRoute(route: String?): ScreenHeader? = when {
     route == ROUTE_PLAYLISTS -> ScreenHeader.Nav(ScreenTitle.PLAYLISTS, "LOOSE", NavTab.LISTS)
     route == ROUTE_SEARCH -> ScreenHeader.Nav(ScreenTitle.SEARCH, "FIND", activeTab = null)
     route == ROUTE_QUEUE -> ScreenHeader.Back(BackTarget.NOW_PLAYING, "NEXT", ScreenTitle.QUEUE)
+    route == ROUTE_SETTINGS -> ScreenHeader.Back(BackTarget.BACK, "SETUP", ScreenTitle.SETTINGS)
     route == ROUTE_NOW_PLAYING -> ScreenHeader.Back(BackTarget.BACK, ghostWord = null, title = null)
     route != null && route.startsWith(ROUTE_PLAYLIST_DETAIL_PREFIX) &&
         route.length > ROUTE_PLAYLIST_DETAIL_PREFIX.length ->
@@ -44,6 +45,12 @@ fun headerForRoute(route: String?): ScreenHeader? = when {
         ScreenHeader.Back(BackTarget.SEARCH, "NAMES", title = null)
     else -> null
 }
+
+/**
+ * Whether the header of [route] shows the "settings" link (i15-a): the two lateral peers only. Search is a
+ * transient view and does not get one.
+ */
+fun showsSettingsLink(route: String?): Boolean = route == ROUTE_LIBRARY || route == ROUTE_PLAYLISTS
 
 /** Which nav tab is active on [route]: Library route is LIBRARY, playlists route is LISTS, anything else null. */
 fun activeNavTab(route: String?): NavTab? = (headerForRoute(route) as? ScreenHeader.Nav)?.activeTab

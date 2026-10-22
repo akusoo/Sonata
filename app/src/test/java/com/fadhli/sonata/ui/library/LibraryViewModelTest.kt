@@ -18,6 +18,8 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -105,7 +107,7 @@ class LibraryViewModelTest {
             favoriteRepository = favoriteRepository,
             playbackController = mockk(relaxed = true),
             preferencesRepository = createFakePreferencesRepository(),
-            libraryRescanner = mockk(relaxed = true),
+            rescanCoordinator = idleRescanCoordinator(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -128,7 +130,7 @@ class LibraryViewModelTest {
             favoriteRepository = favoriteRepository,
             playbackController = mockk(relaxed = true),
             preferencesRepository = createFakePreferencesRepository(),
-            libraryRescanner = mockk(relaxed = true),
+            rescanCoordinator = idleRescanCoordinator(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -156,7 +158,7 @@ class LibraryViewModelTest {
             favoriteRepository = favoriteRepository,
             playbackController = mockk(relaxed = true),
             preferencesRepository = createFakePreferencesRepository(),
-            libraryRescanner = mockk(relaxed = true),
+            rescanCoordinator = idleRescanCoordinator(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -184,7 +186,7 @@ class LibraryViewModelTest {
             favoriteRepository = favoriteRepository,
             playbackController = mockk(relaxed = true),
             preferencesRepository = createFakePreferencesRepository(),
-            libraryRescanner = mockk(relaxed = true),
+            rescanCoordinator = idleRescanCoordinator(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -218,7 +220,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = createFakePreferencesRepository(),
-                libraryRescanner = mockk(relaxed = true),
+                rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -253,7 +255,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = createFakePreferencesRepository(),
-                libraryRescanner = mockk(relaxed = true),
+                rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -294,7 +296,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = createFakePreferencesRepository(),
-                libraryRescanner = mockk(relaxed = true),
+                rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -333,7 +335,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = createFakePreferencesRepository(),
-                libraryRescanner = mockk(relaxed = true),
+                rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -382,7 +384,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
-                libraryRescanner = mockk(relaxed = true),
+                rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -414,7 +416,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
-                libraryRescanner = mockk(relaxed = true),
+                rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -439,7 +441,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
-                libraryRescanner = mockk(relaxed = true),
+                rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -464,7 +466,7 @@ class LibraryViewModelTest {
             favoriteRepository = favoriteRepository,
             playbackController = playbackController,
             preferencesRepository = createFakePreferencesRepository(),
-            libraryRescanner = mockk(relaxed = true),
+            rescanCoordinator = idleRescanCoordinator(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -495,7 +497,7 @@ class LibraryViewModelTest {
             favoriteRepository = favoriteRepository,
             playbackController = playbackController,
             preferencesRepository = createFakePreferencesRepository(),
-            libraryRescanner = mockk(relaxed = true),
+            rescanCoordinator = idleRescanCoordinator(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -621,7 +623,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
-                libraryRescanner = mockk(relaxed = true),
+                rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -656,7 +658,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
-                libraryRescanner = mockk(relaxed = true),
+                rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -693,7 +695,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
-                libraryRescanner = mockk(relaxed = true),
+                rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -730,7 +732,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
-                libraryRescanner = mockk(relaxed = true),
+                rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -771,7 +773,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
-                libraryRescanner = mockk(relaxed = true),
+                rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -806,7 +808,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
-                libraryRescanner = mockk(relaxed = true),
+                rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
 
@@ -818,10 +820,12 @@ class LibraryViewModelTest {
             }
         }
 
-    // ========== Rescan library (i14) ==========
+    // ========== Rescan library (i14, shared path moved to LibraryRescanCoordinator in i15-a) ==========
+    // The guard, result channel and failure handling are tested in LibraryRescanCoordinatorTest. Here: the
+    // Library state reflects the coordinator's in-flight flag.
 
     private fun createRescanViewModel(
-        libraryRescanner: LibraryRescanner,
+        rescanCoordinator: LibraryRescanCoordinator,
         libraryTracks: List<Track> = listOf(createFakeTrack(1, "Song 1")),
     ): LibraryViewModel = LibraryViewModel(
         mediaLibraryRepository = mockk<MediaLibraryRepository> {
@@ -832,7 +836,7 @@ class LibraryViewModelTest {
         },
         playbackController = mockk(relaxed = true),
         preferencesRepository = createFakePreferencesRepository(),
-        libraryRescanner = libraryRescanner,
+        rescanCoordinator = rescanCoordinator,
         sortDispatcher = mainDispatcherRule.dispatcher,
     )
 
@@ -844,7 +848,8 @@ class LibraryViewModelTest {
             val libraryRescanner = mockk<LibraryRescanner> {
                 coEvery { rescan() } coAnswers { scanGate.await() }
             }
-            val viewModel = createRescanViewModel(libraryRescanner, libraryTracks = tracks)
+            val coordinator = LibraryRescanCoordinator(libraryRescanner, this)
+            val viewModel = createRescanViewModel(coordinator, libraryTracks = tracks)
 
             viewModel.uiState.test {
                 assertThat(awaitItem()).isEqualTo(LibraryUiState.Loading)
@@ -864,87 +869,10 @@ class LibraryViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
-
-    @Test
-    fun `rescan emits the scanner's result as a one-shot event`() = runTest(mainDispatcherRule.dispatcher) {
-        val libraryRescanner = mockk<LibraryRescanner> {
-            coEvery { rescan() } returns RescanResult(pathsSent = 3, timedOut = false)
-        }
-        val viewModel = createRescanViewModel(libraryRescanner)
-
-        viewModel.rescanResults.test {
-            viewModel.rescan()
-            assertThat(awaitItem()).isEqualTo(RescanResult(pathsSent = 3, timedOut = false))
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `a timed-out rescan surfaces as a result with timedOut true`() = runTest(mainDispatcherRule.dispatcher) {
-        val libraryRescanner = mockk<LibraryRescanner> {
-            coEvery { rescan() } returns RescanResult(pathsSent = 2, timedOut = true)
-        }
-        val viewModel = createRescanViewModel(libraryRescanner)
-
-        viewModel.rescanResults.test {
-            viewModel.rescan()
-            val result = awaitItem()
-            assertThat(result.timedOut).isTrue()
-            assertThat(result).isEqualTo(RescanResult(pathsSent = 2, timedOut = true))
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `a rescan that throws does not crash and surfaces as a failed result`() = runTest(mainDispatcherRule.dispatcher) {
-        val libraryRescanner = mockk<LibraryRescanner> {
-            coEvery { rescan() } throws SecurityException("no access")
-        }
-        val viewModel = createRescanViewModel(libraryRescanner)
-
-        viewModel.rescanResults.test {
-            viewModel.rescan()
-            assertThat(awaitItem()).isEqualTo(RescanResult(pathsSent = 0, timedOut = true))
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `a second rescan while one is running is ignored`() = runTest(mainDispatcherRule.dispatcher) {
-        val scanGate = CompletableDeferred<RescanResult>()
-        val libraryRescanner = mockk<LibraryRescanner> {
-            coEvery { rescan() } coAnswers { scanGate.await() }
-        }
-        val viewModel = createRescanViewModel(libraryRescanner)
-
-        viewModel.rescanResults.test {
-            // Both calls land before the first scan's coroutine has run: the guard must be
-            // set synchronously in rescan(), not inside the launched coroutine.
-            viewModel.rescan()
-            viewModel.rescan()
-
-            scanGate.complete(RescanResult(pathsSent = 2, timedOut = false))
-            assertThat(awaitItem()).isEqualTo(RescanResult(pathsSent = 2, timedOut = false))
-            expectNoEvents()
-            cancelAndIgnoreRemainingEvents()
-        }
-        coVerify(exactly = 1) { libraryRescanner.rescan() }
-    }
-
-    @Test
-    fun `rescan can run again once the previous scan has finished`() = runTest(mainDispatcherRule.dispatcher) {
-        val libraryRescanner = mockk<LibraryRescanner> {
-            coEvery { rescan() } returns RescanResult(pathsSent = 1, timedOut = false)
-        }
-        val viewModel = createRescanViewModel(libraryRescanner)
-
-        viewModel.rescanResults.test {
-            viewModel.rescan()
-            awaitItem()
-            viewModel.rescan()
-            awaitItem()
-            cancelAndIgnoreRemainingEvents()
-        }
-        coVerify(exactly = 2) { libraryRescanner.rescan() }
-    }
 }
+
+/** A coordinator whose scanner is never asked to scan: for tests that do not exercise rescan. */
+private fun idleRescanCoordinator(): LibraryRescanCoordinator = LibraryRescanCoordinator(
+    rescanner = mockk(relaxed = true),
+    scope = CoroutineScope(Dispatchers.Unconfined),
+)

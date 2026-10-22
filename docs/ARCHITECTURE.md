@@ -223,6 +223,12 @@ not re-query and the next cold subscriber always starts from a fresh query. `alb
 
 `LibraryRescanner.rescan()` asks the system `MediaScannerConnection` to scan the public Music folder (audio files found by extension, the folder path itself as fallback) and returns once every path called back or after 30 s (`RescanResult(pathsSent, timedOut)`). It adds no MediaStore query: the list refreshes through the shared `tracks()` flow and its `ContentObserver`. The Android call is injected as a function so the logic is JVM-testable. `LibraryViewModel.rescan()` ignores a second call while one runs.
 
+The in-flight guard and result channel live in `ui/library/LibraryRescanCoordinator` (i15-a), built once in `SonataApplication` on the application scope. Library and Settings both call its `rescan()`, so a second tap from either screen is ignored, one snackbar stream reports the outcome, and a scan started from Settings outlives that screen. Any new rescan entry point should call the coordinator, not `LibraryRescanner` directly.
+
+### Settings (i15-a, `ui/settings/`)
+
+Settings is a `ScreenHeader.Back` route (`ROUTE_SETTINGS`) reached from the "settings" link at the top-right of the Library and Lists headers (`NavHeader`'s `onSettingsClick`; Search has none). Its content is pure: `buildSettingsSections(version, trackCount)` returns an ordered `List<SettingsSection>`, and `SettingsScreen` draws whatever it is given. A new section (Equalizer, Backup, Crash log) is one more entry in that builder, with no screen change. `SettingsViewModel` takes a `VersionProvider` (production: `PackageVersionProvider`, which reads `PackageManager` at runtime) and `MediaLibraryRepository.tracks()`; the track count starts as the null loading placeholder, not 0.
+
 ## Package layout (package-by-feature, not package-by-layer)
 
 ```

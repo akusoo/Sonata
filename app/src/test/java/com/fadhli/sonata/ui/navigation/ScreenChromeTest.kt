@@ -248,6 +248,15 @@ class ScreenChromeTest {
         assertThat(navTabAction(ROUTE_SETTINGS, NavTab.LISTS)).isInstanceOf(NavTabAction.None::class.java)
     }
 
+    @Test
+    fun showsSettingsLink_onLibraryAndListsOnly() {
+        assertThat(showsSettingsLink(ROUTE_LIBRARY)).isTrue()
+        assertThat(showsSettingsLink(ROUTE_PLAYLISTS)).isTrue()
+        assertThat(showsSettingsLink(ROUTE_SEARCH)).isFalse()
+        assertThat(showsSettingsLink(ROUTE_SETTINGS)).isFalse()
+        assertThat(showsSettingsLink(null)).isFalse()
+    }
+
     // ====== searchFieldDisplay ======
 
     @Test

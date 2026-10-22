@@ -1,18 +1,46 @@
 package com.fadhli.sonata.ui.settings
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewModelScope
 import com.fadhli.sonata.data.library.MediaLibraryRepository
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
 
 /**
- * CONTRACT STUB (i15-a): the public shape the tests drive. Real behavior (combining the version provider with
- * MediaLibraryRepository.tracks(), starting in the loading placeholder) is not written yet.
+ * Drives [SettingsUiState] (i15-a). The About rows come from [versionProvider], synchronously, so they are
+ * already there on the first state. The track count follows [MediaLibraryRepository.tracks] live (its
+ * ContentObserver re-emits on MediaStore changes); until the library answers it is null, the loading
+ * placeholder, not 0.
  */
 class SettingsViewModel(
     mediaLibraryRepository: MediaLibraryRepository,
     versionProvider: VersionProvider,
 ) : ViewModel() {
-    val uiState: StateFlow<SettingsUiState> = MutableStateFlow(SettingsUiState(sections = emptyList())).asStateFlow()
+
+    private val version: AppVersion = versionProvider.appVersion()
+
+    val uiState: StateFlow<SettingsUiState> = mediaLibraryRepository.tracks()
+        .map<_, Int?> { tracks -> tracks.size }
+        .onStart { emit(null) }
+        .map { count -> SettingsUiState(sections = buildSettingsSections(version, count)) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = SettingsUiState(sections = buildSettingsSections(version, trackCount = null)),
+        )
+
+    class Factory(
+        private val mediaLibraryRepository: MediaLibraryRepository,
+        private val versionProvider: VersionProvider,
+    ) : ViewModelProvider.Factory {
+        override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
+            @Suppress("UNCHECKED_CAST")
+            return SettingsViewModel(mediaLibraryRepository, versionProvider) as T
+        }
+    }
 }

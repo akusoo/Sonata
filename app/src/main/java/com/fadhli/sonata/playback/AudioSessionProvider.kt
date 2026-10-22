@@ -1,6 +1,8 @@
 package com.fadhli.sonata.playback
 
+import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
 
 /**
  * Process-scoped holder for the single audio session id Sonata's ExoPlayer uses, so the UI can
@@ -10,6 +12,7 @@ import androidx.media3.common.C
  * [generateSessionId] is the source of a fresh id (production: `AudioManager.generateAudioSessionId()`).
  * A failed generation (zero or negative, e.g. `AudioManager.ERROR`) is never handed out or cached.
  */
+@OptIn(UnstableApi::class)
 class AudioSessionProvider(private val generateSessionId: () -> Int) {
 
     private var cached: Int = C.AUDIO_SESSION_ID_UNSET

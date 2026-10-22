@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.SectionHeader
+import com.fadhli.sonata.ui.common.rememberOpenSystemEqualizer
 import com.fadhli.sonata.ui.common.showsDividerAfter
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataTheme
@@ -37,6 +38,8 @@ fun SettingsScreen(
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    // Hoisted out of the rows: one activity-result launcher for the screen, not one per row.
+    val openEqualizer = rememberOpenSystemEqualizer()
     Column(modifier = modifier.fillMaxSize()) {
         header()
         LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -54,6 +57,7 @@ fun SettingsScreen(
                         isRescanning = isRescanning,
                         onRescan = onRescan,
                         onLicenses = onLicensesClick,
+                        onEqualizer = openEqualizer,
                     )
                 }
             }
@@ -68,6 +72,7 @@ private fun SettingsRowItem(
     isRescanning: Boolean,
     onRescan: () -> Unit,
     onLicenses: () -> Unit,
+    onEqualizer: () -> Unit,
 ) {
     val valueStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     when (row) {
@@ -101,6 +106,11 @@ private fun SettingsRowItem(
             onClick = onLicenses,
             showDivider = showDivider,
         )
+        SettingsRow.Equalizer -> LedgerRow(
+            title = stringResource(R.string.settings_label_equalizer),
+            onClick = onEqualizer,
+            showDivider = showDivider,
+        )
         SettingsRow.Rescan -> {
             // Same label column as the other rows (no leading icon). Inert while a scan runs; the secondary line says why.
             LedgerRow(
@@ -119,11 +129,13 @@ private fun SettingsRow.stableKey(): String = when (this) {
     is SettingsRow.TrackCount -> "track-count"
     SettingsRow.Rescan -> "rescan"
     SettingsRow.Licenses -> "licenses"
+    SettingsRow.Equalizer -> "equalizer"
 }
 
 private fun SettingsSectionTitle.stringRes(): Int = when (this) {
     SettingsSectionTitle.ABOUT -> R.string.settings_section_about
     SettingsSectionTitle.LIBRARY -> R.string.settings_section_library
+    SettingsSectionTitle.AUDIO -> R.string.settings_section_audio
     SettingsSectionTitle.LICENSES -> R.string.settings_section_licenses
 }
 

@@ -93,8 +93,6 @@ internal fun saveLinkSpec(hasTrack: Boolean, isFavorite: Boolean): SaveLinkSpec?
 /**
  * Whether the `eq` link (hand-off to the system equalizer panel, i16) is shown on Now Playing.
  *
- * CONTRACT STUB (i16, tests-first): the implementing subagent owns the behaviour.
- *
  * Rules:
  *   - No track -> hidden
  *   - Track and no system panel on the device -> hidden

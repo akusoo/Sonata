@@ -6,7 +6,7 @@ package com.fadhli.sonata.ui.settings
  */
 
 /** Section titles; the composable maps each to a string resource. */
-enum class SettingsSectionTitle { ABOUT, LIBRARY, LICENSES }
+enum class SettingsSectionTitle { ABOUT, LIBRARY, AUDIO, LICENSES }
 
 /** Labels of the read-only About rows; the composable maps each to a string resource. */
 enum class SettingsLabel { APP_NAME, VERSION_NAME, VERSION_CODE }
@@ -24,6 +24,9 @@ sealed interface SettingsRow {
 
     /** Navigation row: opens the offline Licenses screen (i15-b). */
     data object Licenses : SettingsRow
+
+    /** Action row: hands off to the phone's system equalizer panel (i16). Only present when the panel exists. */
+    data object Equalizer : SettingsRow
 }
 
 /** An ordered section of the Settings screen. */
@@ -34,9 +37,14 @@ data class SettingsUiState(val sections: List<SettingsSection>)
 
 /**
  * Builds the ordered Settings sections from the inputs. Pure. [trackCount] null means the library has not
- * answered yet (the screen shows a placeholder, not 0).
+ * answered yet (the screen shows a placeholder, not 0). [equalizerAvailable] adds the Audio section (i16) with
+ * the system equalizer row; without a panel on the device there is no Audio section at all.
  */
-fun buildSettingsSections(version: AppVersion, trackCount: Int?): List<SettingsSection> = listOf(
+fun buildSettingsSections(
+    version: AppVersion,
+    trackCount: Int?,
+    equalizerAvailable: Boolean = false,
+): List<SettingsSection> = listOfNotNull(
     SettingsSection(
         title = SettingsSectionTitle.ABOUT,
         rows = listOf(
@@ -52,6 +60,14 @@ fun buildSettingsSections(version: AppVersion, trackCount: Int?): List<SettingsS
             SettingsRow.Rescan,
         ),
     ),
+    if (equalizerAvailable) {
+        SettingsSection(
+            title = SettingsSectionTitle.AUDIO,
+            rows = listOf(SettingsRow.Equalizer),
+        )
+    } else {
+        null
+    },
     SettingsSection(
         title = SettingsSectionTitle.LICENSES,
         rows = listOf(SettingsRow.Licenses),

@@ -167,7 +167,8 @@ class ScreenshotTest {
         )
     }
 
-    private fun nowPlaying(isPlaying: Boolean) = @Composable {
+    /** [panelAvailable] stands in for the device's system equalizer panel: true shows the `eq` link. */
+    private fun nowPlaying(isPlaying: Boolean, panelAvailable: Boolean = true) = @Composable {
         NowPlayingScreen(
             state = NowPlayingUiState(
                 playback = playback("Song Title", "Artist Name", isPlaying),
@@ -180,6 +181,7 @@ class ScreenshotTest {
             onShuffleClick = {},
             onRepeatClick = {},
             onToggleFavoriteClick = {},
+            equalizerPanelAvailable = panelAvailable,
         )
     }
 
@@ -191,6 +193,10 @@ class ScreenshotTest {
 
     @Test
     fun nowPlaying_playing_fontScale1_3() = shoot("now_playing_playing_font1_3", fontScale = 1.3f, content = nowPlaying(true))
+
+    @Test
+    fun nowPlaying_playing_noSystemEqualizer() =
+        shoot("now_playing_playing_no_equalizer", content = nowPlaying(true, panelAvailable = false))
 
     private fun miniPlayer(title: String, artist: String) = @Composable {
         Box(Modifier.padding(top = 24.dp)) {
@@ -269,6 +275,30 @@ class ScreenshotTest {
                 sections = buildSettingsSections(
                     version = AppVersion(appName = "Sonata", versionName = "0.2.31", versionCode = 131L),
                     trackCount = 128,
+                ),
+            ),
+            isRescanning = false,
+            onRescan = {},
+            onLicensesClick = {},
+            header = {
+                RouteHeader(
+                    route = ROUTE_SETTINGS,
+                    onTabClick = {},
+                    onSearchClick = {},
+                    onBackClick = {},
+                )
+            },
+        )
+    }
+
+    @Test
+    fun settings_screen_withAudioSection() = shoot("settings_screen_audio") {
+        SettingsScreen(
+            state = SettingsUiState(
+                sections = buildSettingsSections(
+                    version = AppVersion(appName = "Sonata", versionName = "0.2.31", versionCode = 131L),
+                    trackCount = 128,
+                    equalizerAvailable = true,
                 ),
             ),
             isRescanning = false,

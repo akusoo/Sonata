@@ -50,6 +50,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.fadhli.sonata.ui.common.rememberSystemEqualizerAvailable
 import com.fadhli.sonata.ui.library.LibraryCollectionsViewModel
 import com.fadhli.sonata.ui.library.LibraryScreen
 import com.fadhli.sonata.ui.library.LibraryUiState
@@ -443,10 +444,13 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                     composable(ROUTE_SETTINGS) {
+                                        // Checked once per Settings entry; decides whether the Audio section exists (i16).
+                                        val equalizerAvailable = rememberSystemEqualizerAvailable()
                                         val settingsViewModel: SettingsViewModel = viewModel(
                                             factory = SettingsViewModel.Factory(
                                                 app.mediaLibraryRepository,
                                                 PackageVersionProvider(app),
+                                                equalizerAvailable,
                                             ),
                                         )
                                         val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()

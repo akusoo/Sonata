@@ -21,10 +21,8 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.material3.Scaffold
@@ -376,14 +374,12 @@ class MainActivity : ComponentActivity() {
                                         visible = showBar,
                                         enter = if (animateBar) {
                                             slideInVertically(tween(MINI_PLAYER_ENTER_MS, easing = FastOutSlowInEasing)) { it } +
-                                                expandVertically(tween(MINI_PLAYER_ENTER_MS, easing = FastOutSlowInEasing), Alignment.Top) +
                                                 fadeIn(tween(MINI_PLAYER_ENTER_MS))
                                         } else {
                                             EnterTransition.None
                                         },
                                         exit = if (animateBar) {
                                             slideOutVertically(tween(MINI_PLAYER_EXIT_MS, easing = FastOutSlowInEasing)) { it } +
-                                                shrinkVertically(tween(MINI_PLAYER_EXIT_MS, easing = FastOutSlowInEasing), Alignment.Top) +
                                                 fadeOut(tween(MINI_PLAYER_EXIT_MS))
                                         } else {
                                             ExitTransition.None

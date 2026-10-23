@@ -62,12 +62,21 @@ internal class ArtSlideState(
     var distancePx: Float = 1000f
 
     private var locked = false
+    private var dragging = false
+    private var dragBase = 0f
     private var settleJob: Job? = null
     private var lastIndex = initialIndex
 
     /** The drag so far ([totalPx], negative = left): the tile follows the finger one to one. */
     fun drag(totalPx: Float) {
-        if (!locked) offsetPx = totalPx
+        if (locked) return
+        if (!dragging) {
+            // A new drag takes over wherever the art is (a spring back may still be running).
+            dragging = true
+            dragBase = offsetPx
+            settleJob?.cancel()
+        }
+        offsetPx = dragBase + totalPx
     }
 
     /**
@@ -77,6 +86,7 @@ internal class ArtSlideState(
      */
     fun release(action: SwipeAction) {
         if (locked) return
+        dragging = false
         settleJob?.cancel()
         if (action == SwipeAction.NONE) {
             if (offsetPx != 0f) settleJob = scope.launch { animateOffset(0f, SPRING_BACK) }
@@ -97,7 +107,17 @@ internal class ArtSlideState(
 
     /** The playing track changed to [new]: slide the old art out (if it is not already gone) and the new one in. */
     suspend fun onTrack(new: QueueItem?, index: Int, queueSize: Int, repeatAll: Boolean) {
-        if (displayed?.trackId == new?.trackId) return
+        if (displayed?.trackId == new?.trackId) {
+            // Same track as shown (first run, or a fast A to B to A that cancelled the slide out part way):
+            // refresh the metadata, remember the position and bring the art back to rest.
+            settleJob?.cancel()
+            lastIndex = index
+            displayed = new
+            dragging = false
+            if (offsetPx != 0f) animateOffset(0f, SPRING_BACK)
+            locked = false
+            return
+        }
         trackChanged(new, index, queueSize, repeatAll)
     }
 
@@ -105,6 +125,7 @@ internal class ArtSlideState(
         val previousIndex = lastIndex
         lastIndex = index
         settleJob?.cancel()
+        dragging = false
         val old = displayed
         if (old == null || new == null) {
             displayed = new
@@ -126,6 +147,7 @@ internal class ArtSlideState(
     /** No animation (system animations off): show [track] at rest. */
     fun snapTo(track: QueueItem?, index: Int) {
         settleJob?.cancel()
+        dragging = false
         lastIndex = index
         displayed = track
         offsetPx = 0f

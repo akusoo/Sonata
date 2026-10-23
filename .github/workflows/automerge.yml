@@ -90,8 +90,14 @@ jobs:
           FIRE_URL: ${{ secrets.ENGINEER_FIRE_URL }}
           FIRE_TOKEN: ${{ secrets.ENGINEER_FIRE_TOKEN }}
         run: |
-          # On Fridays the Friday engineer sweeps siap-kecil itself.
-          if [ "$(TZ=Asia/Jakarta date +%u)" = "5" ]; then echo "Friday: no chain"; exit 0; fi
+          # On Fridays, while besar items are still waiting, the Friday run is working through
+          # them and sweeps siap-kecil itself at the end; chaining here would take the one-PR
+          # lock between its slices. Once no besar item waits, kecil items chain as on any day.
+          if [ "$(TZ=Asia/Jakarta date +%u)" = "5" ]; then
+            besar=$(gh api "repos/$REPO/issues?state=open&labels=siap-besar&per_page=100" \
+              --jq '[.[] | select(.pull_request == null) | select([.labels[].name] | index("needs-fadli") | not)] | length')
+            if [ "$besar" != "0" ]; then echo "Friday and $besar besar item(s) waiting: no chain"; exit 0; fi
+          fi
           waiting=$(gh api "repos/$REPO/issues?state=open&labels=siap-kecil&per_page=100" \
             --jq '[.[] | select(.pull_request == null) | select([.labels[].name] | index("needs-fadli") | not)] | length')
           if [ "$waiting" = "0" ]; then echo "nothing waiting"; exit 0; fi

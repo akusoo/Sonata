@@ -76,6 +76,7 @@ small enough to actually finish.
 - Equalizer / audio effects (bass boost, reverb presets).
 - Volume normalization from existing ReplayGain tags (track/album, off by choice in Settings), added 2026-10-23 at the owner's request (issue #49). No loudness analysis of our own yet.
 - "On this day" strip in the Library (songs listened to around today's date in earlier years), added 2026-10-23 at the owner's request (issue #57). Built only on the dated listen history of issue #52; hidden when there is no such history, never filled with sample data.
+- Track rating 1-5 stars (added 2026-10-23, issue #66): rated from the track overflow sheet (Now Playing `more`) and the track info sheet, tapping the same star clears it; sort by rating and a minimum-rating filter in Sort & Filter. Separate from favorites, which stay. Stored on the device only, never written to file tags. When Backup (export/import) is built, its versioned file must include ratings too.
 - Playlist import/export (`.m3u`) for backup.
 
 ## Explicitly out of scope

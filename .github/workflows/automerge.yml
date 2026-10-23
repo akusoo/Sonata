@@ -84,6 +84,10 @@ jobs:
             gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="Digabung. Hanya dokumen yang berubah, jadi tidak ada rilis."
           fi
 
+      - name: Look for PRs that now conflict with master
+        if: steps.gate.outputs.go == 'true'
+        run: gh workflow run conflict-watch.yml --repo "$REPO" --ref master || true
+
       - name: Start the next small item
         if: steps.gate.outputs.go == 'true'
         env:

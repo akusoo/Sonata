@@ -209,7 +209,7 @@ private fun trackRankKey(track: Track, query: String): Int {
     matchRank(track.title, query)?.let { return it.ordinal }
     val other = minOf(
         matchRank(track.album, query)?.ordinal ?: Int.MAX_VALUE,
-        track.artists.minOf { matchRank(it, query)?.ordinal ?: Int.MAX_VALUE },
+        (track.artists.minOfOrNull { matchRank(it, query)?.ordinal ?: Int.MAX_VALUE } ?: Int.MAX_VALUE),
         matchRank(track.artist, query)?.ordinal ?: Int.MAX_VALUE,
     )
     return MatchRank.entries.size + if (other == Int.MAX_VALUE) 0 else other

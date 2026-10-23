@@ -118,7 +118,7 @@ class MediaLibraryRepository(
     /** Albums derived from [tracks], grouped by MediaStore `ALBUM_ID`. */
     fun albums(): Flow<List<Album>> = tracks().map(::deriveAlbums).distinctUntilChanged()
 
-    /** Artists derived from [tracks], grouped by MediaStore `ARTIST_ID`. */
+    /** Artists derived from [tracks], grouped by each split artist name (synthetic id), see [splitArtists]. */
     fun artists(): Flow<List<Artist>> = tracks().map(::deriveArtists).distinctUntilChanged()
 
     /**

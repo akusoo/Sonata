@@ -73,6 +73,7 @@ small enough to actually finish.
 - Home screen widget (mini-player + play/pause/skip).
 - Android Auto support.
 - Equalizer / audio effects (bass boost, reverb presets).
+- Volume normalization from existing ReplayGain tags (track/album, off by choice in Settings), added 2026-10-23 at the owner's request (issue #49). No loudness analysis of our own yet.
 - Playlist import/export (`.m3u`) for backup.
 
 ## Explicitly out of scope

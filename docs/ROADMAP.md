@@ -1498,5 +1498,8 @@ Not included, deliberately: the three Figma-only documentation boards (component
 - [ ] Home screen widget.
 - [ ] Equalizer / audio effects.
   - [x] i16 System equalizer link (issue #16) — see docs/handoffs/i16.md. Depends on nothing. An `eq` link in Now Playing opens Android's own audio effects panel for Sonata's audio session; hidden when the phone has no panel. No in-app equalizer.
+- [ ] Volume normalization (ReplayGain, issue #49).
+  - [ ] i49-a ReplayGain in playback - see docs/handoffs/i49-a-replaygain-playback.md. Depends on nothing. Reads track/album ReplayGain tags from Media3's own metadata, applies the gain in an audio processor (no boost past the peak), saved mode off/track/album, default track.
+  - [ ] i49-b ReplayGain setting row - see docs/handoffs/i49-b-replaygain-settings.md. Depends on i49-a. Settings > Audio row "Volume normalization" with off / track / album.
 - [ ] Playlist import/export (`.m3u`).
 - [ ] Android Auto support.

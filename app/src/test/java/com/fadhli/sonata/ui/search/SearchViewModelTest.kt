@@ -743,4 +743,111 @@ class SearchViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    // ========== 3c-14: results ranked by matchRank within each section ==========
+
+    @Test
+    fun `artistResults are ranked exact, then prefix, then word-prefix, then contains`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val tracks = listOf(createFakeTrack(1, "Track 1"))
+            val artists = listOf(
+                createFakeArtist(1, "Fred Again.."),
+                createFakeArtist(2, "Simply Red"),
+                createFakeArtist(3, "Red Velvet"),
+                createFakeArtist(4, "Red"),
+            )
+            val viewModel = createViewModel(tracks, emptyList(), artists)
+
+            viewModel.uiState.test {
+                awaitItem() // Loading
+                awaitItem() // Loaded, blank query
+                viewModel.onQueryChange("red")
+                val loadedState = awaitItem() as SearchUiState.Loaded
+                assertThat(loadedState.artistResults.map { it.name })
+                    .containsExactly("Red", "Red Velvet", "Simply Red", "Fred Again..").inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `artist ranking happens before the cap so the best match is never dropped`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val tracks = listOf(createFakeTrack(1, "Track 1"))
+            // Five CONTAINS matches come first in the repository order; the EXACT one is last.
+            val artists = (1L..5L).map { createFakeArtist(it, "Fred $it") } + createFakeArtist(6, "Red")
+            val viewModel = createViewModel(tracks, emptyList(), artists)
+
+            viewModel.uiState.test {
+                awaitItem() // Loading
+                awaitItem() // Loaded, blank query
+                viewModel.onQueryChange("red")
+                val loadedState = awaitItem() as SearchUiState.Loaded
+                assertThat(loadedState.artistResults).hasSize(SEARCH_GROUP_CAP)
+                assertThat(loadedState.artistResults.first().name).isEqualTo("Red")
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `albumResults are ranked exact, then prefix, then word-prefix`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val tracks = listOf(createFakeTrack(1, "Track 1"))
+            val albums = listOf(
+                createFakeAlbum(1, "Shared Red"),
+                createFakeAlbum(2, "Redemption"),
+                createFakeAlbum(3, "Red"),
+            )
+            val viewModel = createViewModel(tracks, albums, emptyList())
+
+            viewModel.uiState.test {
+                awaitItem() // Loading
+                awaitItem() // Loaded, blank query
+                viewModel.onQueryChange("red")
+                val loadedState = awaitItem() as SearchUiState.Loaded
+                assertThat(loadedState.albumResults.map { it.title })
+                    .containsExactly("Red", "Redemption", "Shared Red").inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `results with equal rank keep the repository order`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val tracks = listOf(createFakeTrack(1, "Track 1"))
+            // Both are PREFIX matches. Neither is alphabetically first in input order, so the
+            // result must keep the input order rather than re-sort by name.
+            val artists = listOf(createFakeArtist(1, "Red Velvet"), createFakeArtist(2, "Red Hot"))
+            val viewModel = createViewModel(tracks, emptyList(), artists)
+
+            viewModel.uiState.test {
+                awaitItem() // Loading
+                awaitItem() // Loaded, blank query
+                viewModel.onQueryChange("red")
+                val loadedState = awaitItem() as SearchUiState.Loaded
+                assertThat(loadedState.artistResults.map { it.name })
+                    .containsExactly("Red Velvet", "Red Hot").inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `songs are ranked by title match quality and stay uncapped`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val tracks = listOf(
+                createFakeTrack(1, "Fred Again"),
+                createFakeTrack(2, "Red Light"),
+                createFakeTrack(3, "Red"),
+            )
+            val viewModel = createViewModel(tracks, emptyList(), emptyList())
+
+            viewModel.uiState.test {
+                awaitItem() // Loading
+                awaitItem() // Loaded, blank query
+                viewModel.onQueryChange("red")
+                val loadedState = awaitItem() as SearchUiState.Loaded
+                assertThat(loadedState.results.map { it.title })
+                    .containsExactly("Red", "Red Light", "Fred Again").inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
 }

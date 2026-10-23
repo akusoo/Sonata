@@ -1479,6 +1479,7 @@ One line per GitHub issue, added inside its PR by the worker session: `- [x] #<n
 - [x] #20 Now Playing more shows a snackbar when the playing song is gone from the library; playlist delete dialog states the song count (plurals); idle search copy mentions playlists (merged 2026-10-18)
 - [x] #25 README.md rewritten: screenshots, features, install via Obtainium, build commands, tech stack, development workflow, privacy (merged 2026-10-18)
 - [x] #14 "rescan library" button on the Library empty states and in the Sort & Filter sheet asks the system scanner to scan the Music folder, with snackbar feedback (merged 2026-10-23)
+- [x] #41 Opening Now Playing no longer makes the art jump: its layout ignores the mini player's height, it slides up over an opaque background while the screen below holds still (`screenBottomPadding`, NavHost transitions) (merged 2026-10-23)
 
 Not included, deliberately: the three Figma-only documentation boards (component sheet, motion frame-strips, notification spec) and the Settings board.
 

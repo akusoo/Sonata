@@ -55,6 +55,7 @@ small enough to actually finish.
 - Background playback via Media3 `MediaSessionService`: survives app close,
   shows a media notification, and exposes lockscreen/quick-settings controls.
 - Queue management: play next, add to queue, shuffle, repeat (off/one/all).
+- Weighted smart shuffle (added 2026-10-23, issue #67): smart shuffle's picks stay connected to the playing track (static genre families, artist and year for untagged songs), favour favorites, high ratings and often-listened songs, skip low-rated and recently heard songs, leave room for unheard songs, learn from listening order and skipped suggestions, and have a strict/balanced/free setting. All on-device: no network, no ML model, no audio analysis.
 - Playlists: create, rename, delete, add/remove tracks, reorder.
 - Favorites/liked songs.
 - Pinned playlists (added 2026-09-20): pin a playlist to surface it as a tile at the top of the Playlists screen; unpin from the tile or the list. Not in the original scope — added at the owner's decision during the Concept C component pass (see `docs/ROADMAP.md`, Phase 3b).

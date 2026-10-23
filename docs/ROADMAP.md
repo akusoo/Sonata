@@ -1493,6 +1493,8 @@ Not included, deliberately: the three Figma-only documentation boards (component
 - [ ] Playback speed control.
 - [ ] Gapless playback & crossfade.
 - [ ] Folder-browsing view.
+  - [ ] i54-a Browse by genre (issue #54) — see docs/handoffs/i54-a-browse-by-genre.md. Depends on nothing; runs after i50-a/i50-b (shared files). Genre read from MediaStore (GENRE column on API 30+, Genres table on 26-29) inside the one shared scan, ID3v1 codes like "(17)" normalized once into `Track.genre`, `genres()`/`tracksForGenre()` derived from `tracks()`. Library gets a GENRES sub-tab (the sub-tab row scrolls when it does not fit) and a genre detail screen. "No genre" entry last.
+  - [ ] i54-b Browse by folder (issue #54) — see docs/handoffs/i54-b-browse-by-folder.md. Depends on i54-a and i50-a (`Track.folder`). FOLDERS sub-tab: flat list of folders that hold songs (name, parent path, count), folder detail screen with play all/shuffle. Folders hidden by the #50 filter do not show.
 - [ ] Tag/metadata editing.
 - [ ] Lyrics (embedded tag, then `.lrc` sidecar).
 - [ ] Home screen widget.

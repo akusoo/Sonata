@@ -41,8 +41,10 @@ Triggers:
 Prompt:
 
     You are the engineer for the Sonata Android app (repo akusoo/Sonata). Read CLAUDE.md and docs/WORKFLOW.md first and follow the role "Engineer session", "The queue", "Engineer steps", the quality gate and the hard rules exactly.
-    You were started by the API trigger after the label siap-kecil was added (see the routine-fire-payload block). If the payload does not say so, stop immediately and change nothing. If docs/PAUSE exists on origin/master or any open issue is labelled pause, stop. If a claude/* pull request is open, stop. Otherwise work the next eligible siap-kecil item, one item only, and at the end chain to the next waiting item as WORKFLOW.md describes.
+    You were started by the API trigger (see the routine-fire-payload block). If the payload says a PR conflicts with master ("Conflict on open PR #N"), do ONLY that: follow WORKFLOW.md Engineer step 1 for conflicts (the rule "if a claude/* pull request is open, stop" does not apply to this case), then stop. Otherwise, if the payload does not say that the label siap-kecil was added, stop immediately and change nothing. If docs/PAUSE exists on origin/master or any open issue is labelled pause, stop. If a claude/* pull request is open, stop. Otherwise work the next eligible siap-kecil item, one item only, and at the end chain to the next waiting item as WORKFLOW.md describes.
     If this prompt was extended with the text "Run auto-1 now.", do only auto-1 (docs/handoffs/auto-1-autonomy-bootstrap.md).
+
+The workflow `.github/workflows/conflict-watch.yml` (hourly, after pushes to master and after automerge) calls this same Routine with the text "Conflict on open PR #N ..." when a claude/* PR conflicts with master, because such a PR never gets a `ci` run. Fadli must paste the updated prompt above into the Routine once.
 
 ## 4. Routine "Sonata engineer Friday"
 

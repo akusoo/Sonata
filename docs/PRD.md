@@ -67,7 +67,7 @@ small enough to actually finish.
 - Sleep timer.
 - Playback speed control.
 - Gapless playback & crossfade.
-- Folder-browsing view (for people who organize by folder, not tags).
+- Folder-browsing view (for people who organize by folder, not tags), and browsing by genre (added 2026-10-23, issue #54): genre and folder sub-tabs in Library.
 - Tag/metadata editing (title/artist/album/art) for files with messy tags.
 - Lyrics display (embedded lyrics tags, then `.lrc` sidecar files).
 - Home screen widget (mini-player + play/pause/skip).

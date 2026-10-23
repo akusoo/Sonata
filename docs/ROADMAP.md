@@ -1504,6 +1504,9 @@ Not included, deliberately: the three Figma-only documentation boards (component
 - [ ] Volume normalization (ReplayGain, issue #49).
   - [ ] i49-a ReplayGain in playback - see docs/handoffs/i49-a-replaygain-playback.md. Depends on nothing. Reads track/album ReplayGain tags from Media3's own metadata, applies the gain in an audio processor (no boost past the peak), saved mode off/track/album, default track.
   - [ ] i49-b ReplayGain setting row - see docs/handoffs/i49-b-replaygain-settings.md. Depends on i49-a. Settings > Audio row "Volume normalization" with off / track / album.
+- [ ] Listening stats, the "edition" page (issue #59).
+  - [ ] i59-a Listening stats, data layer - see docs/handoffs/i59-a-stats-data.md. Depends on i52. Pure `computeStats` over the `listens` table + `tracks()`: calendar ranges week (from Monday)/month/year/all time in the phone's zone, top 5 tracks/artists/albums, total time (estimated from track length), busiest day; `StatsRepository.stats(range)`; one new DAO range query, no schema change.
+  - [ ] i59-b Listening stats screen - see docs/handoffs/i59-b-stats-edition-screen.md. Depends on i59-a. Newspaper-style page (ghost word EDITION, accent rule, dashed dividers, ledger rows) opened from the Settings > Library listening history row; week/month/year/all time underline links, default month; empty state per range; display-only rows.
 - [ ] Playlist import/export (`.m3u`).
 - [ ] Android Auto support.
 - [ ] Track rating 1-5 stars (issue #66).

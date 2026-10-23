@@ -15,11 +15,11 @@ PM DECISIONS
 3. Range picker: four underline links in one row, "week", "month", "year", "all time" (text-underline navigation, no chips or boxes). The selected one is ink with the 2dp underline, the others are muted. Default is "month". The choice is kept in the ViewModel for the life of the screen only, not saved.
 4. Layout, top to bottom (newspaper front page):
    - Masthead line in mono: the range in words and dates, e.g. "edition · 1–23 oct 2026" (all time: "since <date of the first listen>").
-   - Lead: the total listening time in big Archivo Black ("12 h", under an hour "45 min"), with a mono line under it: "about · <N> plays". Then one accent rule (decorative #FF2F6B line, never a fill).
+   - Lead: the total listening time in big Archivo Black ("12 h", under an hour "45 min"), with a mono line under it: "<N> plays". Then one accent rule (decorative #FF2F6B line, never a fill).
    - "busiest day": the date in words ("friday 23 oct") with its time and plays on the right.
    - Three sections with `SectionHeader`: "top tracks", "top artists", "top albums", up to 5 ledger-style rows each: a rank number in mono, name and secondary line (artist, or album artist), the play count on the right. Dashed dividers between rows and between sections, like the existing ledger lists.
    - Rows are display only in this slice (no tap, no overflow). Opening the album or artist from here is a possible later wish, not part of #59.
-5. Empty state: when the selected range is `Empty`, the range picker stays and the rest is the existing `EmptyState` with the ghost word behind it, e.g. "No listens yet" + "Songs you play for at least 30 seconds show up here." (this week: "...this week."). Never a blank page. While loading, the existing loading treatment.
+5. Empty state: when the selected range is `Empty`, the range picker stays and the rest is the existing `EmptyState` with the ghost word behind it, e.g. "No listens yet" + "Songs you listen to show up here." (this week: "...this week."). Never a blank page. While loading, the existing loading treatment.
 6. Accessibility: the rank, name and count of each row are read as one TalkBack item ("1, Song, Artist, 14 plays"); the range links are selectable with the selected state announced; 48dp touch targets on the links.
 
 SCOPE
@@ -38,7 +38,7 @@ TESTS (test-writer first)
 
 DONE MEANS
 - Settings > Library > listening history opens the edition page; all four ranges switch; the empty state shows when a range has no listens; `ci` green; screenshots looked at.
-- `docs/status/i59-b.md` says plainly, as Fadli asked: the look still needs Fadli's eye on his phone, because there is no Figma board for this screen. Also that the numbers on real data, and how the screen feels at large font sizes, could not be checked without a device. Listening time is an estimate (see i59-a).
+- `docs/status/i59-b.md` says plainly, as Fadli asked: the look still needs Fadli's eye on his phone, because there is no Figma board for this screen. Also that the numbers on real data, and how the screen feels at large font sizes, could not be checked without a device.
 - ROADMAP: tick i59-b and add the "Autonomous changes" line for #59.
 - PR body: `Closes #59`, `## Catatan rilis` in plain Indonesian, e.g. "Halaman statistik baru bergaya koran: lagu, artis, dan album teratas, total jam dengar, dan hari paling ramai, untuk minggu, bulan, tahun, dan seluruh waktu. Buka lewat Pengaturan → listening history. Tampilannya belum final, mohon dicek."
 

@@ -55,24 +55,31 @@ small enough to actually finish.
 - Background playback via Media3 `MediaSessionService`: survives app close,
   shows a media notification, and exposes lockscreen/quick-settings controls.
 - Queue management: play next, add to queue, shuffle, repeat (off/one/all).
+- Weighted smart shuffle (added 2026-10-23, issue #67): smart shuffle's picks stay connected to the playing track (static genre families, artist and year for untagged songs), favour favorites, high ratings and often-listened songs, skip low-rated and recently heard songs, leave room for unheard songs, learn from listening order and skipped suggestions, and have a strict/balanced/free setting. All on-device: no network, no ML model, no audio analysis.
 - Playlists: create, rename, delete, add/remove tracks, reorder.
 - Favorites/liked songs.
 - Pinned playlists (added 2026-09-20): pin a playlist to surface it as a tile at the top of the Playlists screen; unpin from the tile or the list. Not in the original scope — added at the owner's decision during the Concept C component pass (see `docs/ROADMAP.md`, Phase 3b).
 - Concept C ("Deconstructed") theming — one fixed light visual identity (no light/dark toggle, no Material You dynamic color): newsprint ground, ink type, shock-pink accent used only as a line/underline. See Design principles above.
 - Album art loading with in-memory + disk caching (no jank on scroll).
-- Settings screen (added 2026-10-18, issue #15): About (app name, version name and code as installed), Library (track count, rescan), Audio (system equalizer, once it exists), open-source licenses shown offline. Room for Backup (export/import) and Crash log later. No theme toggle and no toggles for behaviour that is always on.
+- Settings screen (added 2026-10-18, issue #15): About (app name, version name and code as installed), Library (track count, rescan), Audio (system equalizer, once it exists), open-source licenses shown offline. Room for Backup (export/import) and Crash log later. No theme toggle and no toggles for behaviour that is always on. Library filters (added 2026-10-23, issue #50): hide tracks shorter than a minimum length (default 30 s) and tracks in excluded folders, so voice notes and recordings stay out of the library.
+- Listening history (added 2026-10-23, issue #52, revised the same day): every play is recorded on the device as raw data (track, start date and time, milliseconds actually listened, track duration, and source: own tap, queue/auto-advance, or smart shuffle). "Listened" (at least 30 seconds or half the track, whichever is shorter) and "skipped" are derived from those numbers, never stored, so the threshold can change without a migration. Foundation for later automatic collections, statistics, recommendations and skip signals. Kept forever, never leaves the phone (this is not analytics/telemetry). The tap-only play counts behind the "most played" strip stay a separate, unchanged signal. When Backup (export/import) is built, its versioned file must include the listening history (all raw fields) and play counts as well as favorites and playlists.
 
 ## Phase 2+ (post-MVP, roughly in priority order)
 
 - Sleep timer.
 - Playback speed control.
 - Gapless playback & crossfade.
-- Folder-browsing view (for people who organize by folder, not tags).
+- Folder-browsing view (for people who organize by folder, not tags), and browsing by genre (added 2026-10-23, issue #54): genre and folder sub-tabs in Library.
 - Tag/metadata editing (title/artist/album/art) for files with messy tags.
 - Lyrics display (embedded lyrics tags, then `.lrc` sidecar files).
 - Home screen widget (mini-player + play/pause/skip).
 - Android Auto support.
 - Equalizer / audio effects (bass boost, reverb presets).
+- Volume normalization from existing ReplayGain tags (track/album, off by choice in Settings), added 2026-10-23 at the owner's request (issue #49). No loudness analysis of our own yet.
+- Listening stats, a newspaper-style "edition" page (added 2026-10-23, issue #59): top tracks, artists and albums, total listening time and busiest day for this week, month, year or all time, computed on the device from the listening history (issue #52). Nothing is stored or sent anywhere (not analytics/telemetry), no sharing or image export.
+- "On this day" strip in the Library (songs listened to around today's date in earlier years), added 2026-10-23 at the owner's request (issue #57). Built only on the dated listen history of issue #52; hidden when there is no such history, never filled with sample data.
+- Track rating 1-5 stars (added 2026-10-23, issue #66): rated from the track overflow sheet (Now Playing `more`) and the track info sheet, tapping the same star clears it; sort by rating and a minimum-rating filter in Sort & Filter. Separate from favorites, which stay. Stored on the device only, never written to file tags. When Backup (export/import) is built, its versioned file must include ratings too.
+- Auto-play when headphones connect (added 2026-10-23, issue #51), limited by choice: a Settings switch (default off) that resumes the current queue when wired/USB/Bluetooth headphones connect, only while the app process is alive. No new permission (no BLUETOOTH_CONNECT), never starts over another app playing or with an empty queue.
 - Playlist import/export (`.m3u`) for exchanging playlists with other apps (issue #55): export one playlist, import a file with a found / not-found preview, never overwrite an existing playlist without confirmation. The full backup of favorites and playlists is a separate item.
 
 ## Explicitly out of scope

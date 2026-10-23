@@ -73,13 +73,14 @@ class SearchViewModel(
     ) { tracks, favoriteIds, artists, albums, currentQuery ->
         SearchUiState.Loaded(
             query = currentQuery,
-            // Songs are never capped (the design has no "see all songs" screen, and tracks are
+            // Each group is ranked by matchRank BEFORE the cap (so the best match is never cut), equal
+            // rank keeps the repository order. Songs are never capped (the design has no "see all songs" screen, and tracks are
             // the group people search for); artists and albums are, so a query that happens to
             // match many names does not bury the songs.
-            results = tracks.filter { matchesQuery(it, currentQuery) },
+            results = rankedTracks(tracks, currentQuery),
             favoriteTrackIds = favoriteIds,
-            artistResults = artists.filter { matchesArtist(it, currentQuery) }.take(SEARCH_GROUP_CAP),
-            albumResults = albums.filter { matchesAlbum(it, currentQuery) }.take(SEARCH_GROUP_CAP),
+            artistResults = rankedBy(artists, currentQuery, Artist::name).take(SEARCH_GROUP_CAP),
+            albumResults = rankedBy(albums, currentQuery, Album::title).take(SEARCH_GROUP_CAP),
         ) as SearchUiState
     }
         // The filter above is CPU work (per-track lowercase + substring
@@ -185,4 +186,31 @@ private fun containsQuery(text: String, query: String): Boolean {
     val trimmedQuery = query.trim()
     if (trimmedQuery.isEmpty()) return false
     return text.lowercase().contains(trimmedQuery.lowercase())
+}
+
+/** Items whose [name] matches [query], best [matchRank] first; equal ranks keep their input order (stable sort). */
+private fun <T> rankedBy(items: List<T>, query: String, name: (T) -> String): List<T> =
+    items.mapNotNull { item -> matchRank(name(item), query)?.let { item to it.ordinal } }
+        .sortedBy { it.second }
+        .map { it.first }
+
+/**
+ * Tracks matching [query] (title, artist or album per [matchesQuery]), ranked by title match
+ * quality first; a track that matches only through its artist or album ranks after every title
+ * match, ordered by that match's rank. Equal ranks keep the repository order.
+ */
+private fun rankedTracks(tracks: List<Track>, query: String): List<Track> =
+    tracks.filter { matchesQuery(it, query) }
+        .map { track -> track to trackRankKey(track, query) }
+        .sortedBy { it.second }
+        .map { it.first }
+
+private fun trackRankKey(track: Track, query: String): Int {
+    matchRank(track.title, query)?.let { return it.ordinal }
+    val other = minOf(
+        matchRank(track.album, query)?.ordinal ?: Int.MAX_VALUE,
+        track.artists.minOf { matchRank(it, query)?.ordinal ?: Int.MAX_VALUE },
+        matchRank(track.artist, query)?.ordinal ?: Int.MAX_VALUE,
+    )
+    return MatchRank.entries.size + if (other == Int.MAX_VALUE) 0 else other
 }

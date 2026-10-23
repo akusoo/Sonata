@@ -1,6 +1,7 @@
 package com.fadhli.sonata.data.model
 
 import android.net.Uri
+import com.fadhli.sonata.data.library.splitArtists
 
 /**
  * A single playable audio track, as read from [android.provider.MediaStore].
@@ -13,8 +14,11 @@ import android.net.Uri
  *   the value Room will use as a foreign key for playlists/favorites/play
  *   history once `data/db` lands (a separate roadmap item).
  * @property title track title, or a placeholder if MediaStore has no tag.
- * @property artist artist name, or a placeholder if MediaStore has no tag.
- * @property artistId MediaStore `ARTIST_ID`, used to group into [Artist].
+ * @property artist artist tag as tagged (display string for rows, e.g. "A & B"), or a placeholder.
+ * @property artistId MediaStore `ARTIST_ID` for the raw [artist] string. No longer artist identity
+ *   (3c-14): artists are the names in [artists], identified by `syntheticArtistId`.
+ * @property artists the individual artists [artist] credits, in tag order (first = primary);
+ *   defaults to `splitArtists(artist)`.
  * @property album album title, or a placeholder if MediaStore has no tag.
  * @property albumId MediaStore `ALBUM_ID`, used to group into [Album].
  * @property durationMs track length in milliseconds.
@@ -47,4 +51,5 @@ data class Track(
     val contentUri: Uri,
     val albumArtUri: Uri,
     val year: Int? = null,
+    val artists: List<String> = splitArtists(artist),
 )

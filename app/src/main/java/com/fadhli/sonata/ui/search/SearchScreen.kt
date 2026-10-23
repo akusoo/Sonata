@@ -45,7 +45,8 @@ private const val NO_RESULTS_QUERY_MAX_CHARS = 24
  * - [SearchUiState.Loaded] with blank query: centered resting-hint text.
  * - [SearchUiState.Loaded] with query but zero results: centered no-results message.
  * - [SearchUiState.Loaded] with results: a [LazyColumn] of up to three groups, each under a
- *   [SectionHeader]: Songs (track rows, uncapped), Artists and Albums (capped in the view model).
+ *   [SectionHeader], in the order Artists, Albums (both capped in the view model), Songs (track rows, uncapped).
+ *   Each group is ranked by match quality in the view model.
  */
 @Composable
 fun SearchScreen(
@@ -88,19 +89,6 @@ fun SearchScreen(
                 // Three groups, each shown only when it has matches. Keys are prefixed per group so a
                 // track, an artist and an album that share an id cannot collide in one LazyColumn.
                 else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    if (state.results.isNotEmpty()) {
-                        item(key = "songsHeader") { SectionHeader(stringResource(R.string.detail_section_songs)) }
-                        itemsIndexed(state.results, key = { _, track -> "t${track.id}" }) { index, track ->
-                            // The same shared row as the Library's Tracks tab.
-                            LedgerTrackRow(
-                                track = track,
-                                showDivider = showsDividerAfter(index, state.results.size),
-                                onClick = { onTrackClick(index) },
-                                onOverflowClick = { onTrackOverflowClick(index) },
-                                isFavorite = track.id in state.favoriteTrackIds,
-                            )
-                        }
-                    }
                     if (state.artistResults.isNotEmpty()) {
                         item(key = "artistsHeader") { SectionHeader(stringResource(R.string.detail_section_artists)) }
                         itemsIndexed(state.artistResults, key = { _, artist -> "a${artist.id}" }) { index, artist ->
@@ -130,6 +118,19 @@ fun SearchScreen(
                                         modifier = Modifier.size(48.dp),
                                     )
                                 },
+                            )
+                        }
+                    }
+                    if (state.results.isNotEmpty()) {
+                        item(key = "songsHeader") { SectionHeader(stringResource(R.string.detail_section_songs)) }
+                        itemsIndexed(state.results, key = { _, track -> "t${track.id}" }) { index, track ->
+                            // The same shared row as the Library's Tracks tab.
+                            LedgerTrackRow(
+                                track = track,
+                                showDivider = showsDividerAfter(index, state.results.size),
+                                onClick = { onTrackClick(index) },
+                                onOverflowClick = { onTrackOverflowClick(index) },
+                                isFavorite = track.id in state.favoriteTrackIds,
                             )
                         }
                     }

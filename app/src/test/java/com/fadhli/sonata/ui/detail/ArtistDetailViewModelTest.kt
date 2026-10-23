@@ -129,7 +129,7 @@ class ArtistDetailViewModelTest {
         )
         val tracks = listOf(
             createFakeTrack(1, "Track 1", artistId = 1L, albumId = 1L),
-            createFakeTrack(2, "Track 2", artistId = 1L, albumId = 1L),
+            createFakeTrack(2, "Track 2", artistId = 1L, albumId = 2L),
         )
         val mediaLibraryRepository = mockk<MediaLibraryRepository> {
             every { artists() } returns flowOf(listOf(artist))
@@ -197,7 +197,7 @@ class ArtistDetailViewModelTest {
     }
 
     @Test
-    fun `Loaded contains only albums belonging to the artist, keeping repository order`() =
+    fun `Loaded contains only albums holding a track of the artist, keeping repository order`() =
         runTest(mainDispatcherRule.dispatcher) {
             val artist = createFakeArtist(1, "Test Artist")
             val allAlbums = listOf(
@@ -209,8 +209,10 @@ class ArtistDetailViewModelTest {
                 allAlbums[0],
                 allAlbums[2],
             )
+            // 3c-14: the strip is "albums holding one of the artist's tracks", not Album.artistId.
             val tracks = listOf(
                 createFakeTrack(1, "Track 1", artistId = 1L, albumId = 1L),
+                createFakeTrack(3, "Track 3", artistId = 1L, albumId = 3L),
             )
             val mediaLibraryRepository = mockk<MediaLibraryRepository> {
                 every { artists() } returns flowOf(listOf(artist))
@@ -235,14 +237,14 @@ class ArtistDetailViewModelTest {
         }
 
     @Test
-    fun `Loaded has empty albums list when artist has no albums`() = runTest(mainDispatcherRule.dispatcher) {
+    fun `Loaded has empty albums list when none of the artist's tracks are on a listed album`() = runTest(mainDispatcherRule.dispatcher) {
         val artist = createFakeArtist(1, "Test Artist")
         val allAlbums = listOf(
             createFakeAlbum(1, "Album 1", artistId = 2L),
             createFakeAlbum(2, "Album 2", artistId = 2L),
         )
         val tracks = listOf(
-            createFakeTrack(1, "Track 1", artistId = 1L, albumId = 2L),
+            createFakeTrack(1, "Track 1", artistId = 1L, albumId = 9L),
         )
         val mediaLibraryRepository = mockk<MediaLibraryRepository> {
             every { artists() } returns flowOf(listOf(artist))

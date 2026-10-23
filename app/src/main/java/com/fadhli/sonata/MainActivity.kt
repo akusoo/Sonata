@@ -110,6 +110,7 @@ import com.fadhli.sonata.ui.sheets.TrackInfoSheet
 import com.fadhli.sonata.ui.sheets.TrackOverflowSheet
 import com.fadhli.sonata.ui.library.SortFilterDraft
 import com.fadhli.sonata.data.library.TrackDetails
+import com.fadhli.sonata.data.library.primaryArtistId
 import com.fadhli.sonata.data.model.Track
 import androidx.compose.runtime.produceState
 import com.fadhli.sonata.ui.playlist.AddToPlaylistSheetContent
@@ -766,7 +767,7 @@ class MainActivity : ComponentActivity() {
                                         navController.navigate(albumDetailRoute(track.albumId)) { launchSingleTop = true }
                                     },
                                     onGoToArtist = {
-                                        navController.navigate(artistDetailRoute(track.artistId)) { launchSingleTop = true }
+                                        navController.navigate(artistDetailRoute(primaryArtistId(track))) { launchSingleTop = true }
                                     },
                                     onTrackInfo = { infoTrack = track },
                                     onDismiss = { overflowTrack = null },

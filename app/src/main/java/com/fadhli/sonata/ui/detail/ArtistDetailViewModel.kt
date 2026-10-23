@@ -18,12 +18,12 @@ import kotlinx.coroutines.flow.stateIn
 /**
  * Drives the Artist detail screen: the artist row (picked from `artists()` by
  * id), the artist's albums for the strip (`albums()` filtered to
- * `artistId == id`, in the repository's title order), the artist's tracks
- * grouped by album, and the play all / shuffle / row-tap actions.
+ * holding at least one of the artist's tracks, in the repository's title order), the
+ * artist's tracks grouped by album, and the play all / shuffle / row-tap actions.
  *
- * Note: an album belongs to the artist of its first track (see `deriveAlbums`),
- * so a compilation shows in the strip of one artist only, while all of an
- * artist's tracks appear in the Tracks section.
+ * Note (3c-14): the strip is every album with a track by this artist, collaborations
+ * included, so a compilation or shared album now shows for each artist on it (it used to show
+ * only for the album's first-track artist).
  *
  * Loading until all flows have emitted; NotFound if no artist has [artistId].
 
@@ -48,9 +48,10 @@ class ArtistDetailViewModel(
     ) { artists, albums, tracks, favoriteTrackIds ->
         val artist = artists.firstOrNull { it.id == artistId }
         if (artist != null) {
+            val albumIds = tracks.mapTo(HashSet()) { it.albumId }
             ArtistDetailUiState.Loaded(
                 artist = artist,
-                albums = albums.filter { it.artistId == artistId },
+                albums = albums.filter { it.id in albumIds },
                 tracks = tracks,
                 favoriteTrackIds = favoriteTrackIds,
             )

@@ -14,6 +14,7 @@ data class Album(
     val id: Long,
     val title: String,
     val artist: String,
+    /** MediaStore `ARTIST_ID` of the first track's raw artist tag; not artist identity (3c-14). */
     val artistId: Long,
     val trackCount: Int,
     val albumArtUri: Uri,

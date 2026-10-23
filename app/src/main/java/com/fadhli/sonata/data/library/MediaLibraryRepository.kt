@@ -278,40 +278,58 @@ private fun mostCommonEarliestYear(counts: Map<Int, Int>): Int? =
     counts.entries.minWithOrNull(compareByDescending<Map.Entry<Int, Int>> { it.value }.thenBy { it.key })?.key
 
 /**
- * Groups [tracks] into one [Artist] per distinct `ARTIST_ID`, sorted by name.
+ * Groups [tracks] into one [Artist] per distinct split artist name (3c-14), sorted by name.
+ * A collaboration track ("A & B") counts for, and is listed under, every artist it credits;
+ * identity is `syntheticArtistId(name)`, never MediaStore's `ARTIST_ID`. The name shown is
+ * the first spelling encountered.
  *
  * Also fills the derived fields: total duration, and the representative track,
  * which is that of the artist's first album by title (case-insensitive; ties
  * by album id). Always passes the real track URI explicitly rather than
  * relying on the constructor default.
  */
-internal fun deriveArtists(tracks: List<Track>): List<Artist> =
-    tracks.groupBy { it.artistId }
-        .map { (artistId, tracksByArtist) ->
-            var durationMs = 0L
-            // Per album: its title as first seen (matches deriveAlbums) and its representative track so far.
-            val albums = HashMap<Long, AlbumPick>()
-            for (track in tracksByArtist) {
-                durationMs += track.durationMs
-                val pick = albums[track.albumId]
-                if (pick == null) {
-                    albums[track.albumId] = AlbumPick(track.albumId, track.album.lowercase(), track)
-                } else if (REPRESENTATIVE_TRACK_ORDER.compare(track, pick.representative) < 0) {
-                    pick.representative = track
-                }
-            }
-            val firstAlbum = albums.values.minWith(compareBy<AlbumPick> { it.lowercaseTitle }.thenBy { it.albumId })
-            Artist(
-                id = artistId,
-                name = tracksByArtist.first().artist,
-                trackCount = tracksByArtist.size,
-                albumCount = albums.size,
-                representativeTrackId = firstAlbum.representative.id,
-                representativeTrackUri = firstAlbum.representative.contentUri,
-                durationMs = durationMs,
-            )
+internal fun deriveArtists(tracks: List<Track>): List<Artist> {
+    val builders = LinkedHashMap<Long, ArtistBuilder>()
+    for (track in tracks) {
+        for (name in track.artists) {
+            builders.getOrPut(syntheticArtistId(name)) { ArtistBuilder(name) }.add(track)
         }
-        .sortedBy { it.name.lowercase() }
+    }
+    return builders.map { (artistId, builder) -> builder.build(artistId) }.sortedBy { it.name.lowercase() }
+}
+
+/** Accumulates one artist's tracks for [deriveArtists]. */
+private class ArtistBuilder(val name: String) {
+    private var trackCount = 0
+    private var durationMs = 0L
+
+    // Per album: its title as first seen (matches deriveAlbums) and its representative track so far.
+    private val albums = HashMap<Long, AlbumPick>()
+
+    fun add(track: Track) {
+        trackCount++
+        durationMs += track.durationMs
+        val pick = albums[track.albumId]
+        if (pick == null) {
+            albums[track.albumId] = AlbumPick(track.albumId, track.album.lowercase(), track)
+        } else if (REPRESENTATIVE_TRACK_ORDER.compare(track, pick.representative) < 0) {
+            pick.representative = track
+        }
+    }
+
+    fun build(artistId: Long): Artist {
+        val firstAlbum = albums.values.minWith(compareBy<AlbumPick> { it.lowercaseTitle }.thenBy { it.albumId })
+        return Artist(
+            id = artistId,
+            name = name,
+            trackCount = trackCount,
+            albumCount = albums.size,
+            representativeTrackId = firstAlbum.representative.id,
+            representativeTrackUri = firstAlbum.representative.contentUri,
+            durationMs = durationMs,
+        )
+    }
+}
 
 /** Scratch state for [deriveArtists]: one album's sort key and its best representative track so far. */
 private class AlbumPick(val albumId: Long, val lowercaseTitle: String, var representative: Track)
@@ -331,12 +349,13 @@ internal fun tracksOfAlbum(tracks: List<Track>, albumId: Long): List<Track> =
     tracks.filter { it.albumId == albumId }.sortedWith(REPRESENTATIVE_TRACK_ORDER)
 
 /**
- * Filters [tracks] to those by the artist [artistId], grouped by album and sorted:
+ * Filters [tracks] to those crediting the artist [artistId] (a `syntheticArtistId`; collaboration
+ * tracks are included for each participant), grouped by album and sorted:
  * by album title (case-insensitive), then album id, then within each album by track
  * number (nulls last), title (case-insensitive), and id.
  */
 internal fun tracksOfArtist(tracks: List<Track>, artistId: Long): List<Track> =
-    tracks.filter { it.artistId == artistId }.sortedWith(ARTIST_TRACK_ORDER)
+    tracks.filter { track -> track.artists.any { syntheticArtistId(it) == artistId } }.sortedWith(ARTIST_TRACK_ORDER)
 
 /** An artist's tracks grouped by album (title, then id), each album in [REPRESENTATIVE_TRACK_ORDER]. */
 private val ARTIST_TRACK_ORDER: Comparator<Track> =

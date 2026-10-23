@@ -1,5 +1,15 @@
 package com.fadhli.sonata.ui.nowplaying
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -14,6 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -25,7 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import com.fadhli.sonata.ui.common.tornEdgeCycleLength
-import com.fadhli.sonata.ui.common.scrolledTornBarPath
+import com.fadhli.sonata.ui.common.scrolledSmoothTornBarPath
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.remember
@@ -53,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
+import com.fadhli.sonata.playback.RepeatMode
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.cellSizeForTile
 import com.fadhli.sonata.ui.common.EqualizerBars
@@ -76,6 +88,22 @@ private val EDGE_SCROLL_SPEED = 24.dp
 private val WAVE_PERIOD = 67.2.dp
 
 private val SIDE_PADDING = 22.dp
+
+/** The info block's slide-and-fade on a track change, and its crossfade when system animations are off. */
+private const val INFO_SLIDE_MS = 280
+private const val INFO_CROSSFADE_MS = 160
+
+/** Remembers the queue position between track changes so the slide's direction follows it. */
+private class TrackDirectionTracker(private var index: Int, private var trackId: Long) {
+    var direction = WipeDirection.FORWARD
+        private set
+
+    fun update(trackId: Long, index: Int, queueSize: Int, repeatAll: Boolean) {
+        if (trackId != this.trackId) direction = wipeDirection(this.index, index, queueSize, repeatAll)
+        this.trackId = trackId
+        this.index = index
+    }
+}
 
 /** The marquee: 12dp/s with a 2s pause at each end (the design's M-04 values). */
 private val MARQUEE_VELOCITY = 12.dp
@@ -126,12 +154,23 @@ fun MiniPlayer(
     // Only render if there's a current track — the call site in MainActivity
     // checks this, but defend against null anyway.
     val track = state.currentTrack ?: return
-    val textLines = miniPlayerTextLines(track.title, track.artist)
     val description = if (track.artist.isNotBlank()) {
         stringResource(R.string.mini_player_with_artist_content_description, track.title, track.artist)
     } else {
         stringResource(R.string.mini_player_content_description, track.title)
     }
+
+    val animate = rememberAnimationsEnabled()
+    // Which way the info block slides: decided from the queue position going up or down (see wipeDirection),
+    // remembered per track change so the transition spec can read it. A plain holder, not snapshot state: it is
+    // only rewritten when the track id changes, so recomposition repeats the same write.
+    val tracker = remember { TrackDirectionTracker(state.currentMediaItemIndex, track.trackId) }
+    tracker.update(
+        trackId = track.trackId,
+        index = state.currentMediaItemIndex,
+        queueSize = state.queue.size,
+        repeatAll = state.repeatMode == RepeatMode.ALL,
+    )
 
     // The torn top edge drifts sideways while a track plays and stands still when paused (or with system
     // animations off): the pattern's scroll offset in px, advanced by wall-clock time, kept when playback stops.
@@ -161,25 +200,58 @@ fun MiniPlayer(
                     // Now Playing (the drag only starts past the touch slop and only counts past 64dp).
                     .swipeToSkip(onSkipNext = onSkipNextClick, onSkipPrevious = onSkipPreviousClick)
                     .semantics { contentDescription = description }
-                    .padding(start = SIDE_PADDING, top = WAVE_AMPLITUDE),
+                    .padding(top = WAVE_AMPLITUDE),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AlbumArt(
-                    contentUri = track.contentUriForArt(),
-                    shapeKey = track.trackId,
-                    cellSize = cellSizeForTile(THUMBNAIL_SIZE),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(THUMBNAIL_SIZE)
-                        .clearAndSetSemantics {},
-                )
-                Spacer(Modifier.width(14.dp))
-                TrackText(
-                    lines = textLines,
+                // Only the info block (thumbnail and text) slides on a track change; the bar, the EQ and the
+                // play/pause control stay put. The rect clip is the block's own bounds (not the torn edge).
+                AnimatedContent(
+                    targetState = track,
+                    contentKey = { it.trackId },
+                    transitionSpec = {
+                        if (animate) {
+                            val sign = if (tracker.direction == WipeDirection.FORWARD) 1 else -1
+                            (
+                                slideInHorizontally(tween(INFO_SLIDE_MS, easing = FastOutSlowInEasing)) { it * sign } +
+                                    fadeIn(tween(INFO_SLIDE_MS, easing = FastOutSlowInEasing))
+                                ) togetherWith (
+                                slideOutHorizontally(tween(INFO_SLIDE_MS, easing = FastOutSlowInEasing)) { -it * sign } +
+                                    fadeOut(tween(INFO_SLIDE_MS, easing = FastOutSlowInEasing))
+                                ) using SizeTransform(clip = true) { _, _ -> snap() }
+                        } else {
+                            fadeIn(tween(INFO_CROSSFADE_MS)) togetherWith fadeOut(tween(INFO_CROSSFADE_MS)) using
+                                SizeTransform(clip = true) { _, _ -> snap() }
+                        }
+                    },
                     modifier = Modifier
                         .weight(1f)
-                        .clearAndSetSemantics {},
-                )
+                        .fillMaxHeight(),
+                    label = "miniPlayerInfo",
+                ) { shown ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(start = SIDE_PADDING),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AlbumArt(
+                            contentUri = shown.contentUriForArt(),
+                            shapeKey = shown.trackId,
+                            cellSize = cellSizeForTile(THUMBNAIL_SIZE),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(THUMBNAIL_SIZE)
+                                .clearAndSetSemantics {},
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        TrackText(
+                            lines = miniPlayerTextLines(shown.title, shown.artist),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clearAndSetSemantics {},
+                        )
+                    }
+                }
                 Spacer(Modifier.width(14.dp))
                 EqualizerBars(
                     isPlaying = state.isPlaying,
@@ -218,7 +290,7 @@ private fun Modifier.tornBarBackground(scrollOffset: State<Float>): Modifier = d
     onDrawBehind {
         // The scroll offset is read here, in the draw phase, so it redraws without recomposing. The path is
         // rebuilt every frame while it scrolls: about a dozen points, one bar on screen, so this is cheap.
-        val path = scrolledTornBarPath(
+        val path = scrolledSmoothTornBarPath(
             widthPx = size.width,
             heightPx = size.height,
             amplitudePx = amplitudePx,

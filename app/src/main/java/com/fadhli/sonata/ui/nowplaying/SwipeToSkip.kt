@@ -22,13 +22,21 @@ internal val SWIPE_SKIP_THRESHOLD = 64.dp
  * the right [onSkipPrevious] (see [swipeAction]). Only a horizontal drag is claimed, so taps, vertical scrolls
  * and children that consume their own drags (the scrub line) are unaffected. Not a replacement for the
  * transport buttons: TalkBack users still skip with those.
+ *
+ * [onDragProgress] reports the running drag total while the finger moves and [onRelease] the [swipeAction] decided
+ * on release (after the skip callback fired), so a caller can make something follow the finger without a second
+ * threshold rule.
  */
 @Composable
 internal fun Modifier.swipeToSkip(
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
     threshold: Dp = SWIPE_SKIP_THRESHOLD,
+    onDragProgress: (totalPx: Float) -> Unit = {},
+    onRelease: (SwipeAction) -> Unit = {},
 ): Modifier {
+    val currentProgress by rememberUpdatedState(onDragProgress)
+    val currentRelease by rememberUpdatedState(onRelease)
     val currentNext by rememberUpdatedState(onSkipNext)
     val currentPrevious by rememberUpdatedState(onSkipPrevious)
     val thresholdPx = with(LocalDensity.current) { threshold.toPx() }
@@ -36,16 +44,24 @@ internal fun Modifier.swipeToSkip(
         var total = 0f
         detectHorizontalDragGestures(
             onDragStart = { total = 0f },
-            onHorizontalDrag = { _, dragAmount -> total += dragAmount },
+            onHorizontalDrag = { _, dragAmount ->
+                total += dragAmount
+                currentProgress(total)
+            },
             onDragEnd = {
-                when (swipeAction(total, thresholdPx)) {
+                val action = swipeAction(total, thresholdPx)
+                when (action) {
                     SwipeAction.SKIP_NEXT -> currentNext()
                     SwipeAction.SKIP_PREVIOUS -> currentPrevious()
                     SwipeAction.NONE -> Unit
                 }
                 total = 0f
+                currentRelease(action)
             },
-            onDragCancel = { total = 0f },
+            onDragCancel = {
+                total = 0f
+                currentRelease(SwipeAction.NONE)
+            },
         )
     }
 }

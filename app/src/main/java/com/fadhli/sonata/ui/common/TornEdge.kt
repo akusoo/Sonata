@@ -157,6 +157,62 @@ internal fun scrolledTornEdgePoints(
     }
 }
 
+/**
+ * One cubic Bezier piece of a smooth edge. It starts where the previous piece ends (or at [SmoothEdge.start]),
+ * and [end] is the node it reaches; [control1] leaves the start, [control2] arrives at [end].
+ */
+internal data class EdgeCubic(val control1: Offset, val control2: Offset, val end: Offset)
+
+/** A smooth edge: [start], then cubic pieces joined end to start. */
+internal data class SmoothEdge(val start: Offset, val segments: List<EdgeCubic>)
+
+/**
+ * The same window and nodes as [scrolledTornEdgePoints], joined by cubic pieces with horizontal tangents at
+ * every node (each piece's controls sit at the middle x of its chord, at the end heights), so crests and
+ * troughs read as rounded waves instead of sharp teeth. Horizontal tangents make neighbouring pieces meet
+ * without a kink, and because every piece is monotone in y between its two node heights the curve never
+ * leaves `0..amplitudePx`. It passes through exactly the points [scrolledTornEdgePoints] returns (same count
+ * and order), so it is continuous across scroll steps and the cycle wrap like the polyline.
+ */
+internal fun scrolledSmoothTornEdge(
+    widthPx: Float,
+    amplitudePx: Float,
+    basePeriodPx: Float,
+    offsetPx: Float,
+): SmoothEdge {
+    val points = scrolledTornEdgePoints(widthPx, amplitudePx, basePeriodPx, offsetPx)
+    return SmoothEdge(
+        start = points.first(),
+        segments = points.zipWithNext { a, b ->
+            val midX = (a.x + b.x) / 2f
+            EdgeCubic(Offset(midX, a.y), Offset(midX, b.y), b)
+        },
+    )
+}
+
+/**
+ * [scrolledTornBarPath] with the rounded edge of [scrolledSmoothTornEdge]: one closed path, the bar body under
+ * the moving wave. Used by the mini player only; the bottom sheets keep [tornBarPath]'s zigzag.
+ */
+internal fun scrolledSmoothTornBarPath(
+    widthPx: Float,
+    heightPx: Float,
+    amplitudePx: Float,
+    basePeriodPx: Float,
+    offsetPx: Float,
+): Path {
+    val edge = scrolledSmoothTornEdge(widthPx, amplitudePx, basePeriodPx, offsetPx)
+    return Path().apply {
+        moveTo(edge.start.x, edge.start.y)
+        for (seg in edge.segments) {
+            cubicTo(seg.control1.x, seg.control1.y, seg.control2.x, seg.control2.y, seg.end.x, seg.end.y)
+        }
+        lineTo(widthPx, heightPx)
+        lineTo(0f, heightPx)
+        close()
+    }
+}
+
 /** [tornBarPath] for the scrolled wave: one closed path, the bar body under the moving edge. */
 internal fun scrolledTornBarPath(
     widthPx: Float,

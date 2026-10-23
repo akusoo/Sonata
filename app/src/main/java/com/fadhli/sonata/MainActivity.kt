@@ -44,6 +44,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavGraphBuilder
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -167,6 +179,21 @@ private fun NavControllerHeader(
  */
 internal fun shouldShowMiniPlayer(currentRoute: String?, hasCurrentTrack: Boolean): Boolean =
     currentRoute != ROUTE_NOW_PLAYING && currentRoute != ROUTE_QUEUE && hasCurrentTrack
+
+/**
+ * Bottom padding a screen gets under the `Scaffold`. Now Playing ignores the mini player's height
+ * (only the system navigation bar counts): the bar is still animating out while Now Playing slides
+ * in, and a padding that drops to the bare inset at the end made the art tile jump to full size.
+ */
+internal fun screenBottomPadding(route: String?, scaffoldBottom: Dp, navigationBarBottom: Dp): Dp =
+    if (route == ROUTE_NOW_PLAYING) navigationBarBottom else scaffoldBottom
+
+/** Now Playing sliding over the previous screen, which holds still underneath. */
+private const val NOW_PLAYING_SLIDE_MS = 420
+/** navigation-compose's own default fade, kept for every route except Now Playing. */
+private const val NAV_DEFAULT_FADE_MS = 700
+/** Reduce-motion replacement for the slide. */
+private const val NOW_PLAYING_FADE_MS = 100
 
 /** The mini player sliding in after a screen arrives, and out when Now Playing or Queue opens. */
 private const val MINI_PLAYER_ENTER_MS = 260
@@ -400,12 +427,53 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                             ) { innerPadding ->
+                                val layoutDirection = LocalLayoutDirection.current
+                                val scaffoldBottom = innerPadding.calculateBottomPadding()
+                                val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                                val animateNav = rememberAnimationsEnabled()
                                 NavHost(
                                     navController = navController,
                                     startDestination = ROUTE_LIBRARY,
-                                    modifier = Modifier.padding(innerPadding),
+                                    modifier = Modifier.padding(
+                                        start = innerPadding.calculateStartPadding(layoutDirection),
+                                        top = innerPadding.calculateTopPadding(),
+                                        end = innerPadding.calculateEndPadding(layoutDirection),
+                                    ),
+                                    enterTransition = {
+                                        if (targetState.destination.route != ROUTE_NOW_PLAYING) {
+                                            fadeIn(tween(NAV_DEFAULT_FADE_MS))
+                                        } else if (animateNav) {
+                                            slideInVertically(tween(NOW_PLAYING_SLIDE_MS, easing = FastOutSlowInEasing)) { it }
+                                        } else {
+                                            fadeIn(tween(NOW_PLAYING_FADE_MS))
+                                        }
+                                    },
+                                    // The screen under Now Playing holds still instead of fading through it.
+                                    exitTransition = {
+                                        if (targetState.destination.route == ROUTE_NOW_PLAYING) {
+                                            ExitTransition.None
+                                        } else {
+                                            fadeOut(tween(NAV_DEFAULT_FADE_MS))
+                                        }
+                                    },
+                                    popEnterTransition = {
+                                        if (initialState.destination.route == ROUTE_NOW_PLAYING) {
+                                            EnterTransition.None
+                                        } else {
+                                            fadeIn(tween(NAV_DEFAULT_FADE_MS))
+                                        }
+                                    },
+                                    popExitTransition = {
+                                        if (initialState.destination.route != ROUTE_NOW_PLAYING) {
+                                            fadeOut(tween(NAV_DEFAULT_FADE_MS))
+                                        } else if (animateNav) {
+                                            slideOutVertically(tween(NOW_PLAYING_SLIDE_MS, easing = FastOutSlowInEasing)) { it }
+                                        } else {
+                                            fadeOut(tween(NOW_PLAYING_FADE_MS))
+                                        }
+                                    },
                                 ) {
-                                    composable(ROUTE_LIBRARY) {
+                                    screen(ROUTE_LIBRARY, scaffoldBottom, navBarBottom) {
                                         LibraryScreen(
                                             state = libraryState,
                                             albumsState = collectionsViewModel.albumsState,
@@ -444,7 +512,7 @@ class MainActivity : ComponentActivity() {
                                             header = { NavControllerHeader(ROUTE_LIBRARY, navController) },
                                         )
                                     }
-                                    composable(ROUTE_NOW_PLAYING) {
+                                    screen(ROUTE_NOW_PLAYING, scaffoldBottom, navBarBottom) {
                                         NowPlayingScreen(
                                             state = playbackState,
                                             onPlayPauseClick = nowPlayingViewModel::onPlayPauseClick,
@@ -483,7 +551,7 @@ class MainActivity : ComponentActivity() {
                                             },
                                         )
                                     }
-                                    composable(ROUTE_SETTINGS) {
+                                    screen(ROUTE_SETTINGS, scaffoldBottom, navBarBottom) {
                                         // Checked once per Settings entry; decides whether the Audio section exists (i16).
                                         val equalizerAvailable = rememberSystemEqualizerAvailable()
                                         val settingsViewModel: SettingsViewModel = viewModel(
@@ -504,7 +572,7 @@ class MainActivity : ComponentActivity() {
                                             header = { NavControllerHeader(ROUTE_SETTINGS, navController) },
                                         )
                                     }
-                                    composable(ROUTE_LICENSES) {
+                                    screen(ROUTE_LICENSES, scaffoldBottom, navBarBottom) {
                                         LicensesScreen(
                                             entries = OpenSourceLicenses.entries,
                                             onEntryClick = { entry ->
@@ -513,8 +581,10 @@ class MainActivity : ComponentActivity() {
                                             header = { NavControllerHeader(ROUTE_LICENSES, navController) },
                                         )
                                     }
-                                    composable(
+                                    screen(
                                         route = ROUTE_LICENSE_TEXT_PATTERN,
+                                        scaffoldBottom = scaffoldBottom,
+                                        navBarBottom = navBarBottom,
                                         arguments = listOf(navArgument("licenseKey") { type = NavType.StringType }),
                                     ) { backStackEntry ->
                                         val licenseKey = backStackEntry.arguments?.getString("licenseKey").orEmpty()
@@ -536,7 +606,7 @@ class MainActivity : ComponentActivity() {
                                             header = { NavControllerHeader(ROUTE_LICENSE_TEXT_PATTERN, navController) },
                                         )
                                     }
-                                    composable(ROUTE_QUEUE) {
+                                    screen(ROUTE_QUEUE, scaffoldBottom, navBarBottom) {
                                         val queueViewModel: QueueViewModel = viewModel(
                                             factory = QueueViewModel.Factory(app.playbackController, app.mediaLibraryRepository),
                                         )
@@ -551,7 +621,7 @@ class MainActivity : ComponentActivity() {
                                             header = { NavControllerHeader(ROUTE_QUEUE, navController) },
                                         )
                                     }
-                                    composable(ROUTE_SEARCH) {
+                                    screen(ROUTE_SEARCH, scaffoldBottom, navBarBottom) {
                                         val searchViewModel: SearchViewModel = viewModel(
                                             factory = SearchViewModel.Factory(
                                                 app.mediaLibraryRepository,
@@ -592,7 +662,7 @@ class MainActivity : ComponentActivity() {
                                             },
                                         )
                                     }
-                                    composable(ROUTE_PLAYLISTS) {
+                                    screen(ROUTE_PLAYLISTS, scaffoldBottom, navBarBottom) {
                                         val playlistsViewModel: PlaylistsViewModel = viewModel(
                                             factory = PlaylistsViewModel.Factory(app.playlistRepository, app.playbackController),
                                         )
@@ -613,8 +683,10 @@ class MainActivity : ComponentActivity() {
                                             header = { NavControllerHeader(ROUTE_PLAYLISTS, navController) },
                                         )
                                     }
-                                    composable(
+                                    screen(
                                         route = ROUTE_PLAYLIST_DETAIL_PATTERN,
+                                        scaffoldBottom = scaffoldBottom,
+                                        navBarBottom = navBarBottom,
                                         arguments = listOf(navArgument("playlistId") { type = NavType.LongType }),
                                     ) { backStackEntry ->
                                         val playlistId = backStackEntry.arguments?.getLong("playlistId")
@@ -667,8 +739,10 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                     }
-                                    composable(
+                                    screen(
                                         route = ROUTE_ALBUM_DETAIL_PATTERN,
+                                        scaffoldBottom = scaffoldBottom,
+                                        navBarBottom = navBarBottom,
                                         arguments = listOf(navArgument("albumId") { type = NavType.LongType }),
                                     ) { backStackEntry ->
                                         val albumId = backStackEntry.arguments?.getLong("albumId")
@@ -707,8 +781,10 @@ class MainActivity : ComponentActivity() {
                                             LaunchedEffect(Unit) { navController.popBackStack() }
                                         }
                                     }
-                                    composable(
+                                    screen(
                                         route = ROUTE_ARTIST_DETAIL_PATTERN,
+                                        scaffoldBottom = scaffoldBottom,
+                                        navBarBottom = navBarBottom,
                                         arguments = listOf(navArgument("artistId") { type = NavType.LongType }),
                                     ) { backStackEntry ->
                                         val artistId = backStackEntry.arguments?.getLong("artistId")
@@ -862,5 +938,24 @@ class MainActivity : ComponentActivity() {
             data = Uri.fromParts("package", packageName, null)
         }
         startActivity(intent)
+    }
+}
+
+/**
+ * A `composable` that applies its own bottom padding ([screenBottomPadding]) and, for Now Playing,
+ * an opaque background so the screen below never shows through while it slides.
+ */
+private fun NavGraphBuilder.screen(
+    route: String,
+    scaffoldBottom: Dp,
+    navBarBottom: Dp,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable (NavBackStackEntry) -> Unit,
+) {
+    composable(route, arguments) { entry ->
+        val base = if (route == ROUTE_NOW_PLAYING) Modifier.background(MaterialTheme.colorScheme.background) else Modifier
+        Box(base.fillMaxSize().padding(bottom = screenBottomPadding(route, scaffoldBottom, navBarBottom))) {
+            content(entry)
+        }
     }
 }

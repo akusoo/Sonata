@@ -74,6 +74,7 @@ small enough to actually finish.
 - Android Auto support.
 - Equalizer / audio effects (bass boost, reverb presets).
 - Volume normalization from existing ReplayGain tags (track/album, off by choice in Settings), added 2026-10-23 at the owner's request (issue #49). No loudness analysis of our own yet.
+- Listening stats, a newspaper-style "edition" page (added 2026-10-23, issue #59): top tracks, artists and albums, total listening time and busiest day for this week, month, year or all time, computed on the device from the listening history (issue #52). Nothing is stored or sent anywhere (not analytics/telemetry), no sharing or image export.
 - Playlist import/export (`.m3u`) for backup.
 
 ## Explicitly out of scope

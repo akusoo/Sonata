@@ -55,6 +55,7 @@ small enough to actually finish.
 - Background playback via Media3 `MediaSessionService`: survives app close,
   shows a media notification, and exposes lockscreen/quick-settings controls.
 - Queue management: play next, add to queue, shuffle, repeat (off/one/all).
+- Weighted smart shuffle (added 2026-10-23, issue #67): smart shuffle's picks stay connected to the playing track (static genre families, artist and year for untagged songs), favour favorites, high ratings and often-listened songs, skip low-rated and recently heard songs, leave room for unheard songs, learn from listening order and skipped suggestions, and have a strict/balanced/free setting. All on-device: no network, no ML model, no audio analysis.
 - Playlists: create, rename, delete, add/remove tracks, reorder.
 - Favorites/liked songs.
 - Pinned playlists (added 2026-09-20): pin a playlist to surface it as a tile at the top of the Playlists screen; unpin from the tile or the list. Not in the original scope — added at the owner's decision during the Concept C component pass (see `docs/ROADMAP.md`, Phase 3b).
@@ -76,6 +77,7 @@ small enough to actually finish.
 - Equalizer / audio effects (bass boost, reverb presets).
 - Volume normalization from existing ReplayGain tags (track/album, off by choice in Settings), added 2026-10-23 at the owner's request (issue #49). No loudness analysis of our own yet.
 - "On this day" strip in the Library (songs listened to around today's date in earlier years), added 2026-10-23 at the owner's request (issue #57). Built only on the dated listen history of issue #52; hidden when there is no such history, never filled with sample data.
+- Track rating 1-5 stars (added 2026-10-23, issue #66): rated from the track overflow sheet (Now Playing `more`) and the track info sheet, tapping the same star clears it; sort by rating and a minimum-rating filter in Sort & Filter. Separate from favorites, which stay. Stored on the device only, never written to file tags. When Backup (export/import) is built, its versioned file must include ratings too.
 - Playlist import/export (`.m3u`) for backup.
 - Auto-play when headphones connect (added 2026-10-23, issue #51), limited by choice: a Settings switch (default off) that resumes the current queue when wired/USB/Bluetooth headphones connect, only while the app process is alive. No new permission (no BLUETOOTH_CONNECT), never starts over another app playing or with an empty queue.
 

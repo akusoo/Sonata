@@ -1,0 +1,1387 @@
+# Sonata - Roadmap archive
+
+Verbatim copy of the finished parts of `docs/ROADMAP.md` (Phase 0 to Phase 3b, the real-device verification notes and the "Known issues and follow-ups" list), moved here on 2026-10-23 because the roadmap had grown past 1500 lines and every session read it. Nothing was edited or removed. Handoffs and slices that say "Depends on 3b-2" and similar point at items in this file. Read it only when you need the history of a finished item; the summary at the top of `docs/ROADMAP.md` says what exists.
+
+## Phase 0 — Scaffold (done)
+
+- [x] Project skeleton (Gradle, Compose, Media3 dependency, theme, placeholder
+      home screen) — set up by the PM/planning session on 2026-09-16.
+- [x] `CLAUDE.md` + `docs/` written so any Claude Code session (this one or one
+      run manually in Android Studio's terminal) has full context immediately.
+
+## Phase 1 — Library + playback core
+
+- [x] `data/library`: MediaStore query layer — `Track`/`Album`/`Artist`
+      models, repository exposing `Flow<List<Track>>`, off-main-thread.
+      Landed 2026-09-16 (commit e08d594), reviewed against PRD/ARCHITECTURE/
+      CONVENTIONS by `code-reviewer` — pass, no changes required to land.
+      Known follow-ups before Phase 2 UI: `albums()`/`artists()` each
+      re-query MediaStore independently (dedupe with `shareIn` once a
+      screen collects more than one), and album art URI uses the deprecated
+      legacy authority (`data/model/Track.kt` kdoc has the detail Phase 3
+      image loading needs).
+- [x] Runtime permission flow for `READ_MEDIA_AUDIO` (API 33+) /
+      `READ_EXTERNAL_STORAGE` (below 33), with a real empty/denied state.
+      `ui/permission`, gates `HomeScreen` in `MainActivity` — reviewed by
+      `code-reviewer`, pass, no changes required to land. Known non-blocking
+      gap: `PermissionRequestTracker`'s one-shot flag never resets, so a
+      grant-then-manually-revoke-via-Settings user lands on the
+      permanently-denied screen instead of a fresh system dialog — still
+      correct (Settings is always a valid path back), just possibly one
+      extra hop; needs real-device confirmation of actual OS behavior for
+      that path before deciding if it's worth fixing.
+- [x] `playback/PlaybackService`: Media3 `MediaSessionService` + `ExoPlayer`,
+      registered in the manifest (see the TODO left there). ExoPlayer handles
+      audio focus itself (`setAudioAttributes(..., handleAudioFocus = true)`),
+      `onTaskRemoved` stops the service when nothing is actively playing
+      (including a queue that ran to completion — `Player.STATE_ENDED`,
+      matching a known gap in Media3's own sample,
+      https://github.com/androidx/media/issues/1219) and otherwise leaves it
+      running so background playback/the notification survive the task being
+      swiped away. `Track` -> `MediaItem` construction pulled out as a pure
+      `Track.toMediaItem()` extension (`playback/MediaItemFactory.kt`) so
+      it's unit-testable without Robolectric; `onTaskRemoved`'s stop/keep-alive
+      condition likewise pulled out as `shouldStopOnTaskRemoved` (`playback/
+      TaskRemovedPolicy.kt`), taking the `Player` interface so it's testable
+      without Robolectric or a real player. Reviewed by `code-reviewer` twice
+      (once by the implementing subagent, independently again at the top
+      level) — pass both times, two non-blocking findings from the second
+      pass fixed before landing: `onDestroy` now releases the player and
+      session independently rather than gating the player's release on the
+      session's nullness (closes a leak if `onCreate` ever throws mid-setup),
+      and the `onTaskRemoved` condition (which had already had one real bug
+      — a missing `STATE_ENDED` check — caught and fixed during the first
+      review pass) now has regression test coverage. Needs real-device verification
+      (not checkable headlessly): audio focus duck/pause/resume, the actual
+      notification + lockscreen/Bluetooth controls, foreground-service
+      transition on API 33+, and `onTaskRemoved` behavior on a real task
+      swipe. `MediaLibraryService`/`android.media.browse.MediaBrowserService`
+      (for Android Auto browsing) intentionally not added yet — that's
+      Phase 4 scope.
+- [x] `playback/PlaybackController`: binds a `MediaController` to the
+      service, exposes playback state as `Flow` for ViewModels. Landed
+      2026-09-17. `PlaybackUiState` (current track, playing/paused, position/
+      duration, queue, shuffle, repeat) is built from a Media3 `Player`
+      snapshot via a pure `playerStateToUiState` function (`playback/
+      PlaybackStateMapper.kt`) so the mapping is unit-testable without a real
+      `MediaController`; queue entries are a lighter `QueueItem` (id/title/
+      artist/album/artwork) rather than the fuller `data.model.Track`, since
+      `MediaItem`/`MediaMetadata` don't carry `albumId`/`artistId`/
+      `dateAddedSeconds` — a TODO left on `PlaybackUiState.queue`'s kdoc for
+      whichever future screen needs to resolve a full `Track` by
+      `QueueItem.trackId`. `connect()`/`release()` handle the async
+      `MediaController.Builder(...).buildAsync()` `ListenableFuture` without
+      crashing on a pre-connect call or a `release()` racing a pending
+      connect; `state` starts at `PlaybackUiState.DISCONNECTED` so a
+      ViewModel built before the controller finishes binding sees a defined
+      "not connected yet" state rather than a crash or a silent no-op.
+      Position updates for a future scrub bar are polled on a 500ms ticker
+      that only runs while playing, patching just the position/duration
+      fields rather than rebuilding the whole state. Reviewed by
+      `code-reviewer` — pass, one real (if not yet exercised) gap fixed
+      before landing: the event filter didn't include
+      `Player.EVENT_POSITION_DISCONTINUITY`, so a `seekTo()` call while
+      paused wouldn't have updated `currentPositionMs` until playback
+      resumed (no ticker, no other event fires) — fixed. Also extracted
+      `playQueue`'s start-index clamping into its own tested pure function
+      per the review's suggestion. No ViewModel/UI/screen wiring included by
+      design — that's the next roadmap item. Needs real-device verification
+      (not checkable headlessly): the actual `MediaController` binding to a
+      running `PlaybackService`, notification/lockscreen controls reflecting
+      `state`, and behavior across process death/audio-focus loss/
+      backgrounding.
+- [x] Real library screen (replaces the placeholder `HomeScreen`): song list,
+      tap to play. `ui/library` (`LibraryUiState`/`LibraryViewModel`/
+      `LibraryScreen`) built against `MediaLibraryRepository.tracks()`;
+      `LibraryScreen` is stateless, forwards a tapped row's list index via
+      `onTrackClick`, never touches `PlaybackController` itself — that
+      wiring (constructing the queue from the tapped index and calling
+      `playQueue`) lives in `MainActivity`, which now also gates `Granted`
+      on this screen instead of the placeholder. `SonataApplication` gained
+      a minimal manual service locator (`mediaLibraryRepository`,
+      `playbackController`, connected once at process start) since this is
+      the first screen needing both. No search/sort/filter (Phase 2), no
+      album art (Phase 3), no polished empty state (Phase 3) — a plain "No
+      tracks found" row covers the empty case for now. Reviewed by
+      `code-reviewer` — pass, three findings fixed before landing: a dead
+      `onClick` parameter on the row composable (click handling was
+      actually coming from a separate `.clickable` modifier, now
+      consolidated to one path), `String.format` needed an explicit
+      `Locale.US` for the duration label (default-locale digit glyphs could
+      otherwise break it), and `stateIn`'s `SharingStarted.Lazily` switched
+      to `WhileSubscribed(5_000)` since the upstream flow holds a live
+      `ContentObserver` registration that shouldn't outlive every collector
+      once more screens exist.
+- [x] Now Playing screen: art, transport controls, scrub bar. `ui/nowplaying/
+      NowPlayingScreen.kt` — stateless, takes `PlaybackUiState` + transport
+      callbacks directly (no `ViewModel`/`PlaybackController` import), driven
+      by a separately-built `NowPlayingViewModel` (a thin forwarder: `state`
+      is literally `PlaybackController.state`, not a re-mapped copy, since
+      `PlaybackUiState` is already the screen-agnostic type
+      `docs/ARCHITECTURE.md` describes ViewModels collecting). Album art is a
+      placeholder box (no Coil — Phase 3); `durationMs == C.TIME_UNSET`
+      disables the scrub bar rather than doing bogus position math; seek is
+      sent once on `onValueChangeFinished`, not per drag frame, with local
+      state for live drag feedback; transport buttons are gated on
+      `state.isConnected`, matching `PlaybackController`'s own documented
+      expectation that a Now Playing/mini-player ViewModel would do this.
+      Not reachable from the running app yet — no navigation wiring into
+      `MainActivity`, since that's the next roadmap item (the persistent
+      mini-player), which owns the "tap to expand" entry point into this
+      screen. Reviewed by `code-reviewer` — one real finding fixed before
+      landing: disabled transport buttons had an explicit `tint` override
+      that defeated `IconButton`'s built-in disabled-alpha styling, making
+      a disconnected Play/Skip button look identical to an
+      active-but-toggled-off control (shuffle/repeat, on the same screen)
+      instead of visibly disabled — removed the override so the default
+      disabled styling applies. Also tightened: the artist line under
+      "Nothing playing" no longer reserves a permanently-blank row. Known
+      non-blocking UX note for later polish: releasing the scrub bar can
+      show a brief snap-back to the pre-seek position before jumping to the
+      seeked one, since `PlaybackController.seekTo()` is async and `state`
+      only updates once Media3 confirms the seek — an optimistic local
+      position (hold the released value until `state.currentPositionMs`
+      catches up) would fix it, left for the Phase 3 motion pass rather
+      than fixed opportunistically here.
+- [x] Persistent mini-player shown across screens, tap to expand. First real
+      use of Navigation Compose in this app (dependency was present, unused,
+      since Phase 0) — `MainActivity` now hosts a `NavHost` (`ROUTE_LIBRARY`
+      start, `ROUTE_NOW_PLAYING`) wrapped in a `Scaffold` whose `bottomBar`
+      renders `ui/nowplaying/MiniPlayer.kt` (new) whenever
+      `shouldShowMiniPlayer` says so — pulled out as a small pure function
+      (`MainActivity.kt`, unit tested) rather than an inline boolean,
+      matching this codebase's precedent for this shape of decision
+      (`LibraryPermissionUiState.resolve`, `shouldStopOnTaskRemoved`): hidden
+      before anything's ever played, hidden on the Now Playing screen itself
+      (redundant with the real thing), shown otherwise. Mini-player and the
+      full Now Playing screen share one `NowPlayingViewModel` instance
+      (constructed once, passed to both) rather than each owning a separate
+      one. Tapping the mini-player navigates to `ROUTE_NOW_PLAYING`
+      (`launchSingleTop`, no duplicate stacking); back navigation to the
+      library is `NavHost`'s default back-stack behavior, nothing custom
+      needed. `docs/ARCHITECTURE.md` gained a "Pattern: navigation +
+      persistent mini-player" section. No shared-element expand/collapse
+      transition — Phase 3 ("Motion pass") scope, plain `navigate()` for now.
+      Reviewed by `code-reviewer` — two findings fixed before landing: a
+      redundant nested `.clickable` inside the mini-player's track-info row
+      (the outer bar already covered that whole region with the same
+      action — an accessibility smell, duplicate focus stop for one action,
+      not a functional bug) removed; a comment claiming the play/pause
+      button was "clickable regardless of `isConnected`" was stale and
+      directly contradicted the `enabled = state.isConnected` line right
+      below it (the code was already correct, matching
+      `NowPlayingScreen.TransportControls`'s pattern — only the comment was
+      wrong) — corrected.
+
+## Phase 1 real-device verification (2026-09-17)
+
+Fadli ran the app on a real device and confirmed, across all four checklist
+areas: install + permission flow (grant / soft-deny / permanent-deny +
+Settings round-trip), library + basic playback (list loads, tap to play,
+notification + lockscreen controls), audio focus + backgrounding (duck/
+resume on interruption, survives a task swipe while playing, survives
+backgrounding), and Now Playing + mini-player (expand/collapse, scrub bar,
+correct show/hide behavior). No issues reported. This resolves the
+"needs real-device verification" notes on the `PlaybackService` and
+`PlaybackController` items above — those behaviors are now confirmed, not
+just code-reviewed. Phase 2 starts from a verified baseline.
+
+## Phase 2 — Organization
+
+- [x] Room database: `playlists`, `playlist_tracks`, `favorites` tables.
+      `data/db/` — `SonataDatabase` (Room, version 1, schema exported to
+      `app/schemas/`), `PlaylistEntity`/`PlaylistTrackEntity`/
+      `FavoriteEntity` matching the spec exactly (`playlist_tracks.trackId`/
+      `favorites.trackId` are plain `Long`s, deliberately **not** Room FKs —
+      tracks live in `MediaStore`, not Room; only `playlist_tracks.playlistId`
+      is a real FK, `ON DELETE CASCADE` so deleting a playlist cleans up its
+      membership rows for free). `PlaylistDao`/`FavoriteDao` cover the CRUD/
+      toggle/query surface from the task; `SonataApplication` gained a
+      `database` `by lazy` property alongside `mediaLibraryRepository`/
+      `playbackController`, same manual service-locator pattern, no DI
+      framework. Room wasn't in `gradle/libs.versions.toml` yet — added
+      **Room 2.8.5** (current stable) + **KSP `2.2.10-2.0.2`** (the only KSP
+      release published against this project's pinned Kotlin `2.2.10`,
+      confirmed against Maven Central's metadata rather than guessed) as a
+      standalone `com.google.devtools.ksp` Gradle plugin; verified it
+      applies cleanly with `./gradlew assembleDebug` *before* any Room code
+      was written, per the task's own smallest-diff-first instruction —
+      clean. Schema export wired via `ksp { arg("room.schemaLocation", ...) }`
+      directly rather than pulling in the separate `androidx.room` Gradle
+      plugin (not otherwise needed — one fewer dependency).
+
+      **Test strategy (explicit choice, option 3 of the three offered)**:
+      this project has no Robolectric, so the DAO layer stays thin (each
+      abstract method is one query; the two `@Transaction` Kotlin default
+      methods — `addTrackToPlaylist`, `reorderPlaylistTrack` — just sequence
+      other DAO calls) and the two places with actual logic
+      (append-position math, reorder-move math) are pulled out as pure
+      top-level functions in `PlaylistTrackOrdering.kt`
+      (`nextAppendPosition`, `reordered`), JVM-unit-tested with Truth
+      (`PlaylistTrackOrderingTest`, 11 cases: empty/gapped/out-of-order
+      input, forward/backward moves, both no-op cases). This matches the
+      precedent `PlaybackStateMapper`/`TaskRemovedPolicy` set in Phase 1.
+      **Not covered by any test, and needs manual/real-device verification**:
+      the actual Room round-trip — does `@Insert`/`@Query` really
+      persist/return the right rows, does the `ON DELETE CASCADE` actually
+      cascade, does the composite primary key actually reject/replace
+      duplicate `(playlistId, trackId)` rows as designed. No Robolectric
+      added (would have been a further new-dependency flag) and no
+      instrumented test added (this headless environment has no
+      SDK/emulator to run one).
+
+      Reviewed by `code-reviewer` — no blocking findings; two nits fixed
+      before landing: a redundant explicit `@Index("playlistId")` removed
+      (the composite primary key already creates a usable leftmost-prefix
+      index, confirmed via the generated schema json), and
+      `PlaylistTrackEntity.position`'s kdoc corrected — it claimed positions
+      stay "0-based and contiguous," which `removeTrackFromPlaylist` (a
+      plain `DELETE`, no renumbering) doesn't actually guarantee; reworded
+      to "monotonic, not necessarily contiguous," matching what the code
+      (and `nextAppendPosition`'s own kdoc) actually does.
+
+      No UI/ViewModels/wiring into any existing screen — out of scope by
+      design, next two roadmap items (playlist CRUD screens, favorites)
+      pick this up.
+- [x] Playlist CRUD screens (create, rename, delete, reorder tracks).
+
+      **Data-layer slice** (repository only — screens/ViewModels documented
+      further below): `data/playlist/
+      PlaylistRepository.kt`, manual constructor injection over `PlaylistDao`
+      + `MediaLibraryRepository`, no interface, matching
+      `MediaLibraryRepository`'s own precedent. `playlists()` is a straight
+      passthrough of `PlaylistDao.playlists()` — deliberately no track-count
+      join, keeps the (name-only, per this item's screen spec) playlists
+      list screen simple. `playlistTracks(playlistId)` is the real join:
+      `Flow.combine`s `PlaylistDao.playlistTracks` (ordered membership rows)
+      with `MediaLibraryRepository.tracks()` (the live library), resolving
+      each row's `trackId` against a `Map` built from the library list. The
+      actual resolve/order-preserve/filter-missing logic is a pure function,
+      `resolveOrderedTracks(entries, tracksById)`, so it's JVM-unit-tested
+      (Truth, no MockK needed) without a real `Flow`/database — 5 cases:
+      normal join preserving playlist order, a deleted-from-disk track
+      silently dropped (not surfaced as null/a placeholder row), empty
+      playlist, order preserved even when the lookup `Map`'s own iteration
+      order disagrees with playlist order, and every referenced track
+      missing. One Turbine test (`PlaylistRepositoryTest`) covers the
+      `Flow.combine` wiring itself end to end with both upstream flows
+      mocked. Mutation methods (`createPlaylist`, `renamePlaylist`,
+      `deletePlaylist`, `addTrackToPlaylist`, `removeTrackFromPlaylist`,
+      `reorderTrack`) are thin `PlaylistDao` pass-throughs — `createPlaylist`
+      reads `System.currentTimeMillis()` at the repository boundary (not
+      inside the DAO/entity), matching `PlaylistEntity.createdAt`'s existing
+      caller-supplied-timestamp design. Added one new `PlaylistDao` query,
+      `playlistIdsContaining(trackId): List<Long>` (a one-shot
+      `SELECT playlistId FROM playlist_tracks WHERE trackId = :trackId`) —
+      not asked for by name in the original Room task, but needed for the
+      planned "add to playlist" bottom sheet to render per-playlist
+      toggle/checkmark state when it opens; exposed from the repository as
+      `playlistIdsContaining(trackId): Set<Long>`. Purely additive — no
+      change to `PlaylistDao`'s existing methods, `PlaylistEntity`,
+      `PlaylistTrackEntity`, or `SonataDatabase`'s entity list/version
+      (stays `1`). `SonataApplication` gained a `playlistRepository` `by
+      lazy` property, same manual service-locator pattern as
+      `mediaLibraryRepository`/`playbackController`/`database`.
+
+      **Screens/ViewModels/navigation slice** (`ui/playlist/`, all built
+      against the repository above): `PlaylistsScreen`/`PlaylistsViewModel`
+      — empty state (icon+headline+body+button, real copy per the exact
+      strings this task specified) or a `LazyColumn` of rows, each with an
+      overflow menu (Rename/Delete). Create/rename dialogs share one name
+      field + the given copy; delete has its own confirmation dialog
+      (`Delete "%1$s"?`, interpolated with the playlist's actual name, not
+      its ID). Dialog open/closed + draft-text state is local/`remember`-held
+      in the screen, not hoisted into the ViewModel — only a confirmed
+      action reaches it. `onCreatePlaylist`/`onRenamePlaylist` guard
+      blank/whitespace-only names (no-op, not a crash or an empty-named
+      row) — tested.
+
+      `PlaylistDetailScreen`/`PlaylistDetailViewModel` — combines
+      `playlists()` (filtered to the one matching `playlistId`, for its
+      name) with `playlistTracks(playlistId)` into one `Loaded` state.
+      Drag-to-reorder via `detectDragGesturesAfterLongPress` (no external
+      library — none was authorized for this task). First ViewModel needing
+      a runtime navigation argument in its `Factory`; see
+      `docs/ARCHITECTURE.md`'s new "ViewModels that need a navigation
+      argument" section for the `key = "playlistDetail_$playlistId"`
+      reasoning.
+
+      `AddToPlaylistSheetContent`/`AddToPlaylistViewModel` — the "add to
+      playlist" bottom sheet opened from a track's overflow menu.
+      `ui/library/LibraryScreen.kt` had **no overflow menu before this
+      task** despite the task's premise that it did — added one
+      (`TrackRow` gained an `IconButton`+`DropdownMenu`, `LibraryScreen`
+      gained `onAddToPlaylistClick(index)`) as part of this work. Sheet
+      shows checkable playlist rows (checked = track already in that
+      playlist, via a one-shot `playlistIdsContaining` lookup) with
+      optimistic toggle updates, a pinned "New playlist" action that
+      creates-and-adds in one step, and Snackbar feedback ("Added to
+      %1$s"/"Removed from %1$s") — implemented as `Snackbar` via
+      `SnackbarHostState`, not an Android `Toast`: the task's wording said
+      "toast," but `Snackbar` is the idiomatic Compose equivalent and
+      composes properly with a `Scaffold`; a raw `Toast` doesn't fit this
+      app's architecture. Hosted outside `NavHost`/`Scaffold` in
+      `MainActivity` (a cross-screen modal, not a destination — see
+      `docs/ARCHITECTURE.md`'s new "A modal that spans navigation" section,
+      including its documented trade-off: this ViewModel is keyed against
+      the *Activity*-scoped `ViewModelStore` since there's no backstack
+      entry to scope it to, so closing the sheet doesn't evict the old
+      instance — small per-instance cost, unbounded over a very long
+      session opening the sheet for many distinct tracks; known, not fixed
+      here).
+
+      `MainActivity` gained `ROUTE_PLAYLISTS`/`ROUTE_PLAYLIST_DETAIL_PATTERN`
+      ("playlistDetail/{playlistId}"), a `TopAppBar` (a "Playlists" action
+      icon on the library screen; a back button on playlists/detail), and
+      the add-to-playlist `ModalBottomSheet` host described above. A
+      malformed/missing `playlistId` nav argument (not currently reachable
+      — the only place that builds this route always supplies one) pops
+      back to the previous screen via `LaunchedEffect` rather than
+      rendering a permanently blank screen.
+
+      Three characters garbled in transit reconstructed before use (visible
+      corruption pattern: literal `$`+`s` rendered as italic math unicode)
+      — `Delete "%1$s"?`, `Added to %1$s`, `Removed from %1$s` — verified
+      against the actual strings.xml output, not just the reconstruction
+      logic.
+
+      Reviewed by `code-reviewer` three times: once per implementing
+      subagent (Playlists list; detail+reorder+add-to-playlist), then once
+      more, independently, over the whole assembled feature together at
+      the top level (the first review of the pieces as a single integrated
+      whole). The comprehensive pass found — and this landed only after
+      fixing — one severe bug and two real gaps:
+      - **Drag-to-reorder never actually fired.** `draggedIndex`/`dragOffset`
+        were destructured from `remember { mutableStateOf(...) }` into
+        plain values, frozen at whatever they were when the long-lived
+        `pointerInput(Unit)` gesture coroutine first started (always
+        null/0f) — every `onDrag` callback compared a live index against
+        that permanently-stale `null`, so `onReorder` was never called from
+        a real drag. Fixed by keeping the `MutableState` objects themselves
+        (not destructured) and reading `.value` at the point of use inside
+        the gesture callbacks, which is always current.
+      - **No test in this project ever calls `Dispatchers.setMain`.**
+        `viewModelScope.launch` was silently running on a real
+        `Dispatchers.Default` background thread in every test, completely
+        disconnected from `runTest`'s virtual scheduler — a `coVerify`
+        right after a launch was racing that real thread, not synchronized
+        with it (this is what caused a genuinely flaky/failing
+        `AddToPlaylistViewModelTest` case mid-task, fixed at the time with
+        `testScheduler.advanceUntilIdle()`, which turned out to only be
+        incidentally helpful, not actually deterministic). Added
+        `MainDispatcherRule` (`app/src/test/java/com/fadhli/sonata/
+        MainDispatcherRule.kt`) — `StandardTestDispatcher`, not
+        `Unconfined`: an earlier attempt with `UnconfinedTestDispatcher`
+        broke the `Loading`→`Loaded` Turbine sequencing tests by draining
+        `stateIn`'s upstream eagerly/synchronously before Turbine could
+        observe the intermediate `Loading` value. `StandardTestDispatcher`
+        must be threaded into every affected test's own
+        `runTest(mainDispatcherRule.dispatcher) { ... }` call (a
+        separately-constructed one, with its own scheduler, would just
+        never advance) — applied to `PlaylistsViewModelTest`,
+        `AddToPlaylistViewModelTest`, `PlaylistDetailViewModelTest`. This
+        gap predates this task (no pre-existing ViewModel test set up a
+        Main dispatcher either) but wasn't caught before because this task
+        is the first place `coVerify`-after-`viewModelScope.launch`
+        assertions were added at all.
+      - Three hardcoded strings outside the task's given list ("Rename"/
+        "Delete" menu items, "No tracks in this playlist yet", "Track
+        actions" content description) — moved to `strings.xml`, matching
+        every other user-facing string in this diff.
+
+      Known, deliberately not fixed here (narrow/low-severity, documented
+      rather than silently left): `PlaylistDetailViewModel` reuses
+      `Loading`'s spinner for "playlist not found," which is not currently
+      reachable (its kdoc now says exactly why and flags what a future
+      feature that adds another delete path would need instead of
+      papering over the gap). Resolved in 3b-3: `PlaylistDetailUiState.NotFound`
+      plus a pop back to the Playlists list.
+
+      `./gradlew clean testDebugUnitTest assembleDebug` green — 106 tests,
+      0 failures, re-run 3 consecutive times after the `MainDispatcherRule`
+      fix specifically to confirm it's actually deterministic now, not
+      just passing once. Needs real-device verification (not checkable
+      headlessly): the drag gesture's actual feel/threshold, the
+      `ModalBottomSheet`'s visual behavior, and the underlying Room/
+      MediaStore round-trip this all sits on (already flagged in the
+      Room/repository entries above).
+- [x] Favorites: like/unlike from library + Now Playing, a Favorites screen.
+
+      Data layer: `data/favorites/FavoriteRepository.kt` mirrors
+      `PlaylistRepository`'s precedent exactly — joins `FavoriteDao.
+      favoriteTrackIds()` (liked-at-order) with `MediaLibraryRepository.
+      tracks()` via a pure `resolveFavoriteTracks(trackIds, tracksById)`
+      (order-preserving, silently drops deleted-from-disk tracks),
+      unit-tested the same way `PlaylistRepository`'s equivalent was.
+      Also exposes `isFavorite(trackId): Flow<Boolean>`,
+      `favoriteTrackIds(): Flow<Set<Long>>` (cheap per-row lookup for a
+      screen showing many tracks), `toggleFavorite(trackId)`.
+      `SonataApplication` gained a `favoriteRepository` `by lazy`.
+
+      Library: `LibraryUiState.Loaded` gained a sibling
+      `favoriteTrackIds: Set<Long>` field (not a wrapper type — the
+      existing `tracks` field, and `MainActivity`'s queue-construction
+      call site reading it, stay untouched). `LibraryViewModel` combines
+      `tracks()` + `favoriteTrackIds()`; `LibraryScreen`'s `TrackRow`
+      gained a third independent tap target (heart icon, filled/outline)
+      alongside the existing row-tap-to-play and overflow-menu-open-sheet
+      targets — same nested-`clickable` pattern already proven not to
+      cross-trigger.
+
+      Now Playing: `NowPlayingViewModel` no longer just forwards
+      `PlaybackController.state` — it's the first place this app's "deliberately
+      thin, no Now-Playing-specific state" design (see the class's own
+      prior kdoc) stopped being true, so it now wraps it in a real
+      `NowPlayingUiState(playback, isCurrentTrackFavorite)`, built via
+      `flatMapLatest` keyed on the current track's ID so the favorite flow
+      correctly re-subscribes per track (and reports `false`, not stale,
+      when nothing's playing).
+
+      New `ui/favorites/`: `FavoritesScreen`/`FavoritesViewModel` mirror
+      `LibraryScreen`'s Loading/empty/Loaded shape exactly (empty state:
+      real copy, "No favorites yet" — no button, there's nothing to
+      create). Tap-to-play builds the queue from the favorites list
+      itself, not the library's. `MainActivity` gained `ROUTE_FAVORITES`,
+      reachable from a new heart icon in the library `TopAppBar` next to
+      the existing Playlists icon; `shouldShowMiniPlayer`'s existing
+      route-agnostic logic covers it for free, no change needed there.
+
+      Reviewed by `code-reviewer` four times: once per implementing
+      subagent (repository; library toggle; Now Playing toggle + new
+      screen), then once more independently over the whole assembled
+      feature at the top level. Two real bugs surfaced and fixed between
+      the subagents finishing and the final review — both confirmed fixed
+      by the comprehensive pass, not just asserted:
+      - `NowPlayingViewModel.onToggleFavoriteClick()` read
+        `uiState.value.playback.currentTrack?.trackId` — `uiState` is a
+        `WhileSubscribed(5_000)`-shared `StateFlow` whose `.value` is a
+        one-time snapshot from construction until something actively
+        collects it, so calling the toggle outside active collection could
+        read a stale/wrong track ID. Caught by a real failing unit test
+        ("was not called"), not by reading code. Fixed to read
+        `playbackController.state.value.currentTrack?.trackId` directly —
+        that `StateFlow` has no such staleness window.
+      - Two of the three parallel subagents both touched `MainActivity.kt`
+        and `LibraryViewModelTest.kt` concurrently despite one being told
+        explicitly not to touch `MainActivity.kt` ("wired it to verify the
+        build" — flagged by the agent itself, which is why it was caught).
+        The second edit to the shared test file silently dropped the
+        first's `MainDispatcherRule` addition, reintroducing the exact
+        test-nondeterminism bug the "Playlist CRUD screens" entry above
+        already documents once. Caught again by a real `./gradlew test`
+        failure. Fixed by reapplying the rule; the comprehensive review
+        pass independently confirmed all three affected test files
+        (`LibraryViewModelTest`, `NowPlayingViewModelTest`,
+        `FavoritesViewModelTest`) correctly have it now, not just the one
+        that broke.
+
+      `./gradlew clean testDebugUnitTest assembleDebug` green — 121 tests,
+      0 failures, re-run multiple times (including an independent
+      `--rerun-tasks` pass by the reviewing subagent) to confirm
+      determinism given the dispatcher-clobbering incident above. Needs
+      real-device verification, not checkable headlessly and not claimed
+      as verified anywhere in this diff: how the heart-tap actually feels,
+      and that the Room round-trip persists favorites across an app
+      restart (the underlying `FavoriteDao`/Room round-trip itself was
+      already flagged as needing this in the earlier Room-database
+      roadmap entry — unchanged by this task).
+## Playlist CRUD + Favorites real-device verification (2026-09-17)
+
+Fadli ran a full device pass covering both Phase 2 UI items landed so far
+(rebuilt from current master first — a stale prior install had a broken
+shell with no top bar/icons, unrelated to the app itself).
+
+- **Playlists**: pass. Create/rename/delete all work, copy reads correctly,
+  and the delete confirmation explicitly (and correctly) states tracks stay
+  in the library. Long-press drag-to-reorder tracked cleanly and the new
+  order stuck across navigation — confirms the `MutableState`-read fix from
+  `9198f31` actually works on a real device, not just in the regression test.
+- **Add to playlist**: **one real bug, now fixed** (`074858c`). Multi-select
+  add/remove and inline "create new playlist" both work correctly, but the
+  `Added to %1$s` / `Removed from %1$s` snackbar confirmation never
+  appeared. Root cause, confirmed by reading `MainActivity.kt`:
+  `ModalBottomSheet` renders into its own system window layer, separate
+  from and above the `Scaffold`'s window that hosted the old
+  `snackbarHostState`'s `SnackbarHost` — so the snackbar composed and timed
+  out entirely hidden behind the open sheet. Not caught by `9198f31`'s
+  review or tests since this is a real-device window-layering issue,
+  invisible to a JVM unit test and to code review alone. Fixed by giving
+  the add-to-playlist sheet its own `SnackbarHostState`, rendered inside
+  the `ModalBottomSheet`'s own content — feedback now shows while the
+  sheet stays open, matching the original UX intent. No unit test (UI
+  window-layering, not logic — verified live on an emulator instead, per
+  the TDD policy's declarative/non-logic exception). Known, accepted
+  tradeoff noted in the commit: dismissing the sheet before a snackbar
+  finishes cancels it along with the composable subtree, so a very quick
+  toggle-then-dismiss shows no confirmation. Minor and rare enough not to
+  block on; revisit only if it turns out to matter in practice.
+- **Favorites**: pass. Heart state syncs both directions between the
+  library list and Now Playing, the Favorites screen lists exactly the
+  favorited tracks, and the queue built from tapping a favorite is scoped
+  to just favorites (verified by skipping to the boundary).
+- **Persistence**: pass. Force-stop + cold relaunch — a deleted playlist
+  stayed deleted, a reordered track order came back exactly as left, and
+  favorites came back with hearts filled. **This is the first real
+  confirmation that the Room round-trip actually works** (insert, query,
+  cascade delete, composite-PK replace) — flagged as untested since the
+  Room database commit (`6db8f3e`), now verified end to end on a real
+  device.
+- **Bonus finding, out of scope for this pass but real**: `ui/theme/
+  Theme.kt` still follows `isSystemInDarkTheme()` + Material You dynamic
+  color. Known and already tracked as pending (deliberately held for the
+  visual-direction mockup reaction), not a regression from this pass.
+  Update: the visual direction is now finalized as Concept C ("Deconstructed",
+  a light ink-on-newsprint identity — see `docs/PRD.md`'s Aesthetic
+  principle, `7eb2d88`) and the `Theme.kt` rework against it has been
+  handed off as a scoped task.
+  Done: `Theme.kt`/`Color.kt`/`Type.kt` reworked to the single fixed
+  Concept C `ColorScheme` (paper/paper2/ink/ink-soft/shock; `wire` defined
+  but unused — no MVP call site for it) and typography (Archivo Black
+  display/headings, JetBrains Mono everything else, both bundled as
+  `res/font` files, no downloadable-fonts network fetch). `isSystemInDarkTheme()`,
+  `dynamicColor`, and the `LightColors`/`DarkColors` split are gone —
+  `SonataTheme` now takes no theme params. Declarative token work, no real
+  logic — no test written per `CONVENTIONS.md`'s TDD exception; contrast-
+  ratio verification is still Phase 3's accessibility-review pass, not this
+  task. `code-reviewer` caught that Material3's implicit defaults (not just
+  explicit `colorScheme.primary` references) were filling shapes with
+  `shock`: `Button` in `PlaylistsScreen.kt`/`LibraryPermissionScreen.kt`
+  defaults its container to `primary`, and `Slider` in `NowPlayingScreen.kt`
+  defaults its thumb to `primary` — both fixed with explicit `colors =`
+  overrides (ink/paper for the buttons, ink thumb + shock active track for
+  the slider, since a progress-bar track is exactly the "line" usage the
+  token allows). Verified with `assembleDebug` + `testDebugUnitTest` only —
+  no device/emulator available headlessly, so the actual on-screen look was
+  unverified at commit time. Merged to `master` (`3d8fcca`) after Fadli built
+  and ran it on device and confirmed the on-screen look. Icon tints on the
+  favorite heart / shuffle / repeat active states still use `colorScheme.primary`
+  (shock) unreviewed by `code-reviewer` — read as a reasonable accent-indicator
+  use (small glyph, not a background), not revisited.
+
+- [x] Search across the library. Live-filters as you type (no submit
+      button), case-insensitive substring match on title/artist/album, no
+      fuzzy matching. Own screen/route (`ui/search/`), same nav + back-arrow
+      pattern as Playlists/Favorites, reuses `LibraryScreen`'s `TrackRow`
+      (promoted `private` → `internal`) rather than duplicating it. Verified
+      with `assembleDebug` + `testDebugUnitTest` only — no device/emulator
+      available headlessly, so the actual on-screen look/keyboard behavior is
+      unverified at commit time.
+- [x] Sort (title/artist/album/date added/duration) and basic filtering.
+      Sort icon + `DropdownMenu` in the Library `TopAppBar`; "Favorites only"
+      `FilterChip` row below it (not another top-bar icon — would collide
+      with the existing Favorites nav icon). No persistence yet by design —
+      resets to Title/off on restart; DataStore-backed persistence is its own
+      item below. `sortAndFilterTracks` pure function is test-driven
+      (`LibrarySortTest.kt`), `flowOn(Dispatchers.Default)` applied per this
+      codebase's established CPU-work-off-Main pattern (same pattern as
+      `SearchViewModel`, but with an injectable `sortDispatcher` param this
+      time — see the `flowOn` test-race note below). Verified with
+      `assembleDebug` + `testDebugUnitTest` at commit time; Fadli built and
+      ran it on device on 2026-09-18 and confirmed it works smoothly.
+- [x] Queue management UI: view/reorder queue, play next, jump to item.
+      Shuffle/repeat toggles were already wired on the Now Playing screen
+      (`ShuffleRepeatControls`) from an earlier pass; this item was really
+      just the missing view/reorder/play-next surface. `PlaybackController`
+      gained `moveQueueItem`/`removeFromQueue`/`skipToQueueItem`/`playNext`,
+      all operating in play-order index space. Real bug fixed during
+      `code-reviewer`'s pass: the queue and its mutations were built from
+      Media3's raw physical/insertion-order indices, which ignore shuffle
+      order — a tap/drag/delete on a shuffled queue would have hit the
+      wrong track. Fixed with one shared `windowIndicesInPlayOrder()`
+      translation (`PlaybackStateMapper.kt`) reused by the state mapper and
+      all three mutation methods so the two sides can't drift apart.
+      New `ui/queue/` (`QueueViewModel`/`QueueScreen`), reachable via a
+      queue icon on Now Playing's top bar; drag-to-reorder hand-rolled
+      (Compose has no built-in `LazyColumn` reorder). "Play next" added to
+      the existing track row overflow menu across Library/Search/Favorites.
+      Test-driven throughout (index math, the play-order translation, drag
+      math) — also caught and fixed an `onPlayNextClick` test gap that had
+      an incorrect no-real-logic justification. Known non-blocking
+      trade-off: `QueueScreen`'s `LazyColumn` key mixes in list index
+      alongside `trackId` (a track can appear in the queue more than once,
+      so `trackId` alone isn't unique) — acceptable since `onReorder`
+      triggers a full state recompute anyway. Landed `aa57971`. Verified
+      with `assembleDebug` + `testDebugUnitTest` and on a real device —
+      drag-reorder, play-next, and shuffle+queue-mutation interaction all
+      confirmed working.
+- [x] DataStore-backed preferences: sort/filter, last-played state restored
+      on app relaunch. (Not theme — Concept C has no toggle to persist.)
+      `data/prefs/PreferencesRepository` wraps a Preferences DataStore.
+      `LibraryViewModel` combines directly on its `sortOrder`/`favoritesOnly`
+      Flows rather than local `MutableStateFlow`s. Last-played state (queue
+      track IDs, current index, position, shuffle, repeat) is one bundled
+      atomic write, not five independent keys, so a crash mid-write can't
+      leave a stale `currentIndex` paired with a newer `queueTrackIds` list.
+      Persistence writes on real state-change events (play/pause, skip,
+      seek-settle, queue mutation), not the position ticker, plus an
+      `ON_STOP` safety write. Restore happens once per cold start, into a
+      PAUSED state at the saved position — deliberately no auto-play.
+      `reconcileRestoredQueue` (pure function, 18 tests) reconciles the
+      saved queue against the device's current library: restores in saved
+      order, drops tracks deleted since last session, remaps the
+      current-play index by original-position identity (handles duplicate
+      track IDs in the queue correctly). Reviewed in full — matches and in
+      places exceeds the original scope (the stateful test fake for
+      `PreferencesRepository` in `LibraryViewModelTest`, using real
+      `MutableStateFlow`s to exercise write-through, is a nice touch).
+      Landed `49b36e9`. Verified with `assembleDebug` + `testDebugUnitTest`
+      and on a real device — force-stop + cold relaunch confirmed sort/
+      filter and last-played state both come back correctly.
+- [x] Tech debt: `SearchViewModel` has the same hardcoded
+      `flowOn(Dispatchers.Default)` (no injectable dispatcher) that
+      `LibraryViewModel`'s sort/filter work just discovered races a test's
+      virtual-time scheduler and can drop an intermediate emission — fixed
+      there via an injectable `sortDispatcher` param defaulting to
+      `Dispatchers.Default`. Apply the same fix to `SearchViewModel`, and
+      write the pattern up as a convention (`docs/CONVENTIONS.md`'s
+      "Testing stack" section and/or `.claude/agents/test-writer.md`,
+      alongside its existing `MainDispatcherRule` reminder) so future
+      ViewModels combining flows with `flowOn` get this right by default
+      instead of it being caught ad hoc per feature. Fixed (commit
+      `3fdcaf7`): `SearchViewModel` now takes `filterDispatcher`, tests
+      pin it to `mainDispatcherRule.dispatcher`, and the pattern is
+      written up in both `docs/CONVENTIONS.md` and `test-writer.md`.
+      Verified with a forced `--rerun-tasks` build (not relying on
+      up-to-date caching) — 154/154 tests pass.
+
+## Phase 3 — Polish pass
+
+- [x] Album art loading + caching (Coil), sized thumbnails, no scroll jank.
+      `ui/common/AlbumArtFetcher` (custom Coil `Fetcher`/`Keyer`) loads from
+      a track's playable `contentUri`, not the legacy `albumArtUri` (which
+      can fail to resolve even with embedded art present — see `Track.kt`'s
+      kdoc): `ContentResolver.loadThumbnail()` on API 29+, falling back to
+      `MediaMetadataRetriever.embeddedPicture` (downsampled via a tested
+      `calculateInSampleSize` — 5 tests) below that or on failure. Shared
+      `AlbumArt` composable used by every call site (Library/Search/
+      Favorites `TrackRow`, Now Playing, mini-player, Queue) so they all get
+      the fallback chain and Coil's cache for free; `QueueItem.contentUriForArt()`
+      reconstructs the content URI from just a track ID for the three
+      playback-side call sites, verified to match `MediaLibraryRepository`'s
+      own formula exactly. `TrackRow` had no artwork at all before this —
+      net-new, not a placeholder swap. TDD-exception case for the fetcher's
+      `ContentResolver`/`MediaMetadataRetriever` calls themselves (need
+      Robolectric, not in this project's stack) — said so explicitly, only
+      the pure downsampling math is unit-tested. Reviewed in full, no
+      concerns. Landed on `worktree-album-art-coil`, merged `2588b46` after
+      Fadli confirmed on device — smooth scrolling and art resolving
+      correctly across every screen.
+- [x] Motion pass (`eff3888`+`bf65a46` on `worktree-motion-pass`, merged
+      `ae7022d`). Scope corrected against the actual Concept C spec
+      (`claude/concept-c-design-spec.md` §6), which only specifies two
+      loops — the mini-player↔Now Playing expand transition and the
+      play/pause icon swap needed no new work (existing spring-based
+      transition and standard glyph swap already satisfy the spec; an
+      earlier draft of this line wrongly implied both were still open).
+      Built: (1) Now Playing artwork wobble, -2°↔+2°, 6s ease-in-out,
+      reversing, only while playing; (2) `ui/common/EqualizerBars` — 3-bar
+      loop (30%→100%→45%→30%, 0.9s, staggered 0.15s, middle bar `accent`,
+      outer two ink), in the mini-player and next to the Now Playing title.
+      Both skip entirely when the system "remove animations" setting is on
+      (`ui/common/MotionPreference.kt`'s `rememberAnimationsEnabled`,
+      checks `ANIMATOR_DURATION_SCALE` — added unprompted, a real gap: an
+      infinite animation with a zero duration scale otherwise strobes
+      between its end values instead of holding still). Review caught one
+      real bug before merge: the Now Playing title/artist had no line
+      limit, so a long title wrapped to two lines and left the EQ bars
+      (centered on the whole title block) floating away from the text —
+      fixed with `maxLines = 1` + ellipsis on both (`bf65a46`), matching
+      the truncation convention already used by `TrackRow`/`MiniPlayer`.
+      Real-device confirmed: wobble tilts smoothly while playing and
+      snaps level on pause, EQ bars stagger correctly and rest at a
+      static mid-height with system animations off, long-title truncation
+      keeps the bars anchored next to the (now single-line) text. One
+      process note, not a code issue: an early check against the wrong
+      checkout (master instead of the worktree) briefly looked like a
+      missing feature — worth remembering that unmerged work only shows
+      up when built from its own worktree.
+- [x] Empty states polished for Library, Playlist detail, and Queue
+      (24e4be4, merged 9c52795). Scoped to empty-state polish only (no new
+      error-handling infrastructure — nothing in the app currently fails in
+      a way that needs it; permission-denied was already handled in Phase
+      1). Shared `ui/common/EmptyState(icon, title, body, actionLabel?,
+      onAction?)` composable, used by Library (branches on `favoritesOnly`:
+      genuinely-empty-device vs. filter-matches-nothing, the latter with a
+      "Show all tracks" button), Playlist detail (body now points at the
+      overflow menu's "Add to playlist"), and Queue (string finally
+      extracted to `strings.xml`, was hardcoded). Playlists' existing empty
+      state retrofitted onto the shared composable too (pure visual no-op).
+      Favorites' empty state deliberately left as its own hand-rolled
+      composable — different enough layout that forcing it on would be a
+      redesign, not a refactor. Search's existing copy was already solid,
+      left untouched. Real-device confirmed.
+- [x] Accessibility pass (85ae005/f239f0e, merged a48d9e7). Audited
+      directly from code (contrast math against the actual theme tokens,
+      `contentDescription` coverage, touch targets, drag-gesture
+      semantics) rather than screenshots — this is native Android/Compose
+      (TalkBack), not a web page. Found and fixed: (1) Critical — Queue's
+      and Playlist detail's drag-to-reorder were both built on raw
+      `pointerInput`/`detectDragGestures[AfterLongPress]` with zero
+      accessibility semantics, completely unreachable via TalkBack; fixed
+      with `Modifier.semantics { customActions = [...] }` ("Move
+      up"/"Move down") on each row, calling the same `onReorder(from, to)`
+      the drag gesture already uses — Playlist detail's row also needed
+      `mergeDescendants = true` since it has no `clickable()` of its own.
+      Queue's drag handle also got a real 48dp touch target (was a bare
+      24dp icon). (2) Major — `shock` (`#FF2F6B`) measured 2.87:1 against
+      paper, below both the 3:1 icon/graphical-object floor and 4.5:1 text
+      floor; shuffle/repeat's on/off state was conveyed by icon color
+      alone with a static/enum-leaking `contentDescription`. Fixed:
+      shuffle/repeat and all other playback contentDescriptions are now
+      state-aware via an exhaustive `when`. The color-token half of this
+      fix is `docs/ROADMAP.md`-tracked separately below (`accentStrong`).
+      (3) Minor — Playlists' overflow button had no `contentDescription`
+      (fixed); several hardcoded English contentDescription literals
+      moved to `strings.xml`. Bundled in the Phase 2 sort-dropdown note:
+      the sort menu now marks the active `SortOrder` with a trailing check
+      plus `Modifier.semantics { selected = isSelected }` (the check icon
+      itself stays non-describing — TalkBack reads the row's `selected`
+      state, not a redundant icon description). Real-device TalkBack pass
+      confirmed: reorder actions and shuffle/repeat state both verified.
+- [x] `accentStrong` color token (`#CF003C`) — split from `shock`
+      (`#FF2F6B`, kept as-is, decorative-only) per the design chat's
+      2026-09-18 decision in `claude/concept-c-design-spec.md` (Sonata App
+      claude.ai Project), resolving the contrast finding above. `primary`
+      mapped to `accentStrong` (9e0317c, merged 2062741). The native
+      session also caught `inversePrimary` still wired to `shock` — same
+      role-fill bug `code-reviewer` flagged earlier — and fixed it
+      unprompted in the same commit. Real-device confirmed on Library
+      hearts, Now Playing shuffle/repeat, and the rename dialog; other
+      `primary`-role call sites (EmptyState icons, permission screen,
+      AddToPlaylistSheet, Favorites, queue current-row tint) weren't
+      individually eyeballed but share the same token so are expected
+      fine. Also surfaced a new, out-of-scope finding: stock `AlertDialog`
+      defaults to `surfaceContainerHigh` (→ `paper2`) with `TextButton`
+      text in `primary`, measuring 4.05:1 — under the 4.5:1 AA text floor.
+      Tracked as its own item below rather than folded into this one.
+- [x] Concept-C dialog redesign (`6921eee`+`76d5b1b`, merged `77635f2`).
+      New `ui/common/ConfirmationDialog` + `UnderlineButton` +
+      `UnderlineTextField` replace all four stock `AlertDialog` usages
+      (`PlaylistsScreen`'s Create/Rename/Delete, `AddToPlaylistSheet`'s
+      inline Create — a fourth call site with the same bug, found while
+      scoping this, not in the original audit). Built on `background`
+      (plain paper) instead of `paper2`, resolving the contrast gap "for
+      free" — `accentStrong` clears 4.53:1 there vs. 4.05:1 on `paper2`.
+      `RectangleShape`, zero elevation, `+` registration-mark corner
+      glyphs, underline-button actions (dismiss = muted dashed, neutral
+      confirm = ink solid, destructive = `accentStrong` solid — the one
+      non-decorative use of that color), 48dp tap targets. Real-device
+      TalkBack-confirmed: focus lands on the title, tab order is
+      title→field→Cancel→Save, never leaks to the screen behind; holds up
+      at 2x font scale via a scroll-when-short fix the implementer added
+      unprompted (content scrolls, actions stay pinned). Two implementer
+      calls, both routed back through this doc rather than decided
+      unilaterally: (1) two new semantic tokens the spec named but that
+      don't exist in code yet — `onBackgroundMuted` mapped to the
+      existing `onSurfaceVariant` (4.57:1, AA-passing) rather than a new
+      hex, and a 2dp rule thickness — reasonable defaults, not escalated
+      since no new color value was invented; (2) the Delete dialog's
+      title interpolated the playlist name then got `.uppercase()`'d by
+      the shared dialog, shouting real names in caps (`DELETE "IPHONE
+      FAVS"?`) — fixed by moving the name to the (non-transformed) body,
+      title now a static "Delete playlist?" (`76d5b1b`). Known, accepted
+      debt from this pass: `AddToPlaylistSheet`'s Create dialog still
+      duplicates `PlaylistsScreen`'s (pre-existing, not caused here); the
+      Search field still uses `OutlinedTextField` rather than the new
+      `UnderlineTextField` (a small follow-up, not done here since Search
+      wasn't in scope).
+- [x] Design critique pass (2026-09-20) — `design:design-critique` run
+      against 7 screenshots (Library, Search resting/results/no-results,
+      Playlists, Now Playing, Delete dialog) gathered on-device by Fadli.
+      No blocking visual findings; three moderate/minor polish notes
+      (Now Playing scrub bar's static accent dot reads like a second
+      position indicator at the far end of the track; Playlists screen's
+      row density/whitespace doesn't match Library/Search's tighter
+      rhythm; stock-Material icons read as less "designed" than the rest
+      of the Concept-C type system) — none blocking, left as future
+      polish, not re-opened as Phase 3 scope. Two real issues surfaced by
+      reviewing the actual screenshots rather than critique fodder:
+      (1) search input scrambles characters while typing — the
+      no-results screenshot shows the query box as "aiheaR" for an
+      apparent "Radiohead" search, confirming this is a real text-field
+      bug (previously flagged as possibly adb-specific and left
+      uninvestigated — this screenshot is from Fadli's own on-device
+      typing, so that explanation no longer holds); (2) a floating
+      circular button with a hamburger icon appears over the track list
+      in both Search screenshots, in the same on-screen position
+      regardless of list content — likely a system/tool overlay rather
+      than part of Sonata's own view hierarchy given it doesn't move
+      with content, but needs a direct check, not assumed either way.
+      **Phase 3 was complete pending the search-input bug fix** — landed
+      as `405ad03`, see the item below.
+- [x] Fix search-input character scramble (found during the design
+      critique pass, 2026-09-20; merged `405ad03`, fix `7627b27`) — the
+      query field produced out-of-order text while typing (e.g. "aiheaR"
+      for "Radiohead"). Root cause: `SearchScreen`'s `OutlinedTextField`
+      took its `value` from `SearchUiState.Loaded.query`, which
+      round-trips through `combine(...).flowOn(filterDispatcher)` + the
+      substring filter, so the value lagged each keystroke; a text field
+      whose value lags its own edit resets the cursor to position 0, so
+      the first character stays put and every later one lands in front
+      of it. Fix: `SearchViewModel.queryText`, Compose snapshot state
+      (`mutableStateOf`, `private set`) written synchronously in
+      `onQueryChange` next to the private `query` MutableStateFlow;
+      `SearchScreen` gained a `query` param that feeds the field (wired
+      in `MainActivity`). Snapshot state rather than a second
+      `StateFlow`: a flow read via `collectAsState` still waits a
+      coroutine hop before the field sees it, which leaves a narrower
+      version of the same race. The `combine`/`flowOn`/`stateIn`
+      pipeline and `matchesQuery` are untouched, and
+      `SearchUiState.Loaded.query` stays for the no-results message.
+      Tests written first (red at compile time, `queryText` did not
+      exist): with the filter dispatcher never advanced, `queryText`
+      equals every keystroke of "Radiohead" while `uiState.query` stays
+      empty, then the pipeline catches up once the scheduler advances.
+      Mutation-checked by the implementing session (sourcing `queryText`
+      from `uiState` again fails the lag test on the first keystroke).
+      Full suite 265 tests green; the `code-reviewer` subagent found no
+      bugs. Verification (native Claude Code session, emulator driven
+      over adb, field text read back from the accessibility tree):
+      "Radiohead" typed one character at a time — the exact case that
+      scrambled — plus "Radiohead", "Red Velvet", "Deftones" and "Banda
+      Neira" all read back correctly, and results still filter. Not
+      covered: a physical device or a real IME (Gboard composition,
+      swipe typing), and there is no UI-level test — `androidTest` has
+      the Compose ui-test dependencies wired but no tests, so the screen
+      wiring (`value = query`) is guarded only by an inline comment and
+      the emulator check. Swept the other text fields (create/rename
+      playlist dialogs, add-to-playlist create dialog): all use
+      synchronous local `remember { mutableStateOf }`, no async
+      pipeline, so this was the only instance. Rule recorded in
+      `docs/CONVENTIONS.md`. (The floating hamburger-icon overlay seen in
+      the same screenshots is confirmed emulator-only, not Sonata — fine
+      on a real device, no code change needed.) **Phase 3 fully
+      complete.**
+
+## Phase 3b — Concept C component pass (scoped 2026-09-20)
+
+Phase 3 landed the theme, dialog and motion layers of Concept C. This
+pass builds the mockup's remaining component treatments: torn art tiles,
+pinned-playlist tiles, the flat scrub line, and on-brand loading states.
+Scoped against the code rather than the design spec's older framing,
+which turned out to be stale in three places: real album art already
+loads (Coil, cropped, placeholder underneath), seeking already works (a
+Material3 `Slider` with drag-then-seek-on-release), and no "pinned
+playlist" concept exists anywhere (not in the PRD, this roadmap, or the
+code — no `isPinned`, no Room column). Focus order needed no work:
+natural reading order, TalkBack-confirmed during Phase 3.
+
+Decisions (Fadli, 2026-09-20): (1) real album art gets the halftone
+treatment, but as COLORED dots — **the plain-ink halftone build was
+rejected on screen (dark covers turned to mush, pale covers vanished,
+and a first "full color art" reading of the reversal was itself
+corrected: Fadli wants the dots kept, each dot carrying the color of the
+art underneath it, not black ink and not a plain photo). Real art =
+color halftone dots on paper, clipped to the torn corners; no-art
+placeholder stays the constant ink-dot grid.** The existing halftone
+`Transformation` is adapted (dot color sampled from the source cell,
+not the ink token), not removed; (2) pinned playlists get built, and pinned tiles
+carry their own unpin control; (3) the scrub bar becomes a custom-drawn
+flat line (not a restyled `Slider`); (4) stock spinners are replaced by
+an EQ-bars loader and `PlaylistDetail` gets a real not-found state.
+Also decided with the same feedback: track titles in list rows are capped at
+two lines with an ellipsis (rows were wrapping to three), and Now
+Playing's title is a single line that scrolls (marquee) when it doesn't
+fit — respecting the system "remove animations" setting, and without
+detaching the EQ bars from the title (the motion-pass title-wrap bug).
+
+Sequencing is driven by file overlap — two items only run in parallel
+worktrees when their files are disjoint: 3b-1 and 3b-2 first (in
+parallel), then 3b-3, then 3b-4 and 3b-5 (in parallel). 3b-3 shares
+`LibraryScreen`/`FavoritesScreen` with 3b-1 and `PlaylistsScreen` with
+3b-5; 3b-4 shares `NowPlayingScreen.kt` with 3b-1; 3b-5 needs the tile
+visuals from 3b-1, the data layer from 3b-2, and 3b-3's `PlaylistsScreen`
+edit already merged.
+
+- [x] 3b-1 Art tile foundation. Five `AlbumArt` call sites (Library row
+      48dp, Favorites row 48dp, Queue row 40dp, mini-player 48dp, Now
+      Playing 240dp). Adds: (a) 3-4 reusable `TornShape`s (irregular
+      corner offsets of a few percent, no rounded corners), assigned by
+      a stable index so a track keeps its shape; (b) one
+      `HalftonePlaceholder` (ink dots on `surfaceRaised`, ~1.3-1.6dp dots
+      in a 5-6dp cell per the spec) replacing today's four divergent
+      placeholders (`RowArtworkPlaceholder`, Now Playing's
+      `AlbumArtPlaceholder`, Queue's `ArtworkPlaceholder(isCurrent)`, the
+      mini-player's inline one) — keep the queue placeholder's
+      current-track cue if it is more than color; (c) a Coil
+      `Transformation` applied inside `AlbumArt` so every call site gets
+      it: luminance-mapped dot radius on a cell grid, ink on paper. It
+      runs once per decode and is memory-cached (cache key includes the
+      cell parameters) — not a real-time filter, but it must run off the
+      main thread and must not regress scrolling (the `coil-compose`
+      skill's guardrail still applies: no `SubcomposeAsyncImage`). Risk
+      to settle on device, not on paper: a fixed 5-6dp cell on a 48dp row
+      thumbnail gives only ~9 dots across, which may read as mush. Cell
+      size is a per-call-site parameter; if rows are illegible, scale the
+      cell with tile size before considering dropping the filter, and do
+      not silently fall back to plain art — report with screenshots at
+      row, mini-player and Now Playing sizes. The mockup only specifies
+      constant-dot placeholders, so luminance-mapped real-art dots are an
+      extension of it; flag for design-chat review if it reads off. Must
+      coexist with the Now Playing wobble (rotation applied outside the
+      clip) and leave art `contentDescription` handling unchanged. TDD:
+      unit-test the pure parts (shape assignment is deterministic and
+      cycles; luminance-to-radius mapping is monotonic; grid dimensions;
+      cache key changes with parameters; output bitmap size equals input
+      size). Stated exception: `Canvas`/`Path` drawing is declarative or
+      needs `android.graphics` (no Robolectric), so split the pure math
+      (unit-tested) from the drawing (verified on emulator screenshots).
+      Verification: emulator screenshots with real art and with no art
+      at all three sizes, plus a fast scroll through a long Library list.
+      **Done 2026-09-20** (branch `worktree-art-tile-foundation`, merged
+      `--no-ff`: 86e1236 built the ink halftone Fadli rejected on screen;
+      20bb971 revised it to the decision above — colored dots,
+      near-constant size — and added the two-line-title and marquee items;
+      2b77d18 made the grid coarser at Fadli's request, and he signed off
+      on that look). Real art is a
+      colored halftone print: one dot per grid cell, drawn in that cell's
+      average sRGB color (`cellAverageColor`, real RGB) on the `surfaceVariant`
+      paper, torn corners still baked into the bitmap as transparent corners
+      (still no `Modifier.clip`). Dot size is nearly constant: radius is
+      linear in the cell's darkness inside a narrow band of 80% (palest) to
+      100% (darkest) of the largest non-overlapping radius (half a cell),
+      `DOT_RADIUS_MIN_FRACTION` / `DOT_RADIUS_MAX_FRACTION`. The ink build's
+      wide radius range and its per-image levels stretch were deleted. No
+      saturation boost was needed: sampled colors read vivid on paper on the
+      test covers, so none was added. The Coil cache key covers cell px,
+      paper, shape index, the band and `HALFTONE_STYLE_VERSION` (bump it when
+      the look changes with no other key input changing). `HALFTONE_STYLE_VERSION` is 3.
+      Cell sizes, in true tile dp, after the coarser-grid follow-up (bigger,
+      fewer dots; same grid and the same single drawing pass): rows and
+      mini-player 4.5dp (~10 dots across a 48dp tile; one shared
+      `ROW_ART_CELL` in `AlbumArt.kt`, the mini-player's private copy is
+      gone), queue 3.5dp (~11 across; rounded down from the proportional
+      3.75dp), Now Playing 8dp (~30 across). The first build's finer cells
+      were 2.75dp / 2.25dp / 5.5dp. No-art placeholder unchanged (constant ink dots on
+      `surfaceVariant`, cached bitmap). Pure math (grid, cell average color,
+      radius band, cache key, torn polygon, crop rect, cell size in source
+      px) is unit-tested and was written test-first; the `Bitmap`/`Canvas`
+      drawing, the `Text` line caps and the marquee are declarative or need
+      `android.graphics`, so they were checked on the emulator instead
+      (screenshots in `~/Sonata-screenshots/3b-1b/`, first build in
+      `3b-1/`). Faces still read at row size at 4.5dp. Weak spot: the dark bold
+      cover ((Do the) Act Like You Never Met Me) turns its pink and blue
+      swirl into a blocky cluster at 4.5dp; 4.0dp reads it slightly better
+      and is a one-constant change if that cover matters. Pale covers: the
+      dots stay full size, so a pale cover reads
+      as a light dotted square with its subject visible (10/10, Airbag), but
+      near-white dots on the beige paper are low contrast, so the tile's edge
+      is soft there. Also in this item: list-row titles (Library, Favorites,
+      Search via `TrackRow`, and Queue rows) are `maxLines = 2` with an
+      ellipsis, artist 1 line; Now Playing's title is one line and
+      `basicMarquee` scrolls it only when it overflows, gated on
+      `rememberAnimationsEnabled()` (animations off = one line with an
+      ellipsis). The marquee lives in the same weighted slot as before, so it
+      clips before the EQ bars, which stay attached to the title. Deviations
+      from the item as first written (all kept from the first build):
+      (1) `surfaceRaised` does not exist in the theme, paper is
+      `surfaceVariant`; (2) art was not actually square (`size(48).padding(end=12)`
+      gave 36x48; Now Playing 240x208), so call sites are now
+      `padding(...).size(...)` — row text shifts 12dp right, Now Playing's art
+      is 32dp taller; (3) the torn shape is baked into the bitmap / drawn as
+      a path instead of `Modifier.clip` (a per-tile path clip made Library
+      scrolling ~6x slower on the emulator), and the placeholder is rendered
+      once into a cached `ImageBitmap` (drawing ~170 vector dots under every
+      tile per frame was also measurably slower); (4) `AlbumArt` lost its
+      `placeholder` lambda and requires `shapeKey` (track id) and `cellSize`;
+      (5) "3-4 TornShapes" are 4 `TornSpec` polygons, not `Shape` objects; (6)
+      spec item (c) as written above (luminance-mapped ink dots) is
+      superseded by the colored-dot decision. The queue placeholder's
+      current-track cue was color-only (accent tint on the music note) and
+      survives as accent-tinted dots. Scrolling (Library, fast flings, median
+      frame time over three interleaved rounds against the pre-3b-1 build
+      38df5ac): colored dots at the finer grid were at parity with the
+      baseline and with the first-pass ink build, and the coarser grid is
+      the same or slightly better (~46ms cold / 48ms warm median versus
+      57/57 at the finer grid; noisy, treat as parity); every build is "janky" by the 16ms measure on this
+      emulator, so trust ratios only. **Found, not fixed (3b-4 owns
+      `NowPlayingScreen.kt`):** Now Playing is not scrollable, so on a
+      360x640dp screen the transport and shuffle/repeat controls are
+      pushed off-screen — baseline does the same, this item makes it
+      ~16dp worse. Flag for design-chat review: colored real-art dots and the coarse
+      4.5dp row cell are an extension of the mockup.
+- [x] 3b-2 Pinned playlists — data layer + ViewModel logic. **Done
+      2026-09-20** (branch `worktree-pinned-playlists-data`). `SonataDatabase`
+      1 → 2 via `@AutoMigration` (one `ALTER TABLE ... ADD COLUMN`; no
+      destructive fallback), `2.json` committed, `1.json` untouched.
+      Migration proof: instrumented `SonataDatabaseMigrationTest`
+      (`MigrationTestHelper`, `room-testing` 2.8.5 added androidTest-only)
+      — seeds v1 from `1.json`, asserts every playlist/track/favorite row
+      survives with `pinnedAt` NULL, FK cascade and AUTOINCREMENT intact,
+      then pin/rename/unpin/delete through the production
+      `SonataDatabase.build()`; 3/3 pass on an API 37 emulator (a separate
+      scratch AVD, so the shared emulator's app data wasn't touched). No
+      on-device upgrade-in-place check was done. Pin persistence across
+      restart is covered by tests only (no UI until 3b-5). `Loaded.pinned`
+      is derived from `playlists` (body property), so no combine/flowOn and
+      no dispatcher injection were needed. androidTest needed two build
+      fixes (LICENSE.md packaging exclude; androidTest-only
+      kotlinx-serialization 1.8.1 pin) — see `app/build.gradle.kts`.
+      Spec follows. Product
+      shape: a pinned playlist surfaces as a tile at the top of the
+      Playlists screen (UI in 3b-5) and stays in the full list, where its
+      control reads "unpin". Data: `PlaylistEntity` gains `pinnedAt: Long?`
+      (null = unpinned; epoch millis when pinned, so pin order needs no
+      second column). This is the first Room migration on a database
+      holding real playlists: `SonataDatabase` goes from version 1 to 2
+      and there is no `fallbackToDestructiveMigration` (verified), so the
+      migration is mandatory and must preserve every existing row. An
+      additive nullable column fits `@AutoMigration(from = 1, to = 2)`;
+      commit the generated `2.json` schema next to the existing one.
+      Prove row preservation with an instrumented `MigrationTestHelper`
+      test (needs `room-testing`; `androidTest` has Compose deps wired
+      but no tests yet) or, at minimum, an emulator upgrade-in-place
+      check with playlists created on the version-1 build first — state
+      which was done. Also: DAO update query + `PlaylistRepository`
+      `pinPlaylist`/`unpinPlaylist` (clock supplied the way
+      `createPlaylist` supplies `createdAt`); `PlaylistsViewModel` exposes
+      pinned playlists (most recently pinned first) alongside the full
+      list, plus `onPinClick`/`onUnpinClick`; rename keeps the pin,
+      delete removes it. TDD with dispatcher injection per
+      `docs/CONVENTIONS.md`. Touches no composables. Out of scope:
+      a cap on pinned count (none), manual reordering of pins (order is
+      most recently pinned first), first-track art on tiles (v1 tiles use
+      the halftone placeholder; possible follow-up). Add a one-line
+      pinned-playlists entry to `docs/PRD.md`'s MVP scope (it was not
+      listed there).
+- [x] 3b-3 Loading states (after 3b-1). **Done 2026-09-20** (branch
+      `worktree-loading-states-notfound`). `ui/common/LoadingIndicator.kt`:
+      `EqualizerBars(isPlaying = true, height = 32.dp)` centered in a `Box`
+      whose size the caller sets (`fillMaxSize()` on the four screens,
+      `fillMaxWidth().padding(16.dp)` in `AddToPlaylistSheet`, which replaced
+      each site's own centering `Box`/`Row`). The container node carries
+      `contentDescription = R.string.loading_description` ("Loading"); the
+      bars stay hidden from accessibility as before. No `EqualizerBars`
+      change was needed for the animations-off case: `isPlaying = true` with
+      system animations off already draws three static bars at 60% height,
+      so the indicator is visible, not blank (paused, `isPlaying = false`,
+      would be flat 30% bars, which is why the indicator never passes false).
+      `PlaylistDetailUiState.NotFound` added and the `PlaylistDetailViewModel`
+      TODO removed: the `combine` only emits once both upstream flows have,
+      so a list without this id is `NotFound` (first emission or a later
+      delete), while "no emission yet" stays `Loading`. No `flowOn` in that
+      pipeline, so no dispatcher was injected (nothing to race the test
+      scheduler). `PlaylistDetailScreen` gained `onNotFound: () -> Unit`;
+      on `NotFound` it draws an empty `Box` (paper, no spinner, no empty-list
+      message) and calls it once (`LaunchedEffect(Unit)` inside the branch),
+      and `MainActivity` passes `navController.popBackStack(ROUTE_PLAYLISTS,
+      inclusive = false)`, so if the user already backed out it is a no-op
+      instead of popping the screen underneath. Tests (written first, red for
+      the right reason: the 3 NotFound tests failed because the VM still
+      emitted `Loading`): 8 new in `PlaylistDetailViewModelTest` (stays
+      Loading while either flow hasn't emitted, Loaded, NotFound on first
+      emission with no match, NotFound on an empty playlists list,
+      Loading -> Loaded -> NotFound on delete, the same delete with the
+      cascaded empty tracks arriving before the playlist row goes (pins the
+      transitional `Loaded`-with-no-tracks frame below), rename stays
+      Loaded), suite 352 passing. The composable and the pop-back are declarative, so they
+      were checked on the emulator, not by tests: each loading site with a
+      temporary 10s delay on the two repository flows (all six sites,
+      screenshots in `~/Sonata-screenshots/3b-3/`), animations off (animator
+      scale 0: static bars, two frames a second apart byte-identical), and a
+      playlist deleted while its detail screen was open (a temporary hack
+      deleted a scratch playlist 6s after opening it; the screen ended on the
+      Playlists list with the other playlists intact, and no frame in a
+      0.4s-interval burst showed a spinner or a blank screen). The delay and
+      delete hacks were never committed. TalkBack: with TalkBack enabled and
+      bound, the accessibility tree exposes the loader as a node with
+      `content-desc="Loading"`; the spoken output itself was not captured
+      (no way to read TalkBack speech headlessly). Deviations: (1)
+      `SearchScreen` had a sixth `CircularProgressIndicator` the item's list
+      of five missed; it got the same swap, since decision 4 is "stock
+      spinners are replaced" (one-line revert if unwanted). (2) Tests were
+      written at the top level, not through `test-writer` (one small ViewModel,
+      the whole job in one context). Known, not fixed: on a delete, the
+      tracks and playlists flows update independently, so the screen can show
+      `Loaded` with an empty track list (the empty-state message) for a frame
+      before `NotFound`; not seen in the burst, and rendering paper only
+      covers `NotFound` itself. Spec follows. A `LoadingIndicator` composable
+      built on the existing `EqualizerBars` (already honors the system
+      "remove animations" setting), centered, replacing
+      `CircularProgressIndicator` at the five current sites: Library,
+      Playlists, Favorites, PlaylistDetail, `AddToPlaylistSheet`. It gets
+      a TalkBack description ("Loading"). Also closes the existing
+      `PlaylistDetailViewModel` TODO: add `PlaylistDetailUiState.NotFound`
+      (the combine only emits after the playlists flow's first emission,
+      so "loaded but no match" is distinguishable from "not loaded yet"),
+      and have the screen pop back to the Playlists list on `NotFound`
+      instead of spinning forever; render nothing (paper) for any
+      transitional frame, not a spinner. TDD for the ViewModel
+      transitions (Loading, then Loaded, then NotFound when the playlist
+      is deleted). Out of scope: skeleton rows; art-resolving state (the
+      placeholder already shows through while art loads).
+- [x] 3b-4 Scrub line (after 3b-1; parallel with 3b-5). **Merged
+      2026-09-20** (`worktree-scrub-line`, work `00d9071`) after Fadli's own
+      look and real-TalkBack check on his device passed; the accent-colored
+      playhead was kept as specced (the theme comment that says accent is
+      "never a shape fill" is stale and should be reworded). Replaces the
+      `Slider` in `ScrubBar` with a custom-drawn `ScrubLine` in its own
+      file: 2px flat line, `accent` fill up to the current position (the
+      spec lists progress fill and playhead as decorative uses of
+      `accent`), small filled triangle playhead, tick marks below. Ticks
+      default to 10 equal intervals (the mockup only says "fixed
+      intervals" — an assumption, easy to change). Removing the thumb dot
+      also resolves the design critique's note that the static accent dot
+      reads as a second position indicator. Interaction keeps today's
+      behavior: horizontal drag and tap on the line seek, the time label
+      shows the dragged position while dragging, the seek fires once on
+      release, and the control is disabled when `durationMs ==
+      C.TIME_UNSET`; the touch target is at least 48dp tall around the
+      2px line. Folds in the known snap-back bug (roadmap note from Phase
+      1): hold the released position until `state.currentPositionMs`
+      catches up, with a timeout so a failed seek cannot pin the UI.
+      Accessibility is the real cost of going custom: rebuild what
+      `Slider` gave for free — `progressBarRangeInfo`, a `setProgress`
+      action so TalkBack's adjustable gestures work, and a
+      `stateDescription` like "1:23 of 3:45"; document the step size
+      chosen. Check dragging near the screen edges against the system
+      back-gesture zone (22dp screen padding). TDD: extract the pure
+      logic (fraction to milliseconds and back, clamping, drag/optimistic
+      release hold and timeout, tick positions, step increments) and unit
+      test it; drawing and semantics are verified on emulator plus a
+      TalkBack check by Fadli before merge.
+      Also folded in (found during 3b-1, 2026-09-20; this item already
+      restructures the same file): Now Playing is not scrollable, so on a
+      360x640dp screen the transport and shuffle/repeat controls are
+      pushed off-screen — pre-existing (baseline does it too), and 3b-1's
+      true-square art made it ~16dp worse. Fix the layout (a scrollable
+      column, or sizing the art to the available height capped at 240dp)
+      and verify on a 360x640 emulator profile and at a large system font
+      scale, not just on a tall phone.
+      **Done 2026-09-20** (branch `worktree-scrub-line`; needs Fadli's real
+      TalkBack run and a look before merge, see the end). Pure logic in
+      `ui/nowplaying/ScrubModel.kt`, written test-first (stubs with `TODO()`,
+      tests confirmed red with `NotImplementedError`, then implemented; 53
+      unit tests in `ScrubModelTest`, in two red-green rounds); drawing,
+      gestures and semantics in `ScrubLine.kt`; `ScrubBar`
+      (`NowPlayingScreen.kt`) wires them through a `ScrubSession` (the drag +
+      release-hold state as one plain, clock-injected object, so it is unit
+      tested rather than buried in a composable). No ViewModel or playback
+      change: `PlaybackController.seekTo` already updates `state` on the seek
+      discontinuity event, so the hold lives entirely in the composable.
+      Constants (all named, `ScrubModel.kt`): `SCRUB_TICK_INTERVALS = 10` (11
+      marks including both ends), `SCRUB_HOLD_TIMEOUT_MS = 2000`,
+      `SCRUB_CATCH_UP_TOLERANCE_MS = 1000`, `SCRUB_STEP_MS = 5000`. Look: 2dp
+      flat line (not device px; `onSurfaceVariant` for the unplayed part,
+      `SonataShock` fill up to the position), 12x9dp filled `SonataShock`
+      triangle playhead sitting on the line, 6dp x 1dp ticks below, no thumb
+      dot. Flag: the theme comment says the accent is "never a shape fill";
+      the playhead triangle is a filled accent shape because this item asked
+      for it (`EqualizerBars` already fills with it too), so say if it should
+      be an outline or ink. Interaction: horizontal drag previews (line and
+      time label follow the finger, nothing seeks), the seek fires once on
+      release; a tap seeks to the tapped point; unknown or zero duration
+      draws an empty line and ignores touch (a drag in flight when the
+      duration goes unknown is dropped); touch target is 48dp tall, full
+      width. **Step size for TalkBack: about 5 seconds.** Compose turns an
+      adjustable swipe (ACTION_SCROLL_FORWARD/BACKWARD, what TalkBack sends)
+      into `setProgress(current ± (max - min) / (steps + 1))`, so
+      `scrubSteps` sets `steps = floor(duration / 5 s) - 1`: a 3:45 track
+      steps by exactly 5 s (44 steps), any track of 10 s or more by 5 s to
+      under 10 s, and under 10 s Compose's own 1/20th applies. Each swipe
+      seeks immediately. A swipe that would not change the position (back at
+      0:00, forward at the end) returns false from `setProgress` and does not
+      seek, so it can't restart or skip the track and TalkBack can give edge
+      feedback. Range info is in milliseconds; `stateDescription` is "1:23 of
+      3:45" (string resources, existing `formatDuration`, now `internal`), or
+      "Duration unknown" plus `disabled()` when there is no duration; the two
+      time labels are hidden from TalkBack so it doesn't stop on them twice.
+      Snap-back: on release the position is held (`ScrubHold`) until
+      `state.currentPositionMs` is within 1 s of it, or 2 s pass; a caught-up
+      hold is dropped for good (`settle`), because playback drifting away
+      would otherwise revive it. Track change starts a new `ScrubSession` and
+      restarts the gesture handling (`gestureKey`), so a drag in flight never
+      seeks the next track. Known, accepted: with repeat-one, seeking to the
+      very end can pin the line at the end for up to the 2 s timeout, because
+      the track id doesn't change. Checked by screen recording (frame by
+      frame playhead position, before and after the `ScrubSession` refactor)
+      on a tap, a short swipe and long swipes while playing: the playhead
+      follows the finger, holds at the release point, then advances; no
+      frame goes back to the pre-seek position. Back-gesture edge: found and
+      fixed. The system back zone is 78px (about 30dp) on each side of the
+      screen; the line starts 24dp in (the screen padding is 24dp, not the
+      22dp this item assumed), so the outer ~6dp at each end of the line was
+      inside the zone and a swipe starting there went back instead of seeking
+      (reproduced at x=68px). The line now has `systemGestureExclusion()`
+      (its own 48dp band only), and the same swipe seeks. A drag that starts
+      on the line and runs out to the screen edge is not taken over by back
+      (dragged to x=3px, pinned to 0:00), and a swipe starting in the outer
+      24dp, left of the line, is still the system back gesture, same as
+      everywhere else. Now Playing short screens: `ArtAndControlsLayout` (a
+      `SubcomposeLayout`) measures the controls first and sizes the art to
+      what is left, capped at 240dp and floored at 96dp; the halftone cell
+      scales with the tile (8dp at 240dp, ~30 dots across at any size). Tall
+      phones are unchanged (art 240dp, content centred, at default and 2.0x
+      font). The whole column is also a vertical scroll, for when the
+      smallest art plus the controls still don't fit. 360x640dp at default
+      font: everything visible, art at the 96dp floor, no scrolling (a bigger
+      art there would mean tightening the 32dp gaps; not done). 360x640 at
+      2.0x font: art at the floor, shuffle/repeat sit ~73dp below the fold
+      and scroll into view; a vertical swipe starting on the scrub line
+      scrolls the page and does not seek, and a horizontal drag on the line
+      does not scroll. Instrumented tests (`androidTest`, 13, all pass):
+      `ScrubLineTest` (11: drag previews but seeks once on release, tap seeks
+      once, overshoot pins to the ends, disabled state, range info / state
+      description / `setProgress` incl. the clamp and the no-change edges,
+      the real platform accessibility tree moving the position by exactly
+      +/-5 s via SCROLL_FORWARD/BACKWARD, and vertical-scroll versus
+      horizontal-drag) and `NowPlayingShortScreenTest` (2: every control on
+      screen at 360x640 default font; reachable by scrolling at 2.0x font).
+      Needed `espressoCore` 3.5.1 -> 3.7.0 in `gradle/libs.versions.toml`
+      (androidTest only): 3.5.1 dies on API 37 with
+      `InputManager.getInstance` `NoSuchMethodException`, so no Compose test
+      could run. Run instrumented tests with `ANDROID_SERIAL` set so they
+      don't land on another job's emulator (the run uninstalls the app); the
+      16 KB-page emulator images put a compatibility dialog over the
+      activity (mockk's agent library), which the accessibility test
+      dismisses. Reviewed by the repo's `code-reviewer`: no blockers; its
+      findings (untested hold wiring -> `ScrubSession`; `setProgress` at the
+      edges; drag stranded when duration goes unknown; missing layout test; a
+      wrong KDoc line) are fixed. Left as is: keyboard/D-pad seeking (the
+      line isn't focusable; `Slider` was), and "1:23 of 3:45" is read as
+      clock-like text rather than spoken units. **Still needs a real TalkBack
+      run by Fadli before merge** (focus the line, swipe up/down, hear "1:23
+      of 3:45", check the 5 s step feels right and that nothing else on the
+      screen is now skipped or announced twice): the accessibility-tree test
+      is not TalkBack itself. The drawing itself has no unit test (declarative,
+      checked on the emulator); screenshots are in
+      `~/Sonata-screenshots/3b-4/`.
+- [x] 3b-5 Pinned playlists — UI (after 3b-1, 3b-2, 3b-3). **Done
+      2026-09-20** (branch `worktree-pinned-playlists-ui`, work `a30e240`,
+      merged `--no-ff` with no conflicts after Fadli looked at the tiles and
+      rows on his device and signed off; he was also asked to judge the two
+      identical "Unpin X" TalkBack stops per pinned playlist (tile + list row)
+      and the missing "all" header above the full list, and kept both as
+      built). What was built: `PinnedPlaylistsSection.kt` (a
+      "pinned" heading over a horizontal `LazyRow`; 112dp square tiles, so
+      about 2.5 show on a 360dp screen and scrolling is implied). Each tile is
+      a `HalftonePlaceholder` (`shapeKey` = playlist id) with a second one at
+      45% alpha, 8dp down/right, using shape `id + 1`, and a 44x14dp
+      `SonataShock` tape strip at 62% alpha rotated -6 degrees. Under it: the
+      name (`minLines = maxLines = 2` with an ellipsis, so every tile's
+      `unpin` sits at the same height) and an `unpin` `UnderlineButton`. The
+      cell is `cellSizeForTile(112dp)` = 10.5dp (a new pure helper in
+      `AlbumArt.kt`, unit-tested first: `ROW_ART_CELL` scaled by tile size, so
+      the same ~10.7 dots across as the rows; documented in ARCHITECTURE). No
+      `Modifier.clip`, no rounded corners, no dot primitives per tile. Tile
+      and name are one clickable (Role.Button) that opens the playlist;
+      `unpin` is its own node with description "Unpin <name>". Rows became a
+      `Row` (name, `pin`/`unpin`, overflow): `pin` is `Muted` (muted text,
+      dashed underline), `unpin` is the new `UnderlineButtonStyle.Active`
+      (`primary` = accentStrong text, solid underline; the underline is also
+      accentStrong rather than `accent`, to keep a 4.5:1 line — the tape is
+      the only `accent` draw). Copy is the roadmap default, in `strings.xml`
+      only: "pinned" / "pin" / "unpin" / "Pin %1$s" / "Unpin %1$s" (a test
+      pins them verbatim). Deviations worth knowing: row names now cap at two
+      lines with an ellipsis (the old overlaid `Box` would have run under the
+      new control); the row's dropdown now anchors to its own overflow
+      button (was the row's top-end); the full list has no header of its own,
+      so once the section shows, the rows simply follow it (an "all" header is
+      a one-line follow-up if it reads as ambiguous); a pinned playlist has
+      two identical "Unpin X" stops on the screen (tile and row), as specced.
+      Two bugs found on the emulator, both now covered by instrumented tests
+      that fail without the fix: (a) the row of tiles anchors its first
+      visible tile by key, so a newly pinned tile (index 0) landed off-screen
+      left when the row was scrolled — fixed by scrolling to the start when
+      the newest pinned id CHANGES (the code review caught that a first
+      version also fired on first composition and threw away the saved scroll
+      position after back-navigation, so the last seen id is saved too); (b)
+      pinning the first playlist from a list longer than the screen left the
+      list anchored on the old first row and the new section scrolled off the
+      top — fixed by always emitting the section's item at index 0, as a 1dp
+      spacer while nothing is pinned (a zero-height first item is skipped when
+      the list picks its first visible item, which an empty item did not
+      fix). Tests: 408 unit (3 new) and 34 instrumented (18 new
+      `PinnedPlaylistsTest`: section hidden/shown, most-recent-first, tile and
+      row callbacks carry the right id and never fire the open action, tile
+      is one merged stop with a separate 48dp `unpin`, header is a heading,
+      the label flips with state, rename/delete stay in the overflow, the two
+      regressions above, and a tap on the unpin button's left edge) on a
+      scratch API 37 AVD (`Sonata_3b5`). By hand on that emulator, screenshots
+      in `~/Sonata-screenshots/3b-5/`: pin and unpin from tile and list;
+      section appears and disappears; several pins newest first; relaunch
+      keeps pins; rename a pinned playlist (tile and row update, order kept);
+      delete one (tile and row go, the rest intact); tile opens the right
+      playlist; long and unbreakable names; 360x640dp; 2.0x font on 360x640dp
+      (tiles stay square, names ellipsize, controls stay reachable);
+      animations off; nothing pinned (no section, no header); empty library.
+      TalkBack: turned on in the emulator and read the accessibility tree —
+      the tile is one focusable node (name, button role), the tape and back
+      tile are text-less unfocusable layout nodes, `unpin` and the row's `pin`
+      are separate nodes with the labels above. NOT observed: what TalkBack
+      speaks after a pin from a row (the intent is that the focused control's
+      own description flips to "Unpin X"), and where focus lands after `unpin`
+      on a tile (the focused node is removed, so it falls back somewhere) —
+      adb key/tap injection would not drive TalkBack focus and the emulator's
+      TTS was not ready. If the flip isn't announced, add `stateDescription` or
+      a polite live region to the control. Spec follows. A pinned
+      section at the top of `PlaylistsScreen`, hidden entirely when
+      nothing is pinned (no empty state): each tile is a halftone
+      placeholder (3b-1) in a `TornShape` with a second, fainter offset
+      tile behind it and a small rotated `accent` tape strip (~62%
+      opacity). Tapping the tile opens the playlist (existing
+      navigation). Under the tile: the playlist name and an `unpin` text
+      button (the same underline-button device as list rows: `accent` and
+      solid underline when pinned, 48dp target) — the mockup left the
+      tile's unpin control undefined; this reuses an existing device
+      rather than adding a gesture (long-press is undiscoverable and poor
+      for TalkBack) or making the tape strip a button (too small and
+      ambiguous). Full-list rows get a trailing `pin`/`unpin` text
+      control (unpinned: `onBackgroundMuted` and dashed underline;
+      pinned: `accent` and solid underline), so state is never color
+      alone. Default copy, subject to the usual UX-copy check: section
+      header "pinned"; controls "pin"/"unpin"; content descriptions "Pin
+      %1$s" / "Unpin %1$s"; TalkBack announces the resulting state.
+      Rename/delete stay in the row's overflow menu. Stated TDD
+      exception: composable layout and drawing are declarative (logic
+      was tested in 3b-2). Verification: pin/unpin from both the tile and
+      the list, relaunch persists, rename and delete a pinned playlist,
+      TalkBack pass over the tiles and rows.
+
+## Known issues and follow-ups (recorded 2026-09-20, after 3b-4)
+
+Nothing here is a known bug blocking use. "Do soon" items are things to
+check or set up; "Known limits" are accepted behaviours, listed so they are
+not rediscovered.
+
+Do soon:
+
+- Build `master` once in Android Studio and run the unit tests. 3b-3 and 3b-4
+  were each verified on their own branch; the merge of the two (`0bcd5ed`)
+  needed a keep-both fix in `strings.xml` and has not been built together.
+- Back up the phone's playlists before installing a build with the Room
+  1 -> 2 migration (3b-2). It preserves rows in the instrumented test but has
+  never run against the real database, and it cannot be downgraded (an older
+  build crashes or needs the app data wiped).
+- The repo has no git remote, so nothing is pushed or backed up off the Mac.
+  Add a private remote.
+- Housekeeping (2026-09-21): `app/release/` (untracked, holds an `app-release.apk` and baseline profiles) is not in `.gitignore`; `.claude/worktrees/pinned-playlists-ui` is an orphan folder (only empty `.gradle`/`.idea`, not a registered worktree) and can be removed once delete permission is granted; `HomeScreen.kt` is dead scaffold code. Status as of 2026-09-21: master not yet built together, phone DB not yet backed up, no git remote; the phone install is a release build.
+- The search-field fix (`7627b27`) was only verified on the emulator. Try fast
+  typing on the real keyboard (Gboard); there is no UI-level test guarding it.
+
+Known limits:
+
+- Album art: pale covers read washed out at row size (near-white dots on the
+  beige paper); the dark bold cover ((Do the) Act Like You Never Met Me) goes
+  blocky at the 4.5dp cell (4.0dp reads better: one constant, `ROW_ART_CELL`).
+  Cropped edge dots and transparent covers giving black dots were reported as
+  pre-existing by the 3b-1 native session.
+- Now Playing on a 360x640dp screen at a large font: the art sits at its 96dp
+  floor and shuffle/repeat can sit below the fold (~73dp at 2.0x font); the
+  screen scrolls to reach them.
+- Scrub line: no keyboard/D-pad seeking (the line isn't focusable); with
+  repeat-one, seeking to the very end can hold the old position for up to the
+  2 s hold timeout; "1:23 of 3:45" is read as clock-like text, not spoken units.
+- 3b-3: the `PlaylistDetail` NotFound state is unreachable in the shipped app
+  (no other delete path). If one is added, the screen can flash "No tracks" for
+  a frame before it pops, and `popBackStack` has no fallback if it returns false.
+  The loader has no progress-bar role. TalkBack speaking "Loading" was seen in
+  the accessibility tree, not heard.
+- The theme comment that says accent is "never a shape fill" is stale (the
+  scrub playhead and progress fill are accent fills, per the spec). Reword it.
+- `NowPlayingViewModelTest` failed once (a Turbine "unconsumed events" error)
+  and then passed four clean full reruns. Probably a timing flake; ignore
+  unless it recurs.
+- Test-only dependency changes: Espresso 3.5.1 -> 3.7.0 (3.5.1 crashes on API 37)
+  and an androidTest-only kotlinx-serialization 1.8.1 pin.
+- `NowPlayingScreen` calls `rememberAnimationsEnabled()` in two places (a nit).

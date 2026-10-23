@@ -1,0 +1,70 @@
+name: conflict-watch
+
+# A claude/* pull request that conflicts with master never gets a `ci` run, so automerge never
+# hears about it and the PR hangs (seen 2026-10-23 with two PM plan PRs that both edited
+# docs/PRD.md and docs/ROADMAP.md). This workflow looks for such PRs and starts the engineer
+# Routine to resolve the conflict only (docs/WORKFLOW.md, Engineer step 1).
+# Runs: hourly, after a push to master, after automerge merges a PR, and by hand.
+# Secrets: ENGINEER_FIRE_URL, ENGINEER_FIRE_TOKEN.
+
+on:
+  push:
+    branches: [master]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  pull-requests: read
+  issues: write
+  contents: read
+
+concurrency:
+  group: conflict-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      FIRE_URL: ${{ secrets.ENGINEER_FIRE_URL }}
+      FIRE_TOKEN: ${{ secrets.ENGINEER_FIRE_TOKEN }}
+    steps:
+      - name: Find a conflicting claude/* PR and start the engineer
+        run: |
+          set -eu
+          if gh api "repos/$REPO/contents/docs/PAUSE?ref=master" >/dev/null 2>&1; then echo "docs/PAUSE exists"; exit 0; fi
+          if [ "$(gh api "repos/$REPO/issues?state=open&labels=pause&per_page=1" --jq 'length')" != "0" ]; then echo "paused"; exit 0; fi
+          # GitHub computes mergeability lazily; give it a moment after a push or merge.
+          sleep 20
+          prs=$(gh api "repos/$REPO/pulls?state=open&per_page=100" --jq '.[] | select(.head.ref | startswith("claude/")) | select(.head.repo.full_name == "'"$REPO"'") | .number')
+          for pr in $prs; do
+            state=unknown
+            for i in 1 2 3 4 5; do
+              state=$(gh api "repos/$REPO/pulls/$pr" --jq '.mergeable_state')
+              [ "$state" != "unknown" ] && break
+              sleep 6
+            done
+            [ "$state" = "dirty" ] || continue
+            labels=$(gh api "repos/$REPO/pulls/$pr" --jq '[.labels[].name]|join(",")')
+            case ",$labels," in *,needs-fadli,*|*,pause,*) echo "PR #$pr is blocked by a label"; continue;; esac
+            # Cooldown: one attempt per 50 minutes per PR, so a session that is already working is not doubled.
+            recent=$(gh api "repos/$REPO/issues/$pr/comments?per_page=100" --jq '[.[] | select(.body | startswith("Konflik dengan master")) | select((now - (.created_at | fromdateiso8601)) < 3000)] | length')
+            if [ "$recent" != "0" ]; then echo "PR #$pr: attempt already started less than 50 minutes ago"; continue; fi
+            head=$(gh api "repos/$REPO/pulls/$pr" --jq '.head.ref')
+            if [ -z "$FIRE_URL" ] || [ -z "$FIRE_TOKEN" ]; then echo "engineer secrets missing" >&2; exit 1; fi
+            gh api -X POST "repos/$REPO/issues/$pr/comments" -f body="Konflik dengan master. Satu sesi dimulai untuk menggabungkan master ke branch ini dan menyelesaikan konfliknya; ci jalan lagi setelah itu."
+            curl --fail-with-body --silent --show-error --retry 2 --max-time 30 \
+              -X POST "$FIRE_URL" \
+              -H "Authorization: Bearer $FIRE_TOKEN" \
+              -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
+              -H "anthropic-version: 2023-06-01" \
+              -H "Content-Type: application/json" \
+              -d "{\"text\": \"Conflict on open PR #${pr} (branch ${head}) with master. Resolve that conflict only, as described in docs/WORKFLOW.md Engineer step 1, then stop.\"}"
+            echo "started a conflict session for PR #$pr"
+            exit 0
+          done
+          echo "no conflicting claude/* PR"

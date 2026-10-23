@@ -1467,6 +1467,8 @@ Order and parallelism are by file overlap: slices that touch `MainActivity`, `Li
 - [x] i15-b Open-source licenses — see docs/handoffs/i15-b-open-source-licenses.md. Issue #15. Depends on i15-a. Settings → Licenses: hand-maintained offline list of direct dependencies and the two fonts with full license texts, no new dependency; a unit test fails when an `implementation(...)` has no licenses entry.
 - [x] i14 Rescan library (issue #14) — see docs/handoffs/i14-rescan.md. Depends on nothing. A "rescan library" action that asks the system media scanner to scan the Music folder; the list refreshes through the existing shared tracks() flow (no new MediaStore query). Entry points: underline button on the Library empty states and one row in the Sort & Filter sheet; short snackbar feedback while scanning.
 - [ ] i52 Listening history (issue #52) — see docs/handoffs/i52-listening-history.md. Depends on nothing. New Room table `listens` (v3 to v4, AutoMigration, schema exported, migration test keeps favorites/playlists/play counts); a service-side `ListenTracker` records one row per play that reaches min(30 s, half the duration) of real playing time, any source; one read-only "listening history" count row in Settings > Library. `play_counts` and the most-played strip unchanged.
+- [ ] i50-a Library filter, data layer (issue #50) — see docs/handoffs/i50-a-library-filter-data.md. Depends on nothing. Hide tracks shorter than a minimum length (default 30 s, 0 = off) and tracks in excluded folders (and their subfolders), applied once on the shared `tracks()` flow in `MediaLibraryRepository` (raw list stays available as `allTracks()`); settings in DataStore; folder from RELATIVE_PATH (API 29+) or DATA (API 26-28). Favorites/playlists rows are never touched, hidden tracks only stop showing.
+- [ ] i50-b Library filter, Settings UI (issue #50) — see docs/handoffs/i50-b-library-filter-settings.md. Depends on i50-a. Settings → Library gets "minimum length" (off/15 s/30 s/1 min/2 min sheet) and "excluded folders" (new screen listing folders that hold songs, with a checkbox each).
 
 ### Autonomous changes
 
@@ -1492,10 +1494,17 @@ Not included, deliberately: the three Figma-only documentation boards (component
 - [ ] Playback speed control.
 - [ ] Gapless playback & crossfade.
 - [ ] Folder-browsing view.
+  - [ ] i54-a Browse by genre (issue #54) — see docs/handoffs/i54-a-browse-by-genre.md. Depends on nothing; runs after i50-a/i50-b (shared files). Genre read from MediaStore (GENRE column on API 30+, Genres table on 26-29) inside the one shared scan, ID3v1 codes like "(17)" normalized once into `Track.genre`, `genres()`/`tracksForGenre()` derived from `tracks()`. Library gets a GENRES sub-tab (the sub-tab row scrolls when it does not fit) and a genre detail screen. "No genre" entry last.
+  - [ ] i54-b Browse by folder (issue #54) — see docs/handoffs/i54-b-browse-by-folder.md. Depends on i54-a and i50-a (`Track.folder`). FOLDERS sub-tab: flat list of folders that hold songs (name, parent path, count), folder detail screen with play all/shuffle. Folders hidden by the #50 filter do not show.
 - [ ] Tag/metadata editing.
 - [ ] Lyrics (embedded tag, then `.lrc` sidecar).
 - [ ] Home screen widget.
 - [ ] Equalizer / audio effects.
   - [x] i16 System equalizer link (issue #16) — see docs/handoffs/i16.md. Depends on nothing. An `eq` link in Now Playing opens Android's own audio effects panel for Sonata's audio session; hidden when the phone has no panel. No in-app equalizer.
+- [ ] Volume normalization (ReplayGain, issue #49).
+  - [ ] i49-a ReplayGain in playback - see docs/handoffs/i49-a-replaygain-playback.md. Depends on nothing. Reads track/album ReplayGain tags from Media3's own metadata, applies the gain in an audio processor (no boost past the peak), saved mode off/track/album, default track.
+  - [ ] i49-b ReplayGain setting row - see docs/handoffs/i49-b-replaygain-settings.md. Depends on i49-a. Settings > Audio row "Volume normalization" with off / track / album.
 - [ ] Playlist import/export (`.m3u`).
 - [ ] Android Auto support.
+- [ ] On this day (issue #57).
+  - [ ] i57 On this day strip - see docs/handoffs/i57-on-this-day.md. Depends on all i52-* slices (issue #52, dated listen history). Library Tracks tab gets a "pada hari ini" strip under "most played": songs listened to within 3 days of today's date in earlier years, most listened first, max 10; fully hidden when empty; no fake data.

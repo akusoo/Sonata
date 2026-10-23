@@ -60,7 +60,7 @@ small enough to actually finish.
 - Pinned playlists (added 2026-09-20): pin a playlist to surface it as a tile at the top of the Playlists screen; unpin from the tile or the list. Not in the original scope — added at the owner's decision during the Concept C component pass (see `docs/ROADMAP.md`, Phase 3b).
 - Concept C ("Deconstructed") theming — one fixed light visual identity (no light/dark toggle, no Material You dynamic color): newsprint ground, ink type, shock-pink accent used only as a line/underline. See Design principles above.
 - Album art loading with in-memory + disk caching (no jank on scroll).
-- Settings screen (added 2026-10-18, issue #15): About (app name, version name and code as installed), Library (track count, rescan), Audio (system equalizer, once it exists), open-source licenses shown offline. Room for Backup (export/import) and Crash log later. No theme toggle and no toggles for behaviour that is always on.
+- Settings screen (added 2026-10-18, issue #15): About (app name, version name and code as installed), Library (track count, rescan), Audio (system equalizer, once it exists), open-source licenses shown offline. Room for Backup (export/import) and Crash log later. No theme toggle and no toggles for behaviour that is always on. Library filters (added 2026-10-23, issue #50): hide tracks shorter than a minimum length (default 30 s) and tracks in excluded folders, so voice notes and recordings stay out of the library.
 - Listening history (added 2026-10-23, issue #52): every track actually listened to (accumulated playing time of at least 30 seconds or half the track, whichever is shorter, from any source including auto-advance) is recorded on the device with its date and time, as the foundation for later automatic collections, statistics and recommendations. Kept forever, never leaves the phone (this is not analytics/telemetry). The tap-only play counts behind the "most played" strip stay a separate, unchanged signal. When Backup (export/import) is built, its versioned file must include the listening history and play counts as well as favorites and playlists.
 
 ## Phase 2+ (post-MVP, roughly in priority order)
@@ -68,12 +68,14 @@ small enough to actually finish.
 - Sleep timer.
 - Playback speed control.
 - Gapless playback & crossfade.
-- Folder-browsing view (for people who organize by folder, not tags).
+- Folder-browsing view (for people who organize by folder, not tags), and browsing by genre (added 2026-10-23, issue #54): genre and folder sub-tabs in Library.
 - Tag/metadata editing (title/artist/album/art) for files with messy tags.
 - Lyrics display (embedded lyrics tags, then `.lrc` sidecar files).
 - Home screen widget (mini-player + play/pause/skip).
 - Android Auto support.
 - Equalizer / audio effects (bass boost, reverb presets).
+- Volume normalization from existing ReplayGain tags (track/album, off by choice in Settings), added 2026-10-23 at the owner's request (issue #49). No loudness analysis of our own yet.
+- "On this day" strip in the Library (songs listened to around today's date in earlier years), added 2026-10-23 at the owner's request (issue #57). Built only on the dated listen history of issue #52; hidden when there is no such history, never filled with sample data.
 - Playlist import/export (`.m3u`) for backup.
 
 ## Explicitly out of scope

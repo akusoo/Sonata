@@ -1,5 +1,7 @@
 package com.fadhli.sonata.ui.queue
 
+import com.fadhli.sonata.playback.QueueItem
+
 /**
  * True when [currentIndex] points at a real row of a queue of [queueSize]
  * items, so the NOW PLAYING section has a row to show.
@@ -28,6 +30,16 @@ internal const val UP_NEXT_DISPLAY_CAP = 20
 
 /** HISTORY shows at most this many rows (the controller keeps up to 50). */
 internal const val HISTORY_DISPLAY_CAP = 20
+
+/** The HISTORY box is as tall as this many rows; older ones scroll. */
+internal const val HISTORY_VISIBLE_ROWS = 5
+
+/**
+ * The HISTORY rows in display order: the newest [cap] of [history] (which is most recent first),
+ * flipped to oldest first so the newest sits right above NOW PLAYING.
+ */
+internal fun historyDisplayOrder(history: List<QueueItem>, cap: Int = HISTORY_DISPLAY_CAP): List<QueueItem> =
+    history.take(cap).asReversed()
 
 /** How many UP NEXT rows are actually drawn: [upNextCount] capped at [cap]. */
 internal fun displayedUpNextCount(queueSize: Int, currentIndex: Int, cap: Int = UP_NEXT_DISPLAY_CAP): Int =

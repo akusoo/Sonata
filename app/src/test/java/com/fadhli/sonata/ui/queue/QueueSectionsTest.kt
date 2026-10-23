@@ -161,4 +161,55 @@ class QueueSectionsTest {
         assertThat(UP_NEXT_DISPLAY_CAP).isEqualTo(20)
         assertThat(HISTORY_DISPLAY_CAP).isEqualTo(20)
     }
+
+    // ---- historyDisplayOrder
+
+    private fun queueItem(id: Long) = com.fadhli.sonata.playback.QueueItem(
+        trackId = id, title = "T$id", artist = "A", album = "B", artworkUri = null,
+    )
+
+    @Test
+    fun `empty history stays empty`() {
+        assertThat(historyDisplayOrder(emptyList())).isEmpty()
+    }
+
+    @Test
+    fun `history of five or fewer is reversed to oldest first`() {
+        val newestFirst = listOf(queueItem(3), queueItem(2), queueItem(1))
+        assertThat(historyDisplayOrder(newestFirst).map { it.trackId }).containsExactly(1L, 2L, 3L).inOrder()
+    }
+
+    @Test
+    fun `ten history items keep all of them with the newest last`() {
+        val newestFirst = (10L downTo 1L).map(::queueItem)
+        val shown = historyDisplayOrder(newestFirst)
+        assertThat(shown.map { it.trackId }).containsExactlyElementsIn((1L..10L).toList()).inOrder()
+        assertThat(shown.last().trackId).isEqualTo(10L)
+    }
+
+    @Test
+    fun `history over the cap keeps only the newest ones`() {
+        val newestFirst = (30L downTo 1L).map(::queueItem)
+        val shown = historyDisplayOrder(newestFirst)
+        assertThat(shown).hasSize(HISTORY_DISPLAY_CAP)
+        assertThat(shown.first().trackId).isEqualTo(11L)
+        assertThat(shown.last().trackId).isEqualTo(30L)
+    }
+
+    @Test
+    fun `the same track played twice appears twice`() {
+        val newestFirst = listOf(queueItem(5), queueItem(6), queueItem(5))
+        assertThat(historyDisplayOrder(newestFirst).map { it.trackId }).containsExactly(5L, 6L, 5L).inOrder()
+    }
+
+    @Test
+    fun `a custom cap is honoured for history`() {
+        val newestFirst = (6L downTo 1L).map(::queueItem)
+        assertThat(historyDisplayOrder(newestFirst, cap = 2).map { it.trackId }).containsExactly(5L, 6L).inOrder()
+    }
+
+    @Test
+    fun `the history box shows five rows`() {
+        assertThat(HISTORY_VISIBLE_ROWS).isEqualTo(5)
+    }
 }

@@ -167,8 +167,7 @@ class ScreenshotTest {
         )
     }
 
-    /** [panelAvailable] stands in for the device's system equalizer panel: true shows the `eq` link. */
-    private fun nowPlaying(isPlaying: Boolean, panelAvailable: Boolean = true) = @Composable {
+    private fun nowPlaying(isPlaying: Boolean) = @Composable {
         NowPlayingScreen(
             state = NowPlayingUiState(
                 playback = playback("Song Title", "Artist Name", isPlaying),
@@ -181,7 +180,6 @@ class ScreenshotTest {
             onShuffleClick = {},
             onRepeatClick = {},
             onToggleFavoriteClick = {},
-            equalizerPanelAvailable = panelAvailable,
         )
     }
 
@@ -193,10 +191,6 @@ class ScreenshotTest {
 
     @Test
     fun nowPlaying_playing_fontScale1_3() = shoot("now_playing_playing_font1_3", fontScale = 1.3f, content = nowPlaying(true))
-
-    @Test
-    fun nowPlaying_playing_noSystemEqualizer() =
-        shoot("now_playing_playing_no_equalizer", content = nowPlaying(true, panelAvailable = false))
 
     private fun miniPlayer(title: String, artist: String) = @Composable {
         Box(Modifier.padding(top = 24.dp)) {

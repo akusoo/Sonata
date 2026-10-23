@@ -315,8 +315,6 @@
 
     <!-- Now Playing: the `more` link opens the track overflow sheet (3c-11). -->
     <string name="now_playing_more_link">more</string>
-    <string name="now_playing_eq_link">eq</string>
-    <string name="now_playing_eq_content_description">Open system equalizer</string>
     <string name="now_playing_more_content_description">More actions for this track</string>
 
     <!-- Settings screen (i15-a): section titles (uppercased in code), row labels, values -->

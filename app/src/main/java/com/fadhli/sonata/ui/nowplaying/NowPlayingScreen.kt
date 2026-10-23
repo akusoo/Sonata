@@ -79,8 +79,6 @@ import com.fadhli.sonata.ui.common.EqualizerBars
 import com.fadhli.sonata.ui.common.HalftonePlaceholder
 import com.fadhli.sonata.ui.common.contentUriForArt
 import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
-import com.fadhli.sonata.ui.common.rememberOpenSystemEqualizer
-import com.fadhli.sonata.ui.common.rememberSystemEqualizerAvailable
 import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.theme.ArchivoBlack
 import com.fadhli.sonata.ui.theme.JetBrainsMono
@@ -104,7 +102,7 @@ import java.util.Locale
  * - Title (Archivo, up to two lines), artist with the EQ bars, accent divider
  * - Scrub bar (flat scrub line, elapsed / remaining labels)
  * - One transport row: shuffle, previous, play/pause, next, repeat
- * - `queue`, `save`, `more` and (when the phone has a system equalizer panel) `eq` text links
+ * - `queue`, `save` and `more` text links
  *
  * Short screens: the art is the flexible part. It grows to [NOW_PLAYING_ART_MAX]
  * (480dp, capped to the screen's content width) when there's room and shrinks to whatever is left once the controls
@@ -126,11 +124,8 @@ fun NowPlayingScreen(
     header: @Composable () -> Unit = {},
     onQueueClick: () -> Unit = {},
     onMoreClick: () -> Unit = {},
-    /** Whether the phone has a system equalizer panel (i16). Checked once per screen entry; screenshots pass it. */
-    equalizerPanelAvailable: Boolean = rememberSystemEqualizerAvailable(),
     modifier: Modifier = Modifier,
 ) {
-    val openEqualizer = rememberOpenSystemEqualizer()
     val animate = rememberAnimationsEnabled()
     val artSlide = rememberArtSlide(state.playback, animate)
     val wobblePhase = rememberWobblePhase(playing = state.playback.isPlaying)
@@ -273,11 +268,6 @@ fun NowPlayingScreen(
                                 onQueueClick = onQueueClick,
                                 onToggleFavoriteClick = onToggleFavoriteClick,
                                 onMoreClick = onMoreClick,
-                                equalizerVisible = equalizerLinkVisible(
-                                    hasTrack = state.playback.currentTrack != null,
-                                    panelAvailable = equalizerPanelAvailable,
-                                ),
-                                onEqualizerClick = openEqualizer,
                             )
                         }
                     },
@@ -840,9 +830,8 @@ private fun PlayPauseButton(
 }
 
 /**
- * The `queue`, `save`, `more` and `eq` text links, centred under the transport row. `more` opens the track overflow
- * sheet for the playing track. Save and more are hidden when there is no track (see [saveLinkSpec]). `eq` hands off to
- * the system equalizer panel and is shown only when [equalizerVisible] (see [equalizerLinkVisible]).
+ * The `queue`, `save` and `more` text links, centred under the transport row. `more` opens the track overflow
+ * sheet for the playing track. Save and more are hidden when there is no track (see [saveLinkSpec]).
  */
 @Composable
 private fun QueueSaveRow(
@@ -851,8 +840,6 @@ private fun QueueSaveRow(
     onQueueClick: () -> Unit,
     onToggleFavoriteClick: () -> Unit,
     onMoreClick: () -> Unit,
-    equalizerVisible: Boolean,
-    onEqualizerClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -890,16 +877,6 @@ private fun QueueSaveRow(
                 underlineColor = SonataInkSoft,
                 dashed = true,
                 onClick = onMoreClick,
-            )
-        }
-        if (equalizerVisible) {
-            TextLink(
-                text = stringResource(R.string.now_playing_eq_link),
-                description = stringResource(R.string.now_playing_eq_content_description),
-                textColor = colors.onBackground,
-                underlineColor = SonataInkSoft,
-                dashed = true,
-                onClick = onEqualizerClick,
             )
         }
     }

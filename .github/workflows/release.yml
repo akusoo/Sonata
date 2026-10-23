@@ -87,7 +87,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/pulls" --jq '.[0].body // ""' > pr_body.txt || : > pr_body.txt
-          awk '/^## Catatan rilis/{f=1;next} /^## /{f=0} f' pr_body.txt | sed '/^[[:space:]]*$/d' > notes.md
+          # Only the "## Catatan rilis" section; stop at a "---" rule or the next heading, and drop
+          # issue-reference and generator lines that sometimes sit inside it.
+          awk '/^## Catatan rilis/{f=1;next} /^## /{f=0} /^---[[:space:]]*$/{f=0} f' pr_body.txt \
+            | grep -vE '^[[:space:]]*(Refs|Closes|Fixes|Resolves) #[0-9]+|^[[:space:]]*_?Generated|Generated with' \
+            | sed '/^[[:space:]]*$/d' > notes.md || true
           if [ ! -s notes.md ]; then
             git log -1 --format=%B "${{ github.sha }}" > notes.md
           fi

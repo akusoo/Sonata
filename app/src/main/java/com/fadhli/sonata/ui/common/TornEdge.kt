@@ -157,6 +157,33 @@ internal fun scrolledTornEdgePoints(
     }
 }
 
+/**
+ * One cubic Bezier piece of a smooth edge. It starts where the previous piece ends (or at [SmoothEdge.start]),
+ * and [end] is the node it reaches; [control1] leaves the start, [control2] arrives at [end].
+ */
+internal data class EdgeCubic(val control1: Offset, val control2: Offset, val end: Offset)
+
+/** A smooth edge: [start], then cubic pieces joined end to start. */
+internal data class SmoothEdge(val start: Offset, val segments: List<EdgeCubic>)
+
+/**
+ * STUB (contract only, 3c-13 item 2): the same window and nodes as [scrolledTornEdgePoints], but as cubic pieces
+ * so crests and troughs read as rounded waves instead of sharp teeth. This placeholder returns the polyline's
+ * segments as straight cubics (control points on the chord), so the smoothness tests fail until the real
+ * curve is written. Contract: the pieces join with matching tangents at every node, the curve passes through
+ * exactly the points [scrolledTornEdgePoints] returns (same count and order), the curve's y stays in
+ * `0..amplitudePx`, and it is continuous across scroll steps and the cycle wrap, like the polyline.
+ */
+internal fun scrolledSmoothTornEdge(
+    widthPx: Float,
+    amplitudePx: Float,
+    basePeriodPx: Float,
+    offsetPx: Float,
+): SmoothEdge {
+    val points = scrolledTornEdgePoints(widthPx, amplitudePx, basePeriodPx, offsetPx)
+    return SmoothEdge(points.first(), points.zipWithNext { a, b -> EdgeCubic(a, b, b) })
+}
+
 /** [tornBarPath] for the scrolled wave: one closed path, the bar body under the moving edge. */
 internal fun scrolledTornBarPath(
     widthPx: Float,

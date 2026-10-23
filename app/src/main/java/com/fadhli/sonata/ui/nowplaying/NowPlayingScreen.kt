@@ -349,6 +349,21 @@ private val NOW_PLAYING_ART_MAX = 480.dp
 /** Smallest the art tile shrinks to on a short screen before the screen scrolls instead. */
 private val NOW_PLAYING_ART_MIN = 96.dp
 
+/** How far the artwork rocks either side of level, in degrees (3c-13 item 5). */
+internal const val WOBBLE_DEGREES = 2f
+
+/** Seconds from one end of the rock to the other: 6s each way, so a full cycle is 12s. */
+internal const val WOBBLE_HALF_CYCLE_SECONDS = 6f
+
+/**
+ * STUB (contract only, 3c-13 item 5): artwork angle in degrees at [phase] seconds of accumulated playing time.
+ * Phase 0 is the start of the rock at -[WOBBLE_DEGREES]; the angle eases to +[WOBBLE_DEGREES] at
+ * [WOBBLE_HALF_CYCLE_SECONDS], back to the start at twice that, and so on for any phase, negative included
+ * (it repeats every 2 * [WOBBLE_HALF_CYCLE_SECONDS]). The ease must be the slow ease-in-out rock of the
+ * existing transition, not a linear sweep. Returns 0 for now, so the shape tests fail until implemented.
+ */
+internal fun wobbleAngle(phase: Float): Float = 0f
+
 /**
  * Slow -2 to +2 degree rock (6s each way, ease-in-out, reversing), applied to
  * the real artwork only. The transition only exists while playing, so pausing

@@ -1506,5 +1506,8 @@ Not included, deliberately: the three Figma-only documentation boards (component
   - [ ] i49-b ReplayGain setting row - see docs/handoffs/i49-b-replaygain-settings.md. Depends on i49-a. Settings > Audio row "Volume normalization" with off / track / album.
 - [ ] Playlist import/export (`.m3u`).
 - [ ] Android Auto support.
+- [ ] Track rating 1-5 stars (issue #66).
+  - [ ] i66-a Rating data + giving a rating - see docs/handoffs/i66-a-track-rating.md. Depends on i52 (Room v4). Room v4 -> v5 `ratings` table (AutoMigration), star icons in SonataIcons, rating row in the track overflow sheet (Now Playing `more`) and track info sheet; tapping the same star clears it.
+  - [ ] i66-b Sort and filter by rating - see docs/handoffs/i66-b-rating-sort-filter.md. Depends on i66-a. Sort "rating" (unrated last) and "minimum rating" filter in Sort & Filter, persisted.
 - [ ] On this day (issue #57).
   - [ ] i57 On this day strip - see docs/handoffs/i57-on-this-day.md. Depends on all i52-* slices (issue #52, dated listen history). Library Tracks tab gets a "pada hari ini" strip under "most played": songs listened to within 3 days of today's date in earlier years, most listened first, max 10; fully hidden when empty; no fake data.

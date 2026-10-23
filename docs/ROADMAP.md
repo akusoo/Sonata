@@ -1506,5 +1506,8 @@ Not included, deliberately: the three Figma-only documentation boards (component
   - [ ] i49-b ReplayGain setting row - see docs/handoffs/i49-b-replaygain-settings.md. Depends on i49-a. Settings > Audio row "Volume normalization" with off / track / album.
 - [ ] Playlist import/export (`.m3u`).
 - [ ] Android Auto support.
+- [ ] Auto-play when headphones connect (issue #51). LIMITED IMPLEMENTATION, Fadli's choice 2026-10-23: works only while Sonata's process is alive (app open or recently paused), no new permission; nothing happens once Android has killed the app or it was swiped away, and Android 12+ may still refuse a start from the background.
+  - [ ] i51-a Headset auto-play, service side - see docs/handoffs/i51-a-headset-autoplay-service.md. Depends on nothing (after i49-a/i50-a, shared PreferencesRepository). `AudioDeviceCallback` in PlaybackService, pure decision (setting on, headset newly connected, queue not empty, not playing, no other app playing), preference default off.
+  - [ ] i51-b Headset auto-play, Settings row - see docs/handoffs/i51-b-headset-autoplay-setting.md. Depends on i51-a, after i49-b (same Settings files). Settings > Audio "play on headphones" on/off row with a one-line note of the limit.
 - [ ] On this day (issue #57).
   - [ ] i57 On this day strip - see docs/handoffs/i57-on-this-day.md. Depends on all i52-* slices (issue #52, dated listen history). Library Tracks tab gets a "pada hari ini" strip under "most played": songs listened to within 3 days of today's date in earlier years, most listened first, max 10; fully hidden when empty; no fake data.

@@ -77,6 +77,7 @@ small enough to actually finish.
 - Volume normalization from existing ReplayGain tags (track/album, off by choice in Settings), added 2026-10-23 at the owner's request (issue #49). No loudness analysis of our own yet.
 - "On this day" strip in the Library (songs listened to around today's date in earlier years), added 2026-10-23 at the owner's request (issue #57). Built only on the dated listen history of issue #52; hidden when there is no such history, never filled with sample data.
 - Playlist import/export (`.m3u`) for backup.
+- Auto-play when headphones connect (added 2026-10-23, issue #51), limited by choice: a Settings switch (default off) that resumes the current queue when wired/USB/Bluetooth headphones connect, only while the app process is alive. No new permission (no BLUETOOTH_CONNECT), never starts over another app playing or with an empty queue.
 
 ## Explicitly out of scope
 

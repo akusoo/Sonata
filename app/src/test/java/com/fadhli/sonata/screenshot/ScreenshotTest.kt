@@ -38,6 +38,9 @@ import com.fadhli.sonata.ui.navigation.RouteHeader
 import com.fadhli.sonata.ui.nowplaying.MiniPlayer
 import com.fadhli.sonata.ui.nowplaying.NowPlayingScreen
 import com.fadhli.sonata.ui.nowplaying.NowPlayingUiState
+import com.fadhli.sonata.playback.PlaybackUiState
+import com.fadhli.sonata.playback.QueueItem
+import com.fadhli.sonata.ui.queue.QueueScreen
 import com.fadhli.sonata.ui.search.SearchScreen
 import com.fadhli.sonata.ui.search.SearchUiState
 import com.fadhli.sonata.ui.settings.AppVersion
@@ -191,6 +194,24 @@ class ScreenshotTest {
 
     @Test
     fun nowPlaying_playing_fontScale1_3() = shoot("now_playing_playing_font1_3", fontScale = 1.3f, content = nowPlaying(true))
+
+    @Test
+    fun queue_history_above_now_playing() = shoot("queue_history_above_now_playing") {
+        fun item(id: Long) = QueueItem(trackId = id, title = "Song Number $id", artist = "Artist $id", album = "Album", artworkUri = null)
+        QueueScreen(
+            state = PlaybackUiState(
+                isConnected = true,
+                isPlaying = true,
+                currentMediaItemIndex = 0,
+                queue = (11L..16L).map(::item),
+                // Most recent first: 10 was played just before the current track.
+                history = (10L downTo 1L).map(::item),
+            ),
+            onQueueItemClick = {},
+            onReorder = { _, _ -> },
+            onRemove = {},
+        )
+    }
 
     private fun miniPlayer(title: String, artist: String) = @Composable {
         Box(Modifier.padding(top = 24.dp)) {

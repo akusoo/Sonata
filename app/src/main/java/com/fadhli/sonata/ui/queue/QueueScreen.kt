@@ -3,6 +3,8 @@ package com.fadhli.sonata.ui.queue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -28,11 +31,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -65,6 +71,7 @@ import com.fadhli.sonata.ui.common.showsDividerAfter
 import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataTheme
+import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
 private val NOW_PLAYING_ART = 46.dp
@@ -80,7 +87,7 @@ private val MoreLineStyle = TextStyle(
  * Queue management screen: [PlaybackUiState.queue] in actual play order (see
  * `PlaybackStateMapper.queueInPlayOrder`: the list already follows shuffle
  * order when shuffle is on, so an index here always means "the Nth thing
- * skip-next will play"), split into up to three sections. Fully stateless.
+ * skip-next will play"), split into up to three sections, top to bottom HISTORY, NOW PLAYING, UP NEXT. Fully stateless.
  *
  * - Empty queue: [EmptyState].
  * - NOW PLAYING: the current item (at [PlaybackUiState.currentMediaItemIndex]),
@@ -93,8 +100,9 @@ private val MoreLineStyle = TextStyle(
  *   handed to [onQueueItemClick] / [onReorder] / [onRemove] is mapped back to
  *   the REAL queue index with [upNextQueueIndex]; a drag can only land inside
  *   UP NEXT's listed rows (reorder past row 20 is not supported).
- * - HISTORY: [PlaybackUiState.history] (most recent first, up to 20 shown) as tappable rows
- *   (tap replays, see [onHistoryItemClick]). The whole section is hidden when there is no history.
+ * - HISTORY (above NOW PLAYING): [PlaybackUiState.history] (up to 20 newest shown, oldest first so the
+ *   latest is right above NOW PLAYING) as tappable rows (tap replays, see [onHistoryItemClick]) in a
+ *   box five rows tall that scrolls on its own, opened at the bottom. Hidden when there is no history.
  * - `clear` opens a confirmation dialog; confirming calls [onClear] (which
  *   removes everything but the current item and keeps it playing).
  *
@@ -140,7 +148,7 @@ fun QueueScreen(
         val upNextSize = upNextCount(queue.size, currentIndex)
         val shownCount = displayedUpNextCount(queue.size, currentIndex)
         val hiddenCount = hiddenUpNextCount(queue.size, currentIndex)
-        val history = state.history.take(HISTORY_DISPLAY_CAP)
+        val history = historyDisplayOrder(state.history)
 
         var showClearDialog by rememberSaveable { mutableStateOf(false) }
         // Nothing left to clear (the last up-next row went, or the queue ended): close the dialog.
@@ -160,6 +168,15 @@ fun QueueScreen(
         }
 
         LazyColumn(modifier = Modifier.fillMaxSize()) {
+            // Hidden entirely when nothing has been played yet.
+            if (history.isNotEmpty()) {
+                item(key = "historyLabel") {
+                    SectionHeader(text = stringResource(R.string.queue_section_history))
+                }
+                item(key = "history") {
+                    HistoryBox(history = history, onItemClick = onHistoryItemClick)
+                }
+            }
             if (hasCurrent) {
                 item(key = "nowPlayingLabel") {
                     SectionHeader(text = stringResource(R.string.queue_section_now_playing))
@@ -250,22 +267,6 @@ fun QueueScreen(
                     }
                 }
             }
-            // Hidden entirely when nothing has been played yet.
-            if (history.isNotEmpty()) {
-                item(key = "historyLabel") {
-                    SectionHeader(text = stringResource(R.string.queue_section_history))
-                }
-                itemsIndexed(
-                    items = history,
-                    key = { position, item -> "history-$position-${item.trackId}" },
-                ) { position, item ->
-                    HistoryRow(
-                        item = item,
-                        showDivider = showsDividerAfter(position, history.size),
-                        onClick = { onHistoryItemClick(item) },
-                    )
-                }
-            }
         }
 
         if (showClearDialog) {
@@ -285,10 +286,49 @@ fun QueueScreen(
     }
 }
 
+/**
+ * The HISTORY rows (oldest first, so the newest touches NOW PLAYING) in a box exactly
+ * [HISTORY_VISIBLE_ROWS] rows tall that scrolls on its own. It opens scrolled to the bottom and
+ * returns there when a new track lands in history. Up to five rows it is as tall as its content.
+ * The row height is measured (font scale changes it); 64dp (40dp art + 24dp padding) until then.
+ */
+@Composable
+private fun HistoryBox(history: List<QueueItem>, onItemClick: (QueueItem) -> Unit) {
+    val density = LocalDensity.current
+    val scrollState = rememberScrollState()
+    var rowHeightPx by remember { mutableFloatStateOf(0f) }
+    val maxHeight = if (rowHeightPx > 0f) {
+        with(density) { (rowHeightPx * HISTORY_VISIBLE_ROWS).toDp() }
+    } else {
+        64.dp * HISTORY_VISIBLE_ROWS
+    }
+    val newest = history.last()
+    LaunchedEffect(newest.trackId, history.size) {
+        // maxValue is Int.MAX_VALUE until the first layout pass has measured the content.
+        val max = snapshotFlow { scrollState.maxValue }.first { it != Int.MAX_VALUE }
+        scrollState.scrollTo(max)
+    }
+    Column(modifier = Modifier.fillMaxWidth().heightIn(max = maxHeight).verticalScroll(scrollState)) {
+        history.forEachIndexed { position, item ->
+            HistoryRow(
+                item = item,
+                showDivider = showsDividerAfter(position, history.size),
+                onClick = { onItemClick(item) },
+                modifier = if (position == 0) {
+                    Modifier.onSizeChanged { rowHeightPx = it.height.toFloat() }
+                } else {
+                    Modifier
+                },
+            )
+        }
+    }
+}
+
 /** A HISTORY row: 40dp art, title and artist. Tap replays it ([QueueViewModel.onHistoryItemClick]); no handle or remove. */
 @Composable
-private fun HistoryRow(item: QueueItem, showDivider: Boolean, onClick: () -> Unit) {
+private fun HistoryRow(item: QueueItem, showDivider: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     LedgerRow(
+        modifier = modifier,
         title = item.title,
         secondary = item.artist,
         onClick = onClick,

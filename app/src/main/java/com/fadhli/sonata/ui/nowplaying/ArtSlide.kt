@@ -45,7 +45,13 @@ private const val GONE_FRACTION = 0.98f
  * While a slide runs ([locked]) new drags are ignored; the transport buttons still work.
  */
 @Stable
-internal class ArtSlideState(initial: QueueItem?, initialIndex: Int, private val scope: CoroutineScope) {
+internal class ArtSlideState(
+    initial: QueueItem?,
+    initialIndex: Int,
+    private val scope: CoroutineScope,
+    /** The id of the track playing right now, read fresh each time (never captured from an old composition). */
+    private val currentTrackId: () -> Long?,
+) {
     var offsetPx by mutableFloatStateOf(0f)
         private set
 
@@ -69,7 +75,7 @@ internal class ArtSlideState(initial: QueueItem?, initialIndex: Int, private val
      * threshold the tile springs back; past it the tile keeps going in the drag direction while the skip (already
      * fired) changes the track. If no track change follows within [SKIP_WAIT_MS] (end of the queue), it returns.
      */
-    fun release(action: SwipeAction, currentTrackId: () -> Long?) {
+    fun release(action: SwipeAction) {
         if (locked) return
         settleJob?.cancel()
         if (action == SwipeAction.NONE) {
@@ -90,6 +96,11 @@ internal class ArtSlideState(initial: QueueItem?, initialIndex: Int, private val
     }
 
     /** The playing track changed to [new]: slide the old art out (if it is not already gone) and the new one in. */
+    suspend fun onTrack(new: QueueItem?, index: Int, queueSize: Int, repeatAll: Boolean) {
+        if (displayed?.trackId == new?.trackId) return
+        trackChanged(new, index, queueSize, repeatAll)
+    }
+
     suspend fun trackChanged(new: QueueItem?, index: Int, queueSize: Int, repeatAll: Boolean) {
         val previousIndex = lastIndex
         lastIndex = index
@@ -137,17 +148,18 @@ internal class ArtSlideState(initial: QueueItem?, initialIndex: Int, private val
 @Composable
 internal fun rememberArtSlide(playback: PlaybackUiState, animate: Boolean): ArtSlideState {
     val scope = rememberCoroutineScope()
-    val slide = remember { ArtSlideState(playback.currentTrack, playback.currentMediaItemIndex, scope) }
-    val trackId = playback.currentTrack?.trackId
     val latest = rememberUpdatedState(playback)
+    val slide = remember {
+        ArtSlideState(playback.currentTrack, playback.currentMediaItemIndex, scope) { latest.value.currentTrack?.trackId }
+    }
+    val trackId = playback.currentTrack?.trackId
     LaunchedEffect(trackId, animate) {
         val now = latest.value
         if (!animate) {
             slide.snapTo(now.currentTrack, now.currentMediaItemIndex)
             return@LaunchedEffect
         }
-        if (slide.displayed?.trackId == trackId) return@LaunchedEffect
-        slide.trackChanged(now.currentTrack, now.currentMediaItemIndex, now.queue.size, now.repeatMode == RepeatMode.ALL)
+        slide.onTrack(now.currentTrack, now.currentMediaItemIndex, now.queue.size, now.repeatMode == RepeatMode.ALL)
     }
     return slide
 }

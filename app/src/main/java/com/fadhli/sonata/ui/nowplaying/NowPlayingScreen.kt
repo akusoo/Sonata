@@ -159,7 +159,7 @@ fun NowPlayingScreen(
                         // animations off it stays put and the track change crossfades.
                         onDragProgress = { if (animate) artSlide.drag(it) },
                         onRelease = { action ->
-                            if (animate) artSlide.release(action) { state.playback.currentTrack?.trackId }
+                            if (animate) artSlide.release(action)
                         },
                     )
                     .verticalScroll(rememberScrollState()),

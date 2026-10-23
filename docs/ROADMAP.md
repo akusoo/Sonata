@@ -1497,4 +1497,6 @@ Not included, deliberately: the three Figma-only documentation boards (component
 - [ ] Equalizer / audio effects.
   - [x] i16 System equalizer link (issue #16) — see docs/handoffs/i16.md. Depends on nothing. An `eq` link in Now Playing opens Android's own audio effects panel for Sonata's audio session; hidden when the phone has no panel. No in-app equalizer.
 - [ ] Playlist import/export (`.m3u`).
+  - [ ] i55-a M3U format, data layer (issue #55) — see docs/handoffs/i55-a-m3u-data.md. Depends on i50-a. `Track.fileName` (DISPLAY_NAME) plus an absolute export path, pure `data/m3u/` parser (BOM, CRLF, file://, backslashes, relative paths, UTF-8 with Latin-1 fallback), writer (extended M3U) and matcher (longest path suffix, then EXTINF artist+title, against `allTracks()`), `PlaylistRepository.importPlaylist`/`replacePlaylistTracks` in one transaction each. No UI, no Room schema change.
+  - [ ] i55-b M3U import/export UI (issue #55) — see docs/handoffs/i55-b-m3u-ui.md. Depends on i55-a. "export .m3u" row in the playlist overflow sheet (system save picker), "import .m3u" link on Lists (system open picker), preview dialog with found / not found counts before anything is saved, and a replace / keep both / cancel dialog when the name already exists.
 - [ ] Android Auto support.

@@ -73,7 +73,7 @@ small enough to actually finish.
 - Home screen widget (mini-player + play/pause/skip).
 - Android Auto support.
 - Equalizer / audio effects (bass boost, reverb presets).
-- Playlist import/export (`.m3u`) for backup.
+- Playlist import/export (`.m3u`) for exchanging playlists with other apps (issue #55): export one playlist, import a file with a found / not-found preview, never overwrite an existing playlist without confirmation. The full backup of favorites and playlists is a separate item.
 
 ## Explicitly out of scope
 

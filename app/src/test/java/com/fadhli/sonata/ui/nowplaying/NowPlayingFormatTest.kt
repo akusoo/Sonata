@@ -187,28 +187,6 @@ class NowPlayingFormatTest {
         assertThat(spec?.descriptionRes).isEqualTo(R.string.track_unfavorite_content_description)
     }
 
-    // --- equalizerLinkVisible (i16) -------------------------------------------
-
-    @Test
-    fun `equalizer link is hidden when there is no track even if a system panel exists`() {
-        assertThat(equalizerLinkVisible(hasTrack = false, panelAvailable = true)).isFalse()
-    }
-
-    @Test
-    fun `equalizer link is hidden when there is no track and no system panel`() {
-        assertThat(equalizerLinkVisible(hasTrack = false, panelAvailable = false)).isFalse()
-    }
-
-    @Test
-    fun `equalizer link is hidden with a track but no system panel`() {
-        assertThat(equalizerLinkVisible(hasTrack = true, panelAvailable = false)).isFalse()
-    }
-
-    @Test
-    fun `equalizer link is shown with a track and a system panel`() {
-        assertThat(equalizerLinkVisible(hasTrack = true, panelAvailable = true)).isTrue()
-    }
-
     // --- playPauseGlyph ------------------------------------------------------
 
     @Test

@@ -1503,3 +1503,5 @@ Not included, deliberately: the three Figma-only documentation boards (component
   - [ ] i49-b ReplayGain setting row - see docs/handoffs/i49-b-replaygain-settings.md. Depends on i49-a. Settings > Audio row "Volume normalization" with off / track / album.
 - [ ] Playlist import/export (`.m3u`).
 - [ ] Android Auto support.
+- [ ] On this day (issue #57).
+  - [ ] i57 On this day strip - see docs/handoffs/i57-on-this-day.md. Depends on all i52-* slices (issue #52, dated listen history). Library Tracks tab gets a "pada hari ini" strip under "most played": songs listened to within 3 days of today's date in earlier years, most listened first, max 10; fully hidden when empty; no fake data.

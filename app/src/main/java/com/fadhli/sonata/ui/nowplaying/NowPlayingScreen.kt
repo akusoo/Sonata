@@ -2,11 +2,6 @@ package com.fadhli.sonata.ui.nowplaying
 
 import android.os.SystemClock
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode as AnimationRepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -38,6 +33,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlin.math.cos
+import kotlin.math.PI
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -131,6 +131,9 @@ fun NowPlayingScreen(
     modifier: Modifier = Modifier,
 ) {
     val openEqualizer = rememberOpenSystemEqualizer()
+    val animate = rememberAnimationsEnabled()
+    val artSlide = rememberArtSlide(state.playback, animate)
+    val wobblePhase = rememberWobblePhase(playing = state.playback.isPlaying)
     Column(modifier = modifier.fillMaxSize()) {
         // The "< back" link (header slot) top left. The queue link that 3c-0 put top right
         // now lives in the queue / save row under the transport controls.
@@ -141,13 +144,24 @@ fun NowPlayingScreen(
 
         BoxWithConstraints(modifier = Modifier.weight(1f)) {
             val viewportHeight = maxHeight
+            // Far enough to take the centred tile fully off either side of the screen.
+            artSlide.distancePx = with(LocalDensity.current) { maxWidth.toPx() }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     // A left swipe skips to the next track, a right swipe to the previous one, anywhere on the
                     // screen content. The scrub line consumes its own horizontal drags first, so scrubbing
                     // never skips.
-                    .swipeToSkip(onSkipNext = onSkipNextClick, onSkipPrevious = onSkipPreviousClick)
+                    .swipeToSkip(
+                        onSkipNext = onSkipNextClick,
+                        onSkipPrevious = onSkipPreviousClick,
+                        // The art follows the finger and carries on off screen on a committed swipe; with system
+                        // animations off it stays put and the track change crossfades.
+                        onDragProgress = { if (animate) artSlide.drag(it) },
+                        onRelease = { action ->
+                            if (animate) artSlide.release(action) { state.playback.currentTrack?.trackId }
+                        },
+                    )
                     .verticalScroll(rememberScrollState()),
             ) {
                 ArtAndControlsLayout(
@@ -162,24 +176,53 @@ fun NowPlayingScreen(
                         val cellSize = NOW_PLAYING_ART_CELL * (artSize / NOW_PLAYING_ART_MAX)
                         val currentTrack = state.playback.currentTrack
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            if (currentTrack != null) {
-                                AlbumArt(
-                                    contentUri = currentTrack.contentUriForArt(),
-                                    shapeKey = currentTrack.trackId,
-                                    cellSize = cellSize,
-                                    // size before the wobble so it rotates the whole
-                                    // tile (the torn shape is drawn into the tile, not
-                                    // clipped, so nothing fights it).
-                                    modifier = Modifier
-                                        .size(artSize)
-                                        .artworkWobble(isPlaying = state.playback.isPlaying),
-                                )
+                            if (animate) {
+                                // The art lags the playing track while the old one slides out (see ArtSlideState).
+                                val shown = artSlide.displayed ?: currentTrack
+                                if (shown != null) {
+                                    AlbumArt(
+                                        contentUri = shown.contentUriForArt(),
+                                        shapeKey = shown.trackId,
+                                        cellSize = cellSize,
+                                        // size before the layer so it moves and rotates the whole tile (the torn
+                                        // shape is drawn into the tile, not clipped, so nothing fights it). Slide
+                                        // offset and rotation are both layer properties, read in the draw phase.
+                                        modifier = Modifier
+                                            .size(artSize)
+                                            .graphicsLayer {
+                                                translationX = artSlide.offsetPx
+                                                rotationZ = wobbleAngle(wobblePhase.value)
+                                            },
+                                    )
+                                } else {
+                                    HalftonePlaceholder(
+                                        cellSize = cellSize,
+                                        shapeKey = NO_TRACK_SHAPE_KEY,
+                                        modifier = Modifier.size(artSize),
+                                    )
+                                }
                             } else {
-                                HalftonePlaceholder(
-                                    cellSize = cellSize,
-                                    shapeKey = NO_TRACK_SHAPE_KEY,
-                                    modifier = Modifier.size(artSize),
-                                )
+                                // System animations off: level, no follow, a short crossfade on a track change.
+                                Crossfade(
+                                    targetState = currentTrack,
+                                    animationSpec = tween(ART_CROSSFADE_MS),
+                                    label = "artCrossfade",
+                                ) { track ->
+                                    if (track != null) {
+                                        AlbumArt(
+                                            contentUri = track.contentUriForArt(),
+                                            shapeKey = track.trackId,
+                                            cellSize = cellSize,
+                                            modifier = Modifier.size(artSize),
+                                        )
+                                    } else {
+                                        HalftonePlaceholder(
+                                            cellSize = cellSize,
+                                            shapeKey = NO_TRACK_SHAPE_KEY,
+                                            modifier = Modifier.size(artSize),
+                                        )
+                                    }
+                                }
                             }
                             // Decorative accent rule under the art (SonataShock is fills and
                             // rules only). It does not wobble with the tile.
@@ -356,37 +399,39 @@ internal const val WOBBLE_DEGREES = 2f
 internal const val WOBBLE_HALF_CYCLE_SECONDS = 6f
 
 /**
- * STUB (contract only, 3c-13 item 5): artwork angle in degrees at [phase] seconds of accumulated playing time.
- * Phase 0 is the start of the rock at -[WOBBLE_DEGREES]; the angle eases to +[WOBBLE_DEGREES] at
- * [WOBBLE_HALF_CYCLE_SECONDS], back to the start at twice that, and so on for any phase, negative included
- * (it repeats every 2 * [WOBBLE_HALF_CYCLE_SECONDS]). The ease must be the slow ease-in-out rock of the
- * existing transition, not a linear sweep. Returns 0 for now, so the shape tests fail until implemented.
+ * Artwork angle in degrees at [phase] seconds of accumulated playing time: `-2 * cos(pi * phase / 6)`. Phase 0
+ * is the start of the rock at -[WOBBLE_DEGREES]; the angle eases to +[WOBBLE_DEGREES] at
+ * [WOBBLE_HALF_CYCLE_SECONDS], back at twice that, for any phase (it repeats every 12s, negative included).
+ * A cosine is slowest at the turns, the same slow ease-in-out rock as before, not a linear sweep.
  */
-internal fun wobbleAngle(phase: Float): Float = 0f
+internal fun wobbleAngle(phase: Float): Float =
+    -WOBBLE_DEGREES * cos(PI.toFloat() * phase / WOBBLE_HALF_CYCLE_SECONDS)
 
 /**
- * Slow -2 to +2 degree rock (6s each way, ease-in-out, reversing), applied to
- * the real artwork only. The transition only exists while playing, so pausing
- * disposes it and the art returns to level; it is also skipped when the user
- * has turned system animations off. The angle is read inside `graphicsLayer`,
- * so it animates in the draw phase without recomposing the screen.
+ * Seconds of playing time the rock has accumulated, as a [State] to be read in the draw phase only. It advances
+ * with every frame while [playing] and animations are enabled, and stays exactly where it is otherwise, so a
+ * pause freezes the art at its current angle and play carries on from it.
  */
 @Composable
-private fun Modifier.artworkWobble(isPlaying: Boolean): Modifier {
-    val animationsEnabled = rememberAnimationsEnabled()
-    if (!isPlaying || !animationsEnabled) return this
-
-    val angle by rememberInfiniteTransition(label = "artworkWobble").animateFloat(
-        initialValue = -2f,
-        targetValue = 2f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6000, easing = FastOutSlowInEasing),
-            repeatMode = AnimationRepeatMode.Reverse,
-        ),
-        label = "artworkWobbleAngle",
-    )
-    return graphicsLayer { rotationZ = angle }
+private fun rememberWobblePhase(playing: Boolean): State<Float> {
+    // Starts level (0 degrees, a quarter of the way in) so art that has not played yet is not tilted.
+    val phase = remember { mutableFloatStateOf(WOBBLE_HALF_CYCLE_SECONDS / 2f) }
+    val animate = playing && rememberAnimationsEnabled()
+    LaunchedEffect(animate) {
+        if (!animate) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            // Wrapped to one full cycle so the float stays small and precise over a long listen.
+            phase.floatValue = (phase.floatValue + (now - last) / 1_000_000_000f) % (2 * WOBBLE_HALF_CYCLE_SECONDS)
+            last = now
+        }
+    }
+    return phase
 }
+
+/** Crossfade of the art on a track change when system animations are off. */
+private const val ART_CROSSFADE_MS = 200
 
 /**
  * Halftone cell for the full-size ([NOW_PLAYING_ART_MAX]) Now Playing tile:

@@ -16,6 +16,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarDuration
@@ -65,6 +76,7 @@ import com.fadhli.sonata.ui.navigation.ROUTE_LIBRARY
 import com.fadhli.sonata.ui.navigation.ROUTE_LICENSES
 import com.fadhli.sonata.ui.navigation.ROUTE_LICENSE_TEXT_PATTERN
 import com.fadhli.sonata.ui.navigation.licenseTextRoute
+import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
 import com.fadhli.sonata.ui.navigation.ROUTE_NOW_PLAYING
 import com.fadhli.sonata.ui.navigation.ROUTE_PLAYLISTS
 import com.fadhli.sonata.ui.navigation.ROUTE_PLAYLIST_DETAIL_PATTERN
@@ -156,6 +168,10 @@ private fun NavControllerHeader(
  */
 internal fun shouldShowMiniPlayer(currentRoute: String?, hasCurrentTrack: Boolean): Boolean =
     currentRoute != ROUTE_NOW_PLAYING && currentRoute != ROUTE_QUEUE && hasCurrentTrack
+
+/** The mini player sliding in after a screen arrives, and out when Now Playing or Queue opens. */
+private const val MINI_PLAYER_ENTER_MS = 260
+private const val MINI_PLAYER_EXIT_MS = 180
 
 class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
@@ -345,7 +361,34 @@ class MainActivity : ComponentActivity() {
                             Scaffold(
                                 snackbarHost = { SnackbarHost(snackbarHostState, Modifier.navigationBarsPadding()) },
                                 bottomBar = {
-                                    if (shouldShowMiniPlayer(currentRoute, playbackState.playback.currentTrack != null)) {
+                                    // The bar follows the NavHost's transition, not the instantaneous route: `currentRoute`
+                                    // flips the moment back is pressed, while the outgoing Now Playing screen is still
+                                    // animating out (and predictive back keeps it alive until the gesture commits). The
+                                    // visible entries hold both screens until the transition is over, so the bar stays
+                                    // hidden while either one is a no-bar route, then slides up once only the
+                                    // destination is left. shouldShowMiniPlayer's rules are unchanged.
+                                    val hasTrack = playbackState.playback.currentTrack != null
+                                    val visibleEntries by navController.visibleEntries.collectAsStateWithLifecycle()
+                                    val showBar = shouldShowMiniPlayer(currentRoute, hasTrack) &&
+                                        visibleEntries.all { shouldShowMiniPlayer(it.destination.route, hasTrack) }
+                                    val animateBar = rememberAnimationsEnabled()
+                                    AnimatedVisibility(
+                                        visible = showBar,
+                                        enter = if (animateBar) {
+                                            slideInVertically(tween(MINI_PLAYER_ENTER_MS, easing = FastOutSlowInEasing)) { it } +
+                                                expandVertically(tween(MINI_PLAYER_ENTER_MS, easing = FastOutSlowInEasing), Alignment.Top) +
+                                                fadeIn(tween(MINI_PLAYER_ENTER_MS))
+                                        } else {
+                                            EnterTransition.None
+                                        },
+                                        exit = if (animateBar) {
+                                            slideOutVertically(tween(MINI_PLAYER_EXIT_MS, easing = FastOutSlowInEasing)) { it } +
+                                                shrinkVertically(tween(MINI_PLAYER_EXIT_MS, easing = FastOutSlowInEasing), Alignment.Top) +
+                                                fadeOut(tween(MINI_PLAYER_EXIT_MS))
+                                        } else {
+                                            ExitTransition.None
+                                        },
+                                    ) {
                                         MiniPlayer(
                                             state = playbackState.playback,
                                             onPlayPauseClick = nowPlayingViewModel::onPlayPauseClick,

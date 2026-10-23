@@ -228,7 +228,7 @@ class MediaLibraryRepositoryMappingTest {
     }
 
     @Test
-    fun `deriveArtists groups tracks by artist id and counts distinct albums`() {
+    fun `deriveArtists groups tracks by artist name and counts distinct albums`() {
         val tracks = listOf(
             fakeTrack(id = 1, title = "One", artist = "Artist A", artistId = 1, album = "Album 1", albumId = 10, trackNumber = 1),
             fakeTrack(id = 2, title = "Two", artist = "Artist A", artistId = 1, album = "Album 2", albumId = 11, trackNumber = 1),
@@ -238,7 +238,7 @@ class MediaLibraryRepositoryMappingTest {
         val artists = deriveArtists(tracks)
 
         assertThat(artists).hasSize(2)
-        val artistA = artists.first { it.id == 1L }
+        val artistA = artists.first { it.id == syntheticArtistId("Artist A") }
         assertThat(artistA.name).isEqualTo("Artist A")
         assertThat(artistA.trackCount).isEqualTo(2)
         assertThat(artistA.albumCount).isEqualTo(2)

@@ -144,14 +144,14 @@ class MediaLibraryDetailTracksTest {
     // ====== tracksOfArtist ======
 
     @Test
-    fun `tracksOfArtist filters by artistId`() {
+    fun `tracksOfArtist filters by the artist identity, not the MediaStore artistId`() {
         val tracks = listOf(
             fakeTrack(id = 1, artist = "Artist A", artistId = 10, album = "Album 1", albumId = 100),
             fakeTrack(id = 2, artist = "Artist B", artistId = 20, album = "Album 2", albumId = 200),
             fakeTrack(id = 3, artist = "Artist A", artistId = 10, album = "Album 1", albumId = 100),
         )
 
-        val result = tracksOfArtist(tracks, artistId = 10)
+        val result = tracksOfArtist(tracks, syntheticArtistId("Artist A"))
 
         assertThat(result).hasSize(2)
         assertThat(result.map { it.id }).containsExactly(1L, 3L)
@@ -163,14 +163,14 @@ class MediaLibraryDetailTracksTest {
             fakeTrack(id = 1, artist = "Artist A", artistId = 10),
         )
 
-        val result = tracksOfArtist(tracks, artistId = 999)
+        val result = tracksOfArtist(tracks, syntheticArtistId("Nobody"))
 
         assertThat(result).isEmpty()
     }
 
     @Test
     fun `tracksOfArtist returns empty for empty input`() {
-        val result = tracksOfArtist(emptyList(), artistId = 10)
+        val result = tracksOfArtist(emptyList(), syntheticArtistId("Artist A"))
 
         assertThat(result).isEmpty()
     }
@@ -183,7 +183,7 @@ class MediaLibraryDetailTracksTest {
             fakeTrack(id = 3, artist = "Artist A", artistId = 10, album = "Album C", albumId = 30, trackNumber = 1),
         )
 
-        val result = tracksOfArtist(tracks, artistId = 10)
+        val result = tracksOfArtist(tracks, syntheticArtistId("Artist A"))
 
         // All tracks should be present, but grouped by album
         assertThat(result.map { it.albumId }).containsExactly(10L, 20L, 30L).inOrder()
@@ -197,7 +197,7 @@ class MediaLibraryDetailTracksTest {
             fakeTrack(id = 3, artist = "Artist A", artistId = 10, album = "Beta", albumId = 20, trackNumber = 1),
         )
 
-        val result = tracksOfArtist(tracks, artistId = 10)
+        val result = tracksOfArtist(tracks, syntheticArtistId("Artist A"))
 
         // Albums sorted case-insensitively: Alpha < Beta < zebra
         assertThat(result.map { it.albumId }).containsExactly(10L, 20L, 30L).inOrder()
@@ -211,7 +211,7 @@ class MediaLibraryDetailTracksTest {
             fakeTrack(id = 3, artist = "Artist A", artistId = 10, album = "Same Title", albumId = 20, trackNumber = 1),
         )
 
-        val result = tracksOfArtist(tracks, artistId = 10)
+        val result = tracksOfArtist(tracks, syntheticArtistId("Artist A"))
 
         // When album titles are the same, sort by albumId
         val albumIds = result.map { it.albumId }
@@ -226,7 +226,7 @@ class MediaLibraryDetailTracksTest {
             fakeTrack(id = 3, artist = "Artist A", artistId = 10, album = "Album A", albumId = 10, trackNumber = 2),
         )
 
-        val result = tracksOfArtist(tracks, artistId = 10)
+        val result = tracksOfArtist(tracks, syntheticArtistId("Artist A"))
 
         assertThat(result.map { it.id }).containsExactly(2L, 3L, 1L).inOrder()
     }
@@ -239,7 +239,7 @@ class MediaLibraryDetailTracksTest {
             fakeTrack(id = 3, artist = "Artist A", artistId = 10, album = "Album A", albumId = 10, trackNumber = 1),
         )
 
-        val result = tracksOfArtist(tracks, artistId = 10)
+        val result = tracksOfArtist(tracks, syntheticArtistId("Artist A"))
 
         assertThat(result.map { it.id }).containsExactly(3L, 1L, 2L).inOrder()
     }
@@ -252,7 +252,7 @@ class MediaLibraryDetailTracksTest {
             fakeTrack(id = 3, title = "Beta", artist = "Artist A", artistId = 10, album = "Album A", albumId = 10, trackNumber = 1),
         )
 
-        val result = tracksOfArtist(tracks, artistId = 10)
+        val result = tracksOfArtist(tracks, syntheticArtistId("Artist A"))
 
         // Case-insensitive: alpha < Beta < Zebra
         assertThat(result.map { it.id }).containsExactly(2L, 3L, 1L).inOrder()
@@ -266,7 +266,7 @@ class MediaLibraryDetailTracksTest {
             fakeTrack(id = 8, title = "Same", artist = "Artist A", artistId = 10, album = "Album A", albumId = 10, trackNumber = 1),
         )
 
-        val result = tracksOfArtist(tracks, artistId = 10)
+        val result = tracksOfArtist(tracks, syntheticArtistId("Artist A"))
 
         assertThat(result.map { it.id }).containsExactly(2L, 5L, 8L).inOrder()
     }
@@ -284,7 +284,7 @@ class MediaLibraryDetailTracksTest {
             fakeTrack(id = 4, artist = "Artist A", artistId = 10, album = "Alpha", albumId = 10, trackNumber = 2),
         )
 
-        val result = tracksOfArtist(tracks, artistId = 10)
+        val result = tracksOfArtist(tracks, syntheticArtistId("Artist A"))
 
         // Expected: Album A (track 1, then track 2), Album B (track 1, then track 2)
         assertThat(result.map { it.id }).containsExactly(2L, 4L, 3L, 1L).inOrder()

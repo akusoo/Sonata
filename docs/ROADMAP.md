@@ -1498,3 +1498,6 @@ Not included, deliberately: the three Figma-only documentation boards (component
   - [x] i16 System equalizer link (issue #16) — see docs/handoffs/i16.md. Depends on nothing. An `eq` link in Now Playing opens Android's own audio effects panel for Sonata's audio session; hidden when the phone has no panel. No in-app equalizer.
 - [ ] Playlist import/export (`.m3u`).
 - [ ] Android Auto support.
+- [ ] Auto collections (issue #53).
+  - [ ] i53-a Auto collections screen, recently added, most played - see docs/handoffs/i53-a-auto-collections.md. Depends on nothing. One parameterized collection page (back header, play/shuffle, ledger rows, empty state) opened from a new "auto" section on the Lists screen; recently added = 100 newest by MediaStore date added, most played = full page from the existing tap counts (strip on Tracks stays). No Room change.
+  - [ ] i53-b Never played collection - see docs/handoffs/i53-b-never-played.md. Depends on i53-a and on the #52 slice that records listening history. Library tracks with no listen in #52's history, newest first, third row in the "auto" section.

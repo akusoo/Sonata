@@ -61,6 +61,7 @@ small enough to actually finish.
 - Concept C ("Deconstructed") theming — one fixed light visual identity (no light/dark toggle, no Material You dynamic color): newsprint ground, ink type, shock-pink accent used only as a line/underline. See Design principles above.
 - Album art loading with in-memory + disk caching (no jank on scroll).
 - Settings screen (added 2026-10-18, issue #15): About (app name, version name and code as installed), Library (track count, rescan), Audio (system equalizer, once it exists), open-source licenses shown offline. Room for Backup (export/import) and Crash log later. No theme toggle and no toggles for behaviour that is always on.
+- Auto collections (added 2026-10-23, issue #53): "recently added" (MediaStore date added), "never played" (from the listening history of issue #52) and "most played" as full pages, opened from the Lists screen. Derived from existing data, no extra table.
 
 ## Phase 2+ (post-MVP, roughly in priority order)
 

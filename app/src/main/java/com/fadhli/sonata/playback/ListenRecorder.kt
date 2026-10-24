@@ -54,4 +54,13 @@ class ListenRecorder(
     override fun onProgress(listenedMs: Long, durationMs: Long?) {
         commands.trySend(Command.Progress(listenedMs, durationMs))
     }
+
+    /**
+     * No more calls will come (the service is going away). The consumer still writes what is already
+     * queued, such as the final flush from `onDestroy`, and then ends, so a recreated service does not
+     * leave one suspended coroutine behind per cycle.
+     */
+    fun close() {
+        commands.close()
+    }
 }

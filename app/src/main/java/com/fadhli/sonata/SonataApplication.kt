@@ -8,9 +8,9 @@ import coil3.SingletonImageLoader
 import com.fadhli.sonata.data.db.SonataDatabase
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.LibraryRescanner
-import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.library.TrackDetailsReader
+import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.playcount.PlayCountRepository
 import com.fadhli.sonata.data.playlist.PlaylistRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository

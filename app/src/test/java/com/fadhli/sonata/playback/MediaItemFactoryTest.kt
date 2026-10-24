@@ -71,6 +71,16 @@ class MediaItemFactoryTest {
     }
 
     @Test
+    fun `toMediaItem carries the track duration in extras so listening history knows it at a transition`() {
+        val track = fakeTrack(id = 8L, title = "Tune", artist = "Band", album = "Disc", trackNumber = null)
+
+        val mediaItem = track.toMediaItem()
+
+        // fakeTrack is 180_000 ms. The player may still report an unset duration right after an auto-advance.
+        assertThat(mediaItem.mediaMetadata.extras?.getLong(EXTRA_DURATION_MS)).isEqualTo(180_000L)
+    }
+
+    @Test
     fun `toMediaItem sets no listen source extra when no source is given`() {
         val track = fakeTrack(id = 6L, title = "Tune", artist = "Band", album = "Disc", trackNumber = null)
 

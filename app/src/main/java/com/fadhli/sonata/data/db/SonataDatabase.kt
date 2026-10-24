@@ -17,15 +17,16 @@ import androidx.room.RoomDatabase
  * `playbackController` there) — no DI framework, per `docs/CONVENTIONS.md`.
  */
 @Database(
-    entities = [PlaylistEntity::class, PlaylistTrackEntity::class, FavoriteEntity::class, PlayCountEntity::class],
-    version = 3,
+    entities = [PlaylistEntity::class, PlaylistTrackEntity::class, FavoriteEntity::class, PlayCountEntity::class, ListenEntity::class],
+    version = 4,
     // 1 -> 2: PlaylistEntity.pinnedAt (nullable, additive). Schema history
     // lives in app/schemas/ (1.json is the shipped v1 baseline, never edit
     // it). There is deliberately no fallbackToDestructiveMigration in
     // [build]: this database holds the user's real playlists, so a missing
     // migration must fail loudly rather than wipe them.
     // 2 -> 3: new play_counts table (additive, user tap counts for "most played").
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    // 3 -> 4: new listens table (additive, raw play history; listened/skipped is derived in code).
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
     exportSchema = true,
 )
 abstract class SonataDatabase : RoomDatabase() {
@@ -35,6 +36,8 @@ abstract class SonataDatabase : RoomDatabase() {
     abstract fun favoriteDao(): FavoriteDao
 
     abstract fun playCountDao(): PlayCountDao
+
+    abstract fun listenDao(): ListenDao
 
     companion object {
         private const val DATABASE_NAME = "sonata.db"

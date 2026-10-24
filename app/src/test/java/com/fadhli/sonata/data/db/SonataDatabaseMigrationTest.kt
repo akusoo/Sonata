@@ -4,6 +4,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.platform.app.InstrumentationRegistry
+import app.cash.turbine.test
+import com.fadhli.sonata.data.listen.ListenRules
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -218,6 +220,103 @@ class SonataDatabaseMigrationTest {
                 ).inOrder()
             assertThat(db.rows("SELECT COUNT(*) FROM play_counts")).containsExactly(listOf(0L))
         }
+    }
+
+    /**
+     * 3 -> 4 adds the `listens` table (raw play history, see `ListenEntity`). Every playlist,
+     * playlist track, favorite and play count must survive exactly, and `listens` must arrive
+     * empty and accept a row with the expected columns.
+     */
+    @Test
+    fun migrate3To4_preservesEveryRowAndAddsAnEmptyListensTable() {
+        helper.createDatabase(TEST_DB, 3).use { db -> seedVersion3(db) }
+
+        helper.runMigrationsAndValidate(TEST_DB, 4, true).use { db ->
+            assertThat(db.rows("SELECT id, name, createdAt, pinnedAt FROM playlists ORDER BY id"))
+                .containsExactly(
+                    listOf(1L, "Road trip", 1_000L, 5_000L),
+                    listOf(2L, "Gym", 2_000L, null),
+                    listOf(3L, "Sleep", 3_000L, null),
+                ).inOrder()
+            assertThat(db.rows("SELECT playlistId, trackId, position FROM playlist_tracks ORDER BY playlistId, position"))
+                .containsExactly(
+                    listOf(1L, 501L, 0L),
+                    listOf(1L, 502L, 1L),
+                    listOf(1L, 503L, 2L),
+                    listOf(2L, 502L, 0L),
+                    listOf(2L, 504L, 1L),
+                ).inOrder()
+            assertThat(db.rows("SELECT trackId, addedAt FROM favorites ORDER BY trackId"))
+                .containsExactly(
+                    listOf(501L, 9_001L),
+                    listOf(504L, 9_002L),
+                ).inOrder()
+            assertThat(db.rows("SELECT trackId, count, lastTappedAt FROM play_counts ORDER BY trackId"))
+                .containsExactly(
+                    listOf(501L, 4L, 10_000L),
+                    listOf(504L, 1L, 11_000L),
+                ).inOrder()
+            // Selecting these columns throws if the table or a column is missing, so this also proves the shape.
+            assertThat(db.rows("SELECT id, trackId, startedAt, listenedMs, durationMs, source FROM listens"))
+                .isEmpty()
+        }
+    }
+
+    @Test
+    fun migrate3To4_acceptsListenRowsAfterMigration() {
+        helper.createDatabase(TEST_DB, 3).use { db -> seedVersion3(db) }
+
+        helper.runMigrationsAndValidate(TEST_DB, 4, true).use { db ->
+            db.execSQL("INSERT INTO listens (trackId, startedAt, listenedMs, durationMs, source) VALUES (501, 20000, 30000, NULL, 'QUEUE')")
+            db.execSQL("INSERT INTO listens (trackId, startedAt, listenedMs, durationMs, source) VALUES (504, 21000, 4000, 180000, 'USER')")
+
+            assertThat(db.rows("SELECT id, trackId, startedAt, listenedMs, durationMs, source FROM listens ORDER BY id"))
+                .containsExactly(
+                    listOf(1L, 501L, 20_000L, 30_000L, null, "QUEUE"),
+                    listOf(2L, 504L, 21_000L, 4_000L, 180_000L, "USER"),
+                ).inOrder()
+        }
+    }
+
+    /**
+     * 1 -> 4 chains every migration on a user who skipped updates, then opens the migrated file
+     * through the production builder (no destructive fallback) and reads through the DAOs.
+     */
+    @Test
+    fun migrate1To4_chainsEveryMigrationAndOpensWithTheProductionBuilder() = runBlocking {
+        helper.createDatabase(TEST_DB, 1).use { db -> seedVersion1(db) }
+
+        helper.runMigrationsAndValidate(TEST_DB, 4, true).use { db ->
+            assertThat(db.rows("SELECT id, name, createdAt, pinnedAt FROM playlists ORDER BY id"))
+                .containsExactly(
+                    listOf(1L, "Road trip", 1_000L, null),
+                    listOf(2L, "Gym", 2_000L, null),
+                    listOf(3L, "Sleep", 3_000L, null),
+                ).inOrder()
+            assertThat(db.rows("SELECT COUNT(*) FROM play_counts")).containsExactly(listOf(0L))
+            assertThat(db.rows("SELECT COUNT(*) FROM listens")).containsExactly(listOf(0L))
+        }
+
+        val database = SonataDatabase.build(ApplicationProvider.getApplicationContext(), TEST_DB)
+        try {
+            database.favoriteDao().favoriteTrackIds().test {
+                assertThat(awaitItem()).containsExactly(504L, 501L).inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+            database.listenDao().listenedCount(ListenRules.LISTENED_CAP_MS).test {
+                assertThat(awaitItem()).isEqualTo(0)
+                cancelAndIgnoreRemainingEvents()
+            }
+        } finally {
+            database.close()
+        }
+    }
+
+    /** Version 3 seed: as [seedVersion2], plus two play-count rows (the `play_counts` table arrived in 2 -> 3). */
+    private fun seedVersion3(db: SupportSQLiteDatabase) {
+        seedVersion2(db)
+        db.execSQL("INSERT INTO play_counts (trackId, count, lastTappedAt) VALUES (501, 4, 10000)")
+        db.execSQL("INSERT INTO play_counts (trackId, count, lastTappedAt) VALUES (504, 1, 11000)")
     }
 
     /** Version 2 seed: as [seedVersion1], plus one pinned playlist (`pinnedAt` = 5000). */

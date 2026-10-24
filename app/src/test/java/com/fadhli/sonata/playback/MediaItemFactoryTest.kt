@@ -1,17 +1,23 @@
 package com.fadhli.sonata.playback
 
 import android.net.Uri
+import com.fadhli.sonata.data.listen.ListenSource
 import com.fadhli.sonata.data.model.Track
 import com.google.common.truth.Truth.assertThat
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Covers [Track.toMediaItem]'s field mapping. Pure construction logic — no
- * `ExoPlayer`/`MediaSession` involved — so this runs as a plain JVM unit
- * test.
+ * `ExoPlayer`/`MediaSession` involved. Robolectric only because the listen-source
+ * extra is a `Bundle`, whose getters the plain JVM android.jar does not implement.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class MediaItemFactoryTest {
 
     @Test
@@ -50,6 +56,27 @@ class MediaItemFactoryTest {
         val mediaItem = track.toMediaItem()
 
         assertThat(mediaItem.mediaMetadata.trackNumber).isNull()
+    }
+
+    @Test
+    fun `toMediaItem stores the listen source name in extras under EXTRA_LISTEN_SOURCE`() {
+        ListenSource.entries.forEach { source ->
+            val track = fakeTrack(id = 5L, title = "Tune", artist = "Band", album = "Disc", trackNumber = null)
+
+            val mediaItem = track.toMediaItem(source = source)
+
+            assertThat(mediaItem.mediaId).isEqualTo("5")
+            assertThat(mediaItem.mediaMetadata.extras?.getString(EXTRA_LISTEN_SOURCE)).isEqualTo(source.name)
+        }
+    }
+
+    @Test
+    fun `toMediaItem sets no listen source extra when no source is given`() {
+        val track = fakeTrack(id = 6L, title = "Tune", artist = "Band", album = "Disc", trackNumber = null)
+
+        val mediaItem = track.toMediaItem()
+
+        assertThat(mediaItem.mediaMetadata.extras?.containsKey(EXTRA_LISTEN_SOURCE) ?: false).isFalse()
     }
 
     private fun fakeTrack(

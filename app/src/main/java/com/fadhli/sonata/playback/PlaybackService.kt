@@ -3,15 +3,23 @@ package com.fadhli.sonata.playback
 import android.app.PendingIntent
 import android.content.Intent
 import android.media.audiofx.AudioEffect
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.fadhli.sonata.MainActivity
 import com.fadhli.sonata.SonataApplication
+import com.fadhli.sonata.data.listen.ListenRules
+import com.fadhli.sonata.data.listen.ListenSource
+import kotlinx.coroutines.Dispatchers
 
 /**
  * Owns the app's single [ExoPlayer] instance and the [MediaSession] wrapping
@@ -43,6 +51,75 @@ class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var audioSessionId: Int = C.AUDIO_SESSION_ID_UNSET
 
+    // Listening history (i52): the tracker lives here, next to the player, so it keeps counting with the UI closed.
+    private var listenTracker: ListenTracker? = null
+    private var listenRecorder: ListenRecorder? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val listenTick = object : Runnable {
+        override fun run() {
+            val exo = player ?: return
+            reportDuration(exo)
+            listenTracker?.onTick()
+            scheduleListenTick(exo)
+        }
+    }
+
+    private val listenListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val exo = player ?: return
+            val tag = mediaItem?.mediaMetadata?.extras?.getString(EXTRA_LISTEN_SOURCE)
+                ?.let { ListenSource.fromStored(it) }
+            val autoOrRepeat = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+            listenTracker?.onItemBecameCurrent(
+                trackId = mediaItem?.mediaId?.toLongOrNull(),
+                durationMs = knownDurationMs(exo, mediaItem),
+                source = resolveListenSource(tag, autoOrRepeat),
+            )
+            mainHandler.removeCallbacks(listenTick)
+            if (exo.isPlaying) scheduleListenTick(exo)
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            val exo = player ?: return
+            mainHandler.removeCallbacks(listenTick)
+            reportDuration(exo)
+            listenTracker?.onIsPlayingChanged(isPlaying)
+            if (isPlaying) scheduleListenTick(exo)
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) player?.let { reportDuration(it) }
+        }
+    }
+
+    private fun reportDuration(exo: ExoPlayer) {
+        knownDurationMs(exo, exo.currentMediaItem)?.let { listenTracker?.onDurationKnown(it) }
+    }
+
+    /**
+     * The player's duration once it knows it, else the library duration the item was built with: right
+     * after a gapless auto-advance the player can still report unset, and without a duration a short
+     * track would be judged against the 30 s cap and read as skipped.
+     */
+    private fun knownDurationMs(exo: ExoPlayer, mediaItem: MediaItem?): Long? =
+        exo.duration.takeIf { it != C.TIME_UNSET && it > 0L }
+            ?: mediaItem?.mediaMetadata?.extras?.getLong(EXTRA_DURATION_MS)?.takeIf { it > 0L }
+
+    /**
+     * One delayed callback on the main looper: the regular 30 s flush, or earlier if the listened
+     * threshold falls before that so the crossing is recorded when it happens.
+     */
+    private fun scheduleListenTick(exo: ExoPlayer) {
+        val tracker = listenTracker ?: return
+        val duration = knownDurationMs(exo, exo.currentMediaItem)
+        val threshold = if (duration == null) ListenRules.LISTENED_CAP_MS else minOf(ListenRules.LISTENED_CAP_MS, duration / 2)
+        val untilThreshold = threshold - tracker.currentListenedMs()
+        val delay = if (untilThreshold > 0L) minOf(LISTEN_TICK_MS, untilThreshold) else LISTEN_TICK_MS
+        mainHandler.removeCallbacks(listenTick)
+        mainHandler.postDelayed(listenTick, delay)
+    }
+
     override fun onCreate() {
         super.onCreate()
 
@@ -61,9 +138,19 @@ class PlaybackService : MediaSessionService() {
             .build()
         player = exoPlayer
 
+        val app = application as SonataApplication
+        val recorder = ListenRecorder(app.listenRepository, app.applicationScope, Dispatchers.IO.limitedParallelism(1))
+        listenRecorder = recorder
+        listenTracker = ListenTracker(
+            elapsedRealtimeMs = SystemClock::elapsedRealtime,
+            wallClockMs = System::currentTimeMillis,
+            sink = recorder,
+        )
+        exoPlayer.addListener(listenListener)
+
         // One stable session id per process so the UI can open the system equalizer for it, and
         // OEM effects attach even while the panel is closed (i16).
-        audioSessionId = (application as SonataApplication).audioSessionProvider.audioSessionId()
+        audioSessionId = app.audioSessionProvider.audioSessionId()
         if (audioSessionId != C.AUDIO_SESSION_ID_UNSET) {
             exoPlayer.setAudioSessionId(audioSessionId)
             sendAudioEffectSessionBroadcast(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
@@ -113,10 +200,21 @@ class PlaybackService : MediaSessionService() {
         // onCreate ever threw after `player` was assigned but before
         // `mediaSession` finished building, both still need releasing here
         // rather than leaking the player.
+        mainHandler.removeCallbacks(listenTick)
+        player?.removeListener(listenListener)
+        // Flush the current play before the player goes; the write lands on the application scope.
+        listenTracker?.onRelease()
+        listenTracker = null
+        listenRecorder?.close()
+        listenRecorder = null
         mediaSession?.release()
         mediaSession = null
         player?.release()
         player = null
         super.onDestroy()
+    }
+
+    private companion object {
+        const val LISTEN_TICK_MS = 30_000L
     }
 }

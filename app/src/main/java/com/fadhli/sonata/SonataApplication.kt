@@ -10,6 +10,7 @@ import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.LibraryRescanner
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.library.TrackDetailsReader
+import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.playcount.PlayCountRepository
 import com.fadhli.sonata.data.playlist.PlaylistRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
@@ -115,11 +116,16 @@ class SonataApplication : Application() {
         PlayCountRepository(database.playCountDao(), mediaLibraryRepository)
     }
 
+    val listenRepository: ListenRepository by lazy {
+        ListenRepository(database.listenDao())
+    }
+
     val favoriteRepository: FavoriteRepository by lazy {
         FavoriteRepository(database.favoriteDao(), mediaLibraryRepository)
     }
 
-    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** Process-wide scope for work that must outlive any screen or the playback service (e.g. listen writes). */
+    val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()

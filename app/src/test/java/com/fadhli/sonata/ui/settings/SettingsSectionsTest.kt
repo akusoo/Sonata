@@ -71,10 +71,45 @@ class SettingsSectionsTest {
     }
 
     @Test
-    fun libraryRows_areTrackCountThenRescan() {
-        // The Rescan row (i14) is in; the Audio section is only added when the equalizer panel is available.
-        val library = buildSettingsSections(version, trackCount = 42).section(SettingsSectionTitle.LIBRARY)
-        assertThat(library.rows).containsExactly(SettingsRow.TrackCount(42), SettingsRow.Rescan).inOrder()
+    fun libraryRows_areTrackCountThenListeningHistoryThenRescan() {
+        // The listening-history row (i52) sits directly after the track count; Rescan (i14) stays last.
+        // The Audio section is only added when the equalizer panel is available.
+        val library = buildSettingsSections(version, trackCount = 42, listenedCount = 7)
+            .section(SettingsSectionTitle.LIBRARY)
+        assertThat(library.rows)
+            .containsExactly(SettingsRow.TrackCount(42), SettingsRow.ListenedPlays(7), SettingsRow.Rescan)
+            .inOrder()
+    }
+
+    @Test
+    fun listeningHistory_carriesTheListenedCount() {
+        val library = buildSettingsSections(version, trackCount = 42, listenedCount = 7)
+            .section(SettingsSectionTitle.LIBRARY)
+        assertThat(library.rows[1]).isEqualTo(SettingsRow.ListenedPlays(7))
+    }
+
+    @Test
+    fun listeningHistory_zeroIsARealCount_notTheLoadingPlaceholder() {
+        val library = buildSettingsSections(version, trackCount = 42, listenedCount = 0)
+            .section(SettingsSectionTitle.LIBRARY)
+        assertThat(library.rows[1]).isEqualTo(SettingsRow.ListenedPlays(0))
+    }
+
+    @Test
+    fun listeningHistory_nullMeansLoading() {
+        val library = buildSettingsSections(version, trackCount = null, listenedCount = null)
+            .section(SettingsSectionTitle.LIBRARY)
+        assertThat(library.rows[1]).isEqualTo(SettingsRow.ListenedPlays(null))
+    }
+
+    @Test
+    fun listeningHistory_keepsItsPlaceAfterTheTrackCountWhileLoading() {
+        // Both rows of the library section are placeholders together until their sources answer.
+        val library = buildSettingsSections(version, trackCount = null, listenedCount = null)
+            .section(SettingsSectionTitle.LIBRARY)
+        assertThat(library.rows)
+            .containsExactly(SettingsRow.TrackCount(null), SettingsRow.ListenedPlays(null), SettingsRow.Rescan)
+            .inOrder()
     }
 
     @Test

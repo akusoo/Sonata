@@ -1,0 +1,38 @@
+package com.fadhli.sonata.data.listen
+
+import com.fadhli.sonata.data.db.ListenDao
+import com.fadhli.sonata.data.db.ListenEntity
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Raw play history over [ListenDao]. Writes come from `PlaybackService`'s `ListenTracker`; the listened-only
+ * reads hide the threshold cap (always [ListenRules.LISTENED_CAP_MS]).
+ */
+class ListenRepository(private val listenDao: ListenDao) {
+
+    /** Inserts the row for a new play instance with zero listened time and returns its id. */
+    suspend fun start(trackId: Long, startedAt: Long, durationMs: Long?, source: ListenSource): Long =
+        listenDao.insert(
+            ListenEntity(
+                trackId = trackId,
+                startedAt = startedAt,
+                listenedMs = 0L,
+                durationMs = durationMs,
+                source = source.name,
+            ),
+        )
+
+    suspend fun updateProgress(id: Long, listenedMs: Long, durationMs: Long?) {
+        listenDao.updateProgress(id, listenedMs, durationMs)
+    }
+
+    /** Listened plays only, newest first. */
+    fun listenedPlays(): Flow<List<ListenEntity>> = listenDao.allNewestFirst(ListenRules.LISTENED_CAP_MS)
+
+    fun listenedCount(): Flow<Int> = listenDao.listenedCount(ListenRules.LISTENED_CAP_MS)
+
+    fun listenedTrackIds(): Flow<List<Long>> = listenDao.listenedTrackIds(ListenRules.LISTENED_CAP_MS)
+
+    /** Every raw play, skips included. */
+    fun allPlays(): Flow<List<ListenEntity>> = listenDao.allPlaysNewestFirst()
+}

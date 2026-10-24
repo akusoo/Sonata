@@ -290,6 +290,7 @@ class ScreenshotTest {
                 sections = buildSettingsSections(
                     version = AppVersion(appName = "Sonata", versionName = "0.2.31", versionCode = 131L),
                     trackCount = 128,
+                    listenedCount = 42,
                 ),
             ),
             isRescanning = false,
@@ -313,6 +314,7 @@ class ScreenshotTest {
                 sections = buildSettingsSections(
                     version = AppVersion(appName = "Sonata", versionName = "0.2.31", versionCode = 131L),
                     trackCount = 128,
+                    listenedCount = 42,
                     equalizerAvailable = true,
                 ),
             ),

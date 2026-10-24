@@ -324,6 +324,11 @@
     <string name="settings_label_version_name">Version</string>
     <string name="settings_label_version_code">Version code</string>
     <string name="settings_label_track_count">Tracks</string>
+    <string name="settings_label_listened_plays">listening history</string>
+    <plurals name="settings_value_listened_plays">
+        <item quantity="one">%d play</item>
+        <item quantity="other">%d plays</item>
+    </plurals>
     <string name="settings_label_rescan">Rescan library</string>
     <string name="header_title_licenses">Licenses</string>
     <string name="back_link_settings">‹ settings</string>

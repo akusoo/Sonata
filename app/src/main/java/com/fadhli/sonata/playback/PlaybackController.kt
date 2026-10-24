@@ -8,6 +8,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.fadhli.sonata.data.listen.ListenSource
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.prefs.LastPlayedState
 import com.fadhli.sonata.data.prefs.PreferencesRepository
@@ -268,13 +269,21 @@ class PlaybackController(
         // Counted here, at the request, and not on the replay below or in onMediaItemTransition: a
         // tap before the controller connects is still one tap, and auto-advance is never a pick.
         if (countAsUserPick) onUserPick?.invoke(tracks[clampQueueStartIndex(tracks, startIndex)])
+        startQueue(tracks, startIndex, tagStartAsUser = countAsUserPick)
+    }
+
+    /** [playQueue]'s body; [tagStartAsUser] tags the tapped item for listening history (also when replayed on connect). */
+    private fun startQueue(tracks: List<Track>, startIndex: Int, tagStartAsUser: Boolean) {
         val mediaController = controller ?: run {
-            pendingPlayback.replaceAll { playQueue(tracks, startIndex) }
+            pendingPlayback.replaceAll { startQueue(tracks, startIndex, tagStartAsUser) }
             return
         }
         stopSmartShuffle()
         val clampedIndex = clampQueueStartIndex(tracks, startIndex)
-        mediaController.setMediaItems(tracks.map { it.toMediaItem() }, clampedIndex, C.TIME_UNSET)
+        val items = tracks.mapIndexed { index, track ->
+            track.toMediaItem(if (tagStartAsUser && index == clampedIndex) ListenSource.USER else null)
+        }
+        mediaController.setMediaItems(items, clampedIndex, C.TIME_UNSET)
         mediaController.prepare()
         mediaController.play()
     }
@@ -386,7 +395,7 @@ class PlaybackController(
         if (picks.isEmpty()) return
         mediaController.addMediaItems(
             addToQueueInsertIndex(mediaController.currentMediaItemIndex, mediaController.mediaItemCount),
-            picks.map { it.toMediaItem() },
+            picks.map { it.toMediaItem(ListenSource.SMART_SHUFFLE) },
         )
     }
 
@@ -475,7 +484,7 @@ class PlaybackController(
         }
         onUserPick?.invoke(track)
         val insertIndex = playNextInsertIndex(mediaController.currentMediaItemIndex, mediaController.mediaItemCount)
-        mediaController.addMediaItem(insertIndex, track.toMediaItem())
+        mediaController.addMediaItem(insertIndex, track.toMediaItem(ListenSource.USER))
         mediaController.seekTo(insertIndex, 0L)
         mediaController.play()
     }

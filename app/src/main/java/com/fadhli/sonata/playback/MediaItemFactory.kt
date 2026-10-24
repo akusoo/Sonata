@@ -1,8 +1,20 @@
 package com.fadhli.sonata.playback
 
+import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import com.fadhli.sonata.data.listen.ListenSource
 import com.fadhli.sonata.data.model.Track
+
+/** [MediaMetadata.extras] key holding the [ListenSource] name `PlaybackController` tagged the item with. */
+const val EXTRA_LISTEN_SOURCE = "com.fadhli.sonata.LISTEN_SOURCE"
+
+/**
+ * [MediaMetadata.extras] key holding the library duration in ms. Listening history falls back to it when
+ * the player still reports an unset duration right after a gapless auto-advance (`MediaMetadata.durationMs`
+ * is an `@UnstableApi`, so an extra it is).
+ */
+const val EXTRA_DURATION_MS = "com.fadhli.sonata.DURATION_MS"
 
 /**
  * Builds a Media3 [MediaItem] (with full [MediaMetadata]) from a library
@@ -17,8 +29,10 @@ import com.fadhli.sonata.data.model.Track
  * from — e.g. by [androidx.media3.session.MediaController] consumers in
  * `PlaybackController` (a later roadmap item) — without re-parsing the
  * content URI.
+ *
+ * [source] optionally tags the item for listening history (see [EXTRA_LISTEN_SOURCE]); none by default.
  */
-fun Track.toMediaItem(): MediaItem {
+fun Track.toMediaItem(source: ListenSource? = null): MediaItem {
     val metadata = MediaMetadata.Builder()
         .setTitle(title)
         .setArtist(artist)
@@ -28,6 +42,12 @@ fun Track.toMediaItem(): MediaItem {
         .setIsBrowsable(false)
         .setIsPlayable(true)
         .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+        .setExtras(
+            Bundle().apply {
+                putLong(EXTRA_DURATION_MS, durationMs)
+                if (source != null) putString(EXTRA_LISTEN_SOURCE, source.name)
+            },
+        )
         .build()
 
     return MediaItem.Builder()

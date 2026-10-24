@@ -558,6 +558,7 @@ class MainActivity : ComponentActivity() {
                                             factory = SettingsViewModel.Factory(
                                                 app.mediaLibraryRepository,
                                                 PackageVersionProvider(app),
+                                                app.listenRepository,
                                                 equalizerAvailable,
                                             ),
                                         )

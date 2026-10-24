@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -101,6 +102,20 @@ private fun SettingsRowItem(
                 )
             },
         )
+        is SettingsRow.ListenedPlays -> LedgerRow(
+            title = stringResource(R.string.settings_label_listened_plays),
+            onClick = null,
+            showDivider = showDivider,
+            trailing = {
+                Text(
+                    // Null is the loading placeholder, deliberately not "0 plays".
+                    text = row.count?.let { pluralStringResource(R.plurals.settings_value_listened_plays, it, it) }
+                        ?: stringResource(R.string.settings_value_loading),
+                    style = valueStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+        )
         SettingsRow.Licenses -> LedgerRow(
             title = stringResource(R.string.settings_label_licenses),
             onClick = onLicenses,
@@ -127,6 +142,7 @@ private fun SettingsRowItem(
 private fun SettingsRow.stableKey(): String = when (this) {
     is SettingsRow.Info -> "info-${label.name}"
     is SettingsRow.TrackCount -> "track-count"
+    is SettingsRow.ListenedPlays -> "listened-plays"
     SettingsRow.Rescan -> "rescan"
     SettingsRow.Licenses -> "licenses"
     SettingsRow.Equalizer -> "equalizer"
@@ -154,6 +170,7 @@ private fun SettingsScreenPreview() {
                 sections = buildSettingsSections(
                     version = AppVersion(appName = "Sonata", versionName = "0.2.31", versionCode = 131L),
                     trackCount = 128,
+                    listenedCount = 42,
                 ),
             ),
             isRescanning = false,

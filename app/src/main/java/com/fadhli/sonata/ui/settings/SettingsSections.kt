@@ -19,6 +19,9 @@ sealed interface SettingsRow {
     /** Number of tracks found. [count] is null while the library is still loading (a neutral placeholder, not 0). */
     data class TrackCount(val count: Int?) : SettingsRow
 
+    /** Listened plays (i52, read-only). [count] is null while the history is still loading (a placeholder, not 0). */
+    data class ListenedPlays(val count: Int?) : SettingsRow
+
     /** Action row: rescan the library (same action as the Library screen's rescan, i14). */
     data object Rescan : SettingsRow
 
@@ -38,11 +41,13 @@ data class SettingsUiState(val sections: List<SettingsSection>)
 /**
  * Builds the ordered Settings sections from the inputs. Pure. [trackCount] null means the library has not
  * answered yet (the screen shows a placeholder, not 0). [equalizerAvailable] adds the Audio section (i16) with
- * the system equalizer row; without a panel on the device there is no Audio section at all.
+ * the system equalizer row; without a panel on the device there is no Audio section at all. [listenedCount] null
+ * means the listening history has not answered yet (same placeholder rule as [trackCount]).
  */
 fun buildSettingsSections(
     version: AppVersion,
     trackCount: Int?,
+    listenedCount: Int? = null,
     equalizerAvailable: Boolean = false,
 ): List<SettingsSection> = listOfNotNull(
     SettingsSection(
@@ -57,6 +62,7 @@ fun buildSettingsSections(
         title = SettingsSectionTitle.LIBRARY,
         rows = listOf(
             SettingsRow.TrackCount(trackCount),
+            SettingsRow.ListenedPlays(listenedCount),
             SettingsRow.Rescan,
         ),
     ),

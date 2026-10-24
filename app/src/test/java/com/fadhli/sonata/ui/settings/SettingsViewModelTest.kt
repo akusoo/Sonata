@@ -4,6 +4,7 @@ import android.net.Uri
 import app.cash.turbine.test
 import com.fadhli.sonata.MainDispatcherRule
 import com.fadhli.sonata.data.library.MediaLibraryRepository
+import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.model.Track
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -32,6 +33,11 @@ class SettingsViewModelTest {
     private val fakeVersion = AppVersion(appName = "Sonata", versionName = "0.2.31", versionCode = 131L)
     private val versionProvider = VersionProvider { fakeVersion }
 
+    /** The listening history is not under test here; it answers with 0 plays so the count flow is not the blocker. */
+    private fun listenRepository(): ListenRepository = mockk {
+        every { listenedCount() } returns flowOf(0)
+    }
+
     private fun fakeTracks(count: Int): List<Track> = (1..count).map { id ->
         Track(
             id = id.toLong(),
@@ -59,7 +65,7 @@ class SettingsViewModelTest {
         val repository = mockk<MediaLibraryRepository> {
             every { tracks() } returns flowOf(emptyList())
         }
-        val viewModel = SettingsViewModel(repository, versionProvider)
+        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository())
 
         viewModel.uiState.test {
             // About comes from the synchronous version provider, so it is there on the first state, before the library answers.
@@ -81,7 +87,7 @@ class SettingsViewModelTest {
         val repository = mockk<MediaLibraryRepository> {
             every { tracks() } returns MutableSharedFlow()
         }
-        val viewModel = SettingsViewModel(repository, versionProvider)
+        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository())
 
         viewModel.uiState.test {
             assertThat(libraryRowOf(awaitItem())).isEqualTo(SettingsRow.TrackCount(null))
@@ -94,7 +100,7 @@ class SettingsViewModelTest {
         val repository = mockk<MediaLibraryRepository> {
             every { tracks() } returns flowOf(emptyList())
         }
-        val viewModel = SettingsViewModel(repository, versionProvider)
+        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository())
 
         viewModel.uiState.test {
             assertThat(libraryRowOf(awaitItem())).isEqualTo(SettingsRow.TrackCount(null))
@@ -109,7 +115,7 @@ class SettingsViewModelTest {
         val repository = mockk<MediaLibraryRepository> {
             every { tracks() } returns tracks
         }
-        val viewModel = SettingsViewModel(repository, versionProvider)
+        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository())
 
         viewModel.uiState.test {
             assertThat(libraryRowOf(awaitItem())).isEqualTo(SettingsRow.TrackCount(null))
@@ -121,6 +127,49 @@ class SettingsViewModelTest {
 
             tracks.value = fakeTracks(1)
             assertThat(libraryRowOf(awaitItem())).isEqualTo(SettingsRow.TrackCount(1))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private fun listenedRowOf(state: SettingsUiState): SettingsRow.ListenedPlays {
+        val library = state.sections.first { it.title == SettingsSectionTitle.LIBRARY }
+        return library.rows.filterIsInstance<SettingsRow.ListenedPlays>().single()
+    }
+
+    @Test
+    fun listenedPlays_isLoadingPlaceholderBeforeTheHistoryEmits() = runTest(mainDispatcherRule.dispatcher) {
+        val repository = mockk<MediaLibraryRepository> {
+            every { tracks() } returns flowOf(emptyList())
+        }
+        // Never emits: the history has not answered yet, so the row shows the placeholder, not 0.
+        val listens = mockk<ListenRepository> {
+            every { listenedCount() } returns MutableSharedFlow()
+        }
+        val viewModel = SettingsViewModel(repository, versionProvider, listens)
+
+        viewModel.uiState.test {
+            assertThat(listenedRowOf(awaitItem())).isEqualTo(SettingsRow.ListenedPlays(null))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun listenedPlays_followsTheLiveHistoryCount() = runTest(mainDispatcherRule.dispatcher) {
+        val repository = mockk<MediaLibraryRepository> {
+            every { tracks() } returns flowOf(emptyList())
+        }
+        val count = MutableStateFlow(0)
+        val listens = mockk<ListenRepository> {
+            every { listenedCount() } returns count
+        }
+        val viewModel = SettingsViewModel(repository, versionProvider, listens)
+
+        viewModel.uiState.test {
+            // The combine of two flows can emit intermediate states; skip until the row carries the value.
+            while (listenedRowOf(awaitItem()).count != 0) Unit
+
+            count.value = 7
+            while (listenedRowOf(awaitItem()).count != 7) Unit
             cancelAndIgnoreRemainingEvents()
         }
     }

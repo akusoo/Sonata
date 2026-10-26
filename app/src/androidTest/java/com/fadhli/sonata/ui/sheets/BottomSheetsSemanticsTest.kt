@@ -51,6 +51,8 @@ class BottomSheetsSemanticsTest {
                 TrackOverflowSheet(
                     track = track,
                     isFavorite = false,
+                    rating = null,
+                    onRate = { log += "rate $it" },
                     onPlayNext = { log += "playNext" },
                     onAddToQueue = { log += "queue" },
                     onAddToPlaylist = { log += "playlist" },
@@ -78,12 +80,31 @@ class BottomSheetsSemanticsTest {
         composeRule.setContent {
             SonataTheme {
                 TrackOverflowSheet(
-                    track = track, isFavorite = true, onPlayNext = {}, onAddToQueue = {}, onAddToPlaylist = {},
+                    track = track, isFavorite = true, rating = null, onRate = {},
+                    onPlayNext = {}, onAddToQueue = {}, onAddToPlaylist = {},
                     onToggleFavorite = {}, onGoToAlbum = {}, onGoToArtist = {}, onTrackInfo = {}, onDismiss = {},
                 )
             }
         }
         composeRule.onNode(hasText("unfavorite") and hasRole(Role.Button)).assertExists()
+    }
+
+    @Test
+    fun trackOverflow_ratingStars_reportTheStar_andStayOpen() {
+        val log = mutableListOf<String>()
+        composeRule.setContent {
+            SonataTheme {
+                TrackOverflowSheet(
+                    track = track, isFavorite = false, rating = 2, onRate = { log += "rate $it" },
+                    onPlayNext = {}, onAddToQueue = {}, onAddToPlaylist = {}, onToggleFavorite = {},
+                    onGoToAlbum = {}, onGoToArtist = {}, onTrackInfo = {},
+                    onDismiss = { log += "dismiss" },
+                )
+            }
+        }
+        composeRule.onNode(hasContentDescription("rate 3 of 5") and hasRole(Role.Button)).performClick()
+        assertThat(log).containsExactly("rate 3")
+        composeRule.onNode(hasContentDescription("rating 2 of 5")).assertExists()
     }
 
     @Test
@@ -139,6 +160,8 @@ class BottomSheetsSemanticsTest {
         composeRule.setContent {
             SonataTheme {
                 TrackInfoSheet(
+                    rating = null,
+                    onRate = {},
                     details = TrackDetails(
                         trackId = 7L, mimeType = "audio/flac", bitrateBps = null, sampleRateHz = 96_000,
                         sizeBytes = null, dateAddedSeconds = 0L, path = null,

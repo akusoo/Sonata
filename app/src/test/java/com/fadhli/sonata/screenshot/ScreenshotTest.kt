@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.fadhli.sonata.R
+import com.fadhli.sonata.data.library.TrackDetails
 import com.fadhli.sonata.data.model.Folder
 import com.fadhli.sonata.data.model.Genre
 import com.fadhli.sonata.data.model.Track
@@ -77,6 +78,7 @@ import com.fadhli.sonata.ui.stats.StatsScreen
 import com.fadhli.sonata.ui.stats.StatsUiState
 import com.fadhli.sonata.ui.sheets.MinimumLengthSheet
 import com.fadhli.sonata.ui.sheets.SortFilterSheet
+import com.fadhli.sonata.ui.sheets.TrackInfoSheet
 import com.fadhli.sonata.ui.sheets.TrackOverflowSheet
 import com.fadhli.sonata.ui.sheets.VolumeNormalizationSheet
 import com.fadhli.sonata.ui.theme.SonataPaper
@@ -343,12 +345,21 @@ class ScreenshotTest {
         content = miniPlayer("A Very Long Song Title That Definitely Should Ellipsize", "An Artist With A Long Name Too"),
     )
 
+    /** The overflow sheet of an unrated track (i66-a): the rating row is all outlined stars. */
     @Test
-    fun sheet_trackOverflow() = shoot("sheet_track_overflow") {
+    fun sheet_trackOverflow() = shoot("sheet_track_overflow", content = trackOverflow(rating = null))
+
+    /** The same sheet with the track rated 3 of 5: the first three stars filled, a 2dp accent line under them. */
+    @Test
+    fun sheet_trackOverflow_rated3() = shoot("sheet_track_overflow_rated3", content = trackOverflow(rating = 3))
+
+    private fun trackOverflow(rating: Int?) = @Composable {
         val track: Track = tracks.first()
         TrackOverflowSheet(
             track = track,
             isFavorite = true,
+            rating = rating,
+            onRate = {},
             onPlayNext = {},
             onAddToQueue = {},
             onAddToPlaylist = {},
@@ -356,6 +367,25 @@ class ScreenshotTest {
             onGoToAlbum = {},
             onGoToArtist = {},
             onTrackInfo = {},
+            onDismiss = {},
+        )
+    }
+
+    /** The track info sheet with the file read and the track rated 4 of 5 (i66-a): the rating row under the hero line. */
+    @Test
+    fun sheet_trackInfo_rated() = shoot("sheet_track_info_rated") {
+        TrackInfoSheet(
+            details = TrackDetails(
+                trackId = 1L,
+                mimeType = "audio/flac",
+                bitrateBps = null,
+                sampleRateHz = 44_100,
+                sizeBytes = 31_457_280L,
+                dateAddedSeconds = 1_234_567_891L,
+                path = "/storage/emulated/0/Music/Artist Name/Song Title One.flac",
+            ),
+            rating = 4,
+            onRate = {},
             onDismiss = {},
         )
     }

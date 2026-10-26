@@ -85,6 +85,16 @@ object SonataIcons {
         icon("HeartFilled", filled = true) { heart() }
     }
 
+    /** A five-point star, outlined: an unrated or unfilled step of a track's 1 to 5 rating (i66-a). */
+    val StarOutline: ImageVector by lazy {
+        icon("StarOutline") { star() }
+    }
+
+    /** The same star, filled: a step at or below the track's rating (i66-a). */
+    val StarFilled: ImageVector by lazy {
+        icon("StarFilled", filled = true) { star() }
+    }
+
     /** `⋯` kebab: three small rings in a row (r=1 with the 2px stroke: solid discs about 4 units across). */
     val Kebab: ImageVector by lazy {
         icon("Kebab") {
@@ -355,6 +365,14 @@ private fun PathBuilder.repeatLoop() {
     moveTo(21f, 13f); lineTo(21f, 15f)
     arcToRelative(4f, 4f, 0f, false, true, -4f, 4f)
     lineTo(3f, 19f)
+}
+
+/** Feather's `star`: a five-point star on the 24 grid, round joins from the shared stroke. */
+private fun PathBuilder.star() {
+    moveTo(12f, 2f)
+    lineTo(15.09f, 8.26f); lineTo(22f, 9.27f); lineTo(17f, 14.14f); lineTo(18.18f, 21.02f)
+    lineTo(12f, 17.77f); lineTo(5.82f, 21.02f); lineTo(7f, 14.14f); lineTo(2f, 9.27f); lineTo(8.91f, 8.26f)
+    close()
 }
 
 private fun PathBuilder.heart() {

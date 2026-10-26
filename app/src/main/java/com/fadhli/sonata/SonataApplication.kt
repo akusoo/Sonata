@@ -16,6 +16,7 @@ import com.fadhli.sonata.data.m3u.M3uImporter
 import com.fadhli.sonata.data.playcount.PlayCountRepository
 import com.fadhli.sonata.data.playlist.PlaylistRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
+import com.fadhli.sonata.data.rating.RatingRepository
 import com.fadhli.sonata.data.stats.StatsRepository
 import android.media.AudioManager
 import com.fadhli.sonata.playback.AudioSessionProvider
@@ -135,6 +136,9 @@ class SonataApplication : Application() {
     val favoriteRepository: FavoriteRepository by lazy {
         FavoriteRepository(database.favoriteDao(), mediaLibraryRepository)
     }
+
+    /** 1 to 5 star track ratings (i66-a), keyed by MediaStore track ID; separate from favorites. */
+    val ratingRepository: RatingRepository by lazy { RatingRepository(database.ratingDao()) }
 
     /** Process-wide scope for work that must outlive any screen or the playback service (e.g. listen writes). */
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

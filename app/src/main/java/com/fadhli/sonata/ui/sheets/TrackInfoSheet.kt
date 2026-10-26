@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.library.TrackDetails
 import com.fadhli.sonata.ui.common.LoadingIndicator
+import com.fadhli.sonata.ui.common.RatingStars
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.UnderlineButton
 import com.fadhli.sonata.ui.common.UnderlineButtonStyle
@@ -68,16 +69,23 @@ private fun TrackInfoField.labelRes(): Int = when (this) {
  * that are known, with a 2dp accent underline; rows the reader could not fill are left out (see
  * [buildTrackInfo]). Key and BPM from the design sample have no data source in this app and are not shown.
  * Each ledger row is one merged TalkBack stop ("format, MP3").
+ *
+ * The rating row (i66-a) sits under the hero line, above the ledger. While the file is still being read it sits
+ * under the loading caption instead, and moves up once the details arrive. A star tap calls [onRate] and leaves
+ * the sheet open.
  */
 @Composable
 fun TrackInfoSheet(
     details: TrackDetails?,
+    rating: Int?,
+    onRate: (star: Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val info = details?.let { buildTrackInfo(it) }
     BottomSheetFrame(onDismiss = onDismiss) {
         SheetTitle(stringResource(R.string.sheet_track_info_title))
         SheetRule()
-        if (details == null) {
+        if (info == null) {
             LoadingIndicator(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -85,8 +93,10 @@ fun TrackInfoSheet(
                 caption = stringResource(R.string.sheet_track_info_loading),
             )
         } else {
-            val info = buildTrackInfo(details)
             info.hero?.let { hero -> HeroLine(hero) }
+        }
+        RatingStars(rating = rating, onRate = onRate)
+        if (info != null) {
             Column(modifier = Modifier.padding(horizontal = SCREEN_SIDE_PADDING, vertical = 8.dp)) {
                 info.rows.forEach { row -> LedgerLine(label = stringResource(row.field.labelRes()), value = row.value) }
             }

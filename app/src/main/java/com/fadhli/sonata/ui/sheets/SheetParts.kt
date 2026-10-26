@@ -81,7 +81,7 @@ private val BracketStyle = TextStyle(
     fontSize = 13.sp,
 )
 
-private const val DIVIDER_ALPHA = 0.28f
+internal const val DIVIDER_ALPHA = 0.28f
 
 /** The 48dp height of an action row and the minimum touch target of every control in a sheet. */
 internal val SHEET_ROW_HEIGHT = 48.dp

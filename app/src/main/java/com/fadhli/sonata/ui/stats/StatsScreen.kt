@@ -214,9 +214,10 @@ private fun EmptyPage(range: StatsRange) {
     Box(modifier = Modifier.fillMaxSize()) {
         GhostWord(
             text = stringResource(R.string.stats_empty_ghost_word),
+            // Centred on the headline of the empty block (the block is centred in the space under the picker).
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .offset(x = 12.dp, y = 120.dp),
+                .offset(x = 30.dp, y = 310.dp),
         )
         EmptyState(
             icon = SonataIcons.Stats,

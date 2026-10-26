@@ -225,6 +225,43 @@ class LibraryFilterTest {
         assertThat(result).containsExactly(root)
     }
 
+    @Test
+    fun `a blank or root exclusion never hides anything`() {
+        val root = track(id = 1, folder = "")
+        val music = track(id = 2, folder = "Music/")
+
+        val result = applyLibraryFilter(
+            listOf(root, music),
+            LibraryFilter(excludedFolders = setOf("", "/", " ")),
+        )
+
+        assertThat(result).containsExactly(root, music).inOrder()
+    }
+
+    @Test
+    fun `an excluded folder without a trailing slash still matches whole segments only`() {
+        val inside = track(id = 1, folder = "Music/Rec/2024/")
+        val sibling = track(id = 2, folder = "Music/Records/")
+
+        val result = applyLibraryFilter(listOf(inside, sibling), LibraryFilter(excludedFolders = setOf("Music/Rec")))
+
+        assertThat(result).containsExactly(sibling)
+    }
+
+    @Test
+    fun `a negative minimum length hides nothing`() {
+        val short = track(id = 1, folder = "Music/", durationMs = 1_000L)
+
+        val result = applyLibraryFilter(listOf(short), LibraryFilter(minDurationSeconds = -5))
+
+        assertThat(result).containsExactly(short)
+    }
+
+    @Test
+    fun `folderFromDataPath handles the primary storage alias`() {
+        assertThat(folderFromDataPath("/storage/self/primary/Music/Rec/a.mp3")).isEqualTo("Music/Rec/")
+    }
+
     // --- applyLibraryFilter: both filters, empty filter, order ---
 
     @Test

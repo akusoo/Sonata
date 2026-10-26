@@ -20,6 +20,7 @@ import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -189,6 +190,23 @@ class MediaLibraryRepositoryFlowTest {
         }
 
         verify(exactly = 1) { resolver.query(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a failing filter flow fails open and the library still shows every track`() = runTest {
+        val resolver = FakeMediaStore.resolver(libraryRows)
+        // android.util.Log throws "not mocked" on the plain JVM classpath; the fail-open path logs a warning.
+        mockkStatic(android.util.Log::class)
+        every { android.util.Log.w(any<String>(), any<String>(), any<Throwable>()) } returns 0
+        val failing = flow<LibraryFilter> { throw java.io.IOException("datastore unreadable") }
+        val repository = FakeMediaStore.libraryOver(resolver, failing, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+
+        repository.tracks().test {
+            assertThat(awaitItem().map { it.id }).containsExactly(1L, 2L).inOrder()
+
+            cancelAndIgnoreRemainingEvents()
+        }
+        unmockkStatic(android.util.Log::class)
     }
 
     @Test

@@ -99,7 +99,13 @@ class MediaLibraryRepository(
     fun allTracks(): Flow<List<Track>> = sharedTracks
 
     private val filteredTracks: Flow<List<Track>> by lazy {
-        combine(sharedTracks, libraryFilter, ::applyLibraryFilter)
+        // Fail open: if the filter setting cannot be read (DataStore I/O or corruption), show the whole library
+        // rather than letting a preferences problem blank every screen.
+        val filter = libraryFilter.catch { error ->
+            Log.w("MediaLibraryRepository", "Library filter unreadable, showing everything", error)
+            emit(LibraryFilter.NONE)
+        }
+        combine(sharedTracks, filter, ::applyLibraryFilter)
             .flowOn(ioDispatcher)
             // Same failure handling as sharedTracks, and one filter pass for all subscribers. No grace period of
             // its own: sharedTracks already holds the 5 s, so stacking a second one here would keep the

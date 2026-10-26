@@ -609,6 +609,15 @@ class PreferencesRepositoryTest {
     }
 
     @Test
+    fun `setMinDurationSeconds clamps a negative value to 0`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.setMinDurationSeconds(-5)
+
+        assertThat(repository.minDurationSeconds.first()).isEqualTo(0)
+    }
+
+    @Test
     fun `excludedFolders is empty before anything is saved`() = runTest {
         val repository = PreferencesRepository(createTestDataStore())
 

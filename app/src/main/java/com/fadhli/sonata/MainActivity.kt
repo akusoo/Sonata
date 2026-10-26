@@ -1166,9 +1166,11 @@ private fun NavGraphBuilder.screen(
 
 /** The picked file's display name, or its last path segment when the provider does not say (empty if neither). */
 private fun displayNameOf(resolver: ContentResolver, uri: Uri): String =
-    resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-        if (cursor.moveToFirst()) cursor.getString(0) else null
-    } ?: uri.lastPathSegment.orEmpty()
+    runCatching {
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull() ?: uri.lastPathSegment.orEmpty()
 
 /** The whole picked file. Runs on the view model's IO dispatcher. */
 private fun readAllBytes(resolver: ContentResolver, uri: Uri): ByteArray =

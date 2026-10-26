@@ -12,14 +12,24 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import android.util.Log
+import android.content.Context
+import androidx.media3.common.Tracks
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.fadhli.sonata.MainActivity
 import com.fadhli.sonata.SonataApplication
 import com.fadhli.sonata.data.listen.ListenRules
 import com.fadhli.sonata.data.listen.ListenSource
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Owns the app's single [ExoPlayer] instance and the [MediaSession] wrapping
@@ -93,6 +103,41 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    // ReplayGain (i49-a): the processor sits in the audio sink; factor is set from the main thread.
+    // At an automatic track change the new factor can land a fraction of a second after the new song
+    // starts (the sink still holds a little of the old one); accepted for this slice.
+    private val replayGainProcessor = ReplayGainAudioProcessor()
+    private var replayGainMode: ReplayGainMode = ReplayGainMode.TRACK
+    private var replayGainInfo: ReplayGainInfo? = null
+    private var serviceScope: CoroutineScope? = null
+
+    private val replayGainListener = object : Player.Listener {
+        override fun onTracksChanged(tracks: Tracks) {
+            replayGainInfo = try {
+                val metadata = tracks.groups
+                    .filter { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+                    .flatMap { group ->
+                        (0 until group.length).filter { group.isTrackSelected(it) }
+                            .mapNotNull { group.getTrackFormat(it).metadata }
+                    }
+                replayGainInfoFrom(metadata)
+            } catch (e: Exception) {
+                Log.w(TAG, "ReplayGain tag read failed; playing at unity", e)
+                null
+            }
+            applyReplayGain()
+        }
+    }
+
+    private fun applyReplayGain() {
+        replayGainProcessor.factor = try {
+            replayGainInfo?.let { replayGainFactor(it, replayGainMode) } ?: 1.0f
+        } catch (e: Exception) {
+            Log.w(TAG, "ReplayGain factor failed; playing at unity", e)
+            1.0f
+        }
+    }
+
     private fun reportDuration(exo: ExoPlayer) {
         knownDurationMs(exo, exo.currentMediaItem)?.let { listenTracker?.onDurationKnown(it) }
     }
@@ -128,7 +173,7 @@ class PlaybackService : MediaSessionService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
-        val exoPlayer = ExoPlayer.Builder(this)
+        val exoPlayer = ExoPlayer.Builder(this, ReplayGainRenderersFactory(this, replayGainProcessor))
             .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true)
             // Local audio playback only (no network I/O), so a CPU wake lock is
@@ -147,6 +192,24 @@ class PlaybackService : MediaSessionService() {
             sink = recorder,
         )
         exoPlayer.addListener(listenListener)
+        exoPlayer.addListener(replayGainListener)
+
+        // Saved ReplayGain mode: collected for the service's lifetime, never awaited here. TRACK until
+        // the first read answers.
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        serviceScope = scope
+        scope.launch {
+            try {
+                app.preferencesRepository.replayGainMode.collect { mode ->
+                    replayGainMode = mode
+                    applyReplayGain()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "ReplayGain mode read failed; keeping $replayGainMode", e)
+            }
+        }
 
         // One stable session id per process so the UI can open the system equalizer for it, and
         // OEM effects attach even while the panel is closed (i16).
@@ -201,7 +264,10 @@ class PlaybackService : MediaSessionService() {
         // `mediaSession` finished building, both still need releasing here
         // rather than leaking the player.
         mainHandler.removeCallbacks(listenTick)
+        serviceScope?.cancel()
+        serviceScope = null
         player?.removeListener(listenListener)
+        player?.removeListener(replayGainListener)
         // Flush the current play before the player goes; the write lands on the application scope.
         listenTracker?.onRelease()
         listenTracker = null
@@ -216,5 +282,26 @@ class PlaybackService : MediaSessionService() {
 
     private companion object {
         const val LISTEN_TICK_MS = 30_000L
+        const val TAG = "PlaybackService"
     }
+}
+
+/**
+ * Default renderers with the [ReplayGainAudioProcessor] added to the audio sink. Nothing else about
+ * the output path changes (no offload, no float output).
+ */
+@OptIn(UnstableApi::class)
+private class ReplayGainRenderersFactory(
+    context: Context,
+    private val processor: ReplayGainAudioProcessor,
+) : DefaultRenderersFactory(context) {
+    override fun buildAudioSink(
+        context: Context,
+        enableFloatOutput: Boolean,
+        enableAudioTrackPlaybackParams: Boolean,
+    ): AudioSink = DefaultAudioSink.Builder(context)
+        .setEnableFloatOutput(enableFloatOutput)
+        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+        .setAudioProcessors(arrayOf(processor))
+        .build()
 }

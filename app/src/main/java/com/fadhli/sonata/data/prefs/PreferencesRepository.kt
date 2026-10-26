@@ -13,6 +13,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.data.library.LibraryFilter
 import com.fadhli.sonata.playback.RepeatMode
+import com.fadhli.sonata.playback.ReplayGainMode
 import com.fadhli.sonata.ui.library.SortDirection
 import com.fadhli.sonata.ui.library.SortOrder
 import kotlinx.coroutines.flow.Flow
@@ -113,6 +114,17 @@ class PreferencesRepository(
         dataStore.edit { preferences -> preferences[KEY_FAVORITES_ONLY] = favoritesOnly }
     }
 
+    /** ReplayGain mode; [ReplayGainMode.TRACK] until changed, and for any unknown stored value. */
+    val replayGainMode: Flow<ReplayGainMode> = dataStore.data.map { preferences ->
+        preferences[KEY_REPLAY_GAIN_MODE]
+            ?.let { runCatching { ReplayGainMode.valueOf(it) }.getOrNull() }
+            ?: ReplayGainMode.TRACK
+    }.distinctUntilChanged()
+
+    suspend fun setReplayGainMode(mode: ReplayGainMode) {
+        dataStore.edit { preferences -> preferences[KEY_REPLAY_GAIN_MODE] = mode.name }
+    }
+
     /**
      * Persists the full playback state needed to restore the queue on cold
      * start, as one atomic [DataStore.edit] touching every field together.
@@ -180,6 +192,7 @@ data class LastPlayedState(
 private val KEY_SORT_ORDER = stringPreferencesKey("sort_order")
 // internal (not private) so PreferencesRepositoryTest can write an unknown raw value under it.
 internal val KEY_SORT_DIRECTION = stringPreferencesKey("sort_direction")
+private val KEY_REPLAY_GAIN_MODE = stringPreferencesKey("replay_gain_mode")
 private val KEY_FAVORITES_ONLY = booleanPreferencesKey("favorites_only")
 private val KEY_MIN_DURATION_SECONDS = intPreferencesKey("library_min_duration_seconds")
 private val KEY_EXCLUDED_FOLDERS = stringSetPreferencesKey("library_excluded_folders")

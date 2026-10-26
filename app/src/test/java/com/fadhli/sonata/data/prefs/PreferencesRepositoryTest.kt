@@ -10,6 +10,7 @@ import app.cash.turbine.test
 import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.data.library.LibraryFilter
 import com.fadhli.sonata.playback.RepeatMode
+import com.fadhli.sonata.playback.ReplayGainMode
 import com.fadhli.sonata.ui.library.SortDirection
 import com.fadhli.sonata.ui.library.SortOrder
 import com.google.common.truth.Truth.assertThat
@@ -746,6 +747,75 @@ class PreferencesRepositoryTest {
             repository.removeExcludedFolder("Music/Rec/")
             assertThat(awaitItem()).isEqualTo(LibraryFilter(minDurationSeconds = 30, excludedFolders = emptySet()))
 
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // --- replayGainMode (i49-a) ---
+
+    @Test
+    fun `replayGainMode emits TRACK before anything is saved`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.replayGainMode.test {
+            assertThat(awaitItem()).isEqualTo(ReplayGainMode.TRACK)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `replayGainMode round-trips OFF`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.replayGainMode.test {
+            assertThat(awaitItem()).isEqualTo(ReplayGainMode.TRACK)
+
+            repository.setReplayGainMode(ReplayGainMode.OFF)
+            assertThat(awaitItem()).isEqualTo(ReplayGainMode.OFF)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `replayGainMode round-trips ALBUM and then back to TRACK`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.replayGainMode.test {
+            assertThat(awaitItem()).isEqualTo(ReplayGainMode.TRACK)
+
+            repository.setReplayGainMode(ReplayGainMode.ALBUM)
+            assertThat(awaitItem()).isEqualTo(ReplayGainMode.ALBUM)
+
+            repository.setReplayGainMode(ReplayGainMode.TRACK)
+            assertThat(awaitItem()).isEqualTo(ReplayGainMode.TRACK)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `replayGainMode reads a value stored under the replay_gain_mode key as its enum name`() = runTest {
+        val dataStore = createTestDataStore()
+        dataStore.edit { preferences ->
+            preferences[stringPreferencesKey("replay_gain_mode")] = "ALBUM"
+        }
+
+        PreferencesRepository(dataStore).replayGainMode.test {
+            assertThat(awaitItem()).isEqualTo(ReplayGainMode.ALBUM)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `replayGainMode falls back to TRACK for unknown stored value`() = runTest {
+        val dataStore = createTestDataStore()
+        dataStore.edit { preferences ->
+            preferences[stringPreferencesKey("replay_gain_mode")] = "LOUDNESS_UNKNOWN"
+        }
+
+        PreferencesRepository(dataStore).replayGainMode.test {
+            assertThat(awaitItem()).isEqualTo(ReplayGainMode.TRACK)
             cancelAndIgnoreRemainingEvents()
         }
     }

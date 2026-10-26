@@ -240,13 +240,15 @@ internal const val UNKNOWN_TAG = "Unknown"
 /** API 29 added `RELATIVE_PATH`; before it the folder has to come from the absolute `DATA` path. */
 private fun usesRelativePath(sdkInt: Int): Boolean = sdkInt >= Build.VERSION_CODES.Q
 
-/** The columns to query at [sdkInt]: [BASE_PROJECTION] plus the one folder column that level offers. */
-@Suppress("DEPRECATION") // DATA is deprecated from API 29 but is the only folder source on 26-28.
+/** The columns to query at [sdkInt]: [BASE_PROJECTION], the file identity columns, and what that level adds. */
+@Suppress("DEPRECATION") // DATA is deprecated from API 29 but is the folder source on 26-28 and the export path everywhere.
 internal fun trackProjection(sdkInt: Int): Array<String> {
-    val folderColumn = if (usesRelativePath(sdkInt)) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA
+    // DISPLAY_NAME (the file name) and DATA (the absolute path export writes) are asked for on every level, in
+    // the same ONE query. DATA is also the folder source on 26-28, so it is listed once, never twice.
+    val columns = BASE_PROJECTION + MediaStore.Audio.Media.DISPLAY_NAME + MediaStore.Audio.Media.DATA
+    val withFolder = if (usesRelativePath(sdkInt)) columns + MediaStore.Audio.Media.RELATIVE_PATH else columns
     // GENRE exists on API 30+ only; below that the genre comes from the Genres table (see legacyGenreMap).
-    return if (hasGenreColumn(sdkInt)) BASE_PROJECTION + folderColumn + MediaStore.Audio.Media.GENRE
-    else BASE_PROJECTION + folderColumn
+    return if (hasGenreColumn(sdkInt)) withFolder + MediaStore.Audio.Media.GENRE else withFolder
 }
 
 private fun hasGenreColumn(sdkInt: Int): Boolean = sdkInt >= Build.VERSION_CODES.R
@@ -268,11 +270,13 @@ internal class TrackColumns(cursor: Cursor, sdkInt: Int) {
     val year = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR)
     /** Index of the raw GENRE column, or -1 below API 30 (where the legacy map supplies the genre). */
     val genre = if (hasGenreColumn(sdkInt)) cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.GENRE) else -1
-    val folderFromRelativePath = usesRelativePath(sdkInt)
+    /** MediaStore `DISPLAY_NAME`: the file name, on every API level (i55-a). */
+    val displayName = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+    /** MediaStore `DATA`: the absolute path, on every API level; the folder source below API 29 (i55-a). */
     @Suppress("DEPRECATION")
-    val folder = cursor.getColumnIndexOrThrow(
-        if (folderFromRelativePath) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA,
-    )
+    val data = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
+    val folderFromRelativePath = usesRelativePath(sdkInt)
+    val folder = if (folderFromRelativePath) cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.RELATIVE_PATH) else data
 }
 
 /** Maps the cursor's current row to a [Track]. Internal (not private) so tests can call it directly. */
@@ -296,6 +300,8 @@ internal fun Cursor.toTrack(columns: TrackColumns, legacyGenres: Map<Long, Strin
             if (columns.folderFromRelativePath) folderFromRelativePath(raw) else folderFromDataPath(raw)
         },
         genre = normalizeGenre(if (columns.genre >= 0) getString(columns.genre) else legacyGenres[id]),
+        fileName = getString(columns.displayName).orEmpty(),
+        dataPath = getString(columns.data).orEmpty(),
     )
 }
 

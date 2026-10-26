@@ -137,10 +137,11 @@ class GenreColumnTest {
     // ---- fake row cursor
 
     /**
-     * A cursor over one track row, with exactly the columns the SDK level reads: the base columns, the folder
-     * column of that level, and GENRE only on API 30+. Any other column name throws, as a real cursor does.
+     * A cursor over one track row, with exactly the columns the SDK level reads: the base columns, DISPLAY_NAME
+     * and DATA (every level, i55-a), RELATIVE_PATH on API 29+, and GENRE only on API 30+. Any other column name
+     * throws, as a real cursor does.
      */
-    @Suppress("DEPRECATION") // DATA is the only folder column on API 26-28.
+    @Suppress("DEPRECATION") // DATA is read on every level since i55-a.
     private fun trackCursor(sdkInt: Int, id: Long, genre: String? = null): Cursor {
         val values = linkedMapOf<String, Any?>(
             MediaStore.Audio.Media._ID to id,
@@ -154,11 +155,9 @@ class GenreColumnTest {
             MediaStore.Audio.Media.DATE_ADDED to 0L,
             MediaStore.Audio.Media.YEAR to 0,
         )
-        if (sdkInt >= 29) {
-            values[MediaStore.Audio.Media.RELATIVE_PATH] = "Music/"
-        } else {
-            values[MediaStore.Audio.Media.DATA] = "/storage/emulated/0/Music/track.mp3"
-        }
+        values[MediaStore.Audio.Media.DISPLAY_NAME] = "track.mp3"
+        values[MediaStore.Audio.Media.DATA] = "/storage/emulated/0/Music/track.mp3"
+        if (sdkInt >= 29) values[MediaStore.Audio.Media.RELATIVE_PATH] = "Music/"
         if (sdkInt >= 30) values[MediaStore.Audio.Media.GENRE] = genre
         return rowCursor(values)
     }

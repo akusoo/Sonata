@@ -378,6 +378,35 @@ class ListeningStatsTest {
         assertThat(result.busiestDay).isEqualTo(BusiestDay(LocalDate.of(2025, 3, 3), listenedMs = 120_000L, listenCount = 1))
     }
 
+    @Test
+    fun `first listen is the local date of the earliest counted listen`() {
+        val tracks = listOf(track(1L), track(2L))
+        val listens = listOf(
+            // 00:30 Jakarta on 4 Mar is still 3 Mar in UTC: the phone's date wins.
+            listen(1L, jakarta(2025, 3, 4, 0, 30), listenedMs = 60_000L),
+            listen(1L, jakarta(2026, 10, 27, 10, 0), listenedMs = 60_000L),
+            // Not in the library: never counts, even though it is the earliest play.
+            listen(99L, jakarta(2024, 1, 1, 9, 0), listenedMs = 60_000L),
+        )
+
+        val result = loaded(compute(listens, tracks, StatsRange.ALL_TIME))
+
+        assertThat(result.firstListen).isEqualTo(LocalDate.of(2025, 3, 4))
+    }
+
+    @Test
+    fun `first listen only looks inside the range`() {
+        val tracks = listOf(track(1L))
+        val listens = listOf(
+            listen(1L, jakarta(2025, 3, 4, 12, 0), listenedMs = 60_000L),
+            listen(1L, jakarta(2026, 10, 27, 10, 0), listenedMs = 60_000L),
+        )
+
+        val result = loaded(compute(listens, tracks, StatsRange.WEEK))
+
+        assertThat(result.firstListen).isEqualTo(LocalDate.of(2026, 10, 27))
+    }
+
     // --- fixtures and helpers ----------------------------------------------------------------------
 
     private fun compute(

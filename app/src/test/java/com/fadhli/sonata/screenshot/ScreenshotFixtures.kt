@@ -125,6 +125,7 @@ internal object ScreenshotFixtures {
             ),
         ),
         busiestDay = BusiestDay(date = LocalDate.of(2026, 10, 23), listenedMs = 4_320_000L, listenCount = 8),
+        firstListen = LocalDate.of(2026, 10, 1),
     )
 
     /** A quiet month: one or two rows per list. */
@@ -138,6 +139,7 @@ internal object ScreenshotFixtures {
         topArtists = listOf(TopArtist(artistId = 1L, name = "Halcyon Pier", listenCount = 2, listenedMs = 1_800_000L)),
         topAlbums = listOf(TopAlbum(albumId = 11L, title = "Harbour Sessions", artist = "Halcyon Pier", listenCount = 2, listenedMs = 1_800_000L)),
         busiestDay = BusiestDay(date = LocalDate.of(2026, 10, 24), listenedMs = 2_700_000L, listenCount = 3),
+        firstListen = LocalDate.of(2026, 10, 24),
     )
 
     fun playback(title: String, artist: String, isPlaying: Boolean) = PlaybackUiState(

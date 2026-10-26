@@ -496,6 +496,7 @@ private fun StatsScreenPreview() {
                     topArtists = listOf(TopArtist(9L, "Mira Sol", 6, 900_000L)),
                     topAlbums = listOf(TopAlbum(4L, "Harbour Sessions", "Mira Sol", 6, 900_000L)),
                     busiestDay = BusiestDay(LocalDate.of(2026, 10, 23), listenedMs = 900_000L, listenCount = 6),
+                    firstListen = LocalDate.of(2026, 10, 1),
                 ),
             ),
             today = LocalDate.of(2026, 10, 26),

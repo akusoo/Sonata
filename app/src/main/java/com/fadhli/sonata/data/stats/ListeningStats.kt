@@ -89,6 +89,8 @@ sealed interface StatsResult {
         val topArtists: List<TopArtist>,
         val topAlbums: List<TopAlbum>,
         val busiestDay: BusiestDay,
+        /** The local date of the earliest counted listen in the range (the masthead's "since ..." for all time). */
+        val firstListen: LocalDate,
     ) : StatsResult
 }
 
@@ -171,6 +173,7 @@ fun computeStats(
             .take(TOP_COUNT)
             .map { TopAlbum(it.id, it.name, it.secondary, it.count, it.listenedMs) },
         busiestDay = BusiestDay(busiest.key, busiest.value.listenedMs, busiest.value.listenCount),
+        firstListen = LocalDate.MIN, // TODO(i59-b): red stub, real value follows the test
     )
 }
 

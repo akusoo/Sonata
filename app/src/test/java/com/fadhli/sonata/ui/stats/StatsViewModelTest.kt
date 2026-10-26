@@ -48,6 +48,7 @@ class StatsViewModelTest {
             TopAlbum(albumId = 4L, title = "Album", artist = "Artist", listenCount = listenCount, listenedMs = totalMs),
         ),
         busiestDay = BusiestDay(LocalDate.of(2026, 10, 23), listenedMs = totalMs, listenCount = listenCount),
+        firstListen = LocalDate.of(2026, 10, 1),
     )
 
     private val monthResult = loaded(listenCount = 14, totalMs = 2_700_000L)

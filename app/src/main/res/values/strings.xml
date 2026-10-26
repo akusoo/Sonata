@@ -393,6 +393,11 @@
     <string name="stats_section_top_tracks">top tracks</string>
     <string name="stats_section_top_artists">top artists</string>
     <string name="stats_section_top_albums">top albums</string>
+    <!-- TalkBack: one item per row. %1$s rank, %2$s name, %3$s secondary line, last the plays count ("1, Song, Artist, 14 plays"). -->
+    <string name="stats_row_talkback">%1$s, %2$s, %3$s</string>
+    <string name="stats_row_talkback_with_secondary">%1$s, %2$s, %3$s, %4$s</string>
+    <!-- TalkBack: the busiest day as one item. %1$s label, %2$s date, %3$s time, %4$s plays. -->
+    <string name="stats_busiest_day_talkback">%1$s, %2$s, %3$s, %4$s</string>
     <!-- The storage root (no folder) on the Excluded folders screen: it can be counted, not excluded -->
     <string name="excluded_folders_root">/ (storage root)</string>
     <plurals name="excluded_folders_song_count">

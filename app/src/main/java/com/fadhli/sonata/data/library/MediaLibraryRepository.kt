@@ -13,6 +13,7 @@ import android.provider.MediaStore
 import android.util.Log
 import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Artist
+import com.fadhli.sonata.data.model.Genre
 import com.fadhli.sonata.data.model.Track
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -161,6 +162,9 @@ class MediaLibraryRepository(
     /** Artists derived from [tracks], grouped by each split artist name (synthetic id), see [splitArtists]. */
     fun artists(): Flow<List<Artist>> = tracks().map(::deriveArtists).distinctUntilChanged()
 
+    /** Genres derived from [tracks] (normalized once in `toTrack`), "No genre" last, see [deriveGenres]. */
+    fun genres(): Flow<List<Genre>> = tracks().map(::deriveGenres).distinctUntilChanged()
+
     /**
      * Tracks in a single album, filtered and sorted per [tracksOfAlbum].
      * For use in Album detail screens.
@@ -175,8 +179,14 @@ class MediaLibraryRepository(
     fun tracksForArtist(artistId: Long): Flow<List<Track>> =
         tracks().map { tracksOfArtist(it, artistId) }.distinctUntilChanged()
 
+    /** Tracks of one genre, sorted per [tracksOfGenre]. For use in Genre detail screens. */
+    fun tracksForGenre(genreId: Long): Flow<List<Track>> =
+        tracks().map { tracksOfGenre(it, genreId) }.distinctUntilChanged()
+
     private fun queryTracks(resolver: ContentResolver): List<Track> {
         val tracks = mutableListOf<Track>()
+        // API 26-29 have no GENRE column: one shared Genres-table scan inside this same query, never per screen.
+        val legacyGenres = if (Build.VERSION.SDK_INT in MIN_LEGACY_GENRE_SDK until Build.VERSION_CODES.R) legacyGenreMap(resolver) else emptyMap()
         resolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
             trackProjection(Build.VERSION.SDK_INT),
@@ -186,12 +196,15 @@ class MediaLibraryRepository(
         )?.use { cursor ->
             val columns = TrackColumns(cursor, Build.VERSION.SDK_INT)
             while (cursor.moveToNext()) {
-                tracks += cursor.toTrack(columns)
+                tracks += cursor.toTrack(columns, legacyGenres)
             }
         }
         return tracks
     }
 }
+
+/** minSdk: the legacy Genres-table scan only exists for 26-29 (also keeps the plain-JVM SDK 0 from scanning). */
+private const val MIN_LEGACY_GENRE_SDK = 26
 
 // Only actual music files — filters out ringtones/notifications/alarms/podcasts
 // that MediaStore also surfaces through the same table.
@@ -221,8 +234,14 @@ private fun usesRelativePath(sdkInt: Int): Boolean = sdkInt >= Build.VERSION_COD
 
 /** The columns to query at [sdkInt]: [BASE_PROJECTION] plus the one folder column that level offers. */
 @Suppress("DEPRECATION") // DATA is deprecated from API 29 but is the only folder source on 26-28.
-internal fun trackProjection(sdkInt: Int): Array<String> =
-    BASE_PROJECTION + if (usesRelativePath(sdkInt)) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA
+internal fun trackProjection(sdkInt: Int): Array<String> {
+    val folderColumn = if (usesRelativePath(sdkInt)) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA
+    // GENRE exists on API 30+ only; below that the genre comes from the Genres table (see legacyGenreMap).
+    return if (hasGenreColumn(sdkInt)) BASE_PROJECTION + folderColumn + MediaStore.Audio.Media.GENRE
+    else BASE_PROJECTION + folderColumn
+}
+
+private fun hasGenreColumn(sdkInt: Int): Boolean = sdkInt >= Build.VERSION_CODES.R
 
 /**
  * [trackProjection] column indices, resolved once per query rather than once per row. [sdkInt] picks which
@@ -239,6 +258,8 @@ internal class TrackColumns(cursor: Cursor, sdkInt: Int) {
     val track = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
     val dateAdded = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
     val year = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR)
+    /** Index of the raw GENRE column, or -1 below API 30 (where the legacy map supplies the genre). */
+    val genre = if (hasGenreColumn(sdkInt)) cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.GENRE) else -1
     val folderFromRelativePath = usesRelativePath(sdkInt)
     @Suppress("DEPRECATION")
     val folder = cursor.getColumnIndexOrThrow(
@@ -247,7 +268,7 @@ internal class TrackColumns(cursor: Cursor, sdkInt: Int) {
 }
 
 /** Maps the cursor's current row to a [Track]. Internal (not private) so tests can call it directly. */
-internal fun Cursor.toTrack(columns: TrackColumns): Track {
+internal fun Cursor.toTrack(columns: TrackColumns, legacyGenres: Map<Long, String> = emptyMap()): Track {
     val id = getLong(columns.id)
     val albumId = getLong(columns.albumId)
     return Track(
@@ -266,6 +287,7 @@ internal fun Cursor.toTrack(columns: TrackColumns): Track {
         folder = getString(columns.folder).let { raw ->
             if (columns.folderFromRelativePath) folderFromRelativePath(raw) else folderFromDataPath(raw)
         },
+        genre = normalizeGenre(if (columns.genre >= 0) getString(columns.genre) else legacyGenres[id]),
     )
 }
 
@@ -289,7 +311,7 @@ internal fun albumArtUriFor(albumId: Long): Uri = ContentUris.withAppendedId(ALB
  * is fully deterministic. The minimum under this order is the album's
  * "representative" track, whose content URI the art tiles load from.
  */
-private val REPRESENTATIVE_TRACK_ORDER: Comparator<Track> =
+internal val REPRESENTATIVE_TRACK_ORDER: Comparator<Track> =
     compareBy<Track, Int?>(nullsLast()) { it.trackNumber }
         .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
         .thenBy { it.id }
@@ -417,7 +439,7 @@ internal fun tracksOfArtist(tracks: List<Track>, artistId: Long): List<Track> =
     tracks.filter { track -> track.artists.any { syntheticArtistId(it) == artistId } }.sortedWith(ARTIST_TRACK_ORDER)
 
 /** An artist's tracks grouped by album (title, then id), each album in [REPRESENTATIVE_TRACK_ORDER]. */
-private val ARTIST_TRACK_ORDER: Comparator<Track> =
+internal val ARTIST_TRACK_ORDER: Comparator<Track> =
     compareBy<Track, String>(String.CASE_INSENSITIVE_ORDER) { it.album }
         .thenBy { it.albumId }
         .then(REPRESENTATIVE_TRACK_ORDER)

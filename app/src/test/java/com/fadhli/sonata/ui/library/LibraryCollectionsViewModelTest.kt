@@ -6,6 +6,8 @@ import com.fadhli.sonata.MainDispatcherRule
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Artist
+import com.fadhli.sonata.data.model.Genre
+import com.fadhli.sonata.data.model.NO_GENRE_ID
 import com.google.common.truth.Truth.assertThat
 import io.mockk.every
 import io.mockk.mockk
@@ -259,4 +261,65 @@ class LibraryCollectionsViewModelTest {
                 cancelAndIgnoreRemainingEvents()
             }
         }
+
+    // ========== Genres state ==========
+
+    private fun createFakeGenre(id: Long, name: String?, trackCount: Int = 3): Genre {
+        return Genre(
+            id = id,
+            name = name,
+            trackCount = trackCount,
+            representativeTrackId = 300 + id,
+            representativeTrackUri = mockk<Uri>(),
+            durationMs = 0L,
+        )
+    }
+
+    @Test
+    fun `genresState starts in Loading`() = runTest(mainDispatcherRule.dispatcher) {
+        val genresFlow = MutableSharedFlow<List<Genre>>()
+        val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+            every { genres() } returns genresFlow
+        }
+        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository, mainDispatcherRule.dispatcher)
+
+        viewModel.genresState.test {
+            assertThat(awaitItem()).isEqualTo(CollectionUiState.Loading)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `genresState transitions to Loaded with the repository's genres, No genre last as emitted`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val fakeGenres = listOf(
+                createFakeGenre(1, "Ambient"),
+                createFakeGenre(2, "Rock"),
+                createFakeGenre(NO_GENRE_ID, null),
+            )
+            val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+                every { genres() } returns flowOf(fakeGenres)
+            }
+            val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository, mainDispatcherRule.dispatcher)
+
+            viewModel.genresState.test {
+                assertThat(awaitItem()).isEqualTo(CollectionUiState.Loading)
+                assertThat(awaitItem()).isEqualTo(CollectionUiState.Loaded(fakeGenres))
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `genresState transitions to Loaded with empty list`() = runTest(mainDispatcherRule.dispatcher) {
+        val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+            every { genres() } returns flowOf(emptyList<Genre>())
+        }
+        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository, mainDispatcherRule.dispatcher)
+
+        viewModel.genresState.test {
+            assertThat(awaitItem()).isEqualTo(CollectionUiState.Loading)
+            assertThat(awaitItem()).isEqualTo(CollectionUiState.Loaded<Genre>(emptyList()))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }

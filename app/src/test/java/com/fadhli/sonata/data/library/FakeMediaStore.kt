@@ -41,9 +41,13 @@ internal object FakeMediaStore {
         Media.YEAR,
         Media.RELATIVE_PATH,
         Media.DATA,
+        Media.GENRE,
     )
 
-    /** One music track row. [folder] is the relative folder key (trailing slash), mirrored into DATA too. */
+    /**
+     * One music track row. [folder] is the relative folder key (trailing slash), mirrored into DATA too.
+     * [genre] is the raw GENRE column value (API 30+ only; a null here means an untagged track).
+     */
     fun row(
         id: Long,
         title: String = "Track $id",
@@ -51,6 +55,7 @@ internal object FakeMediaStore {
         albumId: Long = 1L,
         durationMs: Long = 180_000L,
         folder: String = "Music/",
+        genre: String? = null,
     ): Map<String, Any?> = mapOf(
         Media._ID to id,
         Media.TITLE to title,
@@ -64,6 +69,7 @@ internal object FakeMediaStore {
         Media.YEAR to 0,
         Media.RELATIVE_PATH to folder,
         Media.DATA to "/storage/emulated/0/$folder$title.mp3",
+        Media.GENRE to genre,
     )
 
     /** A cursor over [rows]. Each call builds a fresh cursor, so every query starts from the first row. */

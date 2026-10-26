@@ -3,6 +3,8 @@ package com.fadhli.sonata.screenshot
 import android.net.Uri
 import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Artist
+import com.fadhli.sonata.data.model.Genre
+import com.fadhli.sonata.data.model.NO_GENRE_ID
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
@@ -56,6 +58,15 @@ internal object ScreenshotFixtures {
             representativeTrackUri = Uri.parse("content://media/external/audio/media/$id"),
         )
     }
+
+    /** The Genres tab: square art, "N tracks", the "No genre" entry (null name) last. */
+    val genres = listOf(
+        Genre(id = 101L, name = "Ambient", trackCount = 12, representativeTrackId = 1L, representativeTrackUri = Uri.parse("content://media/external/audio/media/1"), durationMs = 2_900_000),
+        Genre(id = 102L, name = "Electronic", trackCount = 24, representativeTrackId = 2L, representativeTrackUri = Uri.parse("content://media/external/audio/media/2"), durationMs = 5_400_000),
+        Genre(id = 103L, name = "Post-Punk", trackCount = 6, representativeTrackId = 3L, representativeTrackUri = Uri.parse("content://media/external/audio/media/3"), durationMs = 1_300_000),
+        Genre(id = 104L, name = "Rock", trackCount = 31, representativeTrackId = 4L, representativeTrackUri = Uri.parse("content://media/external/audio/media/4"), durationMs = 7_200_000),
+        Genre(id = NO_GENRE_ID, name = null, trackCount = 2, representativeTrackId = 5L, representativeTrackUri = Uri.parse("content://media/external/audio/media/5"), durationMs = 420_000),
+    )
 
     fun playback(title: String, artist: String, isPlaying: Boolean) = PlaybackUiState(
         isConnected = true,

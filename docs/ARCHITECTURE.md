@@ -108,11 +108,13 @@ state so it never disappears; `MainActivity` fills the slot with
 
 ### Library tabs, ledger rows and the press stamp (3c-4, `ui/library/` + `ui/common/LedgerRow.kt`)
 
-- The Library screen has three sub-tabs (Tracks / Albums / Artists, `LibrarySubTabRow`). The selected tab
+- The Library screen has four sub-tabs (Tracks / Albums / Artists / Genres, `LibrarySubTabRow`). The selected tab
   is `rememberSaveable` state inside `LibraryScreen` (default Tracks), not persisted. Each tab's list state
-  is hoisted above the tab switch so a tab keeps its scroll position.
-- Albums and Artists come from a sibling `LibraryCollectionsViewModel` (states `CollectionUiState<T>`), not
-  from `LibraryViewModel`: `LibraryScreen` takes the two `StateFlow`s and collects one only while its tab is
+  is hoisted above the tab switch so a tab keeps its scroll position. The labels sit in a horizontal scroll
+  viewport with the sort icon pinned outside it; a programmatic select scrolls the label into view
+  (`subTabRevealScroll`, pure and tested). Taps never need it, and when everything fits nothing scrolls.
+- Albums, Artists and Genres come from a sibling `LibraryCollectionsViewModel` (states `CollectionUiState<T>`),
+  not from `LibraryViewModel`: `LibraryScreen` takes the three `StateFlow`s and collects one only while its tab is
   showing, so a closed tab costs nothing. The deriving (`deriveAlbums`/`deriveArtists`) runs on an injected
   dispatcher (`flowOn`), not on Main.
 - `LedgerRow` is the generic list row (leading slot, title, optional secondary line, trailing slot, full-bleed
@@ -122,9 +124,11 @@ state so it never disappears; `MainActivity` fills the slot with
   a ripple: a paper-2 flash, 80ms in and 120ms out, no fade when system animations are off. Use
   `rememberPressStamp()` as the `indication` of a `clickable`.
 
-### Album / artist detail and grouped Search (3c-5a, `ui/detail/`)
+### Album / artist / genre detail and grouped Search (3c-5a, `ui/detail/`)
 
-- `ui/detail/` holds Album detail and Artist detail (screen, view model, `UiState` each). Both routes take a
+- `ui/detail/` holds Album detail, Artist detail and Genre detail (i54-a: `genreDetail/{genreId}`, the same
+  pattern; its tracks are `LedgerTrackRow`s so the overflow sheet opens, hosted in `MainActivity`).
+  Each has its own screen, view model and `UiState`. Both routes take a
   Long id (`albumDetail/{albumId}`, `artistDetail/{artistId}`) and get a keyed view model in `MainActivity`, the
   same as playlist detail. The header row (album or artist) is picked from `albums()` / `artists()` by id, the
   tracks come from `MediaLibraryRepository.tracksForAlbum` / `tracksForArtist` (ordered by `tracksOfAlbum` /
@@ -220,6 +224,8 @@ not re-query and the next cold subscriber always starts from a fresh query. `alb
 `tracksForAlbum()` and `tracksForArtist()` derive from it. Subscribe only after the media permission is held.
 
 Library filter (i50-a): `tracks()` is the FILTERED library (minimum length and excluded folders from `PreferencesRepository.libraryFilter`, applied by the pure `applyLibraryFilter`), `allTracks()` is the raw MediaStore list. New screens that list tracks use `tracks()`; only code that must resolve a track that is already playing (Now Playing "more", Queue history replay) uses `allTracks()`. Still one query and one observer: the filtered flow is a cheap `combine` over the raw shared flow (own `shareIn` with no extra grace period, so the observer still goes 5 s after the last subscriber). `Track.folder` is a normalized relative path (`Music/Rec/`) from `RELATIVE_PATH` on API 29+ and `DATA` on API 26-28. Nothing in Room is touched by the filter: hidden tracks only stop showing.
+
+Genre (i54-a): normalized once in `toTrack` (`Track.genre`, via `normalizeGenre` in `data/library/Genres.kt`; GENRE column on API 30+, a Genres-table map built inside the same `queryTracks` on 26-29) and grouped by `genres()` / `tracksForGenre()`; nothing else parses genre strings.
 
 ### Manual rescan (i14, `data/library/LibraryRescanner`)
 

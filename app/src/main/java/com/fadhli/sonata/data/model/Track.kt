@@ -56,4 +56,5 @@ data class Track(
     val year: Int? = null,
     val artists: List<String> = splitArtists(artist),
     val folder: String = "",
+    val genre: String? = null,
 )

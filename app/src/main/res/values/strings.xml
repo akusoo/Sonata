@@ -369,4 +369,12 @@
     </plurals>
     <string name="excluded_folders_empty_title">no music folders</string>
     <string name="excluded_folders_empty_body">Folders show up here once they hold a song on this phone.</string>
+
+    <!-- i54-a: the Genres sub-tab and genre detail. "No genre" is the one untagged entry (see normalizeGenre). -->
+    <string name="library_tab_genres">Genres</string>
+    <string name="library_genres_empty_title">No genres found</string>
+    <string name="library_genres_empty_body">Genres come from the tags in your audio files. Add some tagged audio to your device and its genres will show up here.</string>
+    <string name="library_genre_no_genre">No genre</string>
+    <!-- Genre detail meta, e.g. "24 tracks · 1h 40m"; 1$ = track count, 2$ = duration -->
+    <string name="detail_genre_meta">%1$s · %2$s</string>
 </resources>

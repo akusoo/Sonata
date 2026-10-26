@@ -8,6 +8,7 @@ import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
+import com.fadhli.sonata.playback.ReplayGainMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,6 +36,10 @@ class SettingsViewModel(
 ) : ViewModel() {
 
     private val version: AppVersion = versionProvider.appVersion()
+
+    /** Saves the ReplayGain mode chosen in the Volume normalization menu (i49-b). CONTRACT STUB: body empty for now. */
+    fun onVolumeNormalizationSelected(mode: ReplayGainMode) {
+    }
 
     /** Saves the minimum track length (seconds, 0 = off) chosen in the minimum-length sheet. */
     fun onMinDurationSelected(seconds: Int) {

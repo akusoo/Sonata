@@ -1,6 +1,7 @@
 package com.fadhli.sonata.ui.settings
 
 import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
+import com.fadhli.sonata.playback.ReplayGainMode
 
 /**
  * The Settings screen's content as an ordered list of sections (i15-a). Adding a section (Audio, Backup,
@@ -33,6 +34,12 @@ sealed interface SettingsRow {
     /** Action row: hands off to the phone's system equalizer panel (i16). Only present when the panel exists. */
     data object Equalizer : SettingsRow
 
+    /**
+     * Value row (i49-b): the ReplayGain mode ([mode] = OFF, TRACK or ALBUM), opens a small menu to change it.
+     * Always present in the Audio section, first in that section.
+     */
+    data class VolumeNormalization(val mode: ReplayGainMode) : SettingsRow
+
     /** Value row (i50-b): the minimum track length, opens the minimum-length sheet. [seconds] 0 = off. */
     data class MinimumLength(val seconds: Int) : SettingsRow
 
@@ -48,8 +55,9 @@ data class SettingsUiState(val sections: List<SettingsSection>)
 
 /**
  * Builds the ordered Settings sections from the inputs. Pure. [trackCount] null means the library has not
- * answered yet (the screen shows a placeholder, not 0). [equalizerAvailable] adds the Audio section (i16) with
- * the system equalizer row; without a panel on the device there is no Audio section at all. [listenedCount] null
+ * answered yet (the screen shows a placeholder, not 0). The Audio section is always present (i49-b): its first
+ * row is the volume normalization row carrying [replayGainMode], then the system equalizer row (i16) only when
+ * [equalizerAvailable] (a device without a panel gets Audio with only the normalization row). [listenedCount] null
  * means the listening history has not answered yet (same placeholder rule as [trackCount]). [minDurationSeconds] and
  * [excludedFolderCount] are the saved library filter (i50-b); both rows sit after Rescan in the Library section.
  */
@@ -61,6 +69,8 @@ fun buildSettingsSections(
     /** The saved minimum track length (i50-b), 0 = off. */
     minDurationSeconds: Int = DEFAULT_MIN_DURATION_SECONDS,
     excludedFolderCount: Int = 0,
+    /** The saved ReplayGain mode (i49-b); TRACK until the preference answers. */
+    replayGainMode: ReplayGainMode = ReplayGainMode.TRACK,
 ): List<SettingsSection> = listOfNotNull(
     SettingsSection(
         title = SettingsSectionTitle.ABOUT,

@@ -8,6 +8,7 @@ import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.prefs.PreferencesRepository
+import com.fadhli.sonata.playback.ReplayGainMode
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.coEvery
@@ -23,7 +24,10 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 
-/** [SettingsViewModel]: About from the version provider, Library track count live from the repository (i15-a). */
+/**
+ * [SettingsViewModel]: About from the version provider, Library track count live from the repository (i15-a), the
+ * Audio section's volume normalization row from the saved ReplayGain mode (i49-b).
+ */
 class SettingsViewModelTest {
 
     // viewModelScope.launch under stateIn needs Dispatchers.Main routed through the test scheduler
@@ -192,10 +196,13 @@ class SettingsViewModelTest {
     private fun preferencesFake(
         minDuration: MutableStateFlow<Int> = MutableStateFlow(DEFAULT_MIN_DURATION_SECONDS),
         excluded: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet()),
+        replayGain: MutableStateFlow<ReplayGainMode> = MutableStateFlow(ReplayGainMode.TRACK),
     ): PreferencesRepository = mockk {
         every { minDurationSeconds } returns minDuration
         every { excludedFolders } returns excluded
+        every { replayGainMode } returns replayGain
         coEvery { setMinDurationSeconds(any()) } answers { minDuration.value = firstArg() }
+        coEvery { setReplayGainMode(any()) } answers { replayGain.value = firstArg() }
     }
 
     private fun libraryRowsOf(state: SettingsUiState): List<SettingsRow> =
@@ -304,6 +311,153 @@ class SettingsViewModelTest {
             excluded.value = setOf("Music/Rec/", "Podcasts/")
             advanceUntilIdle()
             assertThat(excludedFoldersRowOf(expectMostRecentItem())).isEqualTo(SettingsRow.ExcludedFolders(2))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // --- i49-b: the volume normalization row in the Audio section, through the replay-gain preference ---
+
+    /** The Audio section's rows; a missing section fails as an assertion, not a NoSuchElementException. */
+    private fun audioRowsOf(state: SettingsUiState): List<SettingsRow> {
+        val audio = state.sections.firstOrNull { it.title == SettingsSectionTitle.AUDIO }
+        assertWithMessage("Audio section").that(audio).isNotNull()
+        return audio!!.rows
+    }
+
+    private fun volumeNormalizationRowOf(state: SettingsUiState): SettingsRow.VolumeNormalization? =
+        audioRowsOf(state).filterIsInstance<SettingsRow.VolumeNormalization>().firstOrNull()
+
+    @Test
+    fun volumeNormalization_isTrackBeforeThePreferenceAnswers_notBlankOrAbsent() = runTest(mainDispatcherRule.dispatcher) {
+        // The mode flow never answers here: the very first state must already carry TRACK (the default).
+        val preferences = mockk<PreferencesRepository> {
+            every { minDurationSeconds } returns MutableStateFlow(DEFAULT_MIN_DURATION_SECONDS)
+            every { excludedFolders } returns MutableStateFlow(emptySet())
+            every { replayGainMode } returns MutableSharedFlow()
+        }
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+
+        viewModel.uiState.test {
+            assertThat(volumeNormalizationRowOf(awaitItem()))
+                .isEqualTo(SettingsRow.VolumeNormalization(ReplayGainMode.TRACK))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun volumeNormalization_showsAStoredAlbum() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = SettingsViewModel(
+            emptyLibrary(),
+            versionProvider,
+            listenRepository(),
+            preferencesFake(replayGain = MutableStateFlow(ReplayGainMode.ALBUM)),
+        )
+
+        viewModel.uiState.test {
+            advanceUntilIdle()
+            assertThat(volumeNormalizationRowOf(expectMostRecentItem()))
+                .isEqualTo(SettingsRow.VolumeNormalization(ReplayGainMode.ALBUM))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun volumeNormalization_showsAStoredOff() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = SettingsViewModel(
+            emptyLibrary(),
+            versionProvider,
+            listenRepository(),
+            preferencesFake(replayGain = MutableStateFlow(ReplayGainMode.OFF)),
+        )
+
+        viewModel.uiState.test {
+            advanceUntilIdle()
+            assertThat(volumeNormalizationRowOf(expectMostRecentItem()))
+                .isEqualTo(SettingsRow.VolumeNormalization(ReplayGainMode.OFF))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun volumeNormalization_followsThePreferenceFlow_throughEachMode() = runTest(mainDispatcherRule.dispatcher) {
+        val replayGain = MutableStateFlow(ReplayGainMode.TRACK)
+        val viewModel = SettingsViewModel(
+            emptyLibrary(),
+            versionProvider,
+            listenRepository(),
+            preferencesFake(replayGain = replayGain),
+        )
+
+        viewModel.uiState.test {
+            advanceUntilIdle()
+            assertThat(volumeNormalizationRowOf(expectMostRecentItem()))
+                .isEqualTo(SettingsRow.VolumeNormalization(ReplayGainMode.TRACK))
+
+            // A later emission from the store updates the row without reopening the screen.
+            replayGain.value = ReplayGainMode.ALBUM
+            advanceUntilIdle()
+            assertThat(volumeNormalizationRowOf(expectMostRecentItem()))
+                .isEqualTo(SettingsRow.VolumeNormalization(ReplayGainMode.ALBUM))
+
+            replayGain.value = ReplayGainMode.OFF
+            advanceUntilIdle()
+            assertThat(volumeNormalizationRowOf(expectMostRecentItem()))
+                .isEqualTo(SettingsRow.VolumeNormalization(ReplayGainMode.OFF))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun choosingAMode_savesThatExactMode_foreachOfTheThreeChoices() = runTest(mainDispatcherRule.dispatcher) {
+        val preferences = preferencesFake()
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+
+        ReplayGainMode.values().forEach { mode ->
+            viewModel.onVolumeNormalizationSelected(mode)
+            advanceUntilIdle()
+            coVerify(exactly = 1) { preferences.setReplayGainMode(mode) }
+        }
+    }
+
+    @Test
+    fun choosingOff_isShownThroughThePreferenceFlow() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = SettingsViewModel(
+            emptyLibrary(),
+            versionProvider,
+            listenRepository(),
+            preferencesFake(replayGain = MutableStateFlow(ReplayGainMode.TRACK)),
+        )
+
+        viewModel.uiState.test {
+            advanceUntilIdle()
+            assertThat(volumeNormalizationRowOf(expectMostRecentItem()))
+                .isEqualTo(SettingsRow.VolumeNormalization(ReplayGainMode.TRACK))
+
+            // The save goes to the store; the row updates because it follows the flow, not because the VM poked it.
+            viewModel.onVolumeNormalizationSelected(ReplayGainMode.OFF)
+            advanceUntilIdle()
+            assertThat(volumeNormalizationRowOf(expectMostRecentItem()))
+                .isEqualTo(SettingsRow.VolumeNormalization(ReplayGainMode.OFF))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun audioSection_withTheEqualizer_showsTheSavedModeThenTheEqualizerRow() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = SettingsViewModel(
+            emptyLibrary(),
+            versionProvider,
+            listenRepository(),
+            preferencesFake(replayGain = MutableStateFlow(ReplayGainMode.ALBUM)),
+            equalizerAvailable = true,
+        )
+
+        viewModel.uiState.test {
+            advanceUntilIdle()
+            assertThat(audioRowsOf(expectMostRecentItem())).containsExactly(
+                SettingsRow.VolumeNormalization(ReplayGainMode.ALBUM),
+                SettingsRow.Equalizer,
+            ).inOrder()
             cancelAndIgnoreRemainingEvents()
         }
     }

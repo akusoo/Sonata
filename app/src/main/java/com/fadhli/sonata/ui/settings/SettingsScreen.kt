@@ -154,6 +154,8 @@ private fun SettingsRowItem(
             onClick = onEqualizer,
             showDivider = showDivider,
         )
+        // CONTRACT STUB (i49-b): the real Volume normalization row and its menu come with the UI implementation.
+        is SettingsRow.VolumeNormalization -> Unit
         is SettingsRow.MinimumLength -> LedgerRow(
             title = stringResource(R.string.settings_label_minimum_length),
             onClick = onMinimumLength,
@@ -202,6 +204,7 @@ private fun SettingsRow.stableKey(): String = when (this) {
     SettingsRow.Rescan -> "rescan"
     SettingsRow.Licenses -> "licenses"
     SettingsRow.Equalizer -> "equalizer"
+    is SettingsRow.VolumeNormalization -> "volume-normalization"
     is SettingsRow.MinimumLength -> "minimum-length"
     is SettingsRow.ExcludedFolders -> "excluded-folders"
 }

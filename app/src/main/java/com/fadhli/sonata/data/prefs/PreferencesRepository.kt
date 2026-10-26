@@ -114,13 +114,16 @@ class PreferencesRepository(
         dataStore.edit { preferences -> preferences[KEY_FAVORITES_ONLY] = favoritesOnly }
     }
 
-    // i49-a CONTRACT STUB (see playback/ReplayGain.kt). Stored under key "replay_gain_mode" as the enum
-    // name; defaults to TRACK, unknown stored values read as TRACK. Getter throws until implemented, so
-    // the rest of this class still constructs and works.
-    val replayGainMode: Flow<ReplayGainMode>
-        get() = throw NotImplementedError("i49-a contract stub")
+    /** ReplayGain mode; [ReplayGainMode.TRACK] until changed, and for any unknown stored value. */
+    val replayGainMode: Flow<ReplayGainMode> = dataStore.data.map { preferences ->
+        preferences[KEY_REPLAY_GAIN_MODE]
+            ?.let { runCatching { ReplayGainMode.valueOf(it) }.getOrNull() }
+            ?: ReplayGainMode.TRACK
+    }.distinctUntilChanged()
 
-    suspend fun setReplayGainMode(mode: ReplayGainMode): Unit = throw NotImplementedError("i49-a contract stub")
+    suspend fun setReplayGainMode(mode: ReplayGainMode) {
+        dataStore.edit { preferences -> preferences[KEY_REPLAY_GAIN_MODE] = mode.name }
+    }
 
     /**
      * Persists the full playback state needed to restore the queue on cold
@@ -189,6 +192,7 @@ data class LastPlayedState(
 private val KEY_SORT_ORDER = stringPreferencesKey("sort_order")
 // internal (not private) so PreferencesRepositoryTest can write an unknown raw value under it.
 internal val KEY_SORT_DIRECTION = stringPreferencesKey("sort_direction")
+private val KEY_REPLAY_GAIN_MODE = stringPreferencesKey("replay_gain_mode")
 private val KEY_FAVORITES_ONLY = booleanPreferencesKey("favorites_only")
 private val KEY_MIN_DURATION_SECONDS = intPreferencesKey("library_min_duration_seconds")
 private val KEY_EXCLUDED_FOLDERS = stringSetPreferencesKey("library_excluded_folders")

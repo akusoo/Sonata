@@ -83,6 +83,7 @@ import com.fadhli.sonata.ui.detail.ArtistDetailViewModel
 import com.fadhli.sonata.ui.navigation.ROUTE_ALBUM_DETAIL_PATTERN
 import com.fadhli.sonata.ui.navigation.ROUTE_ARTIST_DETAIL_PATTERN
 import com.fadhli.sonata.ui.navigation.ROUTE_LIBRARY
+import com.fadhli.sonata.ui.navigation.ROUTE_EXCLUDED_FOLDERS
 import com.fadhli.sonata.ui.navigation.ROUTE_LICENSES
 import com.fadhli.sonata.ui.navigation.ROUTE_LICENSE_TEXT_PATTERN
 import com.fadhli.sonata.ui.navigation.licenseTextRoute
@@ -107,6 +108,8 @@ import com.fadhli.sonata.ui.nowplaying.NowPlayingViewModel
 import com.fadhli.sonata.ui.permission.LibraryPermissionScreen
 import com.fadhli.sonata.ui.settings.LicenseTextScreen
 import com.fadhli.sonata.ui.settings.LicenseTextViewModel
+import com.fadhli.sonata.ui.settings.ExcludedFoldersScreen
+import com.fadhli.sonata.ui.settings.ExcludedFoldersViewModel
 import com.fadhli.sonata.ui.settings.LicensesScreen
 import com.fadhli.sonata.ui.settings.OpenSourceLicenses
 import com.fadhli.sonata.ui.settings.PackageVersionProvider
@@ -571,7 +574,26 @@ class MainActivity : ComponentActivity() {
                                             isRescanning = rescanInProgress,
                                             onRescan = app.libraryRescanCoordinator::rescan,
                                             onLicensesClick = { navController.navigate(ROUTE_LICENSES) { launchSingleTop = true } },
+                                            onMinDurationSelected = settingsViewModel::onMinDurationSelected,
+                                            onExcludedFoldersClick = {
+                                                navController.navigate(ROUTE_EXCLUDED_FOLDERS) { launchSingleTop = true }
+                                            },
                                             header = { NavControllerHeader(ROUTE_SETTINGS, navController) },
+                                        )
+                                    }
+                                    screen(ROUTE_EXCLUDED_FOLDERS, scaffoldBottom, navBarBottom) {
+                                        // One view model per visit to the screen, scoped to its back-stack entry.
+                                        val excludedFoldersViewModel: ExcludedFoldersViewModel = viewModel(
+                                            factory = ExcludedFoldersViewModel.Factory(
+                                                app.mediaLibraryRepository,
+                                                app.preferencesRepository,
+                                            ),
+                                        )
+                                        val excludedFoldersState by excludedFoldersViewModel.uiState.collectAsStateWithLifecycle()
+                                        ExcludedFoldersScreen(
+                                            state = excludedFoldersState,
+                                            onFolderExcludedChange = excludedFoldersViewModel::onFolderExcludedChange,
+                                            header = { NavControllerHeader(ROUTE_EXCLUDED_FOLDERS, navController) },
                                         )
                                     }
                                     screen(ROUTE_LICENSES, scaffoldBottom, navBarBottom) {

@@ -7,6 +7,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -15,10 +19,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
+import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.SectionHeader
 import com.fadhli.sonata.ui.common.rememberOpenSystemEqualizer
 import com.fadhli.sonata.ui.common.showsDividerAfter
+import com.fadhli.sonata.ui.sheets.MinimumLengthSheet
+import com.fadhli.sonata.ui.sheets.minimumLengthLabel
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataTheme
 
@@ -29,6 +36,9 @@ import com.fadhli.sonata.ui.theme.SonataTheme
  * The composable knows nothing about which sections exist: it draws whatever [SettingsUiState] holds, so a new
  * section is one more entry in [buildSettingsSections]. [onRescan] is the shared rescan action; the row is muted
  * and inert while [isRescanning] is true.
+ *
+ * The minimum-length row opens [MinimumLengthSheet] (its open flag is screen-local UI state, not app state); the
+ * choice goes out through [onMinDurationSelected]. The excluded-folders row calls [onExcludedFoldersClick].
  */
 @Composable
 fun SettingsScreen(
@@ -36,11 +46,18 @@ fun SettingsScreen(
     isRescanning: Boolean,
     onRescan: () -> Unit,
     onLicensesClick: () -> Unit,
+    onMinDurationSelected: (Int) -> Unit = {},
+    onExcludedFoldersClick: () -> Unit = {},
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Hoisted out of the rows: one activity-result launcher for the screen, not one per row.
     val openEqualizer = rememberOpenSystemEqualizer()
+    var minimumLengthSheetOpen by rememberSaveable { mutableStateOf(false) }
+    val minimumLengthSeconds = state.sections.asSequence()
+        .flatMap { it.rows.asSequence() }
+        .filterIsInstance<SettingsRow.MinimumLength>()
+        .firstOrNull()?.seconds ?: DEFAULT_MIN_DURATION_SECONDS
     Column(modifier = modifier.fillMaxSize()) {
         header()
         LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -59,10 +76,19 @@ fun SettingsScreen(
                         onRescan = onRescan,
                         onLicenses = onLicensesClick,
                         onEqualizer = openEqualizer,
+                        onMinimumLength = { minimumLengthSheetOpen = true },
+                        onExcludedFolders = onExcludedFoldersClick,
                     )
                 }
             }
         }
+    }
+    if (minimumLengthSheetOpen) {
+        MinimumLengthSheet(
+            selectedSeconds = minimumLengthSeconds,
+            onSelect = onMinDurationSelected,
+            onDismiss = { minimumLengthSheetOpen = false },
+        )
     }
 }
 
@@ -74,6 +100,8 @@ private fun SettingsRowItem(
     onRescan: () -> Unit,
     onLicenses: () -> Unit,
     onEqualizer: () -> Unit,
+    onMinimumLength: () -> Unit,
+    onExcludedFolders: () -> Unit,
 ) {
     val valueStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     when (row) {
@@ -126,9 +154,34 @@ private fun SettingsRowItem(
             onClick = onEqualizer,
             showDivider = showDivider,
         )
-        // i50-b CONTRACT STUB: not emitted by buildSettingsSections yet, so unreachable until the implementer adds the rows.
-        is SettingsRow.MinimumLength -> TODO("i50-b: minimum length row not implemented yet")
-        is SettingsRow.ExcludedFolders -> TODO("i50-b: excluded folders row not implemented yet")
+        is SettingsRow.MinimumLength -> LedgerRow(
+            title = stringResource(R.string.settings_label_minimum_length),
+            onClick = onMinimumLength,
+            showDivider = showDivider,
+            trailing = {
+                Text(
+                    text = minimumLengthLabel(row.seconds),
+                    style = valueStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+        )
+        is SettingsRow.ExcludedFolders -> LedgerRow(
+            title = stringResource(R.string.settings_label_excluded_folders),
+            onClick = onExcludedFolders,
+            showDivider = showDivider,
+            trailing = {
+                Text(
+                    text = if (row.count == 0) {
+                        stringResource(R.string.settings_value_no_excluded_folders)
+                    } else {
+                        pluralStringResource(R.plurals.settings_value_excluded_folders, row.count, row.count)
+                    },
+                    style = valueStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+        )
         SettingsRow.Rescan -> {
             // Same label column as the other rows (no leading icon). Inert while a scan runs; the secondary line says why.
             LedgerRow(

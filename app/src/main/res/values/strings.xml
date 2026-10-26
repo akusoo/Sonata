@@ -343,4 +343,30 @@
     <string name="settings_label_licenses">Licenses</string>
     <!-- Shown in place of the track count until the library has answered: a placeholder, not zero -->
     <string name="settings_value_loading">…</string>
+
+    <!-- Library filter (i50-b): two rows in the Library section, the minimum-length sheet, the Excluded folders screen -->
+    <string name="settings_label_minimum_length">minimum length</string>
+    <string name="settings_label_excluded_folders">excluded folders</string>
+    <string name="settings_length_off">off</string>
+    <string name="settings_length_15s">15 s</string>
+    <string name="settings_length_30s">30 s</string>
+    <string name="settings_length_1min">1 min</string>
+    <string name="settings_length_2min">2 min</string>
+    <!-- Only for a value outside the five choices (never offered by the sheet) -->
+    <string name="settings_length_seconds">%d s</string>
+    <string name="settings_value_no_excluded_folders">none</string>
+    <plurals name="settings_value_excluded_folders">
+        <item quantity="one">%d folder</item>
+        <item quantity="other">%d folders</item>
+    </plurals>
+    <string name="sheet_minimum_length_title">Minimum length</string>
+    <string name="header_title_excluded_folders">Excluded folders</string>
+    <!-- The storage root (no folder) on the Excluded folders screen: it can be counted, not excluded -->
+    <string name="excluded_folders_root">/ (storage root)</string>
+    <plurals name="excluded_folders_song_count">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
+    <string name="excluded_folders_empty_title">no music folders</string>
+    <string name="excluded_folders_empty_body">Folders show up here once they hold a song on this phone.</string>
 </resources>

@@ -12,6 +12,7 @@ internal const val ROUTE_SETTINGS = "settings"
 internal const val ROUTE_LICENSES = "licenses"
 internal const val ROUTE_LICENSE_TEXT_PATTERN = "licenseText/{licenseKey}"
 internal const val ROUTE_LICENSE_TEXT_PREFIX = "licenseText/"
+internal const val ROUTE_EXCLUDED_FOLDERS = "excludedFolders"
 
 internal const val ROUTE_ALBUM_DETAIL_PATTERN = "albumDetail/{albumId}"
 internal const val ROUTE_ALBUM_DETAIL_PREFIX = "albumDetail/"

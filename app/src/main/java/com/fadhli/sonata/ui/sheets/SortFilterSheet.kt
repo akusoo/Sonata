@@ -151,7 +151,7 @@ fun SortFilterSheet(
 
 /** A single-select option: the active one is ink with a 2dp accent underline under its text, the rest muted. */
 @Composable
-private fun OptionRow(label: String, selected: Boolean, onSelect: () -> Unit) {
+internal fun OptionRow(label: String, selected: Boolean, onSelect: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier

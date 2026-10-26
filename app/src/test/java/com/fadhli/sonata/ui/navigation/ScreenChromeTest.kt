@@ -259,6 +259,17 @@ class ScreenChromeTest {
     }
 
     @Test
+    fun headerForRoute_excludedFolders() {
+        // i50-b: reached from Settings like Licenses, so its back link goes to Settings.
+        val result = headerForRoute(ROUTE_EXCLUDED_FOLDERS)
+        assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
+        val back = result as ScreenHeader.Back
+        assertThat(back.target).isEqualTo(BackTarget.SETTINGS)
+        assertThat(back.ghostWord).isEqualTo("HIDDEN")
+        assertThat(back.title).isEqualTo(ScreenTitle.EXCLUDED_FOLDERS)
+    }
+
+    @Test
     fun headerForRoute_licenseText_byKey() {
         val result = headerForRoute(licenseTextRoute("apache_2_0"))
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)

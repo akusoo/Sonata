@@ -31,6 +31,7 @@ import com.fadhli.sonata.ui.library.LibraryUiState
 import com.fadhli.sonata.ui.library.SortDirection
 import com.fadhli.sonata.ui.library.SortOrder
 import com.fadhli.sonata.ui.navigation.ROUTE_LIBRARY
+import com.fadhli.sonata.ui.navigation.ROUTE_EXCLUDED_FOLDERS
 import com.fadhli.sonata.ui.navigation.ROUTE_LICENSES
 import com.fadhli.sonata.ui.navigation.ROUTE_SETTINGS
 import com.fadhli.sonata.ui.navigation.licenseTextRoute
@@ -44,6 +45,9 @@ import com.fadhli.sonata.ui.queue.QueueScreen
 import com.fadhli.sonata.ui.search.SearchScreen
 import com.fadhli.sonata.ui.search.SearchUiState
 import com.fadhli.sonata.ui.settings.AppVersion
+import com.fadhli.sonata.ui.settings.ExcludedFolderRow
+import com.fadhli.sonata.ui.settings.ExcludedFoldersScreen
+import com.fadhli.sonata.ui.settings.ExcludedFoldersUiState
 import com.fadhli.sonata.ui.settings.LicenseTextScreen
 import com.fadhli.sonata.ui.settings.LicenseTextUiState
 import com.fadhli.sonata.ui.settings.LicensesScreen
@@ -51,6 +55,7 @@ import com.fadhli.sonata.ui.settings.OpenSourceLicenses
 import com.fadhli.sonata.ui.settings.SettingsScreen
 import com.fadhli.sonata.ui.settings.SettingsUiState
 import com.fadhli.sonata.ui.settings.buildSettingsSections
+import com.fadhli.sonata.ui.sheets.MinimumLengthSheet
 import com.fadhli.sonata.ui.sheets.SortFilterSheet
 import com.fadhli.sonata.ui.sheets.TrackOverflowSheet
 import com.fadhli.sonata.ui.theme.SonataPaper
@@ -324,6 +329,77 @@ class ScreenshotTest {
             header = {
                 RouteHeader(
                     route = ROUTE_SETTINGS,
+                    onTabClick = {},
+                    onSearchClick = {},
+                    onBackClick = {},
+                )
+            },
+        )
+    }
+
+    @Test
+    fun settings_screen_libraryFilter() = shoot("settings_screen_library_filter") {
+        // A non-default filter: the minimum length value and the folder count on the right of the two new rows.
+        SettingsScreen(
+            state = SettingsUiState(
+                sections = buildSettingsSections(
+                    version = AppVersion(appName = "Sonata", versionName = "0.2.31", versionCode = 131L),
+                    trackCount = 128,
+                    listenedCount = 42,
+                    minDurationSeconds = 60,
+                    excludedFolderCount = 2,
+                ),
+            ),
+            isRescanning = false,
+            onRescan = {},
+            onLicensesClick = {},
+            header = {
+                RouteHeader(
+                    route = ROUTE_SETTINGS,
+                    onTabClick = {},
+                    onSearchClick = {},
+                    onBackClick = {},
+                )
+            },
+        )
+    }
+
+    @Test
+    fun settings_minimumLengthSheet() = shoot("settings_minimum_length_sheet") {
+        MinimumLengthSheet(selectedSeconds = 30, onSelect = {}, onDismiss = {})
+    }
+
+    private val excludedFolderRows = listOf(
+        ExcludedFolderRow(folder = "", songCount = 2, isExcluded = false, canExclude = false),
+        ExcludedFolderRow(folder = "Download/", songCount = 1, isExcluded = false, canExclude = true),
+        ExcludedFolderRow(folder = "Music/Rec/", songCount = 14, isExcluded = true, canExclude = true),
+        ExcludedFolderRow(folder = "Podcasts/", songCount = 3, isExcluded = false, canExclude = true),
+    )
+
+    @Test
+    fun excludedFolders_list() = shoot("excluded_folders_list") {
+        ExcludedFoldersScreen(
+            state = ExcludedFoldersUiState.Loaded(excludedFolderRows),
+            onFolderExcludedChange = { _, _ -> },
+            header = {
+                RouteHeader(
+                    route = ROUTE_EXCLUDED_FOLDERS,
+                    onTabClick = {},
+                    onSearchClick = {},
+                    onBackClick = {},
+                )
+            },
+        )
+    }
+
+    @Test
+    fun excludedFolders_empty() = shoot("excluded_folders_empty") {
+        ExcludedFoldersScreen(
+            state = ExcludedFoldersUiState.Loaded(emptyList()),
+            onFolderExcludedChange = { _, _ -> },
+            header = {
+                RouteHeader(
+                    route = ROUTE_EXCLUDED_FOLDERS,
                     onTabClick = {},
                     onSearchClick = {},
                     onBackClick = {},

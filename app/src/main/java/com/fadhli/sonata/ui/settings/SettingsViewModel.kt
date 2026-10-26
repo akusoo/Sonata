@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewModelScope
+import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.listen.ListenRepository
+import com.fadhli.sonata.data.prefs.PreferencesRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -13,21 +15,31 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /**
  * Drives [SettingsUiState] (i15-a, i52). The About rows come from [versionProvider], synchronously, so they are
  * already there on the first state. The track count follows [MediaLibraryRepository.tracks] live (its
  * ContentObserver re-emits on MediaStore changes); until the library answers it is null, the loading
  * placeholder, not 0. The listened-plays count follows [ListenRepository.listenedCount] the same way.
+ *
+ * The two library filter rows (i50-b) follow the saved minimum length and excluded folders, so a value chosen
+ * in a sheet or on the Excluded folders screen shows up here as soon as the store has it.
  */
 class SettingsViewModel(
     mediaLibraryRepository: MediaLibraryRepository,
     versionProvider: VersionProvider,
     listenRepository: ListenRepository,
+    private val preferencesRepository: PreferencesRepository,
     equalizerAvailable: Boolean = false,
 ) : ViewModel() {
 
     private val version: AppVersion = versionProvider.appVersion()
+
+    /** Saves the minimum track length (seconds, 0 = off) chosen in the minimum-length sheet. */
+    fun onMinDurationSelected(seconds: Int) {
+        viewModelScope.launch { preferencesRepository.setMinDurationSeconds(seconds) }
+    }
 
     private val trackCount: Flow<Int?> = mediaLibraryRepository.tracks()
         .map<_, Int?> { tracks -> tracks.size }
@@ -37,9 +49,21 @@ class SettingsViewModel(
         .map<_, Int?> { count -> count }
         .onStart { emit(null) }
 
-    val uiState: StateFlow<SettingsUiState> = combine(trackCount, listenedCount) { tracks, listened ->
+    val uiState: StateFlow<SettingsUiState> = combine(
+        trackCount,
+        listenedCount,
+        preferencesRepository.minDurationSeconds,
+        preferencesRepository.excludedFolders,
+    ) { tracks, listened, minDuration, excluded ->
         SettingsUiState(
-            sections = buildSettingsSections(version, tracks, listened, equalizerAvailable),
+            sections = buildSettingsSections(
+                version = version,
+                trackCount = tracks,
+                listenedCount = listened,
+                equalizerAvailable = equalizerAvailable,
+                minDurationSeconds = minDuration,
+                excludedFolderCount = excluded.size,
+            ),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -50,6 +74,8 @@ class SettingsViewModel(
                 trackCount = null,
                 listenedCount = null,
                 equalizerAvailable = equalizerAvailable,
+                minDurationSeconds = DEFAULT_MIN_DURATION_SECONDS,
+                excludedFolderCount = 0,
             ),
         ),
     )
@@ -58,11 +84,18 @@ class SettingsViewModel(
         private val mediaLibraryRepository: MediaLibraryRepository,
         private val versionProvider: VersionProvider,
         private val listenRepository: ListenRepository,
+        private val preferencesRepository: PreferencesRepository,
         private val equalizerAvailable: Boolean = false,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
-            return SettingsViewModel(mediaLibraryRepository, versionProvider, listenRepository, equalizerAvailable) as T
+            return SettingsViewModel(
+                mediaLibraryRepository,
+                versionProvider,
+                listenRepository,
+                preferencesRepository,
+                equalizerAvailable,
+            ) as T
         }
     }
 }

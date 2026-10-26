@@ -235,6 +235,23 @@ object SonataIcons {
     }
 
     /** A folder struck through, for the empty library. */
+    /** A closed folder (feather `folder`), for the Folders tab rows. Same outline as [FolderOff] without the slash. */
+    val Folder: ImageVector by lazy {
+        icon("Folder") {
+            moveTo(22f, 19f)
+            arcToRelative(2f, 2f, 0f, false, true, -2f, 2f)
+            lineTo(4f, 21f)
+            arcToRelative(2f, 2f, 0f, false, true, -2f, -2f)
+            lineTo(2f, 5f)
+            arcToRelative(2f, 2f, 0f, false, true, 2f, -2f)
+            lineToRelative(5f, 0f)
+            lineToRelative(2f, 3f)
+            lineToRelative(9f, 0f)
+            arcToRelative(2f, 2f, 0f, false, true, 2f, 2f)
+            close()
+        }
+    }
+
     val FolderOff: ImageVector by lazy {
         icon("FolderOff") {
             moveTo(22f, 19f)

@@ -6,6 +6,7 @@ import com.fadhli.sonata.MainDispatcherRule
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Artist
+import com.fadhli.sonata.data.model.Folder
 import com.fadhli.sonata.data.model.Genre
 import com.fadhli.sonata.data.model.NO_GENRE_ID
 import com.google.common.truth.Truth.assertThat
@@ -275,6 +276,17 @@ class LibraryCollectionsViewModelTest {
         )
     }
 
+    private fun createFakeFolder(id: Long, path: String): Folder = Folder(
+        id = id,
+        path = path,
+        name = path.trimEnd('/').substringAfterLast('/'),
+        parentPath = "",
+        trackCount = 2,
+        durationMs = 0L,
+        representativeTrackId = 1L,
+        representativeTrackUri = mockk<Uri>(),
+    )
+
     @Test
     fun `genresState starts in Loading`() = runTest(mainDispatcherRule.dispatcher) {
         val genresFlow = MutableSharedFlow<List<Genre>>()
@@ -319,6 +331,21 @@ class LibraryCollectionsViewModelTest {
         viewModel.genresState.test {
             assertThat(awaitItem()).isEqualTo(CollectionUiState.Loading)
             assertThat(awaitItem()).isEqualTo(CollectionUiState.Loaded<Genre>(emptyList()))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `foldersState starts in Loading and then holds the repository's folders`() = runTest(mainDispatcherRule.dispatcher) {
+        val fakeFolders = listOf(createFakeFolder(1L, "Music/"), createFakeFolder(2L, "Music/Rock/"))
+        val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+            every { folders() } returns flowOf(fakeFolders)
+        }
+        val viewModel = LibraryCollectionsViewModel(mediaLibraryRepository, mainDispatcherRule.dispatcher)
+
+        viewModel.foldersState.test {
+            assertThat(awaitItem()).isEqualTo(CollectionUiState.Loading)
+            assertThat(awaitItem()).isEqualTo(CollectionUiState.Loaded(fakeFolders))
             cancelAndIgnoreRemainingEvents()
         }
     }

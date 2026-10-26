@@ -71,6 +71,8 @@ fun LedgerRow(
     secondaryStyle: TextStyle = MaterialTheme.typography.bodySmall,
     contentPadding: PaddingValues = PaddingValues(horizontal = SCREEN_SIDE_PADDING, vertical = 12.dp),
     stampAnimated: Boolean = rememberAnimationsEnabled(),
+    /** A custom second line in place of [secondary] (the Folders rows: a start-ellipsized path and a count). */
+    secondaryContent: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val dividerColor = colors.onBackground.copy(alpha = DIVIDER_ALPHA)
@@ -125,7 +127,9 @@ fun LedgerRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (secondary != null) {
+                if (secondaryContent != null) {
+                    secondaryContent()
+                } else if (secondary != null) {
                     Text(
                         text = secondary,
                         style = secondaryStyle,

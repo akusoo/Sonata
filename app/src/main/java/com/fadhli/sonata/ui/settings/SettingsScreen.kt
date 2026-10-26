@@ -43,7 +43,8 @@ import com.fadhli.sonata.ui.theme.SonataTheme
  * The minimum-length row opens [MinimumLengthSheet] (its open flag is screen-local UI state, not app state); the
  * choice goes out through [onMinDurationSelected]. The excluded-folders row calls [onExcludedFoldersClick]. The
  * volume normalization row (i49-b) opens [VolumeNormalizationSheet] the same way; its choice goes out through
- * [onVolumeNormalizationSelected].
+ * [onVolumeNormalizationSelected]. The listening-history row (i59-b) keeps its plays value and calls
+ * [onListeningHistoryClick], which opens the stats page.
  */
 @Composable
 fun SettingsScreen(
@@ -54,6 +55,8 @@ fun SettingsScreen(
     onMinDurationSelected: (Int) -> Unit = {},
     onExcludedFoldersClick: () -> Unit = {},
     onVolumeNormalizationSelected: (ReplayGainMode) -> Unit = {},
+    onListeningHistoryClick: () -> Unit = {},
+
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -91,6 +94,7 @@ fun SettingsScreen(
                         onMinimumLength = { minimumLengthSheetOpen = true },
                         onExcludedFolders = onExcludedFoldersClick,
                         onVolumeNormalization = { volumeNormalizationSheetOpen = true },
+                        onListeningHistory = onListeningHistoryClick,
                     )
                 }
             }
@@ -123,6 +127,7 @@ private fun SettingsRowItem(
     onMinimumLength: () -> Unit,
     onExcludedFolders: () -> Unit,
     onVolumeNormalization: () -> Unit,
+    onListeningHistory: () -> Unit,
 ) {
     val valueStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     when (row) {
@@ -153,7 +158,8 @@ private fun SettingsRowItem(
         )
         is SettingsRow.ListenedPlays -> LedgerRow(
             title = stringResource(R.string.settings_label_listened_plays),
-            onClick = null,
+            // Opens the stats page (i59-b); the value on the right is unchanged.
+            onClick = onListeningHistory,
             showDivider = showDivider,
             trailing = {
                 Text(

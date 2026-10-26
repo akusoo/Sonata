@@ -36,6 +36,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.rememberCoroutineScope
@@ -102,6 +104,7 @@ import com.fadhli.sonata.ui.navigation.ROUTE_PLAYLIST_DETAIL_PATTERN
 import com.fadhli.sonata.ui.navigation.ROUTE_QUEUE
 import com.fadhli.sonata.ui.navigation.ROUTE_SEARCH
 import com.fadhli.sonata.ui.navigation.ROUTE_SETTINGS
+import com.fadhli.sonata.ui.navigation.ROUTE_STATS
 import com.fadhli.sonata.ui.navigation.RouteHeader
 import com.fadhli.sonata.ui.navigation.albumDetailRoute
 import com.fadhli.sonata.ui.navigation.artistDetailRoute
@@ -125,6 +128,8 @@ import com.fadhli.sonata.ui.settings.OpenSourceLicenses
 import com.fadhli.sonata.ui.settings.PackageVersionProvider
 import com.fadhli.sonata.ui.settings.SettingsScreen
 import com.fadhli.sonata.ui.settings.SettingsViewModel
+import com.fadhli.sonata.ui.stats.StatsScreen
+import com.fadhli.sonata.ui.stats.StatsViewModel
 import com.fadhli.sonata.ui.permission.LibraryPermissionUiState
 import com.fadhli.sonata.ui.permission.LibraryPermissionViewModel
 import com.fadhli.sonata.ui.permission.SharedPrefsPermissionRequestTracker
@@ -593,6 +598,9 @@ class MainActivity : ComponentActivity() {
                                             onExcludedFoldersClick = {
                                                 navController.navigate(ROUTE_EXCLUDED_FOLDERS) { launchSingleTop = true }
                                             },
+                                            onListeningHistoryClick = {
+                                                navController.navigate(ROUTE_STATS) { launchSingleTop = true }
+                                            },
                                             header = { NavControllerHeader(ROUTE_SETTINGS, navController) },
                                         )
                                     }
@@ -609,6 +617,21 @@ class MainActivity : ComponentActivity() {
                                             state = excludedFoldersState,
                                             onFolderExcludedChange = excludedFoldersViewModel::onFolderExcludedChange,
                                             header = { NavControllerHeader(ROUTE_EXCLUDED_FOLDERS, navController) },
+                                        )
+                                    }
+                                    screen(ROUTE_STATS, scaffoldBottom, navBarBottom) {
+                                        // One view model per visit, scoped to its back-stack entry (the range resets on a new visit).
+                                        val statsViewModel: StatsViewModel = viewModel(
+                                            factory = StatsViewModel.Factory(app.statsRepository),
+                                        )
+                                        val statsState by statsViewModel.uiState.collectAsStateWithLifecycle()
+                                        // Captured once per visit, so the masthead's dates do not change under the reader.
+                                        val today = remember { LocalDate.now(ZoneId.systemDefault()) }
+                                        StatsScreen(
+                                            state = statsState,
+                                            today = today,
+                                            onRangeSelected = statsViewModel::onRangeSelected,
+                                            header = { NavControllerHeader(ROUTE_STATS, navController) },
                                         )
                                     }
                                     screen(ROUTE_LICENSES, scaffoldBottom, navBarBottom) {

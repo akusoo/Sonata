@@ -341,6 +341,19 @@
     <string name="settings_section_audio">Audio</string>
     <string name="settings_label_equalizer">Equalizer sistem</string>
     <string name="settings_label_licenses">Licenses</string>
+
+    <!-- Volume normalization (i49-b): the Audio row (trailing value is the short mode), its sheet (labels carry the hint) -->
+    <string name="settings_label_volume_normalization">Volume normalization</string>
+    <!-- TalkBack reads the row as "Volume normalization, track": %1$s is the trailing value -->
+    <string name="settings_volume_normalization_description">Volume normalization, %1$s</string>
+    <string name="settings_volume_normalization_action">choose normalization mode</string>
+    <string name="settings_value_volume_normalization_off">off</string>
+    <string name="settings_value_volume_normalization_track">track</string>
+    <string name="settings_value_volume_normalization_album">album</string>
+    <string name="sheet_volume_normalization_title">Volume normalization</string>
+    <string name="sheet_volume_normalization_off">off</string>
+    <string name="sheet_volume_normalization_track">track (each song)</string>
+    <string name="sheet_volume_normalization_album">album (keep album dynamics)</string>
     <!-- Shown in place of the track count until the library has answered: a placeholder, not zero -->
     <string name="settings_value_loading">…</string>
 

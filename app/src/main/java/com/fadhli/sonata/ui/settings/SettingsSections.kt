@@ -4,8 +4,8 @@ import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.playback.ReplayGainMode
 
 /**
- * The Settings screen's content as an ordered list of sections (i15-a). Adding a section (Audio, Backup,
- * Crash log) is one more entry in [buildSettingsSections]; the screen composable does not change.
+ * The Settings screen's content as an ordered list of sections (i15-a). Adding a section (Backup, Crash log) is
+ * one more entry in [buildSettingsSections]; the screen composable does not change.
  */
 
 /** Section titles; the composable maps each to a string resource. */
@@ -35,8 +35,8 @@ sealed interface SettingsRow {
     data object Equalizer : SettingsRow
 
     /**
-     * Value row (i49-b): the ReplayGain mode ([mode] = OFF, TRACK or ALBUM), opens a small menu to change it.
-     * Always present in the Audio section, first in that section.
+     * Value row (i49-b): the ReplayGain mode ([mode] = OFF, TRACK or ALBUM), opens the volume normalization sheet to
+     * change it. Always present in the Audio section, first in that section.
      */
     data class VolumeNormalization(val mode: ReplayGainMode) : SettingsRow
 
@@ -71,7 +71,7 @@ fun buildSettingsSections(
     excludedFolderCount: Int = 0,
     /** The saved ReplayGain mode (i49-b); TRACK until the preference answers. */
     replayGainMode: ReplayGainMode = ReplayGainMode.TRACK,
-): List<SettingsSection> = listOfNotNull(
+): List<SettingsSection> = listOf(
     SettingsSection(
         title = SettingsSectionTitle.ABOUT,
         rows = listOf(
@@ -90,14 +90,13 @@ fun buildSettingsSections(
             SettingsRow.ExcludedFolders(excludedFolderCount),
         ),
     ),
-    if (equalizerAvailable) {
-        SettingsSection(
-            title = SettingsSectionTitle.AUDIO,
-            rows = listOf(SettingsRow.Equalizer),
-        )
-    } else {
-        null
-    },
+    SettingsSection(
+        title = SettingsSectionTitle.AUDIO,
+        rows = buildList {
+            add(SettingsRow.VolumeNormalization(replayGainMode))
+            if (equalizerAvailable) add(SettingsRow.Equalizer)
+        },
+    ),
     SettingsSection(
         title = SettingsSectionTitle.LICENSES,
         rows = listOf(SettingsRow.Licenses),

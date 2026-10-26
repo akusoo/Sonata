@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,6 +75,10 @@ fun LedgerRow(
     stampAnimated: Boolean = rememberAnimationsEnabled(),
     /** A custom second line in place of [secondary] (the Folders rows: a start-ellipsized path and a count). */
     secondaryContent: (@Composable () -> Unit)? = null,
+    /** TalkBack's full label in place of the merged visible text (i49-b: "Volume normalization, track"). */
+    description: String? = null,
+    /** TalkBack's hint for a tappable row ("double tap to <onClickLabel>"). Only read when [onClick] is set. */
+    onClickLabel: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val dividerColor = colors.onBackground.copy(alpha = DIVIDER_ALPHA)
@@ -108,12 +114,14 @@ fun LedgerRow(
                         Modifier.clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = stamp,
+                            onClickLabel = onClickLabel,
                             onClick = onClick,
                         )
                     } else {
                         Modifier
                     },
                 )
+                .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
                 .padding(contentPadding),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,

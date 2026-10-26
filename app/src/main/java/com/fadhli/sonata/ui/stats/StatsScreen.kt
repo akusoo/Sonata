@@ -252,9 +252,7 @@ private fun EditionPage(
     ) {
         item(key = "masthead") {
             Text(
-                // TODO(i59-b): "all time" should read "since <first listen>". StatsResult.Loaded does not carry the
-                // first listen date yet, so all time reads "edition · all time" until it does.
-                text = mastheadText(range = range, today = today, firstListen = null),
+                text = mastheadText(range = range, today = today, firstListen = stats.firstListen),
                 style = MastheadStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = SCREEN_SIDE_PADDING, end = SCREEN_SIDE_PADDING, top = 12.dp),

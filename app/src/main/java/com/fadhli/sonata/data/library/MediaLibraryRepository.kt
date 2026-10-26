@@ -6,6 +6,7 @@ import android.content.Context
 import android.database.ContentObserver
 import android.database.Cursor
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
@@ -62,6 +64,8 @@ class MediaLibraryRepository(
     private val observerHandler: Handler = Handler(Looper.getMainLooper()),
     // The scope the shared track flow lives in (see [tracks]); tests pass a virtual-time scope.
     private val sharingScope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
+    // CONTRACT STUB (i50-a test-writer): the library filter. Not applied yet, see tracks().
+    private val libraryFilter: Flow<LibraryFilter> = flowOf(LibraryFilter.NONE),
 ) {
 
     /**
@@ -77,6 +81,9 @@ class MediaLibraryRepository(
      * but to the sharing scope.
      */
     fun tracks(): Flow<List<Track>> = sharedTracks
+
+    // CONTRACT STUB (i50-a test-writer): raw, unfiltered shared list. Body is TODO until the implementer lands it.
+    fun allTracks(): Flow<List<Track>> = TODO("i50-a stub: allTracks()")
 
     private val sharedTracks: Flow<List<Track>> by lazy {
         observeTracks()
@@ -176,8 +183,12 @@ private val ALBUM_ART_BASE_URI: Uri = Uri.parse("content://media/external/audio/
 
 internal const val UNKNOWN_TAG = "Unknown"
 
+// CONTRACT STUB (i50-a test-writer): the SDK-dependent projection. Body is TODO until the implementer lands it.
+internal fun trackProjection(sdkInt: Int): Array<String> = TODO("i50-a stub: trackProjection($sdkInt)")
+
 /** [TRACK_PROJECTION] column indices, resolved once per query rather than once per row. */
-internal class TrackColumns(cursor: Cursor) {
+// CONTRACT STUB (i50-a test-writer): sdkInt is accepted but not read yet, so no folder column is resolved.
+internal class TrackColumns(cursor: Cursor, sdkInt: Int = Build.VERSION.SDK_INT) {
     val id = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
     val title = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
     val artist = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)

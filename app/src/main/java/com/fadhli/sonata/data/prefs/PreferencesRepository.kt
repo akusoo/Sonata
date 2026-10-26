@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.fadhli.sonata.data.library.LibraryFilter
 import com.fadhli.sonata.playback.RepeatMode
 import com.fadhli.sonata.ui.library.SortDirection
 import com.fadhli.sonata.ui.library.SortOrder
@@ -64,6 +65,23 @@ class PreferencesRepository(
             preferences[KEY_FAVORITES_ONLY] = favoritesOnly
         }
     }
+
+    // CONTRACT STUB (i50-a test-writer): library filter settings. Bodies are TODO until the implementer lands them.
+
+    /** Minimum track length in seconds, default DEFAULT_MIN_DURATION_SECONDS; 0 = off. */
+    val minDurationSeconds: Flow<Int> get() = TODO("i50-a stub: minDurationSeconds")
+
+    suspend fun setMinDurationSeconds(seconds: Int): Unit = TODO("i50-a stub: setMinDurationSeconds")
+
+    /** Excluded folder keys (e.g. "Music/Rec/"), default empty. */
+    val excludedFolders: Flow<Set<String>> get() = TODO("i50-a stub: excludedFolders")
+
+    suspend fun addExcludedFolder(folder: String): Unit = TODO("i50-a stub: addExcludedFolder")
+
+    suspend fun removeExcludedFolder(folder: String): Unit = TODO("i50-a stub: removeExcludedFolder")
+
+    /** Both filter settings as one value for the repository to subscribe to. */
+    val libraryFilter: Flow<LibraryFilter> get() = TODO("i50-a stub: libraryFilter")
 
     /** Whether the library is currently filtered to favorites only, defaulting to false. */
     val favoritesOnly: Flow<Boolean> = dataStore.data.map { preferences ->

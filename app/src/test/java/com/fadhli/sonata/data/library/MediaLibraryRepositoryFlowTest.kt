@@ -1,6 +1,7 @@
 package com.fadhli.sonata.data.library
 
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.Context
 import android.database.ContentObserver
 import android.database.Cursor
@@ -8,6 +9,7 @@ import android.net.Uri
 import android.os.Handler
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
+import java.util.concurrent.atomic.AtomicInteger
 import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
@@ -17,6 +19,8 @@ import io.mockk.slot
 import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -74,11 +78,14 @@ class MediaLibraryRepositoryFlowTest {
         // ContentResolver/ContentObserver stubs.
         mockkStatic(Uri::class)
         every { Uri.parse(any()) } returns mockk(relaxed = true)
+        // Track mapping (used by the library-filter tests below) builds content URIs through ContentUris.
+        FakeMediaStore.mockContentUris()
     }
 
     @After
     fun unstubMediaStoreUriConstant() {
         unmockkStatic(Uri::class)
+        unmockkStatic(ContentUris::class)
     }
 
     private fun stubResolver() {
@@ -153,6 +160,100 @@ class MediaLibraryRepositoryFlowTest {
         testScheduler.runCurrent()
 
         verify { resolver.unregisterContentObserver(observerSlot.captured) }
+    }
+
+    // ---- the library filter (i50-a): applied once, in tracks(), without re-querying MediaStore
+
+    private val libraryRows = listOf(
+        // 10 s voice note in a recordings folder, then a 200 s song: the filter hides the first.
+        FakeMediaStore.row(id = 1L, title = "Voice note", album = "Recordings", albumId = 10L, durationMs = 10_000L, folder = "Recordings/"),
+        FakeMediaStore.row(id = 2L, title = "Song", album = "Album", albumId = 20L, durationMs = 200_000L, folder = "Music/"),
+    )
+
+    @Test
+    fun `changing the filter re-emits the filtered list without a second query`() = runTest {
+        val resolver = FakeMediaStore.resolver(libraryRows)
+        val filter = MutableStateFlow(LibraryFilter.NONE)
+        val repository = FakeMediaStore.libraryOver(resolver, filter, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+
+        repository.tracks().test {
+            assertThat(awaitItem().map { it.id }).containsExactly(1L, 2L).inOrder()
+
+            filter.value = LibraryFilter(minDurationSeconds = 30)
+            assertThat(awaitItem().map { it.id }).containsExactly(2L)
+
+            filter.value = LibraryFilter.NONE
+            assertThat(awaitItem().map { it.id }).containsExactly(1L, 2L).inOrder()
+
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(exactly = 1) { resolver.query(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `allTracks stays unfiltered while tracks is filtered`() = runTest {
+        val resolver = FakeMediaStore.resolver(libraryRows)
+        val filter = MutableStateFlow(LibraryFilter(minDurationSeconds = 30))
+        val repository = FakeMediaStore.libraryOver(resolver, filter, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+
+        repository.tracks().test {
+            assertThat(awaitItem().map { it.id }).containsExactly(2L)
+
+            repository.allTracks().test {
+                assertThat(awaitItem().map { it.id }).containsExactly(1L, 2L).inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(exactly = 1) { resolver.query(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `several subscribers to the filtered list share one query, one observer and one filter collection`() = runTest {
+        val resolver = FakeMediaStore.resolver(libraryRows)
+        val filterCollections = AtomicInteger(0)
+        val filter = MutableStateFlow(LibraryFilter(minDurationSeconds = 30))
+            .onStart { filterCollections.incrementAndGet() }
+        val repository = FakeMediaStore.libraryOver(resolver, filter, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+
+        repository.tracks().test {
+            assertThat(awaitItem().map { it.id }).containsExactly(2L)
+
+            repository.tracks().test {
+                assertThat(awaitItem().map { it.id }).containsExactly(2L)
+
+                repository.albums().test {
+                    assertThat(awaitItem().map { it.title }).containsExactly("Album")
+                    cancelAndIgnoreRemainingEvents()
+                }
+                cancelAndIgnoreRemainingEvents()
+            }
+            cancelAndIgnoreRemainingEvents()
+        }
+
+        verify(exactly = 1) { resolver.query(any(), any(), any(), any(), any()) }
+        verify(exactly = 1) { resolver.registerContentObserver(any(), any(), any()) }
+        // N screens must not run N filters: the filter flow itself is collected once, behind the shared flow.
+        assertThat(filterCollections.get()).isEqualTo(1)
+    }
+
+    @Test
+    fun `albums follow the filter`() = runTest {
+        val resolver = FakeMediaStore.resolver(libraryRows)
+        val filter = MutableStateFlow(LibraryFilter(minDurationSeconds = 30))
+        val repository = FakeMediaStore.libraryOver(resolver, filter, backgroundScope, UnconfinedTestDispatcher(testScheduler))
+
+        repository.albums().test {
+            // The hidden voice note's album disappears with it.
+            assertThat(awaitItem().map { it.title }).containsExactly("Album")
+
+            filter.value = LibraryFilter.NONE
+            assertThat(awaitItem().map { it.title }).containsExactly("Album", "Recordings").inOrder()
+
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     // ---- one shared query for every subscriber

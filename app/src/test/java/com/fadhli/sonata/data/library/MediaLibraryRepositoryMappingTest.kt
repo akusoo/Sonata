@@ -10,6 +10,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import io.mockk.verify
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -57,7 +58,7 @@ class MediaLibraryRepositoryMappingTest {
             dateAddedSeconds = 1_700_000_000L,
             year = 2023,
         )
-        val columns = TrackColumns(cursor)
+        val columns = TrackColumns(cursor, sdkInt = 29)
 
         val track = cursor.toTrack(columns)
 
@@ -87,7 +88,7 @@ class MediaLibraryRepositoryMappingTest {
             dateAddedSeconds = 0L,
             year = 0,
         )
-        val columns = TrackColumns(cursor)
+        val columns = TrackColumns(cursor, sdkInt = 29)
 
         val track = cursor.toTrack(columns)
 
@@ -96,6 +97,96 @@ class MediaLibraryRepositoryMappingTest {
         assertThat(track.album).isEqualTo(UNKNOWN_TAG)
         assertThat(track.trackNumber).isNull()
         assertThat(track.year).isNull()
+    }
+
+    // ---- folder column per SDK level (i50-a)
+
+    @Test
+    fun `toTrack reads the folder from RELATIVE_PATH on API 29 and later`() {
+        // DATA deliberately points somewhere else: a DATA-based read would produce "Other/".
+        val cursor = cursorRow(
+            id = 1L, title = "t", artist = "a", artistId = 1L, album = "al", albumId = 1L,
+            durationMs = 60_000L, rawTrack = 0, dateAddedSeconds = 0L, year = 0,
+            relativePath = "Music/Rec/", data = "/storage/emulated/0/Other/a.mp3",
+        )
+
+        val track29 = cursor.toTrack(TrackColumns(cursor, sdkInt = 29))
+        val track36 = cursor.toTrack(TrackColumns(cursor, sdkInt = 36))
+
+        assertThat(track29.folder).isEqualTo("Music/Rec/")
+        assertThat(track36.folder).isEqualTo("Music/Rec/")
+        verify(exactly = 0) { cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA) }
+    }
+
+    @Test
+    fun `toTrack reads DATA on API 26 to 28 and normalizes it to a folder key`() {
+        // RELATIVE_PATH deliberately differs: a RELATIVE_PATH-based read would produce "Wrong/".
+        val cursor = cursorRow(
+            id = 1L, title = "t", artist = "a", artistId = 1L, album = "al", albumId = 1L,
+            durationMs = 60_000L, rawTrack = 0, dateAddedSeconds = 0L, year = 0,
+            relativePath = "Wrong/", data = "/storage/1A2B-3C4D/Music/Rec/a.mp3",
+        )
+
+        val track26 = cursor.toTrack(TrackColumns(cursor, sdkInt = 26))
+        val track28 = cursor.toTrack(TrackColumns(cursor, sdkInt = 28))
+
+        assertThat(track26.folder).isEqualTo("Music/Rec/")
+        assertThat(track28.folder).isEqualTo("Music/Rec/")
+        verify(exactly = 0) { cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.RELATIVE_PATH) }
+    }
+
+    @Test
+    fun `toTrack folder is empty when the folder column is null`() {
+        val cursor29 = cursorRow(
+            id = 1L, title = "t", artist = "a", artistId = 1L, album = "al", albumId = 1L,
+            durationMs = 60_000L, rawTrack = 0, dateAddedSeconds = 0L, year = 0,
+            relativePath = null,
+        )
+        val cursor28 = cursorRow(
+            id = 2L, title = "t", artist = "a", artistId = 1L, album = "al", albumId = 1L,
+            durationMs = 60_000L, rawTrack = 0, dateAddedSeconds = 0L, year = 0,
+            data = null,
+        )
+
+        assertThat(cursor29.toTrack(TrackColumns(cursor29, sdkInt = 29)).folder).isEqualTo("")
+        assertThat(cursor28.toTrack(TrackColumns(cursor28, sdkInt = 28)).folder).isEqualTo("")
+    }
+
+    @Test
+    fun `trackProjection on API 29 and later asks for RELATIVE_PATH and not DATA`() {
+        val projection = trackProjection(29).toList()
+
+        assertThat(projection).contains(MediaStore.Audio.Media.RELATIVE_PATH)
+        assertThat(projection).doesNotContain(MediaStore.Audio.Media.DATA)
+    }
+
+    @Test
+    fun `trackProjection on API 26 to 28 asks for DATA and not RELATIVE_PATH`() {
+        for (sdk in listOf(26, 28)) {
+            val projection = trackProjection(sdk).toList()
+
+            assertThat(projection).contains(MediaStore.Audio.Media.DATA)
+            assertThat(projection).doesNotContain(MediaStore.Audio.Media.RELATIVE_PATH)
+        }
+    }
+
+    @Test
+    fun `trackProjection keeps every base column on both API levels`() {
+        val base = listOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.ARTIST,
+            MediaStore.Audio.Media.ARTIST_ID,
+            MediaStore.Audio.Media.ALBUM,
+            MediaStore.Audio.Media.ALBUM_ID,
+            MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.TRACK,
+            MediaStore.Audio.Media.DATE_ADDED,
+            MediaStore.Audio.Media.YEAR,
+        )
+
+        assertThat(trackProjection(26).toList()).containsAtLeastElementsIn(base)
+        assertThat(trackProjection(29).toList()).containsAtLeastElementsIn(base)
     }
 
     @Test
@@ -324,6 +415,8 @@ class MediaLibraryRepositoryMappingTest {
         rawTrack: Int,
         dateAddedSeconds: Long,
         year: Int = 0,
+        relativePath: String? = null,
+        data: String? = null,
     ): Cursor {
         val cursor = mockk<Cursor>()
         every { cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID) } returns 0
@@ -347,6 +440,12 @@ class MediaLibraryRepositoryMappingTest {
         every { cursor.getInt(7) } returns rawTrack
         every { cursor.getLong(8) } returns dateAddedSeconds
         every { cursor.getInt(9) } returns year
+
+        // Folder columns (i50-a): both are stubbed so either SDK branch can resolve its own.
+        every { cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.RELATIVE_PATH) } returns 10
+        every { cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA) } returns 11
+        every { cursor.getString(10) } returns relativePath
+        every { cursor.getString(11) } returns data
 
         return cursor
     }

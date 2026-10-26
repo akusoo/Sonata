@@ -52,4 +52,6 @@ data class Track(
     val albumArtUri: Uri,
     val year: Int? = null,
     val artists: List<String> = splitArtists(artist),
+    // CONTRACT STUB (i50-a test-writer): relative folder key, e.g. "Music/Recordings/", "" = storage root.
+    val folder: String = "",
 )

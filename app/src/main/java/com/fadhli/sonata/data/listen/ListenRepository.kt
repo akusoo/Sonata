@@ -3,6 +3,7 @@ package com.fadhli.sonata.data.listen
 import com.fadhli.sonata.data.db.ListenDao
 import com.fadhli.sonata.data.db.ListenEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /**
  * Raw play history over [ListenDao]. Writes come from `PlaybackService`'s `ListenTracker`; the listened-only
@@ -28,6 +29,14 @@ class ListenRepository(private val listenDao: ListenDao) {
 
     /** Listened plays only, newest first. */
     fun listenedPlays(): Flow<List<ListenEntity>> = listenDao.allNewestFirst(ListenRules.LISTENED_CAP_MS)
+
+    /**
+     * Listened plays starting at or after [fromMillis] (epoch millis, inclusive), newest first.
+     *
+     * STUB (i59-a, tests first): returns nothing. The real body delegates to `ListenDao.listenedSince` with
+     * [ListenRules.LISTENED_CAP_MS].
+     */
+    fun listenedSince(fromMillis: Long): Flow<List<ListenEntity>> = flowOf(emptyList())
 
     fun listenedCount(): Flow<Int> = listenDao.listenedCount(ListenRules.LISTENED_CAP_MS)
 

@@ -28,6 +28,16 @@ interface ListenDao {
     )
     fun allNewestFirst(capMs: Long): Flow<List<ListenEntity>>
 
+    /**
+     * Listened plays starting at or after [fromMillis] (inclusive), with the same threshold as [allNewestFirst].
+     * Feeds the statistics range reads (`data/stats`).
+     *
+     * STUB (i59-a, tests first): deliberately matches nothing. The real query is [allNewestFirst]'s WHERE clause
+     * plus `AND startedAt >= :fromMillis`, served by the `startedAt` index.
+     */
+    @Query("SELECT * FROM listens WHERE 0 = 1 AND startedAt >= :fromMillis AND listenedMs >= :capMs")
+    fun listenedSince(fromMillis: Long, capMs: Long): Flow<List<ListenEntity>>
+
     @Query(
         "SELECT COUNT(*) FROM listens WHERE listenedMs >= " +
             "CASE WHEN durationMs IS NULL OR durationMs <= 0 THEN :capMs ELSE MIN(:capMs, durationMs / 2) END",

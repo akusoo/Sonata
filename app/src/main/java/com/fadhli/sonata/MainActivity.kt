@@ -1,9 +1,11 @@
 package com.fadhli.sonata
 
+import android.content.ContentResolver
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,9 +38,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -135,6 +140,12 @@ import com.fadhli.sonata.ui.permission.LibraryPermissionViewModel
 import com.fadhli.sonata.ui.permission.SharedPrefsPermissionRequestTracker
 import com.fadhli.sonata.ui.permission.libraryAudioPermission
 import com.fadhli.sonata.ui.playlist.AddToPlaylistEvent
+import com.fadhli.sonata.ui.playlist.M3U_EXPORT_MIME_TYPE
+import com.fadhli.sonata.ui.playlist.M3U_IMPORT_MIME_TYPES
+import com.fadhli.sonata.ui.playlist.M3uImportDialogHost
+import com.fadhli.sonata.ui.playlist.M3uViewModel
+import com.fadhli.sonata.ui.playlist.M3uViewModelFactory
+import com.fadhli.sonata.ui.playlist.text
 import com.fadhli.sonata.ui.sheets.BottomSheetFrame
 import com.fadhli.sonata.ui.sheets.TrackInfoSheet
 import com.fadhli.sonata.ui.sheets.TrackOverflowSheet
@@ -388,6 +399,48 @@ class MainActivity : ComponentActivity() {
                                             if (result.timedOut) R.string.library_rescan_timed_out else R.string.library_rescan_updated,
                                         ),
                                     )
+                                }
+                            }
+                            // M3U import and export (i55-b). The view model owns the dialogs, the conflict state and the
+                            // messages; this block only hosts the system pickers and moves the bytes through.
+                            val m3uViewModel: M3uViewModel = viewModel(
+                                factory = M3uViewModelFactory(app.m3uImporter, app.m3uExporter, app.playlistRepository),
+                            )
+                            // The import picker's Uri is turned into a file name and bytes off the main thread, then handed to
+                            // the view model, which previews it. Nothing is written before the user taps "import".
+                            val importScope = rememberCoroutineScope()
+                            val importPicker = rememberLauncherForActivityResult(
+                                ActivityResultContracts.OpenDocument(),
+                            ) { uri ->
+                                if (uri != null) {
+                                    importScope.launch {
+                                        val fileName = withContext(Dispatchers.IO) {
+                                            displayNameOf(context.contentResolver, uri)
+                                        }
+                                        m3uViewModel.onImportFilePicked(fileName) {
+                                            readAllBytes(context.contentResolver, uri)
+                                        }
+                                    }
+                                }
+                            }
+                            // Save as: the view model builds the bytes and passes a writer, which runs on its IO dispatcher.
+                            // A cancelled picker (null Uri) leaves the remembered playlist alone; nothing is written.
+                            val exportPicker = rememberLauncherForActivityResult(
+                                ActivityResultContracts.CreateDocument(M3U_EXPORT_MIME_TYPE),
+                            ) { uri ->
+                                if (uri != null) {
+                                    m3uViewModel.onExportDestinationPicked { bytes ->
+                                        writeAllBytes(context.contentResolver, uri, bytes)
+                                    }
+                                }
+                            }
+                            LaunchedEffect(m3uViewModel) {
+                                m3uViewModel.exportRequests.collect { suggestedName -> exportPicker.launch(suggestedName) }
+                            }
+                            LaunchedEffect(m3uViewModel) {
+                                m3uViewModel.messages.collect { message ->
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar(message.text(resources))
                                 }
                             }
                             // Tapping a song to play it opens Now Playing (same call as the mini player tap).
@@ -734,6 +787,9 @@ class MainActivity : ComponentActivity() {
                                             onPlaylistClick = { playlistId ->
                                                 navController.navigate(playlistDetailRoute(playlistId))
                                             },
+                                            onImportClick = { importPicker.launch(M3U_IMPORT_MIME_TYPES) },
+                                            onExportClick = m3uViewModel::onExportClick,
+                                            importDialogs = { M3uImportDialogHost(m3uViewModel) },
                                             onCreateConfirm = playlistsViewModel::onCreatePlaylist,
                                             onRenameConfirm = playlistsViewModel::onRenamePlaylist,
                                             onDeleteConfirm = playlistsViewModel::onDeletePlaylist,
@@ -1106,4 +1162,20 @@ private fun NavGraphBuilder.screen(
             content(entry)
         }
     }
+}
+
+/** The picked file's display name, or its last path segment when the provider does not say (empty if neither). */
+private fun displayNameOf(resolver: ContentResolver, uri: Uri): String =
+    resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0) else null
+    } ?: uri.lastPathSegment.orEmpty()
+
+/** The whole picked file. Runs on the view model's IO dispatcher. */
+private fun readAllBytes(resolver: ContentResolver, uri: Uri): ByteArray =
+    resolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("could not open the picked file")
+
+/** Replaces the chosen file's contents with [bytes] ("wt" truncates first). Runs on the view model's IO dispatcher. */
+private fun writeAllBytes(resolver: ContentResolver, uri: Uri, bytes: ByteArray) {
+    val out = resolver.openOutputStream(uri, "wt") ?: throw IOException("could not open the chosen file for writing")
+    out.use { it.write(bytes) }
 }

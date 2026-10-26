@@ -18,7 +18,8 @@ import com.fadhli.sonata.ui.icons.SonataIcons
  * SHEET / PLAYLIST OVERFLOW: play, shuffle, rename, pin/unpin and delete for one playlist, replacing the row's
  * `DropdownMenu` and its inline pin button. [tracks] (in order; null until loaded) only feeds the header's
  * collage and its `N tracks · Hh Mm` line. `rename` and `delete` only report the choice: the caller opens the
- * existing rename and delete dialogs. Every action closes the sheet first ([onDismiss]).
+ * existing rename and delete dialogs. `export .m3u` (i55-b) reports too: the caller asks the view model for the
+ * save picker. Every action closes the sheet first ([onDismiss]).
  */
 @Composable
 fun PlaylistOverflowSheet(
@@ -28,6 +29,7 @@ fun PlaylistOverflowSheet(
     onShuffle: () -> Unit,
     onRename: () -> Unit,
     onTogglePin: () -> Unit,
+    onExport: () -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -75,6 +77,12 @@ fun PlaylistOverflowSheet(
             label = stringResource(if (pinned) R.string.sheet_playlist_unpin else R.string.sheet_playlist_pin),
             icon = SonataIcons.Pin,
             onClick = act(onTogglePin),
+            showDivider = true,
+        )
+        SheetActionRow(
+            label = stringResource(R.string.sheet_playlist_export),
+            icon = SonataIcons.Export,
+            onClick = act(onExport),
             showDivider = true,
         )
         SheetActionRow(

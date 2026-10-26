@@ -2,6 +2,7 @@ package com.fadhli.sonata.ui.playlist
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -67,8 +68,10 @@ private const val DELETE_BODY_NAME_MAX_CHARS = 32
  *   accent rule, then a [PinnedPlaylistsSection] when anything is pinned (when
  *   not, just a 1dp spacer item holding the section's place). Each row shows
  *   the playlist name and an overflow button that opens the
- *   playlist overflow sheet (play, shuffle, rename, pin/unpin, delete). Tapping the row itself navigates to the playlist detail
+ *   playlist overflow sheet (play, shuffle, rename, pin/unpin, export .m3u, delete). Tapping the row itself navigates to the playlist detail
  *   screen; pinned playlists stay in the list.
+ * - The link strip above the list (i55-b) holds `+ new playlist` (only for a non-empty list) and
+ *   `import .m3u` (always, so a first-time user can import too). Its dialogs come from [importDialogs].
  *
  * Dialog state (create/rename/delete) is local and ephemeral — only confirmed
  * actions call back to the ViewModel.
@@ -86,6 +89,13 @@ fun PlaylistsScreen(
     onShuffleClick: (playlistId: Long) -> Unit = {},
     // The overflow sheet's header shows the playlist's tracks (collage, count, total time).
     playlistTracks: (playlistId: Long) -> Flow<List<Track>> = { emptyFlow() },
+    // The overflow sheet's `export .m3u` row (i55-b): the caller asks the view model for the save picker.
+    onExportClick: (playlistId: Long, playlistName: String) -> Unit = { _, _ -> },
+    // The `import .m3u` link (i55-b): the caller opens the system open picker.
+    onImportClick: () -> Unit = {},
+    // The M3U import dialogs (i55-b), a stateful host the caller supplies. A slot rather than a ViewModel
+    // parameter, so this screen stays stateless.
+    importDialogs: @Composable () -> Unit = {},
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -114,17 +124,20 @@ fun PlaylistsScreen(
 
             is PlaylistsUiState.Loaded -> {
                 // Fixed above the scrolling list, not a list item: the pinned-section anchor
-                // below has to stay item 0. Empty state has its own button, so no link there.
-                if (shouldShowNewPlaylistLink(state)) {
-                    NewPlaylistLink(onClick = { showCreateDialog = true })
-                    // Decorative accent rule (SonataShock is line/underline use only).
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(2.dp)
-                            .background(SonataShock),
-                    )
-                }
+                // below has to stay item 0. The empty state keeps its own "new playlist" button,
+                // so the strip there holds only the import link.
+                ListsLinks(
+                    showNewPlaylist = shouldShowNewPlaylistLink(state),
+                    onNewPlaylistClick = { showCreateDialog = true },
+                    onImportClick = onImportClick,
+                )
+                // Decorative accent rule (SonataShock is line/underline use only).
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(SonataShock),
+                )
                 if (state.playlists.isEmpty()) {
                     EmptyState(
                         icon = SonataIcons.Queue,
@@ -189,6 +202,7 @@ fun PlaylistsScreen(
                     renameDialogName = target.name
                 },
                 onTogglePin = { if (target.pinnedAt != null) onUnpinClick(target.id) else onPinClick(target.id) },
+                onExport = { onExportClick(target.id, target.name) },
                 onDelete = { deleteTarget = target },
                 onDismiss = { overflowTarget = null },
             )
@@ -277,28 +291,56 @@ fun PlaylistsScreen(
                 destructive = true,
             )
         }
+
+        importDialogs()
     }
 }
 
 /**
- * The "+ NEW PLAYLIST" link fixed under the nav rule (shown only for a non-empty
- * list, see [shouldShowNewPlaylistLink]). The whole 48dp-tall row is the target;
- * the visible text is uppercase, TalkBack reads the natural-case description.
+ * The link strip fixed under the nav rule: `+ NEW PLAYLIST` (only when [showNewPlaylist], see
+ * [shouldShowNewPlaylistLink]) and `IMPORT .M3U` (i55-b), side by side from the 22dp margin. Each link is a
+ * 48dp-tall target; the visible text is uppercase, TalkBack reads the natural-case description.
  */
 @Composable
-private fun NewPlaylistLink(onClick: () -> Unit) {
-    val description = stringResource(R.string.playlist_new_link_content_description)
-    Box(
+private fun ListsLinks(
+    showNewPlaylist: Boolean,
+    onNewPlaylistClick: () -> Unit,
+    onImportClick: () -> Unit,
+) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(start = SCREEN_SIDE_PADDING),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (showNewPlaylist) {
+            ListsLink(
+                text = stringResource(R.string.playlist_new_link),
+                description = stringResource(R.string.playlist_new_link_content_description),
+                onClick = onNewPlaylistClick,
+            )
+        }
+        ListsLink(
+            text = stringResource(R.string.playlist_import_link),
+            description = stringResource(R.string.playlist_import_link_content_description),
+            onClick = onImportClick,
+        )
+    }
+}
+
+/** One uppercase text link of the [ListsLinks] strip. */
+@Composable
+private fun ListsLink(text: String, description: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
             .heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description }
-            .padding(start = SCREEN_SIDE_PADDING),
+            .semantics { contentDescription = description },
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
-            text = stringResource(R.string.playlist_new_link).uppercase(),
+            text = text.uppercase(),
             style = MaterialTheme.typography.labelLarge.copy(
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,

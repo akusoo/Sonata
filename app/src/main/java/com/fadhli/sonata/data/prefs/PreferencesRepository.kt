@@ -13,6 +13,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.data.library.LibraryFilter
 import com.fadhli.sonata.playback.RepeatMode
+import com.fadhli.sonata.playback.ReplayGainMode
 import com.fadhli.sonata.ui.library.SortDirection
 import com.fadhli.sonata.ui.library.SortOrder
 import kotlinx.coroutines.flow.Flow
@@ -112,6 +113,14 @@ class PreferencesRepository(
     suspend fun setFavoritesOnly(favoritesOnly: Boolean) {
         dataStore.edit { preferences -> preferences[KEY_FAVORITES_ONLY] = favoritesOnly }
     }
+
+    // i49-a CONTRACT STUB (see playback/ReplayGain.kt). Stored under key "replay_gain_mode" as the enum
+    // name; defaults to TRACK, unknown stored values read as TRACK. Getter throws until implemented, so
+    // the rest of this class still constructs and works.
+    val replayGainMode: Flow<ReplayGainMode>
+        get() = throw NotImplementedError("i49-a contract stub")
+
+    suspend fun setReplayGainMode(mode: ReplayGainMode): Unit = throw NotImplementedError("i49-a contract stub")
 
     /**
      * Persists the full playback state needed to restore the queue on cold

@@ -86,6 +86,19 @@ class ListenRepositoryTest {
     }
 
     @Test
+    fun `listenedSince reads the listened-only rows from the start with the shared cap`() = runTest {
+        val rows = listOf(ListenEntity(id = 3L, trackId = 1L, startedAt = 4_000L, listenedMs = 30_000L, durationMs = null, source = "QUEUE"))
+        val dao = mockk<ListenDao> {
+            every { listenedSince(4_000L, ListenRules.LISTENED_CAP_MS) } returns flowOf(rows)
+        }
+
+        ListenRepository(dao).listenedSince(fromMillis = 4_000L).test {
+            assertThat(awaitItem()).isEqualTo(rows)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `listenedTrackIds reads the distinct listened track ids with the shared cap`() = runTest {
         val dao = mockk<ListenDao> {
             every { listenedTrackIds(ListenRules.LISTENED_CAP_MS) } returns flowOf(listOf(1L, 3L))

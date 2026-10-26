@@ -29,6 +29,12 @@ class ListenRepository(private val listenDao: ListenDao) {
     /** Listened plays only, newest first. */
     fun listenedPlays(): Flow<List<ListenEntity>> = listenDao.allNewestFirst(ListenRules.LISTENED_CAP_MS)
 
+    /**
+     * Listened plays starting at or after [fromMillis] (epoch millis, inclusive), newest first.
+     */
+    fun listenedSince(fromMillis: Long): Flow<List<ListenEntity>> =
+        listenDao.listenedSince(fromMillis, ListenRules.LISTENED_CAP_MS)
+
     fun listenedCount(): Flow<Int> = listenDao.listenedCount(ListenRules.LISTENED_CAP_MS)
 
     fun listenedTrackIds(): Flow<List<Long>> = listenDao.listenedTrackIds(ListenRules.LISTENED_CAP_MS)

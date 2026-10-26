@@ -14,6 +14,7 @@ import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.playcount.PlayCountRepository
 import com.fadhli.sonata.data.playlist.PlaylistRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
+import com.fadhli.sonata.data.stats.StatsRepository
 import android.media.AudioManager
 import com.fadhli.sonata.playback.AudioSessionProvider
 import com.fadhli.sonata.playback.PlaybackController
@@ -118,6 +119,10 @@ class SonataApplication : Application() {
 
     val listenRepository: ListenRepository by lazy {
         ListenRepository(database.listenDao())
+    }
+
+    val statsRepository: StatsRepository by lazy {
+        StatsRepository(listenRepository, mediaLibraryRepository)
     }
 
     val favoriteRepository: FavoriteRepository by lazy {

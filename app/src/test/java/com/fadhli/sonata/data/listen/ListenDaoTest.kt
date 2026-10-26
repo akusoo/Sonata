@@ -206,6 +206,81 @@ class ListenDaoTest {
         }
     }
 
+    // --- listenedSince (the statistics range read) ------------------------------------------------
+
+    @Test
+    fun `listenedSince includes a listen starting exactly at the start and leaves out the one before it`() = runBlocking {
+        dao.insert(listened(trackId = 1L, startedAt = 999L))
+        dao.insert(listened(trackId = 2L, startedAt = 1_000L))
+        dao.insert(listened(trackId = 3L, startedAt = 1_001L))
+
+        dao.listenedSince(fromMillis = 1_000L, capMs = ListenRules.LISTENED_CAP_MS).test {
+            assertThat(awaitItem().map { it.startedAt }).containsExactly(1_000L, 1_001L)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `listenedSince leaves out skipped plays inside the range`() = runBlocking {
+        dao.insert(listened(trackId = 1L, startedAt = 2_000L))
+        dao.insert(ListenEntity(trackId = 2L, startedAt = 3_000L, listenedMs = 5_000L, durationMs = 180_000L, source = "USER"))
+
+        dao.listenedSince(fromMillis = 1_000L, capMs = ListenRules.LISTENED_CAP_MS).test {
+            assertThat(awaitItem().map { it.trackId }).containsExactly(1L)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `listenedSince agrees with ListenRules at every boundary`() = runBlocking {
+        BOUNDARIES.forEachIndexed { index, boundary ->
+            dao.insert(
+                ListenEntity(
+                    trackId = index + 1L,
+                    startedAt = 5_000L,
+                    listenedMs = boundary.listenedMs,
+                    durationMs = boundary.durationMs,
+                    source = "QUEUE",
+                ),
+            )
+        }
+
+        val listenedTrackIds = listenedSinceTrackIds(fromMillis = 1_000L)
+        BOUNDARIES.forEachIndexed { index, boundary ->
+            assertWithMessage("listenedSince: ${boundary.label}")
+                .that((index + 1L) in listenedTrackIds)
+                .isEqualTo(ListenRules.isListened(boundary.listenedMs, boundary.durationMs))
+        }
+    }
+
+    @Test
+    fun `listenedSince takes the cap from the caller`() = runBlocking {
+        dao.insert(ListenEntity(trackId = 1L, startedAt = 2_000L, listenedMs = 10_000L, durationMs = null, source = "QUEUE"))
+
+        dao.listenedSince(fromMillis = 1_000L, capMs = 10_000L).test {
+            assertThat(awaitItem().map { it.trackId }).containsExactly(1L)
+            cancelAndIgnoreRemainingEvents()
+        }
+        dao.listenedSince(fromMillis = 1_000L, capMs = ListenRules.LISTENED_CAP_MS).test {
+            assertThat(awaitItem()).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `listenedSince re-emits when a listen lands inside the range`() = runBlocking {
+        dao.insert(listened(trackId = 1L, startedAt = 2_000L))
+
+        dao.listenedSince(fromMillis = 1_000L, capMs = ListenRules.LISTENED_CAP_MS).test {
+            assertThat(awaitItem().map { it.trackId }).containsExactly(1L)
+
+            dao.insert(listened(trackId = 2L, startedAt = 3_000L))
+
+            assertThat(awaitItem().map { it.trackId }).containsExactly(1L, 2L)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     // --- helpers -----------------------------------------------------------------------------------
 
     private fun listened(trackId: Long = 1L, startedAt: Long) =
@@ -223,6 +298,15 @@ class ListenDaoTest {
     private suspend fun listenedIdsFromAllNewestFirst(): Set<Long> {
         var ids: Set<Long> = emptySet()
         dao.allNewestFirst(ListenRules.LISTENED_CAP_MS).test {
+            ids = awaitItem().map { it.trackId }.toSet()
+            cancelAndIgnoreRemainingEvents()
+        }
+        return ids
+    }
+
+    private suspend fun listenedSinceTrackIds(fromMillis: Long): Set<Long> {
+        var ids: Set<Long> = emptySet()
+        dao.listenedSince(fromMillis, ListenRules.LISTENED_CAP_MS).test {
             ids = awaitItem().map { it.trackId }.toSet()
             cancelAndIgnoreRemainingEvents()
         }

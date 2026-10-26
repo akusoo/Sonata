@@ -11,6 +11,8 @@ import com.fadhli.sonata.data.library.LibraryRescanner
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.library.TrackDetailsReader
 import com.fadhli.sonata.data.listen.ListenRepository
+import com.fadhli.sonata.data.m3u.M3uExporter
+import com.fadhli.sonata.data.m3u.M3uImporter
 import com.fadhli.sonata.data.playcount.PlayCountRepository
 import com.fadhli.sonata.data.playlist.PlaylistRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
@@ -112,6 +114,11 @@ class SonataApplication : Application() {
     val playlistRepository: PlaylistRepository by lazy {
         PlaylistRepository(database.playlistDao(), mediaLibraryRepository)
     }
+
+    /** M3U playlist import/export (i55-a); the UI that uses them is i55-b. */
+    val m3uImporter: M3uImporter by lazy { M3uImporter(playlistRepository, mediaLibraryRepository) }
+
+    val m3uExporter: M3uExporter by lazy { M3uExporter(playlistRepository) }
 
     val playCountRepository: PlayCountRepository by lazy {
         PlayCountRepository(database.playCountDao(), mediaLibraryRepository)

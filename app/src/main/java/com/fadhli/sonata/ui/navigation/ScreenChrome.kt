@@ -34,6 +34,7 @@ fun headerForRoute(route: String?): ScreenHeader? = when {
     route == ROUTE_QUEUE -> ScreenHeader.Back(BackTarget.NOW_PLAYING, "NEXT", ScreenTitle.QUEUE)
     route == ROUTE_SETTINGS -> ScreenHeader.Back(BackTarget.BACK, "SETUP", ScreenTitle.SETTINGS)
     route == ROUTE_LICENSES -> ScreenHeader.Back(BackTarget.SETTINGS, "LEGAL", ScreenTitle.LICENSES)
+    route == ROUTE_STATS -> ScreenHeader.Back(BackTarget.SETTINGS, "EDITION", ScreenTitle.STATS)
     route == ROUTE_EXCLUDED_FOLDERS -> ScreenHeader.Back(BackTarget.SETTINGS, "HIDDEN", ScreenTitle.EXCLUDED_FOLDERS)
     route != null && route.startsWith(ROUTE_LICENSE_TEXT_PREFIX) &&
         route.length > ROUTE_LICENSE_TEXT_PREFIX.length ->

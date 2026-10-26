@@ -51,6 +51,9 @@ fun headerForRoute(route: String?): ScreenHeader? = when {
     route != null && route.startsWith(ROUTE_GENRE_DETAIL_PREFIX) &&
         route.length > ROUTE_GENRE_DETAIL_PREFIX.length ->
         ScreenHeader.Back(BackTarget.LIBRARY, "GENRE", title = null)
+    route != null && route.startsWith(ROUTE_FOLDER_DETAIL_PREFIX) &&
+        route.length > ROUTE_FOLDER_DETAIL_PREFIX.length ->
+        ScreenHeader.Back(BackTarget.LIBRARY, "FOLDER", title = null)
     else -> null
 }
 

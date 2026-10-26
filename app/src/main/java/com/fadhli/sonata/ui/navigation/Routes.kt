@@ -33,5 +33,4 @@ internal fun artistDetailRoute(artistId: Long): String = "$ROUTE_ARTIST_DETAIL_P
 
 internal fun genreDetailRoute(genreId: Long): String = "$ROUTE_GENRE_DETAIL_PREFIX$genreId"
 
-// CONTRACT STUB (i54-b, test-first): the body is TODO() until the implementer lands it.
-internal fun folderDetailRoute(folderId: Long): String = TODO("i54-b: folderDetailRoute contract stub")
+internal fun folderDetailRoute(folderId: Long): String = "$ROUTE_FOLDER_DETAIL_PREFIX$folderId"

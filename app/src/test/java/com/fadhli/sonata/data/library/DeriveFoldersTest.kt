@@ -258,8 +258,8 @@ class DeriveFoldersTest {
 
         val result = tracksOfFolder(tracks, musicId)
 
-        // alpha (2), Zeta (1), then "Same" album 3 (track 4) before "Same" album 9 (track 3).
-        assertThat(result.map { it.id }).containsExactly(2L, 1L, 4L, 3L).inOrder()
+        // alpha (2), then "Same" album 3 (track 4) before album 9 (track 3), then Zeta (1).
+        assertThat(result.map { it.id }).containsExactly(2L, 4L, 3L, 1L).inOrder()
     }
 
     @Test

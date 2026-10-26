@@ -3,17 +3,38 @@ package com.fadhli.sonata.data.library
 import com.fadhli.sonata.data.model.Folder
 import com.fadhli.sonata.data.model.Track
 
-// CONTRACT STUBS (i54-b, test-first). Bodies are TODO() until the playback-engineer / implementer lands them.
+import java.util.Locale
 
 /**
  * One [Folder] per folder path that DIRECTLY holds songs in [tracks] (a subfolder's songs do not count for
  * its parent), sorted by [Folder.path] case-insensitively. The caller passes the filtered list, so folders
  * hidden by the library filter never appear.
  */
-internal fun deriveFolders(tracks: List<Track>): List<Folder> = TODO("i54-b: deriveFolders contract stub")
+internal fun deriveFolders(tracks: List<Track>): List<Folder> {
+    val groups = LinkedHashMap<String, MutableList<Track>>()
+    for (track in tracks) groups.getOrPut(track.folder) { ArrayList() }.add(track)
+    return groups.map { (path, members) ->
+        val trimmed = path.trimEnd('/')
+        val representative = members.minWith(REPRESENTATIVE_TRACK_ORDER)
+        Folder(
+            id = syntheticFolderId(path),
+            path = path,
+            name = trimmed.substringAfterLast('/'),
+            parentPath = if ('/' in trimmed) trimmed.substringBeforeLast('/') + "/" else "",
+            trackCount = members.size,
+            durationMs = members.sumOf { it.durationMs },
+            representativeTrackId = representative.id,
+            representativeTrackUri = representative.contentUri,
+        )
+    }.sortedBy { it.path.lowercase(Locale.ROOT) }
+}
+
+/** Stable id of a folder path: the artist FNV hash, shared with the route. */
+internal fun syntheticFolderId(path: String): Long = syntheticArtistId(path)
 
 /**
  * Songs directly in the folder [folderId] (a [deriveFolders] id), sorted by `ARTIST_TRACK_ORDER`. A subfolder's
  * songs are not included; an unknown id gives an empty list.
  */
-internal fun tracksOfFolder(tracks: List<Track>, folderId: Long): List<Track> = TODO("i54-b: tracksOfFolder contract stub")
+internal fun tracksOfFolder(tracks: List<Track>, folderId: Long): List<Track> =
+    tracks.filter { syntheticFolderId(it.folder) == folderId }.sortedWith(ARTIST_TRACK_ORDER)

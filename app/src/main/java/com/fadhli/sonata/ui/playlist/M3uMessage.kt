@@ -3,8 +3,6 @@ package com.fadhli.sonata.ui.playlist
 /**
  * One-shot snackbar messages from [M3uViewModel] (i55-b). Plain data, no Android resources: the UI maps each
  * message to a string resource, using plurals for the counts.
- *
- * CONTRACT STUB: the shape is the contract; the implementer may add fields only if the tests still hold.
  */
 sealed interface M3uMessage {
 

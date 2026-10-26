@@ -4,16 +4,21 @@ import android.net.Uri
 import app.cash.turbine.test
 import com.fadhli.sonata.MainDispatcherRule
 import com.fadhli.sonata.data.library.MediaLibraryRepository
+import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -65,7 +70,7 @@ class SettingsViewModelTest {
         val repository = mockk<MediaLibraryRepository> {
             every { tracks() } returns flowOf(emptyList())
         }
-        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository())
+        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository(), preferencesFake())
 
         viewModel.uiState.test {
             // About comes from the synchronous version provider, so it is there on the first state, before the library answers.
@@ -87,7 +92,7 @@ class SettingsViewModelTest {
         val repository = mockk<MediaLibraryRepository> {
             every { tracks() } returns MutableSharedFlow()
         }
-        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository())
+        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository(), preferencesFake())
 
         viewModel.uiState.test {
             assertThat(libraryRowOf(awaitItem())).isEqualTo(SettingsRow.TrackCount(null))
@@ -100,7 +105,7 @@ class SettingsViewModelTest {
         val repository = mockk<MediaLibraryRepository> {
             every { tracks() } returns flowOf(emptyList())
         }
-        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository())
+        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository(), preferencesFake())
 
         viewModel.uiState.test {
             assertThat(libraryRowOf(awaitItem())).isEqualTo(SettingsRow.TrackCount(null))
@@ -115,7 +120,7 @@ class SettingsViewModelTest {
         val repository = mockk<MediaLibraryRepository> {
             every { tracks() } returns tracks
         }
-        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository())
+        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository(), preferencesFake())
 
         viewModel.uiState.test {
             assertThat(libraryRowOf(awaitItem())).isEqualTo(SettingsRow.TrackCount(null))
@@ -145,7 +150,7 @@ class SettingsViewModelTest {
         val listens = mockk<ListenRepository> {
             every { listenedCount() } returns MutableSharedFlow()
         }
-        val viewModel = SettingsViewModel(repository, versionProvider, listens)
+        val viewModel = SettingsViewModel(repository, versionProvider, listens, preferencesFake())
 
         viewModel.uiState.test {
             assertThat(listenedRowOf(awaitItem())).isEqualTo(SettingsRow.ListenedPlays(null))
@@ -162,7 +167,7 @@ class SettingsViewModelTest {
         val listens = mockk<ListenRepository> {
             every { listenedCount() } returns count
         }
-        val viewModel = SettingsViewModel(repository, versionProvider, listens)
+        val viewModel = SettingsViewModel(repository, versionProvider, listens, preferencesFake())
 
         viewModel.uiState.test {
             // The combine of two flows can emit intermediate states; skip until the row carries the value.
@@ -170,6 +175,135 @@ class SettingsViewModelTest {
 
             count.value = 7
             while (listenedRowOf(awaitItem()).count != 7) Unit
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // --- i50-b: minimum length and excluded folders, through the preference flows ---
+
+    private fun emptyLibrary(): MediaLibraryRepository = mockk {
+        every { tracks() } returns flowOf(emptyList())
+    }
+
+    /**
+     * A stateful preferences fake. The screen follows [minDuration] and [excluded] (the flows the real
+     * PreferencesRepository exposes); the setter writes through to [minDuration], as DataStore would.
+     */
+    private fun preferencesFake(
+        minDuration: MutableStateFlow<Int> = MutableStateFlow(DEFAULT_MIN_DURATION_SECONDS),
+        excluded: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet()),
+    ): PreferencesRepository = mockk {
+        every { minDurationSeconds } returns minDuration
+        every { excludedFolders } returns excluded
+        coEvery { setMinDurationSeconds(any()) } answers { minDuration.value = firstArg() }
+    }
+
+    private fun libraryRowsOf(state: SettingsUiState): List<SettingsRow> =
+        state.sections.first { it.title == SettingsSectionTitle.LIBRARY }.rows
+
+    private fun minimumLengthRowOf(state: SettingsUiState): SettingsRow.MinimumLength? =
+        libraryRowsOf(state).filterIsInstance<SettingsRow.MinimumLength>().firstOrNull()
+
+    private fun excludedFoldersRowOf(state: SettingsUiState): SettingsRow.ExcludedFolders? =
+        libraryRowsOf(state).filterIsInstance<SettingsRow.ExcludedFolders>().firstOrNull()
+
+    @Test
+    fun minimumLength_startsAtTheSavedValue() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = SettingsViewModel(
+            emptyLibrary(),
+            versionProvider,
+            listenRepository(),
+            preferencesFake(minDuration = MutableStateFlow(15)),
+        )
+
+        viewModel.uiState.test {
+            advanceUntilIdle()
+            assertThat(minimumLengthRowOf(expectMostRecentItem())).isEqualTo(SettingsRow.MinimumLength(15))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun minimumLength_followsThePreferenceFlow_includingOff() = runTest(mainDispatcherRule.dispatcher) {
+        val minDuration = MutableStateFlow(30)
+        val viewModel = SettingsViewModel(
+            emptyLibrary(),
+            versionProvider,
+            listenRepository(),
+            preferencesFake(minDuration = minDuration),
+        )
+
+        viewModel.uiState.test {
+            advanceUntilIdle()
+            assertThat(minimumLengthRowOf(expectMostRecentItem())).isEqualTo(SettingsRow.MinimumLength(30))
+
+            // 0 is "off": the row carries 0, not a missing value.
+            minDuration.value = 0
+            advanceUntilIdle()
+            assertThat(minimumLengthRowOf(expectMostRecentItem())).isEqualTo(SettingsRow.MinimumLength(0))
+
+            minDuration.value = 120
+            advanceUntilIdle()
+            assertThat(minimumLengthRowOf(expectMostRecentItem())).isEqualTo(SettingsRow.MinimumLength(120))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun choosingALength_savesThatExactValue_foreachOfTheFiveChoices() = runTest(mainDispatcherRule.dispatcher) {
+        val preferences = preferencesFake()
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+
+        // off, 15 s, 30 s, 1 min, 2 min.
+        listOf(0, 15, 30, 60, 120).forEach { seconds ->
+            viewModel.onMinDurationSelected(seconds)
+            advanceUntilIdle()
+            coVerify(exactly = 1) { preferences.setMinDurationSeconds(seconds) }
+        }
+    }
+
+    @Test
+    fun choosingALength_isShownThroughThePreferenceFlow() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = SettingsViewModel(
+            emptyLibrary(),
+            versionProvider,
+            listenRepository(),
+            preferencesFake(minDuration = MutableStateFlow(30)),
+        )
+
+        viewModel.uiState.test {
+            advanceUntilIdle()
+            assertThat(minimumLengthRowOf(expectMostRecentItem())).isEqualTo(SettingsRow.MinimumLength(30))
+
+            // The save goes to the store; the row updates because it follows the flow, not because the VM poked it.
+            viewModel.onMinDurationSelected(60)
+            advanceUntilIdle()
+            assertThat(minimumLengthRowOf(expectMostRecentItem())).isEqualTo(SettingsRow.MinimumLength(60))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun excludedFoldersRow_countsTheSavedFolders() = runTest(mainDispatcherRule.dispatcher) {
+        val excluded = MutableStateFlow<Set<String>>(emptySet())
+        val viewModel = SettingsViewModel(
+            emptyLibrary(),
+            versionProvider,
+            listenRepository(),
+            preferencesFake(excluded = excluded),
+        )
+
+        viewModel.uiState.test {
+            advanceUntilIdle()
+            assertThat(excludedFoldersRowOf(expectMostRecentItem())).isEqualTo(SettingsRow.ExcludedFolders(0))
+
+            excluded.value = setOf("Music/Rec/")
+            advanceUntilIdle()
+            assertThat(excludedFoldersRowOf(expectMostRecentItem())).isEqualTo(SettingsRow.ExcludedFolders(1))
+
+            excluded.value = setOf("Music/Rec/", "Podcasts/")
+            advanceUntilIdle()
+            assertThat(excludedFoldersRowOf(expectMostRecentItem())).isEqualTo(SettingsRow.ExcludedFolders(2))
             cancelAndIgnoreRemainingEvents()
         }
     }

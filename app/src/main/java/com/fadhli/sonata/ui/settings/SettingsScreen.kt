@@ -126,6 +126,9 @@ private fun SettingsRowItem(
             onClick = onEqualizer,
             showDivider = showDivider,
         )
+        // i50-b CONTRACT STUB: not emitted by buildSettingsSections yet, so unreachable until the implementer adds the rows.
+        is SettingsRow.MinimumLength -> TODO("i50-b: minimum length row not implemented yet")
+        is SettingsRow.ExcludedFolders -> TODO("i50-b: excluded folders row not implemented yet")
         SettingsRow.Rescan -> {
             // Same label column as the other rows (no leading icon). Inert while a scan runs; the secondary line says why.
             LedgerRow(
@@ -146,6 +149,8 @@ private fun SettingsRow.stableKey(): String = when (this) {
     SettingsRow.Rescan -> "rescan"
     SettingsRow.Licenses -> "licenses"
     SettingsRow.Equalizer -> "equalizer"
+    is SettingsRow.MinimumLength -> "minimum-length"
+    is SettingsRow.ExcludedFolders -> "excluded-folders"
 }
 
 private fun SettingsSectionTitle.stringRes(): Int = when (this) {

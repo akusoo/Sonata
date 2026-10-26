@@ -559,6 +559,7 @@ class MainActivity : ComponentActivity() {
                                                 app.mediaLibraryRepository,
                                                 PackageVersionProvider(app),
                                                 app.listenRepository,
+                                                app.preferencesRepository,
                                                 equalizerAvailable,
                                             ),
                                         )

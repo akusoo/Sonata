@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewModelScope
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.listen.ListenRepository
+import com.fadhli.sonata.data.prefs.PreferencesRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,10 +25,15 @@ class SettingsViewModel(
     mediaLibraryRepository: MediaLibraryRepository,
     versionProvider: VersionProvider,
     listenRepository: ListenRepository,
+    // i50-b CONTRACT STUB: the minimum length and excluded folder settings. Not read by uiState yet.
+    private val preferencesRepository: PreferencesRepository,
     equalizerAvailable: Boolean = false,
 ) : ViewModel() {
 
     private val version: AppVersion = versionProvider.appVersion()
+
+    /** i50-b CONTRACT STUB: saves the minimum track length (seconds, 0 = off) chosen in the sheet. */
+    fun onMinDurationSelected(seconds: Int): Unit = TODO("i50-b: not implemented yet")
 
     private val trackCount: Flow<Int?> = mediaLibraryRepository.tracks()
         .map<_, Int?> { tracks -> tracks.size }
@@ -58,11 +64,18 @@ class SettingsViewModel(
         private val mediaLibraryRepository: MediaLibraryRepository,
         private val versionProvider: VersionProvider,
         private val listenRepository: ListenRepository,
+        private val preferencesRepository: PreferencesRepository,
         private val equalizerAvailable: Boolean = false,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
-            return SettingsViewModel(mediaLibraryRepository, versionProvider, listenRepository, equalizerAvailable) as T
+            return SettingsViewModel(
+                mediaLibraryRepository,
+                versionProvider,
+                listenRepository,
+                preferencesRepository,
+                equalizerAvailable,
+            ) as T
         }
     }
 }

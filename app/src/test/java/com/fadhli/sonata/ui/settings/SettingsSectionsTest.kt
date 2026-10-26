@@ -140,4 +140,65 @@ class SettingsSectionsTest {
             .section(SettingsSectionTitle.AUDIO)
         assertThat(audio.rows).containsExactly(SettingsRow.Equalizer)
     }
+
+    // --- i50-b: the two library filter rows (minimum length, excluded folders) ---
+
+    private fun libraryRows(sections: List<SettingsSection>): List<SettingsRow> =
+        sections.section(SettingsSectionTitle.LIBRARY).rows
+
+    @Test
+    fun libraryRows_endWithMinimumLengthThenExcludedFolders_afterTrackCountAndRescan() {
+        val library = libraryRows(
+            buildSettingsSections(
+                version,
+                trackCount = 42,
+                listenedCount = 7,
+                minDurationSeconds = 30,
+                excludedFolderCount = 0,
+            ),
+        )
+        assertThat(library).containsExactly(
+            SettingsRow.TrackCount(42),
+            SettingsRow.ListenedPlays(7),
+            SettingsRow.Rescan,
+            SettingsRow.MinimumLength(30),
+            SettingsRow.ExcludedFolders(0),
+        ).inOrder()
+    }
+
+    @Test
+    fun minimumLength_defaultsToThirtySeconds_whenNotGiven() {
+        val library = libraryRows(buildSettingsSections(version, trackCount = 42))
+        assertThat(library).contains(SettingsRow.MinimumLength(30))
+    }
+
+    @Test
+    fun minimumLength_carriesEachOfTheFiveChoices_zeroIsOff() {
+        // off, 15 s, 30 s, 1 min, 2 min. The row's text ("off", "15 s", "1 min") is the composable's job; the row carries seconds.
+        listOf(0, 15, 30, 60, 120).forEach { seconds ->
+            val library = libraryRows(buildSettingsSections(version, trackCount = 42, minDurationSeconds = seconds))
+            assertWithMessage("minimum length $seconds s row").that(library).contains(SettingsRow.MinimumLength(seconds))
+        }
+    }
+
+    @Test
+    fun excludedFolders_carriesTheCount_none_oneFolder_manyFolders() {
+        // none, 1 folder, N folders. The row's text is the composable's job; the row carries the saved count.
+        listOf(0, 1, 2, 5).forEach { count ->
+            val library = libraryRows(buildSettingsSections(version, trackCount = 42, excludedFolderCount = count))
+            assertWithMessage("excluded folders $count row").that(library).contains(SettingsRow.ExcludedFolders(count))
+        }
+    }
+
+    @Test
+    fun libraryFilterRows_addNoNewSection_theyLiveInLibrary() {
+        val sections = buildSettingsSections(version, trackCount = 42, minDurationSeconds = 15, excludedFolderCount = 2)
+        assertThat(sections.map { it.title })
+            .containsExactly(SettingsSectionTitle.ABOUT, SettingsSectionTitle.LIBRARY, SettingsSectionTitle.LICENSES)
+            .inOrder()
+        assertThat(libraryRows(sections)).containsAtLeast(
+            SettingsRow.MinimumLength(15),
+            SettingsRow.ExcludedFolders(2),
+        )
+    }
 }

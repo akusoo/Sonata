@@ -30,6 +30,12 @@ sealed interface SettingsRow {
 
     /** Action row: hands off to the phone's system equalizer panel (i16). Only present when the panel exists. */
     data object Equalizer : SettingsRow
+
+    /** i50-b CONTRACT STUB: value row, opens the minimum-length sheet. [seconds] 0 = off. Not emitted yet. */
+    data class MinimumLength(val seconds: Int) : SettingsRow
+
+    /** i50-b CONTRACT STUB: navigation row, opens Excluded folders. [count] = saved excluded folders. Not emitted yet. */
+    data class ExcludedFolders(val count: Int) : SettingsRow
 }
 
 /** An ordered section of the Settings screen. */
@@ -49,6 +55,9 @@ fun buildSettingsSections(
     trackCount: Int?,
     listenedCount: Int? = null,
     equalizerAvailable: Boolean = false,
+    // i50-b CONTRACT STUB: the two library filter rows are not emitted yet (see the tests); the implementer adds them.
+    minDurationSeconds: Int = 30,
+    excludedFolderCount: Int = 0,
 ): List<SettingsSection> = listOfNotNull(
     SettingsSection(
         title = SettingsSectionTitle.ABOUT,

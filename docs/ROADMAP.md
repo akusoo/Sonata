@@ -116,6 +116,7 @@ One line per GitHub issue, added inside its PR by the worker session: `- [x] #<n
 - [x] #14 "rescan library" button on the Library empty states and in the Sort & Filter sheet asks the system scanner to scan the Music folder, with snackbar feedback (merged 2026-10-23)
 - [x] #41 Opening Now Playing no longer makes the art jump: its layout ignores the mini player's height, it slides up over an opaque background while the screen below holds still (`screenBottomPadding`, NavHost transitions) (merged 2026-10-23)
 - [x] #50 Library filter in Settings: "minimum length" (off/15 s/30 s/1 min/2 min sheet, default 30 s) and "excluded folders" (screen listing the folders that hold songs, with a checkbox each; excluded folders and their subfolders are hidden at once, the storage root cannot be excluded) (landed 2026-10-26)
+- [x] #49 Volume normalization (ReplayGain): Settings > Audio "Volume normalization" row (off / track / album, default track) opens a choice sheet; the saved mode is applied by the i49-a audio processor right away (landed 2026-10-26)
 
 Not included, deliberately: the three Figma-only documentation boards (component sheet, motion frame-strips, notification spec) and the Settings board.
 
@@ -132,9 +133,9 @@ Not included, deliberately: the three Figma-only documentation boards (component
 - [ ] Home screen widget.
 - [ ] Equalizer / audio effects.
   - [x] i16 System equalizer link (issue #16) — see docs/handoffs/i16.md. Depends on nothing. An `eq` link in Now Playing opens Android's own audio effects panel for Sonata's audio session; hidden when the phone has no panel. No in-app equalizer.
-- [ ] Volume normalization (ReplayGain, issue #49).
+- [x] Volume normalization (ReplayGain, issue #49).
   - [x] i49-a ReplayGain in playback - see docs/handoffs/i49-a-replaygain-playback.md. Depends on nothing. Reads track/album ReplayGain tags from Media3's own metadata, applies the gain in an audio processor (no boost past the peak), saved mode off/track/album, default track.
-  - [ ] i49-b ReplayGain setting row - see docs/handoffs/i49-b-replaygain-settings.md. Depends on i49-a. Settings > Audio row "Volume normalization" with off / track / album.
+  - [x] i49-b ReplayGain setting row - see docs/handoffs/i49-b-replaygain-settings.md. Depends on i49-a. Settings > Audio row "Volume normalization" with off / track / album. Landed 2026-10-26 (PR `claude/i49-b-replaygain-settings`, status in docs/status/i49-b.md): the choice opens a bottom sheet (same pattern as minimum length) instead of the handoff's dropdown, since the app has no DropdownMenus left.
 - [ ] Listening stats, the "edition" page (issue #59).
   - [ ] i59-a Listening stats, data layer - see docs/handoffs/i59-a-stats-data.md. Depends on i52. Pure `computeStats` over the listened plays in `listens` + `tracks()`: calendar ranges week (from Monday)/month/year/all time in the phone's zone, top 5 tracks/artists/albums, total listened time, busiest day; `StatsRepository.stats(range)`; one new DAO range query, no schema change.
   - [ ] i59-b Listening stats screen - see docs/handoffs/i59-b-stats-edition-screen.md. Depends on i59-a. Newspaper-style page (ghost word EDITION, accent rule, dashed dividers, ledger rows) opened from the Settings > Library listening history row; week/month/year/all time underline links, default month; empty state per range; display-only rows.

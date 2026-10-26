@@ -8,6 +8,7 @@ import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
+import com.fadhli.sonata.playback.ReplayGainMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +26,10 @@ import kotlinx.coroutines.launch
  *
  * The two library filter rows (i50-b) follow the saved minimum length and excluded folders, so a value chosen
  * in a sheet or on the Excluded folders screen shows up here as soon as the store has it.
+ *
+ * The Audio section's volume normalization row (i49-b) follows [PreferencesRepository.replayGainMode]. It shows
+ * TRACK (the default) until the store answers, never a blank; a choice in its sheet is saved through
+ * [onVolumeNormalizationSelected] and shows up when the store emits it.
  */
 class SettingsViewModel(
     mediaLibraryRepository: MediaLibraryRepository,
@@ -35,6 +40,11 @@ class SettingsViewModel(
 ) : ViewModel() {
 
     private val version: AppVersion = versionProvider.appVersion()
+
+    /** Saves the ReplayGain mode chosen in the volume normalization sheet (i49-b). */
+    fun onVolumeNormalizationSelected(mode: ReplayGainMode) {
+        viewModelScope.launch { preferencesRepository.setReplayGainMode(mode) }
+    }
 
     /** Saves the minimum track length (seconds, 0 = off) chosen in the minimum-length sheet. */
     fun onMinDurationSelected(seconds: Int) {
@@ -54,7 +64,8 @@ class SettingsViewModel(
         listenedCount,
         preferencesRepository.minDurationSeconds,
         preferencesRepository.excludedFolders,
-    ) { tracks, listened, minDuration, excluded ->
+        preferencesRepository.replayGainMode,
+    ) { tracks, listened, minDuration, excluded, replayGain ->
         SettingsUiState(
             sections = buildSettingsSections(
                 version = version,
@@ -63,6 +74,7 @@ class SettingsViewModel(
                 equalizerAvailable = equalizerAvailable,
                 minDurationSeconds = minDuration,
                 excludedFolderCount = excluded.size,
+                replayGainMode = replayGain,
             ),
         )
     }.stateIn(
@@ -76,6 +88,7 @@ class SettingsViewModel(
                 equalizerAvailable = equalizerAvailable,
                 minDurationSeconds = DEFAULT_MIN_DURATION_SECONDS,
                 excludedFolderCount = 0,
+                replayGainMode = ReplayGainMode.TRACK,
             ),
         ),
     )

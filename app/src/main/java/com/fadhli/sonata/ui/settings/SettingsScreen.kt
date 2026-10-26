@@ -20,12 +20,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
+import com.fadhli.sonata.playback.ReplayGainMode
 import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.SectionHeader
 import com.fadhli.sonata.ui.common.rememberOpenSystemEqualizer
 import com.fadhli.sonata.ui.common.showsDividerAfter
 import com.fadhli.sonata.ui.sheets.MinimumLengthSheet
+import com.fadhli.sonata.ui.sheets.VolumeNormalizationSheet
 import com.fadhli.sonata.ui.sheets.minimumLengthLabel
+import com.fadhli.sonata.ui.sheets.volumeNormalizationValueLabel
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataTheme
 
@@ -38,7 +41,9 @@ import com.fadhli.sonata.ui.theme.SonataTheme
  * and inert while [isRescanning] is true.
  *
  * The minimum-length row opens [MinimumLengthSheet] (its open flag is screen-local UI state, not app state); the
- * choice goes out through [onMinDurationSelected]. The excluded-folders row calls [onExcludedFoldersClick].
+ * choice goes out through [onMinDurationSelected]. The excluded-folders row calls [onExcludedFoldersClick]. The
+ * volume normalization row (i49-b) opens [VolumeNormalizationSheet] the same way; its choice goes out through
+ * [onVolumeNormalizationSelected].
  */
 @Composable
 fun SettingsScreen(
@@ -48,16 +53,23 @@ fun SettingsScreen(
     onLicensesClick: () -> Unit,
     onMinDurationSelected: (Int) -> Unit = {},
     onExcludedFoldersClick: () -> Unit = {},
+    onVolumeNormalizationSelected: (ReplayGainMode) -> Unit = {},
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Hoisted out of the rows: one activity-result launcher for the screen, not one per row.
     val openEqualizer = rememberOpenSystemEqualizer()
     var minimumLengthSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var volumeNormalizationSheetOpen by rememberSaveable { mutableStateOf(false) }
     val minimumLengthSeconds = state.sections.asSequence()
         .flatMap { it.rows.asSequence() }
         .filterIsInstance<SettingsRow.MinimumLength>()
         .firstOrNull()?.seconds ?: DEFAULT_MIN_DURATION_SECONDS
+    // TRACK until the preference answers, the same default the ViewModel starts from.
+    val replayGainMode = state.sections.asSequence()
+        .flatMap { it.rows.asSequence() }
+        .filterIsInstance<SettingsRow.VolumeNormalization>()
+        .firstOrNull()?.mode ?: ReplayGainMode.TRACK
     Column(modifier = modifier.fillMaxSize()) {
         header()
         LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -78,6 +90,7 @@ fun SettingsScreen(
                         onEqualizer = openEqualizer,
                         onMinimumLength = { minimumLengthSheetOpen = true },
                         onExcludedFolders = onExcludedFoldersClick,
+                        onVolumeNormalization = { volumeNormalizationSheetOpen = true },
                     )
                 }
             }
@@ -88,6 +101,13 @@ fun SettingsScreen(
             selectedSeconds = minimumLengthSeconds,
             onSelect = onMinDurationSelected,
             onDismiss = { minimumLengthSheetOpen = false },
+        )
+    }
+    if (volumeNormalizationSheetOpen) {
+        VolumeNormalizationSheet(
+            selectedMode = replayGainMode,
+            onSelect = onVolumeNormalizationSelected,
+            onDismiss = { volumeNormalizationSheetOpen = false },
         )
     }
 }
@@ -102,6 +122,7 @@ private fun SettingsRowItem(
     onEqualizer: () -> Unit,
     onMinimumLength: () -> Unit,
     onExcludedFolders: () -> Unit,
+    onVolumeNormalization: () -> Unit,
 ) {
     val valueStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     when (row) {
@@ -154,6 +175,24 @@ private fun SettingsRowItem(
             onClick = onEqualizer,
             showDivider = showDivider,
         )
+        is SettingsRow.VolumeNormalization -> {
+            val value = volumeNormalizationValueLabel(row.mode)
+            LedgerRow(
+                title = stringResource(R.string.settings_label_volume_normalization),
+                onClick = onVolumeNormalization,
+                showDivider = showDivider,
+                // TalkBack reads "Volume normalization, track", then the hint that it opens a choice.
+                description = stringResource(R.string.settings_volume_normalization_description, value),
+                onClickLabel = stringResource(R.string.settings_volume_normalization_action),
+                trailing = {
+                    Text(
+                        text = value,
+                        style = valueStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+        }
         is SettingsRow.MinimumLength -> LedgerRow(
             title = stringResource(R.string.settings_label_minimum_length),
             onClick = onMinimumLength,
@@ -202,6 +241,7 @@ private fun SettingsRow.stableKey(): String = when (this) {
     SettingsRow.Rescan -> "rescan"
     SettingsRow.Licenses -> "licenses"
     SettingsRow.Equalizer -> "equalizer"
+    is SettingsRow.VolumeNormalization -> "volume-normalization"
     is SettingsRow.MinimumLength -> "minimum-length"
     is SettingsRow.ExcludedFolders -> "excluded-folders"
 }

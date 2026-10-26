@@ -1,10 +1,14 @@
 package com.fadhli.sonata.ui.settings
 
+import com.fadhli.sonata.playback.ReplayGainMode
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 
-/** The pure section builder (i15-a): order, About rows from a given version, Library track count, no Audio yet. */
+/**
+ * The pure section builder (i15-a): order, About rows from a given version, Library track count. The Audio section
+ * (i49-b) is always present: its first row is the volume normalization row, then the equalizer row when a panel exists.
+ */
 class SettingsSectionsTest {
 
     private val version = AppVersion(appName = "Sonata", versionName = "0.2.31", versionCode = 131L)
@@ -17,10 +21,16 @@ class SettingsSectionsTest {
     }
 
     @Test
-    fun sections_areAboutLibraryThenLicenses_inOrder() {
+    fun sections_areAboutLibraryAudioThenLicenses_inOrder() {
+        // The Audio section is there even without an equalizer panel (i49-b): it holds the normalization row.
         val sections = buildSettingsSections(version, trackCount = 42)
         assertThat(sections.map { it.title })
-            .containsExactly(SettingsSectionTitle.ABOUT, SettingsSectionTitle.LIBRARY, SettingsSectionTitle.LICENSES)
+            .containsExactly(
+                SettingsSectionTitle.ABOUT,
+                SettingsSectionTitle.LIBRARY,
+                SettingsSectionTitle.AUDIO,
+                SettingsSectionTitle.LICENSES,
+            )
             .inOrder()
     }
 
@@ -73,7 +83,7 @@ class SettingsSectionsTest {
     @Test
     fun libraryRows_areTrackCountThenListeningHistoryThenRescan() {
         // The listening-history row (i52) sits directly after the track count; Rescan (i14) follows it, and the
-        // two i50-b filter rows come after Rescan. The Audio section is only added when the equalizer panel is available.
+        // two i50-b filter rows come after Rescan. The Audio section is not part of the Library section.
         val library = buildSettingsSections(version, trackCount = 42, listenedCount = 7)
             .section(SettingsSectionTitle.LIBRARY)
         assertThat(library.rows)
@@ -124,33 +134,61 @@ class SettingsSectionsTest {
             .inOrder()
     }
 
+    /** The Audio section's rows (i49-b). */
+    private fun audioRows(sections: List<SettingsSection>): List<SettingsRow> =
+        sections.section(SettingsSectionTitle.AUDIO).rows
+
     @Test
-    fun noAudioSection_whileNoEqualizerIsAvailable() {
-        val sections = buildSettingsSections(version, trackCount = 42)
-        assertThat(sections.map { it.title })
-            .containsExactly(SettingsSectionTitle.ABOUT, SettingsSectionTitle.LIBRARY, SettingsSectionTitle.LICENSES)
-            .inOrder()
-        assertWithMessage("no Audio section").that(sections.map { it.title.name }).doesNotContain("AUDIO")
+    fun audioSection_isAlwaysPresent_betweenLibraryAndLicenses_withOrWithoutTheEqualizer() {
+        // i49-b: the Audio section no longer depends on the equalizer panel; the normalization row is always there.
+        listOf(false, true).forEach { equalizer ->
+            val sections = buildSettingsSections(version, trackCount = 42, equalizerAvailable = equalizer)
+            assertWithMessage("section order, equalizerAvailable=$equalizer")
+                .that(sections.map { it.title })
+                .containsExactly(
+                    SettingsSectionTitle.ABOUT,
+                    SettingsSectionTitle.LIBRARY,
+                    SettingsSectionTitle.AUDIO,
+                    SettingsSectionTitle.LICENSES,
+                )
+                .inOrder()
+        }
     }
 
     @Test
-    fun audioSection_isBetweenLibraryAndLicenses_whenEqualizerIsAvailable() {
-        val sections = buildSettingsSections(version, trackCount = 42, equalizerAvailable = true)
-        assertThat(sections.map { it.title })
-            .containsExactly(
-                SettingsSectionTitle.ABOUT,
-                SettingsSectionTitle.LIBRARY,
-                SettingsSectionTitle.AUDIO,
-                SettingsSectionTitle.LICENSES,
-            )
-            .inOrder()
+    fun audioSection_withoutEqualizer_holdsOnlyTheVolumeNormalizationRow_defaultingToTrack() {
+        // No replayGainMode given: the default (TRACK) is what the row carries. No equalizer row without a panel.
+        val audio = audioRows(buildSettingsSections(version, trackCount = 42, equalizerAvailable = false))
+        assertThat(audio).containsExactly(SettingsRow.VolumeNormalization(ReplayGainMode.TRACK))
     }
 
     @Test
-    fun audioSection_holdsOnlyTheEqualizerRow() {
-        val audio = buildSettingsSections(version, trackCount = 42, equalizerAvailable = true)
-            .section(SettingsSectionTitle.AUDIO)
-        assertThat(audio.rows).containsExactly(SettingsRow.Equalizer)
+    fun audioSection_withEqualizer_holdsVolumeNormalizationRowThenEqualizerRow() {
+        val audio = audioRows(buildSettingsSections(version, trackCount = 42, equalizerAvailable = true))
+        assertThat(audio).containsExactly(
+            SettingsRow.VolumeNormalization(ReplayGainMode.TRACK),
+            SettingsRow.Equalizer,
+        ).inOrder()
+    }
+
+    @Test
+    fun volumeNormalizationRow_carriesTheGivenMode_offTrackAlbum_withAndWithoutEqualizer() {
+        // The row carries the saved mode unchanged; its label ("off", "track", "album") is the composable's job.
+        ReplayGainMode.values().forEach { mode ->
+            listOf(false, true).forEach { equalizer ->
+                val audio = audioRows(
+                    buildSettingsSections(
+                        version,
+                        trackCount = 42,
+                        equalizerAvailable = equalizer,
+                        replayGainMode = mode,
+                    ),
+                )
+                assertWithMessage("normalization row for $mode, equalizerAvailable=$equalizer")
+                    .that(audio.firstOrNull())
+                    .isEqualTo(SettingsRow.VolumeNormalization(mode))
+            }
+        }
     }
 
     // --- i50-b: the two library filter rows (minimum length, excluded folders) ---
@@ -206,7 +244,12 @@ class SettingsSectionsTest {
     fun libraryFilterRows_addNoNewSection_theyLiveInLibrary() {
         val sections = buildSettingsSections(version, trackCount = 42, minDurationSeconds = 15, excludedFolderCount = 2)
         assertThat(sections.map { it.title })
-            .containsExactly(SettingsSectionTitle.ABOUT, SettingsSectionTitle.LIBRARY, SettingsSectionTitle.LICENSES)
+            .containsExactly(
+                SettingsSectionTitle.ABOUT,
+                SettingsSectionTitle.LIBRARY,
+                SettingsSectionTitle.AUDIO,
+                SettingsSectionTitle.LICENSES,
+            )
             .inOrder()
         assertThat(libraryRows(sections)).containsAtLeast(
             SettingsRow.MinimumLength(15),

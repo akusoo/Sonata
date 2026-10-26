@@ -56,6 +56,7 @@ import com.fadhli.sonata.ui.nowplaying.NowPlayingScreen
 import com.fadhli.sonata.ui.nowplaying.NowPlayingUiState
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
+import com.fadhli.sonata.playback.ReplayGainMode
 import com.fadhli.sonata.ui.queue.QueueScreen
 import com.fadhli.sonata.ui.search.SearchScreen
 import com.fadhli.sonata.ui.search.SearchUiState
@@ -73,6 +74,7 @@ import com.fadhli.sonata.ui.settings.buildSettingsSections
 import com.fadhli.sonata.ui.sheets.MinimumLengthSheet
 import com.fadhli.sonata.ui.sheets.SortFilterSheet
 import com.fadhli.sonata.ui.sheets.TrackOverflowSheet
+import com.fadhli.sonata.ui.sheets.VolumeNormalizationSheet
 import com.fadhli.sonata.ui.theme.SonataPaper
 import com.fadhli.sonata.ui.theme.SonataTheme
 import android.content.Context
@@ -464,6 +466,39 @@ class ScreenshotTest {
     @Test
     fun settings_minimumLengthSheet() = shoot("settings_minimum_length_sheet") {
         MinimumLengthSheet(selectedSeconds = 30, onSelect = {}, onDismiss = {})
+    }
+
+    // i49-b: the Audio section with the volume normalization row, at 1.3x: the row must stay one line of
+    // title and value, and the Audio section must still fit at 390dp.
+    @Test
+    fun settings_screen_audio_fontScale1_3() = shoot("settings_screen_audio_font1_3", fontScale = 1.3f) {
+        SettingsScreen(
+            state = SettingsUiState(
+                sections = buildSettingsSections(
+                    version = AppVersion(appName = "Sonata", versionName = "0.2.31", versionCode = 131L),
+                    trackCount = 128,
+                    listenedCount = 42,
+                    equalizerAvailable = true,
+                    replayGainMode = ReplayGainMode.ALBUM,
+                ),
+            ),
+            isRescanning = false,
+            onRescan = {},
+            onLicensesClick = {},
+            header = {
+                RouteHeader(
+                    route = ROUTE_SETTINGS,
+                    onTabClick = {},
+                    onSearchClick = {},
+                    onBackClick = {},
+                )
+            },
+        )
+    }
+
+    @Test
+    fun settings_volumeNormalizationSheet() = shoot("settings_volume_normalization_sheet") {
+        VolumeNormalizationSheet(selectedMode = ReplayGainMode.ALBUM, onSelect = {}, onDismiss = {})
     }
 
     private val excludedFolderRows = listOf(

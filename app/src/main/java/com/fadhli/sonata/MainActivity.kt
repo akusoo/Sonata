@@ -589,6 +589,7 @@ class MainActivity : ComponentActivity() {
                                             onRescan = app.libraryRescanCoordinator::rescan,
                                             onLicensesClick = { navController.navigate(ROUTE_LICENSES) { launchSingleTop = true } },
                                             onMinDurationSelected = settingsViewModel::onMinDurationSelected,
+                                            onVolumeNormalizationSelected = settingsViewModel::onVolumeNormalizationSelected,
                                             onExcludedFoldersClick = {
                                                 navController.navigate(ROUTE_EXCLUDED_FOLDERS) { launchSingleTop = true }
                                             },

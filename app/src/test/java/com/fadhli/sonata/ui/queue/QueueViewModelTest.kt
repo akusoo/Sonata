@@ -32,7 +32,7 @@ class QueueViewModelTest {
     private val inLibrary = mockk<Track>(relaxed = true) { every { id } returns 7L }
     private val other = mockk<Track>(relaxed = true) { every { id } returns 8L }
     private val library = mockk<MediaLibraryRepository> {
-        every { tracks() } returns flowOf(listOf(other, inLibrary))
+        every { allTracks() } returns flowOf(listOf(other, inLibrary))
     }
 
     private lateinit var viewModel: QueueViewModel

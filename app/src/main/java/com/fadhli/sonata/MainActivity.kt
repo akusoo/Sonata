@@ -535,7 +535,7 @@ class MainActivity : ComponentActivity() {
                                                 val currentId = playbackState.playback.currentTrack?.trackId
                                                 if (currentId != null) {
                                                     moreScope.launch {
-                                                        val found = app.mediaLibraryRepository.tracks().first()
+                                                        val found = app.mediaLibraryRepository.allTracks().first()
                                                             .firstOrNull { it.id == currentId }
                                                         if (found != null) {
                                                             overflowTrack = found

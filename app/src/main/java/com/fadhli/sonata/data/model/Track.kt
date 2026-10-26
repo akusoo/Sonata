@@ -37,6 +37,9 @@ import com.fadhli.sonata.data.library.splitArtists
  *   Kept only because [MediaItemFactory][com.fadhli.sonata.playback.toMediaItem]
  *   still puts it in [androidx.media3.common.MediaMetadata] for Media3/system
  *   UI consumers (notification, lock screen) that read artwork by URI.
+ * @property folder relative folder key, forward slashes with a trailing slash (e.g. `Music/Recordings/`),
+ *   "" for the storage root. Same key on every API level and volume (see `folderFromRelativePath` /
+ *   `folderFromDataPath`); used only by the library filter.
  */
 data class Track(
     val id: Long,
@@ -52,6 +55,5 @@ data class Track(
     val albumArtUri: Uri,
     val year: Int? = null,
     val artists: List<String> = splitArtists(artist),
-    // CONTRACT STUB (i50-a test-writer): relative folder key, e.g. "Music/Recordings/", "" = storage root.
     val folder: String = "",
 )

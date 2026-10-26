@@ -5,14 +5,18 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.data.library.LibraryFilter
 import com.fadhli.sonata.playback.RepeatMode
 import com.fadhli.sonata.ui.library.SortDirection
 import com.fadhli.sonata.ui.library.SortOrder
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -66,22 +70,39 @@ class PreferencesRepository(
         }
     }
 
-    // CONTRACT STUB (i50-a test-writer): library filter settings. Bodies are TODO until the implementer lands them.
+    /** Minimum track length in seconds below which a track is hidden; [DEFAULT_MIN_DURATION_SECONDS] until changed, 0 = off. */
+    val minDurationSeconds: Flow<Int> = dataStore.data.map { preferences ->
+        preferences[KEY_MIN_DURATION_SECONDS] ?: DEFAULT_MIN_DURATION_SECONDS
+    }.distinctUntilChanged()
 
-    /** Minimum track length in seconds, default DEFAULT_MIN_DURATION_SECONDS; 0 = off. */
-    val minDurationSeconds: Flow<Int> get() = TODO("i50-a stub: minDurationSeconds")
+    suspend fun setMinDurationSeconds(seconds: Int) {
+        dataStore.edit { preferences -> preferences[KEY_MIN_DURATION_SECONDS] = seconds.coerceAtLeast(0) }
+    }
 
-    suspend fun setMinDurationSeconds(seconds: Int): Unit = TODO("i50-a stub: setMinDurationSeconds")
+    /** Folder keys (e.g. "Music/Rec/") whose tracks are hidden, including their subfolders; empty until set. */
+    val excludedFolders: Flow<Set<String>> = dataStore.data.map { preferences ->
+        preferences[KEY_EXCLUDED_FOLDERS] ?: emptySet()
+    }.distinctUntilChanged()
 
-    /** Excluded folder keys (e.g. "Music/Rec/"), default empty. */
-    val excludedFolders: Flow<Set<String>> get() = TODO("i50-a stub: excludedFolders")
+    suspend fun addExcludedFolder(folder: String) {
+        dataStore.edit { preferences ->
+            preferences[KEY_EXCLUDED_FOLDERS] = (preferences[KEY_EXCLUDED_FOLDERS] ?: emptySet()) + folder
+        }
+    }
 
-    suspend fun addExcludedFolder(folder: String): Unit = TODO("i50-a stub: addExcludedFolder")
+    suspend fun removeExcludedFolder(folder: String) {
+        dataStore.edit { preferences ->
+            preferences[KEY_EXCLUDED_FOLDERS] = (preferences[KEY_EXCLUDED_FOLDERS] ?: emptySet()) - folder
+        }
+    }
 
-    suspend fun removeExcludedFolder(folder: String): Unit = TODO("i50-a stub: removeExcludedFolder")
-
-    /** Both filter settings as one value for the repository to subscribe to. */
-    val libraryFilter: Flow<LibraryFilter> get() = TODO("i50-a stub: libraryFilter")
+    /** Both filter settings as one value (one DataStore read) for [com.fadhli.sonata.data.library.MediaLibraryRepository]. */
+    val libraryFilter: Flow<LibraryFilter> = dataStore.data.map { preferences ->
+        LibraryFilter(
+            minDurationSeconds = preferences[KEY_MIN_DURATION_SECONDS] ?: DEFAULT_MIN_DURATION_SECONDS,
+            excludedFolders = preferences[KEY_EXCLUDED_FOLDERS] ?: emptySet(),
+        )
+    }.distinctUntilChanged()
 
     /** Whether the library is currently filtered to favorites only, defaulting to false. */
     val favoritesOnly: Flow<Boolean> = dataStore.data.map { preferences ->
@@ -160,6 +181,8 @@ private val KEY_SORT_ORDER = stringPreferencesKey("sort_order")
 // internal (not private) so PreferencesRepositoryTest can write an unknown raw value under it.
 internal val KEY_SORT_DIRECTION = stringPreferencesKey("sort_direction")
 private val KEY_FAVORITES_ONLY = booleanPreferencesKey("favorites_only")
+private val KEY_MIN_DURATION_SECONDS = intPreferencesKey("library_min_duration_seconds")
+private val KEY_EXCLUDED_FOLDERS = stringSetPreferencesKey("library_excluded_folders")
 private val KEY_QUEUE_TRACK_IDS = stringPreferencesKey("last_played_queue_track_ids")
 private val KEY_CURRENT_INDEX = longPreferencesKey("last_played_current_index")
 private val KEY_POSITION_MS = longPreferencesKey("last_played_position_ms")

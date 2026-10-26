@@ -22,6 +22,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -34,11 +35,17 @@ import kotlinx.coroutines.launch
  * Reads the device's local music library from [MediaStore].
  *
  * `MediaStore` is the single source of truth for what tracks exist — this
- * repository never keeps a list past its use: [tracks] shares one live query among its subscribers and drops it
- * shortly after the last one leaves. [tracks] re-queries
+ * repository never keeps a list past its use: [allTracks] shares one live query among its subscribers and drops
+ * it shortly after the last one leaves. It re-queries
  * whenever the audio media collection changes (via a [ContentObserver]), so
  * a collector's view of the library converges on what MediaStore currently
  * reports rather than drifting from it (see `docs/ARCHITECTURE.md`).
+ *
+ * [tracks] is the library the user sees: [allTracks] with the user's library filter (minimum length,
+ * excluded folders) applied, once, here. Every screen and every derived list ([albums], [artists],
+ * [tracksForAlbum], [tracksForArtist]) goes through it. [allTracks] is the raw list, only for looking up
+ * something already playing that the filter may hide (Now Playing, the queue). The filter only hides: it
+ * never touches the stored favorites, playlists or play counts.
  *
  * Manual constructor injection, no DI framework — matches
  * `docs/CONVENTIONS.md`. This class has no interface; it's the only
@@ -64,13 +71,22 @@ class MediaLibraryRepository(
     private val observerHandler: Handler = Handler(Looper.getMainLooper()),
     // The scope the shared track flow lives in (see [tracks]); tests pass a virtual-time scope.
     private val sharingScope: CoroutineScope = CoroutineScope(SupervisorJob() + ioDispatcher),
-    // CONTRACT STUB (i50-a test-writer): the library filter. Not applied yet, see tracks().
+    // The user's library filter (a DataStore-backed flow in production), combined with the track list in
+    // [tracks]. Defaults to "no filter" so tests and simple callers need not supply one.
     private val libraryFilter: Flow<LibraryFilter> = flowOf(LibraryFilter.NONE),
 ) {
 
     /**
-     * All music tracks on the device. Emits once on subscribe and again
-     * every time MediaStore's external audio collection changes.
+     * The music tracks the user sees: [allTracks] minus what the library filter hides (see
+     * [applyLibraryFilter]). Emits once on subscribe, again every time MediaStore's external audio
+     * collection changes, and again whenever the filter changes (a recombine, never a re-query).
+     * Shared like [allTracks], so N screens run one filter, not N. Use this for anything that lists tracks.
+     */
+    fun tracks(): Flow<List<Track>> = filteredTracks
+
+    /**
+     * Every music track on the device, unfiltered. Only for resolving a track that is already playing or
+     * queued, which the library filter may hide; anything that lists tracks uses [tracks].
      *
      * ONE query and ONE [ContentObserver] serve every subscriber (the Tracks, Albums and Artists tabs, Search,
      * the detail screens, playlists, favorites, the shuffle button): the flow is shared, with the latest list
@@ -80,10 +96,21 @@ class MediaLibraryRepository(
      * Callers must hold the media permission before collecting: a failing query is not delivered to a collector
      * but to the sharing scope.
      */
-    fun tracks(): Flow<List<Track>> = sharedTracks
+    fun allTracks(): Flow<List<Track>> = sharedTracks
 
-    // CONTRACT STUB (i50-a test-writer): raw, unfiltered shared list. Body is TODO until the implementer lands it.
-    fun allTracks(): Flow<List<Track>> = TODO("i50-a stub: allTracks()")
+    private val filteredTracks: Flow<List<Track>> by lazy {
+        combine(sharedTracks, libraryFilter, ::applyLibraryFilter)
+            .flowOn(ioDispatcher)
+            // Same failure handling as sharedTracks, and one filter pass for all subscribers. No grace period of
+            // its own: sharedTracks already holds the 5 s, so stacking a second one here would keep the
+            // observer registered for 10 s. Re-starting this cheap combine inside that window re-queries nothing.
+            .catch { error -> Log.w("MediaLibraryRepository", "Track filter failed", error) }
+            .shareIn(
+                scope = sharingScope,
+                started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 0, replayExpirationMillis = 0),
+                replay = 1,
+            )
+    }
 
     private val sharedTracks: Flow<List<Track>> by lazy {
         observeTracks()
@@ -146,12 +173,12 @@ class MediaLibraryRepository(
         val tracks = mutableListOf<Track>()
         resolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-            TRACK_PROJECTION,
+            trackProjection(Build.VERSION.SDK_INT),
             MUSIC_ONLY_SELECTION,
             null,
             DEFAULT_SORT_ORDER,
         )?.use { cursor ->
-            val columns = TrackColumns(cursor)
+            val columns = TrackColumns(cursor, Build.VERSION.SDK_INT)
             while (cursor.moveToNext()) {
                 tracks += cursor.toTrack(columns)
             }
@@ -166,7 +193,7 @@ private const val MUSIC_ONLY_SELECTION = "${MediaStore.Audio.Media.IS_MUSIC} != 
 
 private const val DEFAULT_SORT_ORDER = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
 
-private val TRACK_PROJECTION = arrayOf(
+private val BASE_PROJECTION = arrayOf(
     MediaStore.Audio.Media._ID,
     MediaStore.Audio.Media.TITLE,
     MediaStore.Audio.Media.ARTIST,
@@ -183,12 +210,19 @@ private val ALBUM_ART_BASE_URI: Uri = Uri.parse("content://media/external/audio/
 
 internal const val UNKNOWN_TAG = "Unknown"
 
-// CONTRACT STUB (i50-a test-writer): the SDK-dependent projection. Body is TODO until the implementer lands it.
-internal fun trackProjection(sdkInt: Int): Array<String> = TODO("i50-a stub: trackProjection($sdkInt)")
+/** API 29 added `RELATIVE_PATH`; before it the folder has to come from the absolute `DATA` path. */
+private fun usesRelativePath(sdkInt: Int): Boolean = sdkInt >= Build.VERSION_CODES.Q
 
-/** [TRACK_PROJECTION] column indices, resolved once per query rather than once per row. */
-// CONTRACT STUB (i50-a test-writer): sdkInt is accepted but not read yet, so no folder column is resolved.
-internal class TrackColumns(cursor: Cursor, sdkInt: Int = Build.VERSION.SDK_INT) {
+/** The columns to query at [sdkInt]: [BASE_PROJECTION] plus the one folder column that level offers. */
+@Suppress("DEPRECATION") // DATA is deprecated from API 29 but is the only folder source on 26-28.
+internal fun trackProjection(sdkInt: Int): Array<String> =
+    BASE_PROJECTION + if (usesRelativePath(sdkInt)) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA
+
+/**
+ * [trackProjection] column indices, resolved once per query rather than once per row. [sdkInt] picks which
+ * folder column is resolved (and later read), passed in so the JVM tests can cover both branches.
+ */
+internal class TrackColumns(cursor: Cursor, sdkInt: Int) {
     val id = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
     val title = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
     val artist = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
@@ -199,6 +233,11 @@ internal class TrackColumns(cursor: Cursor, sdkInt: Int = Build.VERSION.SDK_INT)
     val track = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TRACK)
     val dateAdded = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
     val year = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.YEAR)
+    val folderFromRelativePath = usesRelativePath(sdkInt)
+    @Suppress("DEPRECATION")
+    val folder = cursor.getColumnIndexOrThrow(
+        if (folderFromRelativePath) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA,
+    )
 }
 
 /** Maps the cursor's current row to a [Track]. Internal (not private) so tests can call it directly. */
@@ -218,6 +257,9 @@ internal fun Cursor.toTrack(columns: TrackColumns): Track {
         contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id),
         albumArtUri = albumArtUriFor(albumId),
         year = yearOrNull(getInt(columns.year)),
+        folder = getString(columns.folder).let { raw ->
+            if (columns.folderFromRelativePath) folderFromRelativePath(raw) else folderFromDataPath(raw)
+        },
     )
 }
 

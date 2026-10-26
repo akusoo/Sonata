@@ -221,6 +221,8 @@ not re-query and the next cold subscriber always starts from a fresh query. `alb
 
 Library filter (i50-a): `tracks()` is the FILTERED library (minimum length and excluded folders from `PreferencesRepository.libraryFilter`, applied by the pure `applyLibraryFilter`), `allTracks()` is the raw MediaStore list. New screens that list tracks use `tracks()`; only code that must resolve a track that is already playing (Now Playing "more", Queue history replay) uses `allTracks()`. Still one query and one observer: the filtered flow is a cheap `combine` over the raw shared flow (own `shareIn` with no extra grace period, so the observer still goes 5 s after the last subscriber). `Track.folder` is a normalized relative path (`Music/Rec/`) from `RELATIVE_PATH` on API 29+ and `DATA` on API 26-28. Nothing in Room is touched by the filter: hidden tracks only stop showing.
 
+Genre (i54-a): normalized once in `toTrack` (`Track.genre`, via `normalizeGenre` in `data/library/Genres.kt`; GENRE column on API 30+, a Genres-table map built inside the same `queryTracks` on 26-29) and grouped by `genres()` / `tracksForGenre()`; nothing else parses genre strings.
+
 ### Manual rescan (i14, `data/library/LibraryRescanner`)
 
 `LibraryRescanner.rescan()` asks the system `MediaScannerConnection` to scan the public Music folder (audio files found by extension, the folder path itself as fallback) and returns once every path called back or after 30 s (`RescanResult(pathsSent, timedOut)`). It adds no MediaStore query: the list refreshes through the shared `tracks()` flow and its `ContentObserver`. The Android call is injected as a function so the logic is JVM-testable. `LibraryViewModel.rescan()` ignores a second call while one runs.

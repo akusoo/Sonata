@@ -452,4 +452,53 @@ class ScreenChromeTest {
         val result = activeNavTab("artistDetail/7")
         assertThat(result).isNull()
     }
+
+    // ====== Genre Detail Route (i54-a) ======
+
+    @Test
+    fun genreDetailRoute_buildsCorrectly() {
+        assertThat(genreDetailRoute(42)).isEqualTo("genreDetail/42")
+    }
+
+    @Test
+    fun genreDetailRoute_withZeroId() {
+        // 0 is NO_GENRE_ID, the "No genre" entry, so its route must be built like any other id.
+        assertThat(genreDetailRoute(0)).isEqualTo("genreDetail/0")
+    }
+
+    @Test
+    fun headerForRoute_genreDetail() {
+        val result = headerForRoute(genreDetailRoute(42))
+        assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
+        val back = result as ScreenHeader.Back
+        assertThat(back.target).isEqualTo(BackTarget.LIBRARY)
+        assertThat(back.ghostWord).isEqualTo("GENRE")
+        // The genre name is the screen's own title (a ScreenTitle is a fixed enum), as on album and artist detail.
+        assertThat(back.title).isNull()
+    }
+
+    @Test
+    fun headerForRoute_genreDetail_directString() {
+        val result = headerForRoute("genreDetail/7")
+        assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
+        val back = result as ScreenHeader.Back
+        assertThat(back.target).isEqualTo(BackTarget.LIBRARY)
+        assertThat(back.ghostWord).isEqualTo("GENRE")
+        assertThat(back.title).isNull()
+    }
+
+    @Test
+    fun headerForRoute_genreDetail_empty() {
+        assertThat(headerForRoute("genreDetail/")).isNull()
+    }
+
+    @Test
+    fun headerForRoute_genreDetail_nearMiss() {
+        assertThat(headerForRoute("genreDetailX/1")).isNull()
+    }
+
+    @Test
+    fun activeNavTab_genreDetail() {
+        assertThat(activeNavTab(genreDetailRoute(42))).isNull()
+    }
 }

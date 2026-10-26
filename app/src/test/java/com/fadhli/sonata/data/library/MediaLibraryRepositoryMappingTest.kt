@@ -447,6 +447,10 @@ class MediaLibraryRepositoryMappingTest {
         every { cursor.getString(10) } returns relativePath
         every { cursor.getString(11) } returns data
 
+        // GENRE (i54-a, API 30+): present but untagged here, so SDK 30+ calls resolve it.
+        every { cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.GENRE) } returns 12
+        every { cursor.getString(12) } returns null
+
         return cursor
     }
 }

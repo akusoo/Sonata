@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Artist
+import com.fadhli.sonata.data.model.Folder
 import com.fadhli.sonata.data.model.Genre
 import com.fadhli.sonata.data.model.NO_GENRE_ID
 import com.fadhli.sonata.data.model.Track
@@ -52,7 +53,7 @@ import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
 
 /**
- * Library screen with four sub-tabs under the header: Tracks, Albums, Artists, Genres
+ * Library screen with five sub-tabs under the header: Tracks, Albums, Artists, Genres, Folders
  * (see [LibrarySubTabRow]). The selected tab is plain saveable state that
  * starts on Tracks on every fresh entry; it is not persisted anywhere.
  *
@@ -64,9 +65,9 @@ import java.util.Locale
  *     [LibraryUiState.Loaded.favoritesOnly] (no tracks on the device vs. the
  *     favorites filter matching nothing).
  * - Most played: when [mostPlayed] has tracks and favorites-only is off, a quick-access strip heads the list ([MostPlayedRow]).
- * - Albums: [AlbumsGrid]; Artists: [ArtistsList]; Genres: [GenresList] (i54-a). Each collects its own flow only
- *   while its tab is showing, so a tab that is not open costs nothing.
- *   [onAlbumClick], [onArtistClick] and [onGenreClick] open the detail screens.
+ * - Albums: [AlbumsGrid]; Artists: [ArtistsList]; Genres: [GenresList] (i54-a); Folders: [FoldersList] (i54-b).
+ *   Each collects its own flow only while its tab is showing, so a tab that is not open costs nothing.
+ *   [onAlbumClick], [onArtistClick], [onGenreClick] and [onFolderClick] open the detail screens.
  */
 @Composable
 fun LibraryScreen(
@@ -74,6 +75,7 @@ fun LibraryScreen(
     albumsState: StateFlow<CollectionUiState<Album>>,
     artistsState: StateFlow<CollectionUiState<Artist>>,
     genresState: StateFlow<CollectionUiState<Genre>>,
+    foldersState: StateFlow<CollectionUiState<Folder>>,
     onTrackClick: (index: Int) -> Unit,
     onTrackOverflowClick: (index: Int) -> Unit = {},
     onFavoritesOnlyChange: (Boolean) -> Unit = {},
@@ -83,6 +85,7 @@ fun LibraryScreen(
     onAlbumClick: (Album) -> Unit = {},
     onArtistClick: (Artist) -> Unit = {},
     onGenreClick: (Genre) -> Unit = {},
+    onFolderClick: (Folder) -> Unit = {},
     mostPlayed: List<Track> = emptyList(),
     onMostPlayedClick: (index: Int) -> Unit = {},
     header: @Composable () -> Unit = {},
@@ -96,6 +99,7 @@ fun LibraryScreen(
     val albumsGridState = rememberLazyGridState()
     val artistsListState = rememberLazyListState()
     val genresListState = rememberLazyListState()
+    val foldersListState = rememberLazyListState()
 
     // The Sort & Filter sheet is local UI state: it only reads the current choices and reports `apply`.
     var showSortSheet by rememberSaveable { mutableStateOf(false) }
@@ -184,6 +188,24 @@ fun LibraryScreen(
                         )
                     } else {
                         GenresList(genres = current.items, onGenreClick = onGenreClick, listState = genresListState)
+                    }
+                }
+            }
+            LibraryTab.FOLDERS -> {
+                val folders by foldersState.collectAsStateWithLifecycle()
+                when (val current = folders) {
+                    is CollectionUiState.Loading -> LibraryLoading()
+                    is CollectionUiState.Loaded -> if (current.items.isEmpty()) {
+                        EmptyState(
+                            icon = SonataIcons.FolderOff,
+                            title = stringResource(R.string.library_folders_empty_title),
+                            body = stringResource(R.string.library_folders_empty_body),
+                            actionLabel = stringResource(R.string.library_rescan_action),
+                            onAction = onRescan,
+                            actionEnabled = !isRescanning,
+                        )
+                    } else {
+                        FoldersList(folders = current.items, onFolderClick = onFolderClick, listState = foldersListState)
                     }
                 }
             }
@@ -328,6 +350,11 @@ private val previewArtists = (1L..4L).map { id ->
     )
 }
 
+private val previewFolders = listOf(
+    Folder(id = 1L, path = "Music/", name = "Music", parentPath = "", trackCount = 14, durationMs = 3_600_000, representativeTrackId = 1L, representativeTrackUri = Uri.parse("content://media/external/audio/media/1")),
+    Folder(id = 2L, path = "Music/Ambient/Long Sessions/Disc 2/", name = "Disc 2", parentPath = "Music/Ambient/Long Sessions/", trackCount = 9, durationMs = 2_100_000, representativeTrackId = 2L, representativeTrackUri = Uri.parse("content://media/external/audio/media/2")),
+)
+
 private val previewGenres = listOf(
     Genre(id = 1L, name = "Ambient", trackCount = 12, representativeTrackId = 1L, representativeTrackUri = Uri.parse("content://media/external/audio/media/1")),
     Genre(id = 2L, name = "Rock", trackCount = 31, representativeTrackId = 2L, representativeTrackUri = Uri.parse("content://media/external/audio/media/2")),
@@ -341,6 +368,7 @@ private fun LibraryPreview(
     albums: CollectionUiState<Album> = CollectionUiState.Loaded(previewAlbums),
     artists: CollectionUiState<Artist> = CollectionUiState.Loaded(previewArtists),
     genres: CollectionUiState<Genre> = CollectionUiState.Loaded(previewGenres),
+    folders: CollectionUiState<Folder> = CollectionUiState.Loaded(previewFolders),
 ) {
     SonataTheme {
         LibraryScreen(
@@ -348,6 +376,7 @@ private fun LibraryPreview(
             albumsState = MutableStateFlow(albums),
             artistsState = MutableStateFlow(artists),
             genresState = MutableStateFlow(genres),
+            foldersState = MutableStateFlow(folders),
             onTrackClick = {},
             header = { Text("Library") },
             initialTab = tab,
@@ -398,6 +427,11 @@ private fun LibraryScreenArtistsPreview() =
 @Composable
 private fun LibraryScreenGenresPreview() =
     LibraryPreview(LibraryUiState.Loaded(previewTracks), tab = LibraryTab.GENRES)
+
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
+@Composable
+private fun LibraryScreenFoldersPreview() =
+    LibraryPreview(LibraryUiState.Loaded(previewTracks), tab = LibraryTab.FOLDERS)
 
 @Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable

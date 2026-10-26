@@ -3,6 +3,7 @@ package com.fadhli.sonata.screenshot
 import android.net.Uri
 import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Artist
+import com.fadhli.sonata.data.model.Folder
 import com.fadhli.sonata.data.model.Genre
 import com.fadhli.sonata.data.model.NO_GENRE_ID
 import com.fadhli.sonata.data.model.Track
@@ -58,6 +59,18 @@ internal object ScreenshotFixtures {
             representativeTrackUri = Uri.parse("content://media/external/audio/media/$id"),
         )
     }
+
+    /**
+     * The Folders tab (i54-b): the storage root (name ""), a top-level folder, a nested one and one with a long
+     * path, whose parent is ellipsized at the start. Sorted by path, as the repository emits them.
+     */
+    val folders = listOf(
+        Folder(id = 201L, path = "", name = "", parentPath = "", trackCount = 2, durationMs = 420_000L, representativeTrackId = 5L, representativeTrackUri = Uri.parse("content://media/external/audio/media/5")),
+        Folder(id = 202L, path = "Music/", name = "Music", parentPath = "", trackCount = 4, durationMs = 1_100_000L, representativeTrackId = 1L, representativeTrackUri = Uri.parse("content://media/external/audio/media/1")),
+        Folder(id = 203L, path = "Music/Ambient/", name = "Ambient", parentPath = "Music/", trackCount = 12, durationMs = 2_900_000L, representativeTrackId = 2L, representativeTrackUri = Uri.parse("content://media/external/audio/media/2")),
+        Folder(id = 204L, path = "Music/Recordings/Field Notes/2024 Winter Sessions/Disc 2/", name = "Disc 2", parentPath = "Music/Recordings/Field Notes/2024 Winter Sessions/", trackCount = 9, durationMs = 3_600_000L, representativeTrackId = 3L, representativeTrackUri = Uri.parse("content://media/external/audio/media/3")),
+        Folder(id = 205L, path = "Podcasts/", name = "Podcasts", parentPath = "", trackCount = 6, durationMs = 5_400_000L, representativeTrackId = 4L, representativeTrackUri = Uri.parse("content://media/external/audio/media/4")),
+    )
 
     /** The Genres tab: square art, "N tracks", the "No genre" entry (null name) last. */
     val genres = listOf(

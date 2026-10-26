@@ -19,10 +19,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.fadhli.sonata.R
+import com.fadhli.sonata.data.model.Folder
 import com.fadhli.sonata.data.model.Genre
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.screenshot.ScreenshotFixtures.albums
 import com.fadhli.sonata.screenshot.ScreenshotFixtures.artists
+import com.fadhli.sonata.screenshot.ScreenshotFixtures.folders
 import com.fadhli.sonata.screenshot.ScreenshotFixtures.genres
 import com.fadhli.sonata.screenshot.ScreenshotFixtures.playback
 import com.fadhli.sonata.screenshot.ScreenshotFixtures.tracks
@@ -30,6 +32,8 @@ import com.fadhli.sonata.ui.common.ConfirmationDialog
 import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.detail.AlbumDetailScreen
 import com.fadhli.sonata.ui.detail.AlbumDetailUiState
+import com.fadhli.sonata.ui.detail.FolderDetailScreen
+import com.fadhli.sonata.ui.detail.FolderDetailUiState
 import com.fadhli.sonata.ui.detail.GenreDetailScreen
 import com.fadhli.sonata.ui.detail.GenreDetailUiState
 import com.fadhli.sonata.ui.icons.SonataIcons
@@ -129,6 +133,7 @@ class ScreenshotTest {
             albumsState = MutableStateFlow(CollectionUiState.Loaded(albums)),
             artistsState = MutableStateFlow(CollectionUiState.Loaded(artists)),
             genresState = MutableStateFlow(CollectionUiState.Loaded(genres)),
+            foldersState = MutableStateFlow(CollectionUiState.Loaded(folders)),
             onTrackClick = {},
             header = { Text("Library", Modifier.padding(16.dp)) },
             initialTab = tab,
@@ -189,6 +194,34 @@ class ScreenshotTest {
         fontScale = 1.3f,
         content = library(LibraryUiState.Loaded(tracks, setOf(1L, 3L))),
     )
+
+    // i54-b: the Folders tab. The long nested path's parent is ellipsized at the start, its end (and the count) stay.
+    @Test
+    fun library_folders() = shoot("library_folders", content = library(LibraryUiState.Loaded(tracks), LibraryTab.FOLDERS))
+
+    @Test
+    fun library_folders_fontScale1_3() = shoot(
+        "library_folders_font1_3",
+        fontScale = 1.3f,
+        content = library(LibraryUiState.Loaded(tracks), LibraryTab.FOLDERS),
+    )
+
+    @Test
+    fun folderDetail_withFavorite() = shoot("folder_detail_with_favorite") {
+        FolderDetailScreen(
+            state = FolderDetailUiState.Loaded(
+                folder = folders[3],
+                tracks = tracks.take(4),
+                favoriteTrackIds = setOf(2L),
+            ),
+            onPlayAll = {},
+            onShuffle = {},
+            onTrackClick = {},
+            onTrackOverflowClick = {},
+            onNotFound = {},
+            header = { Text("Folder", Modifier.padding(16.dp)) },
+        )
+    }
 
     @Test
     fun genreDetail_withFavorite() = shoot("genre_detail_with_favorite") {

@@ -501,4 +501,48 @@ class ScreenChromeTest {
     fun activeNavTab_genreDetail() {
         assertThat(activeNavTab(genreDetailRoute(42))).isNull()
     }
+
+    // ====== Folder Detail Route (i54-b) ======
+
+    @Test
+    fun folderDetailRoute_buildsCorrectly() {
+        assertThat(folderDetailRoute(42)).isEqualTo("folderDetail/42")
+    }
+
+    @Test
+    fun headerForRoute_folderDetail() {
+        // Literal route, so this fails on the header assertion (not on the route builder stub).
+        val result = headerForRoute("folderDetail/42")
+        assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
+        val back = result as ScreenHeader.Back
+        assertThat(back.target).isEqualTo(BackTarget.LIBRARY)
+        assertThat(back.ghostWord).isEqualTo("FOLDER")
+        // The folder name and full path are drawn by the screen body (ScreenTitle is a fixed enum), as on genre detail.
+        assertThat(back.title).isNull()
+    }
+
+    @Test
+    fun headerForRoute_folderDetail_directString() {
+        val result = headerForRoute("folderDetail/7")
+        assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
+        val back = result as ScreenHeader.Back
+        assertThat(back.target).isEqualTo(BackTarget.LIBRARY)
+        assertThat(back.ghostWord).isEqualTo("FOLDER")
+        assertThat(back.title).isNull()
+    }
+
+    @Test
+    fun headerForRoute_folderDetail_empty() {
+        assertThat(headerForRoute("folderDetail/")).isNull()
+    }
+
+    @Test
+    fun headerForRoute_folderDetail_nearMiss() {
+        assertThat(headerForRoute("folderDetailX/1")).isNull()
+    }
+
+    @Test
+    fun activeNavTab_folderDetail() {
+        assertThat(activeNavTab("folderDetail/7")).isNull()
+    }
 }

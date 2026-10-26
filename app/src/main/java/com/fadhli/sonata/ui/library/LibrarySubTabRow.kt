@@ -57,7 +57,7 @@ import com.fadhli.sonata.ui.theme.SonataTheme
 import kotlin.math.roundToInt
 
 /** The Library screen's sub-tabs, in display order. */
-enum class LibraryTab { TRACKS, ALBUMS, ARTISTS, GENRES }
+enum class LibraryTab { TRACKS, ALBUMS, ARTISTS, GENRES, FOLDERS }
 
 private val TAB_TARGET = 48.dp
 private val TAB_GAP = 22.dp
@@ -70,7 +70,7 @@ private data class TabBounds(val left: Int, val width: Int) {
 }
 
 /**
- * Tracks / Albums / Artists / Genres, under the Library header. Selected label in ink
+ * Tracks / Albums / Artists / Genres / Folders, under the Library header. Selected label in ink
  * with a 2dp ink underline; the others in ink-soft. The underline is ink, NOT
  * the accent: accent is reserved for the top-level nav (Library / Lists), and
  * this is a sibling of `NavLink`, not a reuse of it.
@@ -207,6 +207,7 @@ private fun SubTab(
             LibraryTab.ALBUMS -> R.string.library_tab_albums
             LibraryTab.ARTISTS -> R.string.library_tab_artists
             LibraryTab.GENRES -> R.string.library_tab_genres
+            LibraryTab.FOLDERS -> R.string.library_tab_folders
         },
     )
     val textColor by animateColorAsState(

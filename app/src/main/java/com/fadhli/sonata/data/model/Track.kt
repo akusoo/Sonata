@@ -39,7 +39,7 @@ import com.fadhli.sonata.data.library.splitArtists
  *   UI consumers (notification, lock screen) that read artwork by URI.
  * @property folder relative folder key, forward slashes with a trailing slash (e.g. `Music/Recordings/`),
  *   "" for the storage root. Same key on every API level and volume (see `folderFromRelativePath` /
- *   `folderFromDataPath`); used only by the library filter.
+ *   `folderFromDataPath`); the library filter and folder browsing key.
  */
 data class Track(
     val id: Long,

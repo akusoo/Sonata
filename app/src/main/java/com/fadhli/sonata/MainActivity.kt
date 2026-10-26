@@ -80,11 +80,15 @@ import com.fadhli.sonata.ui.detail.AlbumDetailScreen
 import com.fadhli.sonata.ui.detail.AlbumDetailViewModel
 import com.fadhli.sonata.ui.detail.ArtistDetailScreen
 import com.fadhli.sonata.ui.detail.ArtistDetailViewModel
+import com.fadhli.sonata.ui.detail.FolderDetailScreen
+import com.fadhli.sonata.ui.detail.FolderDetailUiState
+import com.fadhli.sonata.ui.detail.FolderDetailViewModel
 import com.fadhli.sonata.ui.detail.GenreDetailScreen
 import com.fadhli.sonata.ui.detail.GenreDetailUiState
 import com.fadhli.sonata.ui.detail.GenreDetailViewModel
 import com.fadhli.sonata.ui.navigation.ROUTE_ALBUM_DETAIL_PATTERN
 import com.fadhli.sonata.ui.navigation.ROUTE_ARTIST_DETAIL_PATTERN
+import com.fadhli.sonata.ui.navigation.ROUTE_FOLDER_DETAIL_PATTERN
 import com.fadhli.sonata.ui.navigation.ROUTE_GENRE_DETAIL_PATTERN
 import com.fadhli.sonata.ui.navigation.ROUTE_LIBRARY
 import com.fadhli.sonata.ui.navigation.ROUTE_EXCLUDED_FOLDERS
@@ -101,6 +105,7 @@ import com.fadhli.sonata.ui.navigation.ROUTE_SETTINGS
 import com.fadhli.sonata.ui.navigation.RouteHeader
 import com.fadhli.sonata.ui.navigation.albumDetailRoute
 import com.fadhli.sonata.ui.navigation.artistDetailRoute
+import com.fadhli.sonata.ui.navigation.folderDetailRoute
 import com.fadhli.sonata.ui.navigation.genreDetailRoute
 import com.fadhli.sonata.ui.navigation.navTabAction
 import com.fadhli.sonata.ui.navigation.navigateToSearch
@@ -487,6 +492,7 @@ class MainActivity : ComponentActivity() {
                                             albumsState = collectionsViewModel.albumsState,
                                             artistsState = collectionsViewModel.artistsState,
                                             genresState = collectionsViewModel.genresState,
+                                            foldersState = collectionsViewModel.foldersState,
                                             onTrackClick = { index ->
                                                 // playQueue hands the whole tapped list to
                                                 // the controller as the new queue, starting
@@ -518,6 +524,7 @@ class MainActivity : ComponentActivity() {
                                             onAlbumClick = { album -> navController.navigate(albumDetailRoute(album.id)) { launchSingleTop = true } },
                                             onArtistClick = { artist -> navController.navigate(artistDetailRoute(artist.id)) { launchSingleTop = true } },
                                             onGenreClick = { genre -> navController.navigate(genreDetailRoute(genre.id)) { launchSingleTop = true } },
+                                            onFolderClick = { folder -> navController.navigate(folderDetailRoute(folder.id)) { launchSingleTop = true } },
                                             onRescan = libraryViewModel::rescan,
                                             header = { NavControllerHeader(ROUTE_LIBRARY, navController) },
                                         )
@@ -891,6 +898,49 @@ class MainActivity : ComponentActivity() {
                                                 },
                                                 header = {
                                                     NavControllerHeader(genreDetailRoute(genreId), navController)
+                                                },
+                                            )
+                                        } else {
+                                            LaunchedEffect(Unit) { navController.popBackStack() }
+                                        }
+                                    }
+                                    // Folder detail (i54-b): reached from the Library's Folders tab. Same shape as genre
+                                    // detail: its rows open the track overflow sheet hosted here.
+                                    screen(
+                                        route = ROUTE_FOLDER_DETAIL_PATTERN,
+                                        scaffoldBottom = scaffoldBottom,
+                                        navBarBottom = navBarBottom,
+                                        arguments = listOf(navArgument("folderId") { type = NavType.LongType }),
+                                    ) { backStackEntry ->
+                                        val folderId = backStackEntry.arguments?.getLong("folderId")
+                                        if (folderId != null) {
+                                            val folderDetailViewModel: FolderDetailViewModel = viewModel(
+                                                key = "folderDetail_$folderId",
+                                                factory = FolderDetailViewModel.Factory(
+                                                    folderId,
+                                                    app.mediaLibraryRepository,
+                                                    app.favoriteRepository,
+                                                    app.playbackController,
+                                                ),
+                                            )
+                                            val folderDetailState by folderDetailViewModel.uiState
+                                                .collectAsStateWithLifecycle()
+                                            FolderDetailScreen(
+                                                state = folderDetailState,
+                                                onPlayAll = folderDetailViewModel::onPlayAll,
+                                                onShuffle = folderDetailViewModel::onShuffle,
+                                                onTrackClick = { index ->
+                                                    folderDetailViewModel.onTrackClick(index)
+                                                    openNowPlaying()
+                                                },
+                                                onTrackOverflowClick = { index ->
+                                                    overflowTrack = (folderDetailState as? FolderDetailUiState.Loaded)?.tracks?.getOrNull(index)
+                                                },
+                                                onNotFound = {
+                                                    navController.popBackStack(ROUTE_FOLDER_DETAIL_PATTERN, inclusive = true)
+                                                },
+                                                header = {
+                                                    NavControllerHeader(folderDetailRoute(folderId), navController)
                                                 },
                                             )
                                         } else {

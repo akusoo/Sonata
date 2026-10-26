@@ -20,6 +20,8 @@ internal const val ROUTE_ARTIST_DETAIL_PATTERN = "artistDetail/{artistId}"
 internal const val ROUTE_ARTIST_DETAIL_PREFIX = "artistDetail/"
 internal const val ROUTE_GENRE_DETAIL_PATTERN = "genreDetail/{genreId}"
 internal const val ROUTE_GENRE_DETAIL_PREFIX = "genreDetail/"
+internal const val ROUTE_FOLDER_DETAIL_PATTERN = "folderDetail/{folderId}"
+internal const val ROUTE_FOLDER_DETAIL_PREFIX = "folderDetail/"
 
 internal fun playlistDetailRoute(playlistId: Long) = "$ROUTE_PLAYLIST_DETAIL_PREFIX$playlistId"
 
@@ -30,3 +32,5 @@ internal fun albumDetailRoute(albumId: Long): String = "$ROUTE_ALBUM_DETAIL_PREF
 internal fun artistDetailRoute(artistId: Long): String = "$ROUTE_ARTIST_DETAIL_PREFIX$artistId"
 
 internal fun genreDetailRoute(genreId: Long): String = "$ROUTE_GENRE_DETAIL_PREFIX$genreId"
+
+internal fun folderDetailRoute(folderId: Long): String = "$ROUTE_FOLDER_DETAIL_PREFIX$folderId"

@@ -13,6 +13,7 @@ import android.provider.MediaStore
 import android.util.Log
 import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Artist
+import com.fadhli.sonata.data.model.Folder
 import com.fadhli.sonata.data.model.Genre
 import com.fadhli.sonata.data.model.Track
 import kotlinx.coroutines.CoroutineDispatcher
@@ -165,6 +166,9 @@ class MediaLibraryRepository(
     /** Genres derived from [tracks] (normalized once in `toTrack`), "No genre" last, see [deriveGenres]. */
     fun genres(): Flow<List<Genre>> = tracks().map(::deriveGenres).distinctUntilChanged()
 
+    /** Folders that directly hold songs, derived from the filtered [tracks], see [deriveFolders]. */
+    fun folders(): Flow<List<Folder>> = tracks().map(::deriveFolders).distinctUntilChanged()
+
     /**
      * Tracks in a single album, filtered and sorted per [tracksOfAlbum].
      * For use in Album detail screens.
@@ -182,6 +186,10 @@ class MediaLibraryRepository(
     /** Tracks of one genre, sorted per [tracksOfGenre]. For use in Genre detail screens. */
     fun tracksForGenre(genreId: Long): Flow<List<Track>> =
         tracks().map { tracksOfGenre(it, genreId) }.distinctUntilChanged()
+
+    /** Songs directly in one folder, sorted per [tracksOfFolder]. For use in Folder detail screens. */
+    fun tracksForFolder(folderId: Long): Flow<List<Track>> =
+        tracks().map { tracksOfFolder(it, folderId) }.distinctUntilChanged()
 
     private fun queryTracks(resolver: ContentResolver): List<Track> {
         val tracks = mutableListOf<Track>()

@@ -87,6 +87,7 @@ class LibraryTabsSemanticsTest {
                     albumsState = MutableStateFlow(CollectionUiState.Loaded(listOf(album))),
                     artistsState = MutableStateFlow(CollectionUiState.Loaded(listOf(artist))),
                     genresState = MutableStateFlow(CollectionUiState.Loaded(emptyList())),
+                    foldersState = MutableStateFlow(CollectionUiState.Loaded(emptyList())),
                     onTrackClick = onTrackClick,
                     onFavoritesOnlyChange = onFavoritesOnlyChange,
                     onTrackOverflowClick = onOverflow,

@@ -376,6 +376,23 @@
     <string name="header_title_excluded_folders">Excluded folders</string>
     <!-- i59-b: the stats ("edition") page header; the title is lowercase by design, like the rest of the UI copy. -->
     <string name="header_title_stats">stats</string>
+    <!-- i59-b: the stats page's range picker (underline links, one selectable group) and its empty state. -->
+    <string name="stats_range_group_description">time range</string>
+    <string name="stats_range_week">week</string>
+    <string name="stats_range_month">month</string>
+    <string name="stats_range_year">year</string>
+    <string name="stats_range_all_time">all time</string>
+    <string name="stats_empty_title">No listens yet</string>
+    <string name="stats_empty_body">Songs you listen to show up here.</string>
+    <string name="stats_empty_body_week">Songs you listen to show up here this week.</string>
+    <string name="stats_empty_body_month">Songs you listen to show up here this month.</string>
+    <string name="stats_empty_body_year">Songs you listen to show up here this year.</string>
+    <!-- Ghost word behind the empty state (decorative, hidden from TalkBack). -->
+    <string name="stats_empty_ghost_word">QUIET</string>
+    <string name="stats_busiest_day_label">busiest day</string>
+    <string name="stats_section_top_tracks">top tracks</string>
+    <string name="stats_section_top_artists">top artists</string>
+    <string name="stats_section_top_albums">top albums</string>
     <!-- The storage root (no folder) on the Excluded folders screen: it can be counted, not excluded -->
     <string name="excluded_folders_root">/ (storage root)</string>
     <plurals name="excluded_folders_song_count">

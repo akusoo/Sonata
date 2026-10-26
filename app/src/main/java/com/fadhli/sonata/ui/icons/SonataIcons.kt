@@ -277,6 +277,15 @@ object SonataIcons {
             arcToRelative(5f, 5f, 0f, false, true, 9.9f, -1f)
         }
     }
+
+    /** Three bars of rising height (a histogram), for the stats page's empty state. */
+    val Stats: ImageVector by lazy {
+        icon("Stats") {
+            moveTo(6f, 20f); lineTo(6f, 14f)
+            moveTo(12f, 20f); lineTo(12f, 4f)
+            moveTo(18f, 20f); lineTo(18f, 10f)
+        }
+    }
 }
 
 private fun icon(

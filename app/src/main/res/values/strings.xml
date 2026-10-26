@@ -421,4 +421,44 @@
     <string name="detail_folder_meta">%1$s · %2$s</string>
     <!-- Genre detail meta, e.g. "24 tracks · 1h 40m"; 1$ = track count, 2$ = duration -->
     <string name="detail_genre_meta">%1$s · %2$s</string>
+
+    <!-- M3U import and export (i55-b). Export: a playlist overflow sheet row. Import: the Lists link and its dialogs. -->
+    <string name="sheet_playlist_export">export .m3u</string>
+    <string name="playlist_import_link">import .m3u</string>
+    <string name="playlist_import_link_content_description">Import a .m3u playlist</string>
+    <string name="m3u_dialog_title">import playlist</string>
+    <string name="m3u_reading_caption">reading the file…</string>
+    <plurals name="m3u_preview_found">
+        <item quantity="one">%d song found</item>
+        <item quantity="other">%d songs found</item>
+    </plurals>
+    <plurals name="m3u_preview_not_found">
+        <item quantity="one">%d song not found</item>
+        <item quantity="other">%d songs not found</item>
+    </plurals>
+    <string name="m3u_preview_show">show</string>
+    <string name="m3u_preview_show_content_description">Show the songs not found</string>
+    <string name="m3u_preview_hide">hide</string>
+    <string name="m3u_preview_hide_content_description">Hide the songs not found</string>
+    <!-- 1$ = how many not-found lines are past the first 20 -->
+    <string name="m3u_preview_more">+%1$d more</string>
+    <string name="m3u_preview_import">import</string>
+    <string name="m3u_no_songs_body">no songs from this file are on your phone</string>
+    <!-- 1$ = the playlist name the file would take -->
+    <string name="m3u_conflict_body">a playlist named “%1$s” already exists</string>
+    <string name="m3u_conflict_replace">replace</string>
+    <string name="m3u_conflict_keep_both">keep both</string>
+    <!-- Snackbar after an import. 1$ = song count, 2$ = playlist name -->
+    <plurals name="m3u_imported">
+        <item quantity="one">imported %1$d song into %2$s</item>
+        <item quantity="other">imported %1$d songs into %2$s</item>
+    </plurals>
+    <!-- Snackbar after an export. 1$ = song count -->
+    <plurals name="m3u_exported">
+        <item quantity="one">exported %d song</item>
+        <item quantity="other">exported %d songs</item>
+    </plurals>
+    <string name="m3u_playlist_empty">playlist is empty</string>
+    <string name="m3u_export_failed">couldn\'t save the file</string>
+    <string name="m3u_import_failed">couldn\'t import the file</string>
 </resources>

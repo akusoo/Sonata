@@ -206,6 +206,19 @@ object SonataIcons {
         }
     }
 
+    /** A tray with an arrow leaving it, for export (the playlist's `export .m3u` row). */
+    val Export: ImageVector by lazy {
+        icon("Export") {
+            moveTo(21f, 15f); lineToRelative(0f, 4f)
+            arcToRelative(2f, 2f, 0f, false, true, -2f, 2f)
+            lineTo(5f, 21f)
+            arcToRelative(2f, 2f, 0f, false, true, -2f, -2f)
+            lineToRelative(0f, -4f)
+            moveTo(17f, 8f); lineTo(12f, 3f); lineTo(7f, 8f)
+            moveTo(12f, 3f); lineTo(12f, 15f)
+        }
+    }
+
     /** A square with a circle in it. */
     val Album: ImageVector by lazy {
         icon("Album") {

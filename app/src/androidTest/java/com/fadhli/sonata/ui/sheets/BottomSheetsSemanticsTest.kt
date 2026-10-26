@@ -98,6 +98,7 @@ class BottomSheetsSemanticsTest {
                     onShuffle = { log += "shuffle" },
                     onRename = { log += "rename" },
                     onTogglePin = { log += "pin" },
+                    onExport = { log += "export" },
                     onDelete = { log += "delete" },
                     onDismiss = { log += "dismiss" },
                 )

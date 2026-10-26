@@ -19,7 +19,7 @@ object M3uParser {
     fun parse(text: String): List<M3uEntry> {
         val entries = ArrayList<M3uEntry>()
         var pending: PendingInfo? = null
-        for (rawLine in text.removePrefix("﻿").split(LINE_BREAK)) {
+        for (rawLine in text.removePrefix("\uFEFF").split(LINE_BREAK)) {
             val line = rawLine.trim()
             when {
                 line.isEmpty() -> Unit

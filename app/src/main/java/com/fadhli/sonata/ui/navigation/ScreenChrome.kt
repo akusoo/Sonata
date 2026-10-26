@@ -4,7 +4,7 @@ package com.fadhli.sonata.ui.navigation
 enum class NavTab { LIBRARY, LISTS }
 
 /** Big Archivo title of a header; the composable maps it to a string and appends the period. */
-enum class ScreenTitle { LIBRARY, PLAYLISTS, SEARCH, QUEUE, SETTINGS, LICENSES, EXCLUDED_FOLDERS }
+enum class ScreenTitle { LIBRARY, PLAYLISTS, SEARCH, QUEUE, SETTINGS, LICENSES, EXCLUDED_FOLDERS, STATS }
 
 /** Where a back link goes; the composable maps it to the link label and TalkBack label. */
 enum class BackTarget { NOW_PLAYING, LISTS, LIBRARY, SEARCH, BACK, SETTINGS, LICENSES }

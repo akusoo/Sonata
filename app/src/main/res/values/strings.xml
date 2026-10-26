@@ -374,6 +374,8 @@
     </plurals>
     <string name="sheet_minimum_length_title">Minimum length</string>
     <string name="header_title_excluded_folders">Excluded folders</string>
+    <!-- i59-b: the stats ("edition") page header; the title is lowercase by design, like the rest of the UI copy. -->
+    <string name="header_title_stats">stats</string>
     <!-- The storage root (no folder) on the Excluded folders screen: it can be counted, not excluded -->
     <string name="excluded_folders_root">/ (storage root)</string>
     <plurals name="excluded_folders_song_count">

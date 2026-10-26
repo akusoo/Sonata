@@ -326,6 +326,8 @@ need enterprise modularization.
   Concept C is a fixed light theme (see `ui/theme/`'s module comment), so
   there's nothing there for this layer to store.
 
+- **M3U playlists** (`data/m3u/`): pure-Kotlin parser, writer and matcher (plus `M3uImporter` / `M3uExporter` use cases); entries are matched by path suffix, then `#EXTINF` artist + title, against `allTracks()` (unfiltered), never `tracks()`. Playlists keep only MediaStore track ids in Room, so no schema change.
+
 ### Play counts ("most played")
 
 `play_counts` (Room, DB v3: `trackId` PK, `count`, `lastTappedAt`) holds how often the user tapped a track to play it. Only a deliberate row tap counts: call sites pass `playQueue(tracks, index, countAsUserPick = true)` and `PlaybackController` reports the tapped track to `onUserPick`, which `SonataApplication` wires to `PlayCountRepository.recordTap`. Auto-advance, smart-shuffle top-ups, play all, shuffle and overflow actions never pass the flag, so a new playback entry point is uncounted unless it opts in. `PlayCountRepository.mostPlayed()` joins the counts with the live library (deleted files drop out, no cleanup job).

@@ -73,6 +73,16 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY position ASC")
     suspend fun playlistTracksOnce(playlistId: Long): List<PlaylistTrackEntity>
 
+    /** One-shot read of every playlist, for the case-insensitive name lookup behind M3U import (i55-a). */
+    @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
+    suspend fun playlistsOnce(): List<PlaylistEntity>
+
+    @Query("DELETE FROM playlist_tracks WHERE playlistId = :playlistId")
+    suspend fun deletePlaylistTracks(playlistId: Long)
+
+    @Insert
+    suspend fun insertPlaylistTracks(playlistTracks: List<PlaylistTrackEntity>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPlaylistTrack(playlistTrack: PlaylistTrackEntity)
 
@@ -105,6 +115,30 @@ interface PlaylistDao {
         val current = playlistTracksOnce(playlistId)
         val reorderedTracks = reordered(current, fromIndex, toIndex)
         updatePlaylistTracks(reorderedTracks.mapIndexed { index, track -> track.copy(position = index) })
+    }
+
+    /**
+     * Creates [playlist] and its membership rows in ONE transaction (i55-a M3U import): either the playlist
+     * exists with all of [trackIds] at positions 0..n-1 in that order, or nothing was written. [trackIds] must
+     * be distinct (the composite key allows a track once); [PlaylistRepository.importPlaylist] guarantees that.
+     * Returns the new playlist's id.
+     */
+    @Transaction
+    suspend fun importPlaylist(playlist: PlaylistEntity, trackIds: List<Long>): Long {
+        val playlistId = insertPlaylist(playlist)
+        insertPlaylistTracks(trackIds.mapIndexed { index, trackId -> PlaylistTrackEntity(playlistId, trackId, index) })
+        return playlistId
+    }
+
+    /**
+     * Swaps every membership row of [playlistId] for [trackIds] (distinct, positions 0..n-1) in ONE transaction
+     * (i55-a). The playlist row itself (name, pin, createdAt) is not touched. If the playlist no longer exists
+     * the insert violates the foreign key and the whole transaction rolls back, leaving things as they were.
+     */
+    @Transaction
+    suspend fun replacePlaylistTracks(playlistId: Long, trackIds: List<Long>) {
+        deletePlaylistTracks(playlistId)
+        insertPlaylistTracks(trackIds.mapIndexed { index, trackId -> PlaylistTrackEntity(playlistId, trackId, index) })
     }
 }
 

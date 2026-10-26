@@ -7,7 +7,9 @@ import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Track
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.util.Locale
 
 /**
  * Joins Room's playlist membership/ordering data ([PlaylistDao]) with the
@@ -88,6 +90,42 @@ class PlaylistRepository(
     /** Moves the track at [fromIndex] to [toIndex] within [playlistId] — the position math lives in [PlaylistDao]. */
     suspend fun reorderTrack(playlistId: Long, fromIndex: Int, toIndex: Int) {
         playlistDao.reorderPlaylistTrack(playlistId, fromIndex, toIndex)
+    }
+
+    // --- i55-a M3U import/export (the file side lives in `data/m3u/`) ---
+
+    /**
+     * Creates a playlist named [name] holding [trackIds] in that order (positions 0..n-1), in ONE transaction.
+     * A track id that repeats keeps its first place (a playlist holds a track once). Returns the new playlist's id.
+     */
+    suspend fun importPlaylist(name: String, trackIds: List<Long>): Long =
+        playlistDao.importPlaylist(PlaylistEntity(name = name, createdAt = System.currentTimeMillis()), trackIds.distinct())
+
+    /**
+     * Removes every track row of [playlistId] and inserts [trackIds] in order, in ONE transaction. The playlist
+     * row itself (name, pin, createdAt) is kept.
+     */
+    suspend fun replacePlaylistTracks(playlistId: Long, trackIds: List<Long>) {
+        playlistDao.replacePlaylistTracks(playlistId, trackIds.distinct())
+    }
+
+    /**
+     * The playlist whose name equals [name] case-insensitively after trimming, or null. Compared in Kotlin, not
+     * SQL, because SQLite only folds the case of ASCII letters; the playlist list is small.
+     */
+    suspend fun playlistByName(name: String): PlaylistEntity? {
+        val wanted = name.trim().lowercase(Locale.ROOT)
+        return playlistDao.playlistsOnce().firstOrNull { it.name.trim().lowercase(Locale.ROOT) == wanted }
+    }
+
+    /**
+     * [playlistId]'s tracks in playlist order, resolved against the unfiltered library (`allTracks()`), so a track
+     * hidden by the library filter is still exported. Tracks no longer on the phone are left out.
+     */
+    suspend fun exportTracks(playlistId: Long): List<Track> {
+        val entries = playlistDao.playlistTracksOnce(playlistId)
+        val library = mediaLibraryRepository.allTracks().first()
+        return resolveOrderedTracks(entries, library.associateBy { it.id })
     }
 
     /**

@@ -115,7 +115,7 @@ One line per GitHub issue, added inside its PR by the worker session: `- [x] #<n
 - [x] #25 README.md rewritten: screenshots, features, install via Obtainium, build commands, tech stack, development workflow, privacy (merged 2026-10-18)
 - [x] #14 "rescan library" button on the Library empty states and in the Sort & Filter sheet asks the system scanner to scan the Music folder, with snackbar feedback (merged 2026-10-23)
 - [x] #41 Opening Now Playing no longer makes the art jump: its layout ignores the mini player's height, it slides up over an opaque background while the screen below holds still (`screenBottomPadding`, NavHost transitions) (merged 2026-10-23)
-- [x] #50 Library filter in Settings: "minimum length" (off/15 s/30 s/1 min/2 min sheet, default 30 s) and "excluded folders" (screen listing the folders that hold songs, with a checkbox each; excluded folders and their subfolders are hidden at once, the storage root cannot be excluded) (merged 2026-10-26)
+- [x] #50 Library filter in Settings: "minimum length" (off/15 s/30 s/1 min/2 min sheet, default 30 s) and "excluded folders" (screen listing the folders that hold songs, with a checkbox each; excluded folders and their subfolders are hidden at once, the storage root cannot be excluded) (landed 2026-10-26)
 
 Not included, deliberately: the three Figma-only documentation boards (component sheet, motion frame-strips, notification spec) and the Settings board.
 

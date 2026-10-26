@@ -408,7 +408,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun choosingAMode_savesThatExactMode_foreachOfTheThreeChoices() = runTest(mainDispatcherRule.dispatcher) {
+    fun choosingAMode_savesThatExactMode_forEachOfTheThreeChoices() = runTest(mainDispatcherRule.dispatcher) {
         val preferences = preferencesFake()
         val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
 

@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.first
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import app.cash.turbine.test
+import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
+import com.fadhli.sonata.data.library.LibraryFilter
 import com.fadhli.sonata.playback.RepeatMode
 import com.fadhli.sonata.ui.library.SortDirection
 import com.fadhli.sonata.ui.library.SortOrder
@@ -557,6 +559,195 @@ class PreferencesRepositoryTest {
         val restored = repository.readLastPlayedState()
 
         assertThat(restored?.currentIndex).isEqualTo(4)
+    }
+
+    /**
+     * Library filter (i50-a): the minimum track length and the excluded folders, both stored in
+     * DataStore and combined into one [LibraryFilter] for the repository to subscribe to.
+     */
+
+    @Test
+    fun `DEFAULT_MIN_DURATION_SECONDS is 30`() {
+        assertThat(DEFAULT_MIN_DURATION_SECONDS).isEqualTo(30)
+    }
+
+    @Test
+    fun `minDurationSeconds emits 30 before anything is saved`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.minDurationSeconds.test {
+            assertThat(awaitItem()).isEqualTo(30)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `minDurationSeconds emits each value set, including 0 for off`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.minDurationSeconds.test {
+            assertThat(awaitItem()).isEqualTo(30)
+
+            repository.setMinDurationSeconds(45)
+            assertThat(awaitItem()).isEqualTo(45)
+
+            // 0 means "off": it must be stored and read back as 0, not swapped for the default 30.
+            repository.setMinDurationSeconds(0)
+            assertThat(awaitItem()).isEqualTo(0)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `setMinDurationSeconds 0 is stored as 0 and not replaced by the default`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.setMinDurationSeconds(0)
+
+        assertThat(repository.minDurationSeconds.first()).isEqualTo(0)
+    }
+
+    @Test
+    fun `setMinDurationSeconds clamps a negative value to 0`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.setMinDurationSeconds(-5)
+
+        assertThat(repository.minDurationSeconds.first()).isEqualTo(0)
+    }
+
+    @Test
+    fun `excludedFolders is empty before anything is saved`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        assertThat(repository.excludedFolders.first()).isEmpty()
+    }
+
+    @Test
+    fun `addExcludedFolder adds the folder`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.addExcludedFolder("Music/Rec/")
+
+        assertThat(repository.excludedFolders.first()).containsExactly("Music/Rec/")
+    }
+
+    @Test
+    fun `adding the same folder twice keeps one entry`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.addExcludedFolder("Music/Rec/")
+        repository.addExcludedFolder("Music/Rec/")
+
+        assertThat(repository.excludedFolders.first()).containsExactly("Music/Rec/")
+    }
+
+    @Test
+    fun `addExcludedFolder keeps the folders already excluded`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.addExcludedFolder("Music/Rec/")
+        repository.addExcludedFolder("Podcasts/")
+
+        assertThat(repository.excludedFolders.first()).containsExactly("Music/Rec/", "Podcasts/")
+    }
+
+    @Test
+    fun `removeExcludedFolder removes only that folder`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+        repository.addExcludedFolder("Music/Rec/")
+        repository.addExcludedFolder("Podcasts/")
+
+        repository.removeExcludedFolder("Music/Rec/")
+
+        assertThat(repository.excludedFolders.first()).containsExactly("Podcasts/")
+    }
+
+    @Test
+    fun `removeExcludedFolder for a folder that is not excluded is a no-op`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        // Removing from an empty set must not throw and must leave it empty.
+        repository.removeExcludedFolder("Music/Rec/")
+        assertThat(repository.excludedFolders.first()).isEmpty()
+
+        repository.addExcludedFolder("Music/Rec/")
+        repository.removeExcludedFolder("Nope/")
+        assertThat(repository.excludedFolders.first()).containsExactly("Music/Rec/")
+    }
+
+    @Test
+    fun `excludedFolders emits each add and remove`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.excludedFolders.test {
+            assertThat(awaitItem()).isEmpty()
+
+            repository.addExcludedFolder("Music/Rec/")
+            assertThat(awaitItem()).containsExactly("Music/Rec/")
+
+            repository.addExcludedFolder("Podcasts/")
+            assertThat(awaitItem()).containsExactly("Music/Rec/", "Podcasts/")
+
+            repository.removeExcludedFolder("Music/Rec/")
+            assertThat(awaitItem()).containsExactly("Podcasts/")
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `changing the minimum length leaves the excluded folders alone and the other way round`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+        repository.addExcludedFolder("Music/Rec/")
+
+        repository.setMinDurationSeconds(60)
+
+        assertThat(repository.excludedFolders.first()).containsExactly("Music/Rec/")
+        assertThat(repository.minDurationSeconds.first()).isEqualTo(60)
+
+        repository.removeExcludedFolder("Music/Rec/")
+
+        assertThat(repository.minDurationSeconds.first()).isEqualTo(60)
+    }
+
+    @Test
+    fun `libraryFilter defaults to 30 seconds and no excluded folders`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        assertThat(repository.libraryFilter.first()).isEqualTo(LibraryFilter(30, emptySet()))
+    }
+
+    @Test
+    fun `libraryFilter re-emits when the minimum length changes`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.libraryFilter.test {
+            assertThat(awaitItem()).isEqualTo(LibraryFilter(minDurationSeconds = 30, excludedFolders = emptySet()))
+
+            repository.setMinDurationSeconds(0)
+            assertThat(awaitItem()).isEqualTo(LibraryFilter(minDurationSeconds = 0, excludedFolders = emptySet()))
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `libraryFilter re-emits when an excluded folder is added or removed`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.libraryFilter.test {
+            assertThat(awaitItem()).isEqualTo(LibraryFilter(minDurationSeconds = 30, excludedFolders = emptySet()))
+
+            repository.addExcludedFolder("Music/Rec/")
+            assertThat(awaitItem()).isEqualTo(LibraryFilter(minDurationSeconds = 30, excludedFolders = setOf("Music/Rec/")))
+
+            repository.removeExcludedFolder("Music/Rec/")
+            assertThat(awaitItem()).isEqualTo(LibraryFilter(minDurationSeconds = 30, excludedFolders = emptySet()))
+
+            cancelAndIgnoreRemainingEvents()
+        }
     }
 
     // --- Helper ---

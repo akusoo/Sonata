@@ -61,7 +61,7 @@ import kotlinx.coroutines.launch
 class SonataApplication : Application() {
 
     val mediaLibraryRepository: MediaLibraryRepository by lazy {
-        MediaLibraryRepository(applicationContext)
+        MediaLibraryRepository(applicationContext, libraryFilter = preferencesRepository.libraryFilter)
     }
 
     /** Manual library rescan (i14): asks the system scanner to index the public Music folder. */

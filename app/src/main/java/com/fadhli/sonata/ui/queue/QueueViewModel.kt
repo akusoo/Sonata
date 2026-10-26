@@ -40,7 +40,7 @@ class QueueViewModel(
     /** Replays the tapped HISTORY row; a track that has left the library (file deleted) is a no-op. */
     fun onHistoryItemClick(item: QueueItem) {
         viewModelScope.launch {
-            val track = mediaLibraryRepository.tracks().firstOrNull()?.firstOrNull { it.id == item.trackId } ?: return@launch
+            val track = mediaLibraryRepository.allTracks().firstOrNull()?.firstOrNull { it.id == item.trackId } ?: return@launch
             playbackController.replayTrack(track)
         }
     }

@@ -20,6 +20,7 @@ private fun ScreenTitle.stringRes(): Int = when (this) {
     ScreenTitle.SETTINGS -> R.string.header_title_settings
     ScreenTitle.LICENSES -> R.string.header_title_licenses
     ScreenTitle.EXCLUDED_FOLDERS -> R.string.header_title_excluded_folders
+    ScreenTitle.STATS -> R.string.header_title_stats
 }
 
 /**

@@ -545,4 +545,18 @@ class ScreenChromeTest {
     fun activeNavTab_folderDetail() {
         assertThat(activeNavTab("folderDetail/7")).isNull()
     }
+
+    // ====== Stats edition page (i59-b) ======
+
+    @Test
+    fun headerForRoute_stats() {
+        // Reached from Settings > Library (the listening history row), so its back link goes to Settings, like Licenses.
+        // The ghost word is "EDITION" and the title is "stats" (lowercase, as the page copy is).
+        val result = headerForRoute(ROUTE_STATS)
+        assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
+        val back = result as ScreenHeader.Back
+        assertThat(back.target).isEqualTo(BackTarget.SETTINGS)
+        assertThat(back.ghostWord).isEqualTo("EDITION")
+        assertThat(back.title).isEqualTo(ScreenTitle.STATS)
+    }
 }

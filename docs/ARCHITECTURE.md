@@ -245,6 +245,10 @@ The Licenses screen is a `ScreenHeader.Back` route (`ROUTE_LICENSES`, back link 
 
 Each license text is a raw resource (`res/raw/<licenseKey>.txt`, e.g. `apache_2_0`, `ofl_1_1`), shared by every entry under that license. Tapping a row opens a sub-screen route, `licenseText/{licenseKey}` (`ROUTE_LICENSE_TEXT_PATTERN`, built with `licenseTextRoute`), whose `LicenseTextViewModel` reads the raw file lazily through an injected `(Int) -> String` reader on `Dispatchers.IO`, so the read never happens in composition or on launch. It is a sub-screen rather than a bottom sheet because the Apache text is long. Mono, one vertical scroll, no WebView.
 
+### Stats screen (i59-b, `ui/stats/`)
+
+The stats ("edition") page is a `ScreenHeader.Back` route (`ROUTE_STATS`, header "EDITION", back link to Settings), reached from the Settings > Library "listening history" row (`SettingsRow.ListenedPlays`, now tappable and keeping its plays value; `SettingsScreen`'s `onListeningHistoryClick`). Its `StatsViewModel` (via `StatsViewModel.Factory(app.statsRepository)`, scoped to the back-stack entry) holds the range choice in memory only (week, month, year, all time; default month) and maps `StatsRepository.stats(range)` to `StatsUiState` (Loading, Empty, Loaded, each carrying the range). `StatsScreen` is stateless: it takes the state, a `today: LocalDate` captured once per visit in `MainActivity`, and `onRangeSelected`. The range picker stays on screen in every state. The dates and the plural and duration wording come from the pure `StatsFormat.kt` (`formatListenTotal`, `mastheadText`, `busiestDayText`, `playsText`), which is English-only and JVM-tested. The top tracks, artists and albums are display-only `LedgerRow`s, numbered and read as one TalkBack item each; nothing on this page is tappable besides the range picker.
+
 ## Package layout (package-by-feature, not package-by-layer)
 
 ```

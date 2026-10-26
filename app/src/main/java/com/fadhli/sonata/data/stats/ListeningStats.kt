@@ -89,6 +89,8 @@ sealed interface StatsResult {
         val topArtists: List<TopArtist>,
         val topAlbums: List<TopAlbum>,
         val busiestDay: BusiestDay,
+        /** The local date of the earliest counted listen in the range (the masthead's "since ..." for all time). */
+        val firstListen: LocalDate,
     ) : StatsResult
 }
 
@@ -120,6 +122,7 @@ fun computeStats(
 
     var listenCount = 0
     var totalMs = 0L
+    var firstListenAt = Long.MAX_VALUE
     val perTrack = LinkedHashMap<Long, Tally>()
     val perDay = HashMap<LocalDate, DayTally>()
 
@@ -129,6 +132,7 @@ fun computeStats(
         val track = tracksById[listen.trackId] ?: continue
         listenCount++
         totalMs += listen.listenedMs
+        if (listen.startedAt < firstListenAt) firstListenAt = listen.startedAt
         perTrack.getOrPut(track.id) { Tally(track) }.add(listen.listenedMs, listen.startedAt)
         val date = Instant.ofEpochMilli(listen.startedAt).atZone(zone).toLocalDate()
         perDay.getOrPut(date) { DayTally() }.add(listen.listenedMs)
@@ -171,6 +175,7 @@ fun computeStats(
             .take(TOP_COUNT)
             .map { TopAlbum(it.id, it.name, it.secondary, it.count, it.listenedMs) },
         busiestDay = BusiestDay(busiest.key, busiest.value.listenedMs, busiest.value.listenCount),
+        firstListen = Instant.ofEpochMilli(firstListenAt).atZone(zone).toLocalDate(),
     )
 }
 

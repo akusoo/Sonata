@@ -22,6 +22,7 @@ import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Folder
 import com.fadhli.sonata.data.model.Genre
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.data.stats.StatsRange
 import com.fadhli.sonata.screenshot.ScreenshotFixtures.albums
 import com.fadhli.sonata.screenshot.ScreenshotFixtures.artists
 import com.fadhli.sonata.screenshot.ScreenshotFixtures.folders
@@ -49,6 +50,7 @@ import com.fadhli.sonata.ui.navigation.ROUTE_LIBRARY
 import com.fadhli.sonata.ui.navigation.ROUTE_EXCLUDED_FOLDERS
 import com.fadhli.sonata.ui.navigation.ROUTE_LICENSES
 import com.fadhli.sonata.ui.navigation.ROUTE_SETTINGS
+import com.fadhli.sonata.ui.navigation.ROUTE_STATS
 import com.fadhli.sonata.ui.navigation.licenseTextRoute
 import com.fadhli.sonata.ui.navigation.RouteHeader
 import com.fadhli.sonata.ui.nowplaying.MiniPlayer
@@ -71,6 +73,8 @@ import com.fadhli.sonata.ui.settings.OpenSourceLicenses
 import com.fadhli.sonata.ui.settings.SettingsScreen
 import com.fadhli.sonata.ui.settings.SettingsUiState
 import com.fadhli.sonata.ui.settings.buildSettingsSections
+import com.fadhli.sonata.ui.stats.StatsScreen
+import com.fadhli.sonata.ui.stats.StatsUiState
 import com.fadhli.sonata.ui.sheets.MinimumLengthSheet
 import com.fadhli.sonata.ui.sheets.SortFilterSheet
 import com.fadhli.sonata.ui.sheets.TrackOverflowSheet
@@ -80,6 +84,7 @@ import com.fadhli.sonata.ui.theme.SonataTheme
 import android.content.Context
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
@@ -589,4 +594,49 @@ class ScreenshotTest {
             destructive = true,
         )
     }
+
+    /** The stats ("edition") page (i59-b), under its own header (EDITION, back to Settings). */
+    private fun stats(
+        state: StatsUiState,
+        today: LocalDate = LocalDate.of(2026, 10, 26),
+    ): @Composable () -> Unit = {
+        StatsScreen(
+            state = state,
+            today = today,
+            onRangeSelected = {},
+            header = {
+                RouteHeader(
+                    route = ROUTE_STATS,
+                    onTabClick = {},
+                    onSearchClick = {},
+                    onBackClick = {},
+                )
+            },
+        )
+    }
+
+    @Test
+    fun stats_edition_month_full() = shoot(
+        "stats_edition_month_full",
+        content = stats(StatsUiState.Loaded(StatsRange.MONTH, ScreenshotFixtures.statsMonthFull)),
+    )
+
+    @Test
+    fun stats_edition_sparse() = shoot(
+        "stats_edition_sparse",
+        content = stats(StatsUiState.Loaded(StatsRange.MONTH, ScreenshotFixtures.statsSparse)),
+    )
+
+    @Test
+    fun stats_edition_empty_week() = shoot(
+        "stats_edition_empty_week",
+        content = stats(StatsUiState.Empty(StatsRange.WEEK)),
+    )
+
+    @Test
+    fun stats_edition_fontScale1_3() = shoot(
+        "stats_edition_fontScale1_3",
+        fontScale = 1.3f,
+        content = stats(StatsUiState.Loaded(StatsRange.MONTH, ScreenshotFixtures.statsMonthFull)),
+    )
 }

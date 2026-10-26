@@ -72,12 +72,18 @@ class SettingsSectionsTest {
 
     @Test
     fun libraryRows_areTrackCountThenListeningHistoryThenRescan() {
-        // The listening-history row (i52) sits directly after the track count; Rescan (i14) stays last.
-        // The Audio section is only added when the equalizer panel is available.
+        // The listening-history row (i52) sits directly after the track count; Rescan (i14) follows it, and the
+        // two i50-b filter rows come after Rescan. The Audio section is only added when the equalizer panel is available.
         val library = buildSettingsSections(version, trackCount = 42, listenedCount = 7)
             .section(SettingsSectionTitle.LIBRARY)
         assertThat(library.rows)
-            .containsExactly(SettingsRow.TrackCount(42), SettingsRow.ListenedPlays(7), SettingsRow.Rescan)
+            .containsExactly(
+                SettingsRow.TrackCount(42),
+                SettingsRow.ListenedPlays(7),
+                SettingsRow.Rescan,
+                SettingsRow.MinimumLength(30),
+                SettingsRow.ExcludedFolders(0),
+            )
             .inOrder()
     }
 
@@ -104,11 +110,17 @@ class SettingsSectionsTest {
 
     @Test
     fun listeningHistory_keepsItsPlaceAfterTheTrackCountWhileLoading() {
-        // Both rows of the library section are placeholders together until their sources answer.
+        // Both count rows are placeholders together until their sources answer; the filter rows follow Rescan.
         val library = buildSettingsSections(version, trackCount = null, listenedCount = null)
             .section(SettingsSectionTitle.LIBRARY)
         assertThat(library.rows)
-            .containsExactly(SettingsRow.TrackCount(null), SettingsRow.ListenedPlays(null), SettingsRow.Rescan)
+            .containsExactly(
+                SettingsRow.TrackCount(null),
+                SettingsRow.ListenedPlays(null),
+                SettingsRow.Rescan,
+                SettingsRow.MinimumLength(30),
+                SettingsRow.ExcludedFolders(0),
+            )
             .inOrder()
     }
 

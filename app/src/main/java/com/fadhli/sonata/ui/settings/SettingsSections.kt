@@ -1,5 +1,7 @@
 package com.fadhli.sonata.ui.settings
 
+import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
+
 /**
  * The Settings screen's content as an ordered list of sections (i15-a). Adding a section (Audio, Backup,
  * Crash log) is one more entry in [buildSettingsSections]; the screen composable does not change.
@@ -31,10 +33,10 @@ sealed interface SettingsRow {
     /** Action row: hands off to the phone's system equalizer panel (i16). Only present when the panel exists. */
     data object Equalizer : SettingsRow
 
-    /** i50-b CONTRACT STUB: value row, opens the minimum-length sheet. [seconds] 0 = off. Not emitted yet. */
+    /** Value row (i50-b): the minimum track length, opens the minimum-length sheet. [seconds] 0 = off. */
     data class MinimumLength(val seconds: Int) : SettingsRow
 
-    /** i50-b CONTRACT STUB: navigation row, opens Excluded folders. [count] = saved excluded folders. Not emitted yet. */
+    /** Navigation row (i50-b): opens Excluded folders. [count] = saved excluded folders (0 = none). */
     data class ExcludedFolders(val count: Int) : SettingsRow
 }
 
@@ -48,15 +50,16 @@ data class SettingsUiState(val sections: List<SettingsSection>)
  * Builds the ordered Settings sections from the inputs. Pure. [trackCount] null means the library has not
  * answered yet (the screen shows a placeholder, not 0). [equalizerAvailable] adds the Audio section (i16) with
  * the system equalizer row; without a panel on the device there is no Audio section at all. [listenedCount] null
- * means the listening history has not answered yet (same placeholder rule as [trackCount]).
+ * means the listening history has not answered yet (same placeholder rule as [trackCount]). [minDurationSeconds] and
+ * [excludedFolderCount] are the saved library filter (i50-b); both rows sit after Rescan in the Library section.
  */
 fun buildSettingsSections(
     version: AppVersion,
     trackCount: Int?,
     listenedCount: Int? = null,
     equalizerAvailable: Boolean = false,
-    // i50-b CONTRACT STUB: the two library filter rows are not emitted yet (see the tests); the implementer adds them.
-    minDurationSeconds: Int = 30,
+    /** The saved minimum track length (i50-b), 0 = off. */
+    minDurationSeconds: Int = DEFAULT_MIN_DURATION_SECONDS,
     excludedFolderCount: Int = 0,
 ): List<SettingsSection> = listOfNotNull(
     SettingsSection(
@@ -73,6 +76,8 @@ fun buildSettingsSections(
             SettingsRow.TrackCount(trackCount),
             SettingsRow.ListenedPlays(listenedCount),
             SettingsRow.Rescan,
+            SettingsRow.MinimumLength(minDurationSeconds),
+            SettingsRow.ExcludedFolders(excludedFolderCount),
         ),
     ),
     if (equalizerAvailable) {

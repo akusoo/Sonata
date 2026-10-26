@@ -3,7 +3,7 @@ package com.fadhli.sonata.data.model
 import android.net.Uri
 
 /**
- * A folder that directly holds songs (i54-b). CONTRACT ONLY: the shape is fixed by the i54-b handoff; the
+ * A folder that directly holds songs (i54-b). The
  * derivation lives in `data/library/Folders.kt` (`deriveFolders`).
  *
  * [path] is the key: [Track.folder] form, relative, forward slashes, trailing slash, "" for the storage root.

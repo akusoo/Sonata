@@ -331,4 +331,20 @@ class DeriveFoldersTest {
         albumArtUri = fakeUri("art:$albumId"),
         folder = folder,
     )
+
+    // ====== case-variant paths share one id, so they must be one folder ======
+
+    @Test
+    fun `deriveFolders merges case-variant paths into one folder with unique ids`() {
+        val tracks = listOf(
+            fakeTrack(id = 1, folder = "Music/Rock/"),
+            fakeTrack(id = 2, folder = "Music/rock/"),
+        )
+
+        val result = deriveFolders(tracks)
+
+        assertThat(result).hasSize(1)
+        assertThat(result.single().trackCount).isEqualTo(2)
+        assertThat(result.map { it.id }.distinct()).hasSize(result.size)
+    }
 }

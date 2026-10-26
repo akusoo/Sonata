@@ -42,11 +42,13 @@ internal object FakeMediaStore {
         Media.RELATIVE_PATH,
         Media.DATA,
         Media.GENRE,
+        Media.DISPLAY_NAME,
     )
 
     /**
      * One music track row. [folder] is the relative folder key (trailing slash), mirrored into DATA too.
      * [genre] is the raw GENRE column value (API 30+ only; a null here means an untagged track).
+     * [fileName] is the DISPLAY_NAME column (i55-a); it defaults to the title with `.mp3`.
      */
     fun row(
         id: Long,
@@ -56,6 +58,7 @@ internal object FakeMediaStore {
         durationMs: Long = 180_000L,
         folder: String = "Music/",
         genre: String? = null,
+        fileName: String = "$title.mp3",
     ): Map<String, Any?> = mapOf(
         Media._ID to id,
         Media.TITLE to title,
@@ -70,6 +73,7 @@ internal object FakeMediaStore {
         Media.RELATIVE_PATH to folder,
         Media.DATA to "/storage/emulated/0/$folder$title.mp3",
         Media.GENRE to genre,
+        Media.DISPLAY_NAME to fileName,
     )
 
     /** A cursor over [rows]. Each call builds a fresh cursor, so every query starts from the first row. */

@@ -40,6 +40,10 @@ import com.fadhli.sonata.data.library.splitArtists
  * @property folder relative folder key, forward slashes with a trailing slash (e.g. `Music/Recordings/`),
  *   "" for the storage root. Same key on every API level and volume (see `folderFromRelativePath` /
  *   `folderFromDataPath`); the library filter and folder browsing key.
+ * @property fileName MediaStore `DISPLAY_NAME`, the file name with its extension (e.g. `Sunspot.mp3`), "" when
+ *   unknown. Together with [folder] it is the file identity the M3U matcher uses (`data/m3u/`).
+ * @property dataPath MediaStore `DATA`, the absolute path on disk (e.g. `/storage/emulated/0/Music/a.mp3`), ""
+ *   when MediaStore has none. Read on every API level (deprecated but readable for audio); used for M3U export.
  */
 data class Track(
     val id: Long,
@@ -57,4 +61,6 @@ data class Track(
     val artists: List<String> = splitArtists(artist),
     val folder: String = "",
     val genre: String? = null,
+    val fileName: String = "",
+    val dataPath: String = "",
 )

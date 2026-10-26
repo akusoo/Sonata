@@ -90,6 +90,33 @@ class PlaylistRepository(
         playlistDao.reorderPlaylistTrack(playlistId, fromIndex, toIndex)
     }
 
+    // --- i55-a M3U import/export. STUBS: contract only, bodies are TODO until the implementation lands. ---
+
+    /**
+     * Creates a playlist named [name] holding [trackIds] in that order (positions 0..n-1), in ONE transaction.
+     * Returns the new playlist's id.
+     */
+    suspend fun importPlaylist(name: String, trackIds: List<Long>): Long =
+        TODO("i55-a: PlaylistRepository.importPlaylist not implemented yet")
+
+    /**
+     * Removes every track row of [playlistId] and inserts [trackIds] in order, in ONE transaction. The playlist
+     * row itself (name, pin, createdAt) is kept.
+     */
+    suspend fun replacePlaylistTracks(playlistId: Long, trackIds: List<Long>): Unit =
+        TODO("i55-a: PlaylistRepository.replacePlaylistTracks not implemented yet")
+
+    /** The playlist whose name equals [name] case-insensitively after trimming, or null. */
+    suspend fun playlistByName(name: String): PlaylistEntity? =
+        TODO("i55-a: PlaylistRepository.playlistByName not implemented yet")
+
+    /**
+     * [playlistId]'s tracks in playlist order, resolved against the unfiltered library (`allTracks()`), so a track
+     * hidden by the library filter is still exported. Tracks no longer on the phone are left out.
+     */
+    suspend fun exportTracks(playlistId: Long): List<Track> =
+        TODO("i55-a: PlaylistRepository.exportTracks not implemented yet")
+
     /**
      * Which playlists currently contain [trackId] — a one-shot lookup for
      * the "add to playlist" bottom sheet to render toggle/checkmark state

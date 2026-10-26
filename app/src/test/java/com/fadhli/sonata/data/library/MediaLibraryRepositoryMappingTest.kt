@@ -115,7 +115,6 @@ class MediaLibraryRepositoryMappingTest {
 
         assertThat(track29.folder).isEqualTo("Music/Rec/")
         assertThat(track36.folder).isEqualTo("Music/Rec/")
-        verify(exactly = 0) { cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA) }
     }
 
     @Test
@@ -153,11 +152,12 @@ class MediaLibraryRepositoryMappingTest {
     }
 
     @Test
-    fun `trackProjection on API 29 and later asks for RELATIVE_PATH and not DATA`() {
+    fun `trackProjection on API 29 and later asks for RELATIVE_PATH and DATA`() {
+        // i55-a: DATA stays in the projection on every level, because export writes it as the absolute path.
         val projection = trackProjection(29).toList()
 
         assertThat(projection).contains(MediaStore.Audio.Media.RELATIVE_PATH)
-        assertThat(projection).doesNotContain(MediaStore.Audio.Media.DATA)
+        assertThat(projection).contains(MediaStore.Audio.Media.DATA)
     }
 
     @Test
@@ -187,6 +187,75 @@ class MediaLibraryRepositoryMappingTest {
 
         assertThat(trackProjection(26).toList()).containsAtLeastElementsIn(base)
         assertThat(trackProjection(29).toList()).containsAtLeastElementsIn(base)
+    }
+
+    // ---- file identity (fileName from DISPLAY_NAME, dataPath from DATA) and the single projection (i55-a)
+
+    @Test
+    fun `trackProjection asks for DISPLAY_NAME on every API level`() {
+        for (sdk in listOf(26, 28, 29, 36)) {
+            assertThat(trackProjection(sdk).toList()).contains(MediaStore.Audio.Media.DISPLAY_NAME)
+        }
+    }
+
+    @Test
+    fun `toTrack maps DISPLAY_NAME to fileName on API 26 and later`() {
+        val cursor = cursorRow(
+            id = 1L, title = "Sunspot", artist = "Warp", artistId = 1L, album = "al", albumId = 1L,
+            durationMs = 60_000L, rawTrack = 0, dateAddedSeconds = 0L, year = 0,
+            relativePath = "Music/", data = "/storage/emulated/0/Music/Sunspot.mp3",
+            displayName = "Sunspot.mp3",
+        )
+
+        assertThat(cursor.toTrack(TrackColumns(cursor, sdkInt = 26)).fileName).isEqualTo("Sunspot.mp3")
+        assertThat(cursor.toTrack(TrackColumns(cursor, sdkInt = 29)).fileName).isEqualTo("Sunspot.mp3")
+    }
+
+    @Test
+    fun `toTrack fileName is empty when DISPLAY_NAME is null`() {
+        val cursor = cursorRow(
+            id = 1L, title = "t", artist = "a", artistId = 1L, album = "al", albumId = 1L,
+            durationMs = 60_000L, rawTrack = 0, dateAddedSeconds = 0L, year = 0,
+            relativePath = "Music/", data = "/storage/emulated/0/Music/t.mp3", displayName = null,
+        )
+
+        assertThat(cursor.toTrack(TrackColumns(cursor, sdkInt = 29)).fileName).isEqualTo("")
+    }
+
+    @Test
+    fun `toTrack keeps DATA verbatim as dataPath on API 29 and later`() {
+        // A removable-volume path: not normalized, and not replaced by folder + file name.
+        val cursor = cursorRow(
+            id = 1L, title = "t", artist = "a", artistId = 1L, album = "al", albumId = 1L,
+            durationMs = 60_000L, rawTrack = 0, dateAddedSeconds = 0L, year = 0,
+            relativePath = "Music/Rec/", data = "/storage/1A2B-3C4D/Music/Rec/a.mp3", displayName = "a.mp3",
+        )
+
+        assertThat(cursor.toTrack(TrackColumns(cursor, sdkInt = 29)).dataPath)
+            .isEqualTo("/storage/1A2B-3C4D/Music/Rec/a.mp3")
+    }
+
+    @Test
+    fun `toTrack keeps DATA verbatim as dataPath on API 26 to 28 too`() {
+        val cursor = cursorRow(
+            id = 1L, title = "t", artist = "a", artistId = 1L, album = "al", albumId = 1L,
+            durationMs = 60_000L, rawTrack = 0, dateAddedSeconds = 0L, year = 0,
+            relativePath = null, data = "/storage/emulated/0/Music/Rec/a.mp3", displayName = "a.mp3",
+        )
+
+        assertThat(cursor.toTrack(TrackColumns(cursor, sdkInt = 26)).dataPath)
+            .isEqualTo("/storage/emulated/0/Music/Rec/a.mp3")
+    }
+
+    @Test
+    fun `toTrack dataPath is empty when DATA is null`() {
+        val cursor = cursorRow(
+            id = 1L, title = "t", artist = "a", artistId = 1L, album = "al", albumId = 1L,
+            durationMs = 60_000L, rawTrack = 0, dateAddedSeconds = 0L, year = 0,
+            relativePath = "Music/", data = null, displayName = "t.mp3",
+        )
+
+        assertThat(cursor.toTrack(TrackColumns(cursor, sdkInt = 29)).dataPath).isEqualTo("")
     }
 
     @Test
@@ -417,6 +486,7 @@ class MediaLibraryRepositoryMappingTest {
         year: Int = 0,
         relativePath: String? = null,
         data: String? = null,
+        displayName: String? = null,
     ): Cursor {
         val cursor = mockk<Cursor>()
         every { cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID) } returns 0
@@ -450,6 +520,10 @@ class MediaLibraryRepositoryMappingTest {
         // GENRE (i54-a, API 30+): present but untagged here, so SDK 30+ calls resolve it.
         every { cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.GENRE) } returns 12
         every { cursor.getString(12) } returns null
+
+        // DISPLAY_NAME (i55-a, every API level): the file name the M3U identity uses.
+        every { cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME) } returns 13
+        every { cursor.getString(13) } returns displayName
 
         return cursor
     }

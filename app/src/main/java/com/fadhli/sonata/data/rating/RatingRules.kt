@@ -1,22 +1,21 @@
 package com.fadhli.sonata.data.rating
 
 /**
- * STUB (i66-a, tests first). The one place that decides what tapping a star
- * does to a track's rating. Pure, so it is tested with plain values.
- *
- * Contract:
- *  - [nextRating] returns the rating after tapping [tapped] on a track whose
- *    current rating is [current] (null when unrated). Tapping a star other
- *    than the current one sets that star. Tapping the current star returns
- *    null (cleared).
- *  - A [tapped] outside [MIN_STARS]..[MAX_STARS] is rejected with
- *    [IllegalArgumentException], whatever [current] is. It never clears.
+ * The one place that decides what tapping a star does to a track's rating (i66-a decision 2).
+ * Pure, so it is tested with plain values.
  */
 object RatingRules {
 
     const val MIN_STARS = 1
     const val MAX_STARS = 5
 
-    /** The rating after a tap; null means the rating is cleared. Throws [IllegalArgumentException] for an out-of-range star. */
-    fun nextRating(current: Int?, tapped: Int): Int? = TODO("RatingRules.nextRating is not implemented yet (i66-a)")
+    /**
+     * The rating after tapping [tapped] on a track whose rating is [current] (null when unrated).
+     * A different star sets that star; the current star clears the rating (null).
+     * Throws [IllegalArgumentException] for a [tapped] outside [MIN_STARS]..[MAX_STARS], whatever [current] is.
+     */
+    fun nextRating(current: Int?, tapped: Int): Int? {
+        require(tapped in MIN_STARS..MAX_STARS) { "star must be $MIN_STARS..$MAX_STARS, was $tapped" }
+        return if (tapped == current) null else tapped
+    }
 }

@@ -6,7 +6,6 @@ import app.cash.turbine.test
 import com.fadhli.sonata.data.db.RatingDao
 import com.fadhli.sonata.data.db.RatingEntity
 import com.fadhli.sonata.data.db.SonataDatabase
-import com.fadhli.sonata.data.db.ratingDao
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.runBlocking
 import org.junit.After

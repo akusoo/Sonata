@@ -1,21 +1,15 @@
 package com.fadhli.sonata.data.rating
 
 import com.fadhli.sonata.data.db.RatingDao
+import com.fadhli.sonata.data.db.RatingEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /**
- * STUB (i66-a, tests first). Contract only; bodies are `TODO()`.
+ * 1 to 5 star track ratings, stored in Room by `MediaStore` track ID (i66-a). Separate from favorites.
  *
- * Constructor contract: [clock] supplies the `updatedAt` stamp, defaulting to
- * the wall clock in production. Tests inject a fixed or mutable clock, the
- * same way the DAO takes `addedAt` from its caller. Keep this signature.
- *
- * Contract:
- *  - [rating] and [ratings] pass the DAO's flows through (no extra caching).
- *  - [onStarTapped] first validates [star] with [RatingRules] (out of range
- *    throws before any DAO call), then reads the current value with
- *    `ratingDao.ratingFor(trackId).first()`, then either deletes the row
- *    (cleared) or upserts `RatingEntity(trackId, next, clock())`.
+ * [clock] supplies the `updatedAt` stamp, defaulting to the wall clock; tests inject a fixed one.
  */
 class RatingRepository(
     private val ratingDao: RatingDao,
@@ -23,11 +17,27 @@ class RatingRepository(
 ) {
 
     /** The rating for [trackId], null when unrated. */
-    fun rating(trackId: Long): Flow<Int?> = TODO("RatingRepository.rating is not implemented yet (i66-a)")
+    fun rating(trackId: Long): Flow<Int?> = ratingDao.ratingFor(trackId)
 
     /** Every rated track as trackId -> rating. */
-    fun ratings(): Flow<Map<Long, Int>> = TODO("RatingRepository.ratings is not implemented yet (i66-a)")
+    fun ratings(): Flow<Map<Long, Int>> =
+        ratingDao.all().map { rows -> rows.associate { it.trackId to it.rating } }
 
-    /** Applies a star tap to [trackId] per [RatingRules.nextRating]. Throws [IllegalArgumentException] for an out-of-range [star]. */
-    suspend fun onStarTapped(trackId: Long, star: Int): Unit = TODO("RatingRepository.onStarTapped is not implemented yet (i66-a)")
+    /**
+     * Applies a star tap to [trackId] per [RatingRules.nextRating]: sets the star, or clears the
+     * rating when it is already that star. Throws [IllegalArgumentException] for an out-of-range
+     * [star], before any DAO call.
+     */
+    suspend fun onStarTapped(trackId: Long, star: Int) {
+        require(star in RatingRules.MIN_STARS..RatingRules.MAX_STARS) {
+            "star must be ${RatingRules.MIN_STARS}..${RatingRules.MAX_STARS}, was $star"
+        }
+        val current = ratingDao.ratingFor(trackId).first()
+        val next = RatingRules.nextRating(current, star)
+        if (next == null) {
+            ratingDao.deleteRating(trackId)
+        } else {
+            ratingDao.upsert(RatingEntity(trackId, next, clock()))
+        }
+    }
 }

@@ -17,8 +17,8 @@ import androidx.room.RoomDatabase
  * `playbackController` there) — no DI framework, per `docs/CONVENTIONS.md`.
  */
 @Database(
-    entities = [PlaylistEntity::class, PlaylistTrackEntity::class, FavoriteEntity::class, PlayCountEntity::class, ListenEntity::class],
-    version = 4,
+    entities = [PlaylistEntity::class, PlaylistTrackEntity::class, FavoriteEntity::class, PlayCountEntity::class, ListenEntity::class, RatingEntity::class],
+    version = 5,
     // 1 -> 2: PlaylistEntity.pinnedAt (nullable, additive). Schema history
     // lives in app/schemas/ (1.json is the shipped v1 baseline, never edit
     // it). There is deliberately no fallbackToDestructiveMigration in
@@ -26,7 +26,13 @@ import androidx.room.RoomDatabase
     // migration must fail loudly rather than wipe them.
     // 2 -> 3: new play_counts table (additive, user tap counts for "most played").
     // 3 -> 4: new listens table (additive, raw play history; listened/skipped is derived in code).
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    // 4 -> 5: new ratings table (additive, 1 to 5 star track ratings keyed by MediaStore track ID).
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
+    ],
     exportSchema = true,
 )
 abstract class SonataDatabase : RoomDatabase() {
@@ -38,6 +44,8 @@ abstract class SonataDatabase : RoomDatabase() {
     abstract fun playCountDao(): PlayCountDao
 
     abstract fun listenDao(): ListenDao
+
+    abstract fun ratingDao(): RatingDao
 
     companion object {
         private const val DATABASE_NAME = "sonata.db"

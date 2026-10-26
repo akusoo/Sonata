@@ -1036,9 +1036,14 @@ class MainActivity : ComponentActivity() {
                             overflowTrack?.let { track ->
                                 val isFavorite by remember(track.id) { app.favoriteRepository.isFavorite(track.id) }
                                     .collectAsStateWithLifecycle(initialValue = false)
+                                val rating by remember(track.id) { app.ratingRepository.rating(track.id) }
+                                    .collectAsStateWithLifecycle(initialValue = null)
                                 TrackOverflowSheet(
                                     track = track,
                                     isFavorite = isFavorite,
+                                    rating = rating,
+                                    // Process scope, not the sheet's: the write must finish even if the sheet has closed.
+                                    onRate = { star -> app.applicationScope.launch { app.ratingRepository.onStarTapped(track.id, star) } },
                                     onPlayNext = { app.playbackController.playNext(track) },
                                     onAddToQueue = { app.playbackController.addToQueue(track) },
                                     onAddToPlaylist = { addToPlaylistTrackId = track.id },
@@ -1059,7 +1064,14 @@ class MainActivity : ComponentActivity() {
                                 val details by produceState<TrackDetails?>(initialValue = null, track.id) {
                                     value = app.trackDetailsReader.read(track)
                                 }
-                                TrackInfoSheet(details = details, onDismiss = { infoTrack = null })
+                                val rating by remember(track.id) { app.ratingRepository.rating(track.id) }
+                                    .collectAsStateWithLifecycle(initialValue = null)
+                                TrackInfoSheet(
+                                    details = details,
+                                    rating = rating,
+                                    onRate = { star -> app.applicationScope.launch { app.ratingRepository.onStarTapped(track.id, star) } },
+                                    onDismiss = { infoTrack = null },
+                                )
                             }
 
                             // Add-to-playlist sheet — hosted here (spans every screen

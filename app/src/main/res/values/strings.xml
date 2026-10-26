@@ -312,6 +312,16 @@
     <string name="sheet_info_added">added</string>
     <string name="sheet_info_path">path</string>
 
+    <!-- Track rating row (i66-a), shared by the overflow and info sheets. -->
+    <string name="sheet_rating_label">rating</string>
+    <!-- TalkBack state of the whole row, e.g. "rating 3 of 5". -->
+    <string name="sheet_rating_state_rated">rating %1$d of %2$d</string>
+    <string name="sheet_rating_state_unrated">not rated</string>
+    <!-- TalkBack name of one star's touch target, e.g. "rate 3 of 5". -->
+    <string name="sheet_rating_star_content_description">rate %1$d of %2$d</string>
+    <!-- TalkBack hint on the star that is already the rating: tapping it clears the rating. -->
+    <string name="sheet_rating_clear_action">clear rating</string>
+
 
     <!-- Now Playing: the `more` link opens the track overflow sheet (3c-11). -->
     <string name="now_playing_more_link">more</string>

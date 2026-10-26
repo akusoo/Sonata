@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Artist
+import com.fadhli.sonata.data.model.Genre
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -31,7 +32,7 @@ sealed interface CollectionUiState<out T> {
 }
 
 /**
- * ViewModel for the Albums and Artists tabs in the Library screen.
+ * ViewModel for the Albums, Artists and Genres tabs in the Library screen.
  * Each collection (albums, artists) maintains its own independent loading/loaded state
  * and is only subscribed to when its state is actually collected.
  */
@@ -56,6 +57,13 @@ class LibraryCollectionsViewModel(
      */
     val artistsState: StateFlow<CollectionUiState<Artist>> =
         toState(flow { emitAll(mediaLibraryRepository.artists()) })
+
+    /**
+     * State flow for the genres collection (i54-a). Starts in Loading, transitions to Loaded when the
+     * repository emits genres. "No genre" comes last in that list (see `deriveGenres`).
+     */
+    val genresState: StateFlow<CollectionUiState<Genre>> =
+        toState(flow { emitAll(mediaLibraryRepository.genres()) })
 
     // WhileSubscribed, like LibraryViewModel: the upstream holds a MediaStore ContentObserver that
     // only unregisters when collection stops. flowOn: tracks() runs on the repository's IO

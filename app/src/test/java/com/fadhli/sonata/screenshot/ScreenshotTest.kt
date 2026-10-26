@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -14,18 +19,24 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.fadhli.sonata.R
+import com.fadhli.sonata.data.model.Genre
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.screenshot.ScreenshotFixtures.albums
 import com.fadhli.sonata.screenshot.ScreenshotFixtures.artists
+import com.fadhli.sonata.screenshot.ScreenshotFixtures.genres
 import com.fadhli.sonata.screenshot.ScreenshotFixtures.playback
 import com.fadhli.sonata.screenshot.ScreenshotFixtures.tracks
 import com.fadhli.sonata.ui.common.ConfirmationDialog
 import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.detail.AlbumDetailScreen
 import com.fadhli.sonata.ui.detail.AlbumDetailUiState
+import com.fadhli.sonata.ui.detail.GenreDetailScreen
+import com.fadhli.sonata.ui.detail.GenreDetailUiState
 import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.library.CollectionUiState
 import com.fadhli.sonata.ui.library.LibraryScreen
+import com.fadhli.sonata.ui.library.LibrarySubTabRow
+import com.fadhli.sonata.ui.library.SortIconButton
 import com.fadhli.sonata.ui.library.LibraryTab
 import com.fadhli.sonata.ui.library.LibraryUiState
 import com.fadhli.sonata.ui.library.SortDirection
@@ -117,6 +128,7 @@ class ScreenshotTest {
             state = state,
             albumsState = MutableStateFlow(CollectionUiState.Loaded(albums)),
             artistsState = MutableStateFlow(CollectionUiState.Loaded(artists)),
+            genresState = MutableStateFlow(CollectionUiState.Loaded(genres)),
             onTrackClick = {},
             header = { Text("Library", Modifier.padding(16.dp)) },
             initialTab = tab,
@@ -142,6 +154,58 @@ class ScreenshotTest {
 
     @Test
     fun library_artists() = shoot("library_artists", content = library(LibraryUiState.Loaded(tracks), LibraryTab.ARTISTS))
+
+    @Test
+    fun library_genres() = shoot("library_genres", content = library(LibraryUiState.Loaded(tracks), LibraryTab.GENRES))
+
+    // 1.3x font: four labels plus the sort icon no longer fit in 390dp. The row scrolls, the sort icon stays
+    // pinned, and GENRES (opened here) is scrolled into view.
+    @Test
+    fun library_genres_fontScale1_3() = shoot(
+        "library_genres_font1_3",
+        fontScale = 1.3f,
+        content = library(LibraryUiState.Loaded(tracks), LibraryTab.GENRES),
+    )
+
+    // The row alone, with the sort icon, and GENRES selected by a programmatic select (not a tap), so the row
+    // itself must scroll GENRES into view at 1.3x; the sort icon stays pinned and the underline follows the label.
+    @Test
+    fun libraryTabRow_programmaticSelectGenres_fontScale1_3() = shoot(
+        "library_tab_row_genres_revealed_font1_3",
+        fontScale = 1.3f,
+    ) {
+        var selected by remember { mutableStateOf(LibraryTab.TRACKS) }
+        LaunchedEffect(Unit) { selected = LibraryTab.GENRES }
+        LibrarySubTabRow(
+            selected = selected,
+            onSelect = { selected = it },
+            trailing = { SortIconButton(onClick = {}) },
+        )
+    }
+
+    @Test
+    fun library_tracks_fontScale1_3() = shoot(
+        "library_tracks_font1_3",
+        fontScale = 1.3f,
+        content = library(LibraryUiState.Loaded(tracks, setOf(1L, 3L))),
+    )
+
+    @Test
+    fun genreDetail_withFavorite() = shoot("genre_detail_with_favorite") {
+        GenreDetailScreen(
+            state = GenreDetailUiState.Loaded(
+                genre = genres[3],
+                tracks = tracks.take(4),
+                favoriteTrackIds = setOf(2L),
+            ),
+            onPlayAll = {},
+            onShuffle = {},
+            onTrackClick = {},
+            onTrackOverflowClick = {},
+            onNotFound = {},
+            header = { Text("Genre", Modifier.padding(16.dp)) },
+        )
+    }
 
     @Test
     fun search_withResults() = shoot("search_with_results") {

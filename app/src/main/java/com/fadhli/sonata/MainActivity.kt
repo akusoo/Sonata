@@ -80,8 +80,12 @@ import com.fadhli.sonata.ui.detail.AlbumDetailScreen
 import com.fadhli.sonata.ui.detail.AlbumDetailViewModel
 import com.fadhli.sonata.ui.detail.ArtistDetailScreen
 import com.fadhli.sonata.ui.detail.ArtistDetailViewModel
+import com.fadhli.sonata.ui.detail.GenreDetailScreen
+import com.fadhli.sonata.ui.detail.GenreDetailUiState
+import com.fadhli.sonata.ui.detail.GenreDetailViewModel
 import com.fadhli.sonata.ui.navigation.ROUTE_ALBUM_DETAIL_PATTERN
 import com.fadhli.sonata.ui.navigation.ROUTE_ARTIST_DETAIL_PATTERN
+import com.fadhli.sonata.ui.navigation.ROUTE_GENRE_DETAIL_PATTERN
 import com.fadhli.sonata.ui.navigation.ROUTE_LIBRARY
 import com.fadhli.sonata.ui.navigation.ROUTE_EXCLUDED_FOLDERS
 import com.fadhli.sonata.ui.navigation.ROUTE_LICENSES
@@ -97,6 +101,7 @@ import com.fadhli.sonata.ui.navigation.ROUTE_SETTINGS
 import com.fadhli.sonata.ui.navigation.RouteHeader
 import com.fadhli.sonata.ui.navigation.albumDetailRoute
 import com.fadhli.sonata.ui.navigation.artistDetailRoute
+import com.fadhli.sonata.ui.navigation.genreDetailRoute
 import com.fadhli.sonata.ui.navigation.navTabAction
 import com.fadhli.sonata.ui.navigation.navigateToSearch
 import com.fadhli.sonata.ui.navigation.NavTabAction
@@ -481,6 +486,7 @@ class MainActivity : ComponentActivity() {
                                             state = libraryState,
                                             albumsState = collectionsViewModel.albumsState,
                                             artistsState = collectionsViewModel.artistsState,
+                                            genresState = collectionsViewModel.genresState,
                                             onTrackClick = { index ->
                                                 // playQueue hands the whole tapped list to
                                                 // the controller as the new queue, starting
@@ -511,6 +517,7 @@ class MainActivity : ComponentActivity() {
                                             },
                                             onAlbumClick = { album -> navController.navigate(albumDetailRoute(album.id)) { launchSingleTop = true } },
                                             onArtistClick = { artist -> navController.navigate(artistDetailRoute(artist.id)) { launchSingleTop = true } },
+                                            onGenreClick = { genre -> navController.navigate(genreDetailRoute(genre.id)) { launchSingleTop = true } },
                                             onRescan = libraryViewModel::rescan,
                                             header = { NavControllerHeader(ROUTE_LIBRARY, navController) },
                                         )
@@ -841,6 +848,49 @@ class MainActivity : ComponentActivity() {
                                                 },
                                                 header = {
                                                     NavControllerHeader(artistDetailRoute(artistId), navController)
+                                                },
+                                            )
+                                        } else {
+                                            LaunchedEffect(Unit) { navController.popBackStack() }
+                                        }
+                                    }
+                                    // Genre detail (i54-a): reached from the Library's Genres tab. Its tracks open the same
+                                    // overflow sheet as a Library row (hosted here, like the other track sheets).
+                                    screen(
+                                        route = ROUTE_GENRE_DETAIL_PATTERN,
+                                        scaffoldBottom = scaffoldBottom,
+                                        navBarBottom = navBarBottom,
+                                        arguments = listOf(navArgument("genreId") { type = NavType.LongType }),
+                                    ) { backStackEntry ->
+                                        val genreId = backStackEntry.arguments?.getLong("genreId")
+                                        if (genreId != null) {
+                                            val genreDetailViewModel: GenreDetailViewModel = viewModel(
+                                                key = "genreDetail_$genreId",
+                                                factory = GenreDetailViewModel.Factory(
+                                                    genreId,
+                                                    app.mediaLibraryRepository,
+                                                    app.favoriteRepository,
+                                                    app.playbackController,
+                                                ),
+                                            )
+                                            val genreDetailState by genreDetailViewModel.uiState
+                                                .collectAsStateWithLifecycle()
+                                            GenreDetailScreen(
+                                                state = genreDetailState,
+                                                onPlayAll = genreDetailViewModel::onPlayAll,
+                                                onShuffle = genreDetailViewModel::onShuffle,
+                                                onTrackClick = { index ->
+                                                    genreDetailViewModel.onTrackClick(index)
+                                                    openNowPlaying()
+                                                },
+                                                onTrackOverflowClick = { index ->
+                                                    overflowTrack = (genreDetailState as? GenreDetailUiState.Loaded)?.tracks?.getOrNull(index)
+                                                },
+                                                onNotFound = {
+                                                    navController.popBackStack(ROUTE_GENRE_DETAIL_PATTERN, inclusive = true)
+                                                },
+                                                header = {
+                                                    NavControllerHeader(genreDetailRoute(genreId), navController)
                                                 },
                                             )
                                         } else {

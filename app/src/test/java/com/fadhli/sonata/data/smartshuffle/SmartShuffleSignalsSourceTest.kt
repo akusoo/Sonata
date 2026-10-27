@@ -21,6 +21,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -285,6 +286,98 @@ class SmartShuffleSignalsSourceTest {
 
             assertThat(source.signals.value.skippedSuggestions).containsExactly(SkippedSuggestion(trackId = 1L, startedAt = 500L))
             assertThat(source.signals.value.listens).isEqualTo(mapOf(3L to ListenStat(listenedCount = 1, lastListenedAt = 700L)))
+        }
+
+    /**
+     * A library flow that counts how many times it is collected (as the shared `allTracks()` would be subscribed to),
+     * plus the repositories around it: two listened plays, rock then K-Pop, so the library decides whether a learned pair exists.
+     */
+    private class CountingLibrary(private val tracks: List<Track>) {
+        var subscriptions = 0
+            private set
+        val flow: Flow<List<Track>> = flow {
+            subscriptions++
+            emit(tracks)
+            awaitCancellation()
+        }
+    }
+
+    private fun sourceOver(allTracks: Flow<List<Track>>, gate: Flow<Boolean>, scope: CoroutineScope) = SmartShuffleSignalsSource(
+        ratingRepository = ratingsOf(flowOf(emptyMap())),
+        favoriteRepository = favoritesOf(flowOf(emptySet())),
+        playCountRepository = tapsOf(flowOf(emptyMap())),
+        listenRepository = listensOf(
+            flowOf(
+                listOf(
+                    play(2, 2L, startedAt = 240_000L, listenedMs = 40_000L, source = "QUEUE"),
+                    play(1, 1L, startedAt = 0L, listenedMs = 40_000L, source = "USER"),
+                ),
+            ),
+        ),
+        allTracks = allTracks,
+        mediaPermissionGranted = gate,
+        scope = scope,
+        dispatcher = mainDispatcherRule.dispatcher,
+    )
+
+    @Test
+    fun `the library is not subscribed to while the media permission is missing, and the snapshot has no learned data`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val library = CountingLibrary(listOf(track(1L, "Rock"), track(2L, "K-Pop")))
+            val gate = MutableStateFlow(false)
+
+            val source = sourceOver(library.flow, gate, backgroundScope)
+            runCurrent()
+
+            assertThat(library.subscriptions).isEqualTo(0)
+            assertThat(source.signals.value.learned.genrePairs).isEmpty()
+        }
+
+    @Test
+    fun `once the media permission is granted the library is subscribed once and the learned snapshot appears`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val library = CountingLibrary(listOf(track(1L, "Rock"), track(2L, "K-Pop")))
+            val gate = MutableStateFlow(false)
+            val source = sourceOver(library.flow, gate, backgroundScope)
+            runCurrent()
+
+            gate.value = true
+            runCurrent()
+
+            val rock = GenreKey.Family(SmartShuffleFamily.ROCK)
+            val pop = GenreKey.Family(SmartShuffleFamily.POP)
+            assertThat(library.subscriptions).isEqualTo(1)
+            assertThat(source.signals.value.learned.genrePairs).containsExactly(rock to pop, 1)
+        }
+
+    @Test
+    fun `a library that is already permitted at construction is subscribed straight away`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val library = CountingLibrary(listOf(track(1L, "Rock"), track(2L, "K-Pop")))
+
+            val source = sourceOver(library.flow, MutableStateFlow(true), backgroundScope)
+            runCurrent()
+
+            assertThat(library.subscriptions).isEqualTo(1)
+            assertThat(source.signals.value.learned.genrePairs).isNotEmpty()
+        }
+
+    @Test
+    fun `losing the media permission drops the library and the learned data until it is granted again`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val library = CountingLibrary(listOf(track(1L, "Rock"), track(2L, "K-Pop")))
+            val gate = MutableStateFlow(true)
+            val source = sourceOver(library.flow, gate, backgroundScope)
+            runCurrent()
+
+            gate.value = false
+            runCurrent()
+            assertThat(source.signals.value.learned.genrePairs).isEmpty()
+
+            gate.value = true
+            runCurrent()
+            assertThat(library.subscriptions).isEqualTo(2)
+            assertThat(source.signals.value.learned.genrePairs).isNotEmpty()
         }
 
     /**

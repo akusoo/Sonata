@@ -18,6 +18,7 @@ import com.fadhli.sonata.data.playcount.PlayCountRepository
 import com.fadhli.sonata.data.playlist.PlaylistRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.fadhli.sonata.data.rating.RatingRepository
+import com.fadhli.sonata.data.smartshuffle.SmartShuffleSignalsSource
 import com.fadhli.sonata.data.stats.StatsRepository
 import android.media.AudioManager
 import com.fadhli.sonata.playback.AudioSessionProvider
@@ -106,7 +107,11 @@ class SonataApplication : Application() {
     }
 
     val playbackController: PlaybackController by lazy {
-        PlaybackController(applicationContext, preferencesRepository)
+        PlaybackController(
+            applicationContext,
+            preferencesRepository,
+            smartShuffleSignals = { smartShuffleSignalsSource.signals.value },
+        )
     }
 
     val database: SonataDatabase by lazy {
@@ -146,6 +151,20 @@ class SonataApplication : Application() {
     /** 1 to 5 star track ratings (i66-a), keyed by MediaStore track ID; separate from favorites. */
     val ratingRepository: RatingRepository by lazy { RatingRepository(database.ratingDao()) }
 
+    /**
+     * Smart shuffle's history snapshot (i67-a). Collects from the moment it is constructed, in [applicationScope];
+     * [onCreate] constructs it off the main thread so the snapshot is usually loaded before the first pick.
+     */
+    val smartShuffleSignalsSource: SmartShuffleSignalsSource by lazy {
+        SmartShuffleSignalsSource(
+            ratingRepository = ratingRepository,
+            favoriteRepository = favoriteRepository,
+            playCountRepository = playCountRepository,
+            listenRepository = listenRepository,
+            scope = applicationScope,
+        )
+    }
+
     /** Process-wide scope for work that must outlive any screen or the playback service (e.g. listen writes). */
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -156,6 +175,10 @@ class SonataApplication : Application() {
         playbackController.onUserPick = { track ->
             applicationScope.launch { playCountRepository.recordTap(track.id) }
         }
+
+        // Starts the smart-shuffle signals collection without making cold start wait for it: the lazy builds the
+        // repositories (and so the database object) on a background thread; nothing here or later blocks on it.
+        applicationScope.launch { smartShuffleSignalsSource }
 
         // Registers AlbumArtFetcher/AlbumArtKeyer on the singleton ImageLoader
         // that coil-compose's AsyncImage uses by default (see ui/common/AlbumArt.kt).

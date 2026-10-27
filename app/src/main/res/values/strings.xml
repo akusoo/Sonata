@@ -87,6 +87,9 @@
 
     <!-- Library screen: sort -->
     <string name="library_most_played_label">Most played</string>
+    <string name="library_on_this_day_label">on this day</string>
+    <!-- TalkBack for a tile in the quick-access strips: title, then artist. -->
+    <string name="library_strip_tile_description">%1$s, %2$s</string>
     <string name="library_sort_content_description">Sort library</string>
     <string name="library_sort_title">Title</string>
     <string name="library_sort_artist">Artist</string>

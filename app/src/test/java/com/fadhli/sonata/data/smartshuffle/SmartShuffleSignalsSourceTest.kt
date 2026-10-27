@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -252,7 +253,7 @@ class SmartShuffleSignalsSourceTest {
                 dispatcher = mainDispatcherRule.dispatcher,
             )
 
-            advanceUntilIdle()
+            runCurrent()
 
             val rock = GenreKey.Family(SmartShuffleFamily.ROCK)
             val pop = GenreKey.Family(SmartShuffleFamily.POP)
@@ -280,7 +281,7 @@ class SmartShuffleSignalsSourceTest {
                 dispatcher = mainDispatcherRule.dispatcher,
             )
 
-            advanceUntilIdle()
+            runCurrent()
 
             assertThat(source.signals.value.skippedSuggestions).containsExactly(SkippedSuggestion(trackId = 1L, startedAt = 500L))
             assertThat(source.signals.value.listens).isEqualTo(mapOf(3L to ListenStat(listenedCount = 1, lastListenedAt = 700L)))

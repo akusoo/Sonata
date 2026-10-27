@@ -40,6 +40,12 @@ sealed interface SettingsRow {
      */
     data class VolumeNormalization(val mode: ReplayGainMode) : SettingsRow
 
+    /**
+     * Toggle row (i51-b): "play on headphones", on or off ([enabled]), flips the saved preference. In the Audio
+     * section after [VolumeNormalization] and before [Equalizer].
+     */
+    data class HeadsetAutoPlay(val enabled: Boolean) : SettingsRow
+
     /** Value row (i50-b): the minimum track length, opens the minimum-length sheet. [seconds] 0 = off. */
     data class MinimumLength(val seconds: Int) : SettingsRow
 
@@ -71,6 +77,8 @@ fun buildSettingsSections(
     excludedFolderCount: Int = 0,
     /** The saved ReplayGain mode (i49-b); TRACK until the preference answers. */
     replayGainMode: ReplayGainMode = ReplayGainMode.TRACK,
+    /** The saved headset auto-play switch (i51-b); off until the preference answers. */
+    headsetAutoPlay: Boolean = false,
 ): List<SettingsSection> = listOf(
     SettingsSection(
         title = SettingsSectionTitle.ABOUT,

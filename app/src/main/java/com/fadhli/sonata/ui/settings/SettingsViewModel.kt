@@ -46,6 +46,14 @@ class SettingsViewModel(
         viewModelScope.launch { preferencesRepository.setReplayGainMode(mode) }
     }
 
+    /**
+     * Flips the headset auto-play preference (i51-b): writes the opposite of the stored value.
+     * STUB (i51-b tests-first): no-op until the implementer reads the stored value and writes its opposite.
+     */
+    fun onHeadsetAutoPlayToggled() {
+        // TODO(i51-b): read preferencesRepository.autoPlayOnHeadset.first(), then setAutoPlayOnHeadset(!current).
+    }
+
     /** Saves the minimum track length (seconds, 0 = off) chosen in the minimum-length sheet. */
     fun onMinDurationSelected(seconds: Int) {
         viewModelScope.launch { preferencesRepository.setMinDurationSeconds(seconds) }

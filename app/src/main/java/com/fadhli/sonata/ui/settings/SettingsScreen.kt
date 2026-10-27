@@ -199,6 +199,8 @@ private fun SettingsRowItem(
                 },
             )
         }
+        // TODO(i51-b): the "play on headphones" LedgerRow. Placeholder so the exhaustive when compiles; draws nothing yet.
+        is SettingsRow.HeadsetAutoPlay -> Unit
         is SettingsRow.MinimumLength -> LedgerRow(
             title = stringResource(R.string.settings_label_minimum_length),
             onClick = onMinimumLength,
@@ -248,6 +250,7 @@ private fun SettingsRow.stableKey(): String = when (this) {
     SettingsRow.Licenses -> "licenses"
     SettingsRow.Equalizer -> "equalizer"
     is SettingsRow.VolumeNormalization -> "volume-normalization"
+    is SettingsRow.HeadsetAutoPlay -> "headset-auto-play"
     is SettingsRow.MinimumLength -> "minimum-length"
     is SettingsRow.ExcludedFolders -> "excluded-folders"
 }

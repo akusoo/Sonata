@@ -13,8 +13,6 @@ internal const val ON_THIS_DAY_LIMIT = 10
 internal const val ON_THIS_DAY_RADIUS_DAYS = 3
 
 /**
- * CONTRACT STUB (i57 tests-first). The real body comes with the implementation slice.
- *
  * One window per earlier year, oldest year first: the same month and day as [today] in that year (29 February
  * maps to 28 February in a non-leap year), plus and minus [radiusDays] days.
  *
@@ -32,18 +30,51 @@ internal fun onThisDayWindows(
     zone: ZoneId,
     earliest: Instant?,
     radiusDays: Int = ON_THIS_DAY_RADIUS_DAYS,
-): List<LongRange> = TODO("i57: onThisDayWindows is a contract stub")
+): List<LongRange> {
+    if (earliest == null) return emptyList()
+    val firstYear = earliest.atZone(zone).year
+    val lastYear = today.year - 1
+    // The first day of the current year: nothing at or after it may be inside a window.
+    val currentYearStart = LocalDate.of(today.year, 1, 1)
+    return (firstYear..lastYear).map { year ->
+        // withYear moves 29 February to 28 February in a non-leap year.
+        val anchor = today.withYear(year)
+        val firstDay = anchor.minusDays(radiusDays.toLong())
+        val endExclusive = minOf(anchor.plusDays(radiusDays.toLong() + 1), currentYearStart)
+        LongRange(
+            firstDay.atStartOfDay(zone).toInstant().toEpochMilli(),
+            endExclusive.atStartOfDay(zone).toInstant().toEpochMilli() - 1,
+        )
+    }
+}
 
 /**
- * CONTRACT STUB (i57 tests-first). The real body comes with the implementation slice.
- *
  * [listens] are listened plays already inside the windows (the DAO applies the listened rule and the range).
  * The result is the distinct tracks, ordered by number of listens (most first), ties by the most recent listen
- * of each track (most recent first). A track missing from [tracksById] is skipped, and the [limit] applies after
- * skipping, so a deleted file never costs a slot. Empty input gives an empty list.
+ * of each track (most recent first), then by track id so the order is stable. A track missing from [tracksById]
+ * is skipped, and the [limit] applies after skipping, so a deleted file never costs a slot. Empty input gives an
+ * empty list.
  */
 internal fun selectOnThisDay(
     listens: List<ListenEntity>,
     tracksById: Map<Long, Track>,
     limit: Int = ON_THIS_DAY_LIMIT,
-): List<Track> = TODO("i57: selectOnThisDay is a contract stub")
+): List<Track> {
+    class Tally(var count: Int = 0, var latest: Long = Long.MIN_VALUE)
+
+    val tallies = HashMap<Long, Tally>()
+    for (listen in listens) {
+        if (listen.trackId !in tracksById) continue
+        val tally = tallies.getOrPut(listen.trackId) { Tally() }
+        tally.count++
+        if (listen.startedAt > tally.latest) tally.latest = listen.startedAt
+    }
+    return tallies.entries
+        .sortedWith(
+            compareByDescending<Map.Entry<Long, Tally>> { it.value.count }
+                .thenByDescending { it.value.latest }
+                .thenBy { it.key },
+        )
+        .take(limit)
+        .mapNotNull { tracksById[it.key] }
+}

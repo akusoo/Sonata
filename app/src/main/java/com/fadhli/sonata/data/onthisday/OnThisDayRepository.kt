@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 
 /**
  * "On this day": the tracks listened to within [ON_THIS_DAY_RADIUS_DAYS] of today's month and day in earlier years,
@@ -33,18 +34,24 @@ class OnThisDayRepository(
 ) {
 
     /**
-     * The strip's tracks, re-emitted when the listened plays or the library change. "Today" is read from [clock]
-     * each time the flow computes; it does not tick over at midnight while collection stays open.
+     * The strip's tracks, re-emitted when the listened plays or the library change.
+     *
+     * "Today" is read from [clock] whenever the `listens` table changes (every listen write re-runs the cheap
+     * `MIN` query) and when collection starts. There is no midnight tick, and a library-only change keeps the date
+     * the strip already has. The window queries restart only when the earliest play or that local date changes, so
+     * listen progress writes within the same day do not rebuild them.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun onThisDay(): Flow<List<Track>> =
         listenRepository.earliestListenedAt()
-            // A listen write fires every table query (progress updates included); only a new earliest matters here,
-            // and the per-window queries below re-emit on their own when a listen lands inside a window.
+            .map { earliestMillis -> earliestMillis to clock.instant().atZone(zone).toLocalDate() }
+            // A listen write fires every table query (progress updates included); only a new earliest play or a new
+            // local date matters here, and the per-window queries below re-emit on their own when a listen lands
+            // inside a window.
             .distinctUntilChanged()
-            .flatMapLatest { earliestMillis ->
+            .flatMapLatest { (earliestMillis, today) ->
                 val windows = onThisDayWindows(
-                    today = clock.instant().atZone(zone).toLocalDate(),
+                    today = today,
                     zone = zone,
                     earliest = earliestMillis?.let(Instant::ofEpochMilli),
                 )

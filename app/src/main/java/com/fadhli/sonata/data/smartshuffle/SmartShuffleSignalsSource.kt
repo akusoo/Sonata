@@ -19,6 +19,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 
@@ -32,6 +35,10 @@ import kotlinx.coroutines.flow.stateIn
  * ([learnTransitions]). The learned counts are recomputed only when the plays or the library change, never per pick
  * and never on a rating or favorite change.
  *
+ * [allTracks] is collected only while [mediaPermissionGranted] is true: the library flow must not be subscribed
+ * before the media permission is held (see `MediaLibraryRepository.allTracks`). Until the grant, and after a revoke,
+ * the library is empty, so the learned transitions are empty (the other sources do not need the permission).
+ *
  * [signals] starts collecting immediately ([SharingStarted.Eagerly]) in [scope] because its only reader is the
  * playback controller's `.value`, which is never a subscriber. It holds an empty snapshot until all five sources
  * have emitted once (the picker then degrades to a plain random pick) and follows every later change, so it never
@@ -44,6 +51,7 @@ class SmartShuffleSignalsSource(
     playCountRepository: PlayCountRepository,
     listenRepository: ListenRepository,
     allTracks: Flow<List<Track>>,
+    mediaPermissionGranted: Flow<Boolean> = flowOf(true),
     scope: CoroutineScope,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
@@ -55,7 +63,15 @@ class SmartShuffleSignalsSource(
         val learned: LearnedTransitions,
     )
 
-    private val playDerived: Flow<PlayDerived> = combine(listenRepository.allPlays(), allTracks) { rows, tracks ->
+    // [allTracks] must not be collected before the media permission is held (its KDoc: a failing query ends the shared
+    // flow, and a permanent early subscriber would keep the screens on that dead flow). So it is subscribed only
+    // while [mediaPermissionGranted] is true; until then, and after a revoke, the library is empty and the learned
+    // counts are empty with it (ratings, favorites, tap counts and plays do not need the permission).
+    private val library: Flow<List<Track>> = mediaPermissionGranted
+        .distinctUntilChanged()
+        .flatMapLatest { granted -> if (granted) allTracks else flowOf(emptyList()) }
+
+    private val playDerived: Flow<PlayDerived> = combine(listenRepository.allPlays(), library) { rows, tracks ->
         val listened = rows.filter { ListenRules.isListened(it.listenedMs, it.durationMs) }
         PlayDerived(
             listens = aggregateListens(listened),

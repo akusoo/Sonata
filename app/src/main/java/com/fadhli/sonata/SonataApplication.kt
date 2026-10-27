@@ -1,8 +1,10 @@
 package com.fadhli.sonata
 
 import android.app.Application
+import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
 import android.os.Environment
+import androidx.core.content.ContextCompat
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.fadhli.sonata.data.db.SonataDatabase
@@ -25,11 +27,13 @@ import com.fadhli.sonata.playback.AudioSessionProvider
 import com.fadhli.sonata.playback.PlaybackController
 import com.fadhli.sonata.playback.SmartShuffleSimilarity
 import com.fadhli.sonata.ui.library.LibraryRescanCoordinator
+import com.fadhli.sonata.ui.permission.libraryAudioPermission
 import com.fadhli.sonata.ui.common.AlbumArtFetcher
 import com.fadhli.sonata.ui.common.AlbumArtKeyer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -156,9 +160,28 @@ class SonataApplication : Application() {
     /** 1 to 5 star track ratings (i66-a), keyed by MediaStore track ID; separate from favorites. */
     val ratingRepository: RatingRepository by lazy { RatingRepository(database.ratingDao()) }
 
+    private val _mediaPermissionGranted by lazy {
+        MutableStateFlow(
+            ContextCompat.checkSelfPermission(applicationContext, libraryAudioPermission()) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+
     /**
-     * Smart shuffle's history snapshot (i67-a). Collects from the moment it is constructed, in [applicationScope];
-     * [onCreate] constructs it off the main thread so the snapshot is usually loaded before the first pick.
+     * Whether the media permission is held right now. Seeded from `checkSelfPermission`, then kept current by
+     * [onMediaPermissionChecked], which `MainActivity` calls with every fresh check (the dialog result and each
+     * resume). Anything that collects [MediaLibraryRepository.allTracks] outside a permission-gated screen waits on it.
+     */
+    val mediaPermissionGranted: StateFlow<Boolean> get() = _mediaPermissionGranted
+
+    /** Called by `MainActivity` with the result of every media-permission check. */
+    fun onMediaPermissionChecked(granted: Boolean) {
+        _mediaPermissionGranted.value = granted
+    }
+
+    /**
+     * Smart shuffle's history snapshot (i67-a). Collects from the moment it is constructed, in [applicationScope]; it subscribes to the
+     * library only while [mediaPermissionGranted] is true. [onCreate] constructs it off the main thread so the snapshot
+     * is usually loaded before the first pick.
      */
     val smartShuffleSignalsSource: SmartShuffleSignalsSource by lazy {
         SmartShuffleSignalsSource(
@@ -167,6 +190,7 @@ class SonataApplication : Application() {
             playCountRepository = playCountRepository,
             listenRepository = listenRepository,
             allTracks = mediaLibraryRepository.allTracks(),
+            mediaPermissionGranted = mediaPermissionGranted,
             scope = applicationScope,
         )
     }

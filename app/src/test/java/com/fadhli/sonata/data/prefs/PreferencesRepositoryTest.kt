@@ -914,6 +914,80 @@ class PreferencesRepositoryTest {
         assertThat(PreferencesRepository(dataStore).minRating.first()).isNull()
     }
 
+    // --- autoPlayOnHeadset (i51-a): resume the queue when a headset connects, off until set ---
+
+    @Test
+    fun `autoPlayOnHeadset emits false before anything is saved`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.autoPlayOnHeadset.test {
+            assertThat(awaitItem()).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `autoPlayOnHeadset emits each setAutoPlayOnHeadset value, true then back to false`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.autoPlayOnHeadset.test {
+            assertThat(awaitItem()).isFalse()
+
+            repository.setAutoPlayOnHeadset(true)
+            assertThat(awaitItem()).isTrue()
+
+            repository.setAutoPlayOnHeadset(false)
+            assertThat(awaitItem()).isFalse()
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `autoPlayOnHeadset survives reopening the store from the same file`() = runBlocking {
+        // A restart: the setting is written through one DataStore, which is shut down, then read back from a fresh one.
+        withTimeout(TIMEOUT_MS) {
+            val file = tempFolder.newFile("reopen_autoplay_test.preferences_pb")
+            val firstJob = SupervisorJob()
+            val firstScope = CoroutineScope(firstJob + Dispatchers.IO)
+            PreferencesRepository(PreferenceDataStoreFactory.create(scope = firstScope, produceFile = { file }))
+                .setAutoPlayOnHeadset(true)
+            firstJob.cancelAndJoin()
+
+            val secondJob = SupervisorJob()
+            val secondScope = CoroutineScope(secondJob + Dispatchers.IO)
+            val reopened = PreferencesRepository(PreferenceDataStoreFactory.create(scope = secondScope, produceFile = { file }))
+            try {
+                assertThat(reopened.autoPlayOnHeadset.first()).isTrue()
+            } finally {
+                secondJob.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test
+    fun `setAutoPlayOnHeadset does not affect the sort and filter choices`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+        repository.setSortAndFilter(SortOrder.ARTIST, SortDirection.REVERSED, favoritesOnly = true, minRating = 4)
+
+        repository.setAutoPlayOnHeadset(true)
+
+        assertThat(repository.sortOrder.first()).isEqualTo(SortOrder.ARTIST)
+        assertThat(repository.sortDirection.first()).isEqualTo(SortDirection.REVERSED)
+        assertThat(repository.favoritesOnly.first()).isTrue()
+        assertThat(repository.minRating.first()).isEqualTo(4)
+    }
+
+    @Test
+    fun `setSortAndFilter does not reset autoPlayOnHeadset`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+        repository.setAutoPlayOnHeadset(true)
+
+        repository.setSortAndFilter(SortOrder.TITLE, SortDirection.DEFAULT, favoritesOnly = false, minRating = null)
+
+        assertThat(repository.autoPlayOnHeadset.first()).isTrue()
+    }
+
     // --- Helper ---
 
     /**

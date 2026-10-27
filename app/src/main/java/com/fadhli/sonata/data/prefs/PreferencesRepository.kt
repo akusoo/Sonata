@@ -135,6 +135,15 @@ class PreferencesRepository(
     }
 
     /**
+     * Whether a headset (wired, USB or Bluetooth) connecting resumes the queue (i51-a), false until set.
+     * STUB: contract only; the implementer adds the key and the real flow.
+     */
+    val autoPlayOnHeadset: Flow<Boolean>
+        get() = TODO("i51-a: autoPlayOnHeadset not implemented yet")
+
+    suspend fun setAutoPlayOnHeadset(enabled: Boolean): Unit = TODO("i51-a: setAutoPlayOnHeadset not implemented yet")
+
+    /**
      * Persists the full playback state needed to restore the queue on cold
      * start, as one atomic [DataStore.edit] touching every field together.
      * Splitting this across five independent keys would let a crash/process

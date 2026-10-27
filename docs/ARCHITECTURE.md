@@ -347,6 +347,8 @@ The `listens` table (Room v4) stores RAW data, one row per play instance that ac
 
 `StatsRepository` (i59-a, `data/stats/`): statistics (top tracks/artists/albums, total time, busiest day per calendar range) are derived from the listened plays in `listens` (`listenedSince` / `listenedPlays`) + `MediaLibraryRepository.tracks()` by the pure `computeStats`, recomputed on either input changing and never stored; listens of tracks no longer in the library resolve to nothing.
 
+`OnThisDayRepository` (i57, `data/onthisday/`): the library's "on this day" strip, same inputs as Stats. The pure `onThisDayWindows` cuts one closed epoch-millis window per earlier year (oldest first, 29 Feb maps to 28 Feb, last year's window clipped at 31 Dec) from the oldest listened play (`earliestListenedAt`); one range query per window (`listenedBetween`) is combined with the live `tracks()` and ranked by the pure `selectOnThisDay` (listen count, then latest listen, max 10, deleted tracks skipped without costing a slot). `distinctUntilChanged` on the earliest play stops listen progress writes restarting the window queries, so "today" is read when that earliest play changes or collection starts, not at midnight.
+
 The `ratings` table (Room v5, i66-a) holds one row per rated track (`trackId` = MediaStore id, no FK; `rating` 1..5; `updatedAt`); an unrated track has no row. `RatingRepository` (`data/rating/`) exposes `rating(trackId)` / `ratings()` and `onStarTapped`, whose toggle rule (tap the current star to clear) is the pure `RatingRules.nextRating`. Ratings are separate from favorites and never written to file tags.
 
 ### ReplayGain (i49-a, `playback/ReplayGain*.kt`)

@@ -175,7 +175,74 @@ class PlayCountRepositoryTest {
         }
     }
 
+    // --- mostPlayed(limit) (i53-a: the "most played" collection page) ---
+
+    @Test
+    fun `MOST_PLAYED_PAGE_LIMIT is 100`() {
+        assertThat(MOST_PLAYED_PAGE_LIMIT).isEqualTo(100)
+    }
+
+    @Test
+    fun `mostPlayed with the page limit returns up to MOST_PLAYED_PAGE_LIMIT tracks`() = runTest {
+        // 150 counted tracks with count = id, so the page is ids 150 down to 51.
+        val repository = repositoryWith(
+            counts = (1L..150L).map { PlayCountEntity(trackId = it, count = it.toInt(), lastTappedAt = 0L) },
+            tracks = (1L..150L).map { fakeTrack(it) },
+        )
+
+        repository.mostPlayed(MOST_PLAYED_PAGE_LIMIT).test {
+            val ids = awaitItem().map { it.id }
+            assertThat(ids).hasSize(100)
+            assertThat(ids).isEqualTo((150L downTo 51L).toList())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `mostPlayed without an argument still returns the strip's MOST_PLAYED_LIMIT of 10`() = runTest {
+        val repository = repositoryWith(
+            counts = (1L..150L).map { PlayCountEntity(trackId = it, count = it.toInt(), lastTappedAt = 0L) },
+            tracks = (1L..150L).map { fakeTrack(it) },
+        )
+
+        repository.mostPlayed().test {
+            val ids = awaitItem().map { it.id }
+            assertThat(ids).hasSize(MOST_PLAYED_LIMIT)
+            assertThat(ids).isEqualTo((150L downTo 141L).toList())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `mostPlayed page skips a deleted track before applying the limit`() = runTest {
+        // Track 99 is the most tapped but its file is gone: a page of two is the two highest that still exist.
+        val repository = repositoryWith(
+            counts = listOf(
+                PlayCountEntity(trackId = 99L, count = 100, lastTappedAt = 1L),
+                PlayCountEntity(trackId = 1L, count = 5, lastTappedAt = 1L),
+                PlayCountEntity(trackId = 2L, count = 4, lastTappedAt = 1L),
+                PlayCountEntity(trackId = 3L, count = 3, lastTappedAt = 1L),
+            ),
+            tracks = listOf(fakeTrack(1L), fakeTrack(2L), fakeTrack(3L)),
+        )
+
+        repository.mostPlayed(limit = 2).test {
+            assertThat(awaitItem().map { it.id }).containsExactly(1L, 2L).inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     // --- fixtures ---
+
+    private fun repositoryWith(counts: List<PlayCountEntity>, tracks: List<Track>): PlayCountRepository {
+        val playCountDao = mockk<PlayCountDao> {
+            every { all() } returns flowOf(counts)
+        }
+        val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+            every { tracks() } returns flowOf(tracks)
+        }
+        return PlayCountRepository(playCountDao, mediaLibraryRepository)
+    }
 
     private fun fakeTrack(id: Long): Track = Track(
         id = id,

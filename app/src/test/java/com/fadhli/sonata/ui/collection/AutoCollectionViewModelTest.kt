@@ -1,0 +1,290 @@
+package com.fadhli.sonata.ui.collection
+
+import android.net.Uri
+import app.cash.turbine.test
+import com.fadhli.sonata.MainDispatcherRule
+import com.fadhli.sonata.data.favorites.FavoriteRepository
+import com.fadhli.sonata.data.library.MediaLibraryRepository
+import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.data.playcount.MOST_PLAYED_PAGE_LIMIT
+import com.fadhli.sonata.data.playcount.PlayCountRepository
+import com.google.common.truth.Truth.assertThat
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import org.junit.Rule
+import org.junit.Test
+
+/**
+ * Covers [AutoCollectionViewModel] for both kinds:
+ * - Loading, then Loaded, for each kind
+ * - "recently added" re-emits when the library changes (a track added, or one deleted from disk)
+ * - "most played" re-emits when the play counts change, and reads the 100-track page from [PlayCountRepository]
+ * - favorited track ids are passed through
+ * - an empty collection is Loaded with no tracks, not a stuck Loading
+ *
+ * The repositories are mocked at their boundary. The "most played" page joins the library inside
+ * [PlayCountRepository.mostPlayed] (covered by `PlayCountRepositoryTest`), so these tests drive it through its flow.
+ */
+class AutoCollectionViewModelTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    // ========== Loading ==========
+
+    @Test
+    fun `recently added starts in Loading`() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = viewModel(
+            AutoCollection.RECENTLY_ADDED,
+            library = MutableSharedFlow(),
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(AutoCollectionUiState.Loading)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `most played starts in Loading`() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = viewModel(
+            AutoCollection.MOST_PLAYED,
+            mostPlayed = MutableSharedFlow(),
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(AutoCollectionUiState.Loading)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // ========== Loaded per kind ==========
+
+    @Test
+    fun `recently added goes Loading then Loaded with the library newest first`() = runTest(mainDispatcherRule.dispatcher) {
+        val older = track(1L, "Older", dateAddedSeconds = 100L)
+        val middle = track(2L, "Middle", dateAddedSeconds = 200L)
+        val newest = track(3L, "Newest", dateAddedSeconds = 300L)
+        val viewModel = viewModel(
+            AutoCollection.RECENTLY_ADDED,
+            library = flowOf(listOf(older, newest, middle)),
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(AutoCollectionUiState.Loading)
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = listOf(newest, middle, older), favoriteTrackIds = emptySet()),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `most played goes Loading then Loaded with the page from mostPlayed`() = runTest(mainDispatcherRule.dispatcher) {
+        val first = track(1L, "Most tapped")
+        val second = track(2L, "Second")
+        val viewModel = viewModel(
+            AutoCollection.MOST_PLAYED,
+            mostPlayed = flowOf(listOf(first, second)),
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(AutoCollectionUiState.Loading)
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = listOf(first, second), favoriteTrackIds = emptySet()),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // ========== Re-emission ==========
+
+    @Test
+    fun `recently added re-emits when a track is added to the library`() = runTest(mainDispatcherRule.dispatcher) {
+        val original = track(1L, "Original", dateAddedSeconds = 100L)
+        val added = track(2L, "Added", dateAddedSeconds = 200L)
+        val library = MutableStateFlow(listOf(original))
+        val viewModel = viewModel(AutoCollection.RECENTLY_ADDED, library = library)
+
+        viewModel.uiState.test {
+            awaitItem() // Loading
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = listOf(original), favoriteTrackIds = emptySet()),
+            )
+
+            library.value = listOf(original, added)
+
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = listOf(added, original), favoriteTrackIds = emptySet()),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `recently added drops a track that is deleted from the library`() = runTest(mainDispatcherRule.dispatcher) {
+        val kept = track(2L, "Kept", dateAddedSeconds = 200L)
+        val deleted = track(1L, "Deleted", dateAddedSeconds = 100L)
+        val library = MutableStateFlow(listOf(deleted, kept))
+        val viewModel = viewModel(AutoCollection.RECENTLY_ADDED, library = library)
+
+        viewModel.uiState.test {
+            awaitItem() // Loading
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = listOf(kept, deleted), favoriteTrackIds = emptySet()),
+            )
+
+            library.value = listOf(kept)
+
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = listOf(kept), favoriteTrackIds = emptySet()),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `most played re-emits when the play counts change the order`() = runTest(mainDispatcherRule.dispatcher) {
+        val first = track(1L, "First")
+        val second = track(2L, "Second")
+        val page = MutableStateFlow(listOf(first, second))
+        val viewModel = viewModel(AutoCollection.MOST_PLAYED, mostPlayed = page)
+
+        viewModel.uiState.test {
+            awaitItem() // Loading
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = listOf(first, second), favoriteTrackIds = emptySet()),
+            )
+
+            // A new tap moves track 2 above track 1.
+            page.value = listOf(second, first)
+
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = listOf(second, first), favoriteTrackIds = emptySet()),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // ========== Favorites ==========
+
+    @Test
+    fun `favorited track ids are passed through for recently added`() = runTest(mainDispatcherRule.dispatcher) {
+        val first = track(1L, "First", dateAddedSeconds = 200L)
+        val second = track(2L, "Second", dateAddedSeconds = 100L)
+        val viewModel = viewModel(
+            AutoCollection.RECENTLY_ADDED,
+            library = flowOf(listOf(first, second)),
+            favoriteIds = setOf(2L),
+        )
+
+        viewModel.uiState.test {
+            awaitItem() // Loading
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = listOf(first, second), favoriteTrackIds = setOf(2L)),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `favorited track ids are passed through for most played`() = runTest(mainDispatcherRule.dispatcher) {
+        val first = track(1L, "First")
+        val viewModel = viewModel(
+            AutoCollection.MOST_PLAYED,
+            mostPlayed = flowOf(listOf(first)),
+            favoriteIds = setOf(1L),
+        )
+
+        viewModel.uiState.test {
+            awaitItem() // Loading
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = listOf(first), favoriteTrackIds = setOf(1L)),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // ========== Empty ==========
+
+    @Test
+    fun `an empty recently added collection is Loaded with no tracks`() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = viewModel(AutoCollection.RECENTLY_ADDED, library = flowOf(emptyList()))
+
+        viewModel.uiState.test {
+            awaitItem() // Loading
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = emptyList(), favoriteTrackIds = emptySet()),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `an empty most played collection is Loaded with no tracks`() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = viewModel(AutoCollection.MOST_PLAYED, mostPlayed = flowOf(emptyList()))
+
+        viewModel.uiState.test {
+            awaitItem() // Loading
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = emptyList(), favoriteTrackIds = emptySet()),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // ========== Helpers ==========
+
+    /**
+     * Builds the ViewModel with the repositories mocked at their boundary. The most-played repository is strict on
+     * purpose: the page must ask for [MOST_PLAYED_PAGE_LIMIT] (100), not the strip's default of 10.
+     */
+    private fun viewModel(
+        kind: AutoCollection,
+        library: Flow<List<Track>> = flowOf(emptyList()),
+        mostPlayed: Flow<List<Track>> = flowOf(emptyList()),
+        favoriteIds: Set<Long> = emptySet(),
+    ): AutoCollectionViewModel {
+        val mediaLibraryRepository = mockk<MediaLibraryRepository> {
+            every { tracks() } returns library
+        }
+        val playCountRepository = mockk<PlayCountRepository> {
+            every { mostPlayed(MOST_PLAYED_PAGE_LIMIT) } returns mostPlayed
+        }
+        val favoriteRepository = mockk<FavoriteRepository> {
+            every { favoriteTrackIds() } returns flowOf(favoriteIds)
+        }
+        return AutoCollectionViewModel(
+            kind = kind,
+            mediaLibraryRepository = mediaLibraryRepository,
+            playCountRepository = playCountRepository,
+            favoriteRepository = favoriteRepository,
+            derivationDispatcher = mainDispatcherRule.dispatcher,
+        )
+    }
+
+    private fun track(id: Long, title: String, dateAddedSeconds: Long = 0L): Track = Track(
+        id = id,
+        title = title,
+        artist = "Artist",
+        artistId = 1L,
+        album = "Album",
+        albumId = 2L,
+        durationMs = 180_000L,
+        trackNumber = null,
+        dateAddedSeconds = dateAddedSeconds,
+        contentUri = fakeUri("content:$id"),
+        albumArtUri = fakeUri("art:2"),
+    )
+
+    private fun fakeUri(tag: String): Uri {
+        val uri = mockk<Uri>(relaxed = true)
+        every { uri.toString() } returns tag
+        return uri
+    }
+}

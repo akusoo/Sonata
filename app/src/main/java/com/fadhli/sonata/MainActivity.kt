@@ -452,6 +452,9 @@ class MainActivity : ComponentActivity() {
                             // Tap counts for the Library's "most played" strip.
                             val mostPlayed by remember(app) { app.playCountRepository.mostPlayed() }
                                 .collectAsStateWithLifecycle(initialValue = emptyList())
+                            // "On this day" (i57): real listen history only; empty until a year of history exists.
+                            val onThisDay by remember(app) { app.onThisDayRepository.onThisDay() }
+                                .collectAsStateWithLifecycle(initialValue = emptyList())
 
                             // No topBar: every screen draws its own Concept C header (RouteHeader)
                             // through its `header` slot. With no topBar the Scaffold's innerPadding
@@ -568,6 +571,12 @@ class MainActivity : ComponentActivity() {
                                             onMostPlayedClick = { index ->
                                                 // The strip's own tracks are the queue, like every tapped list.
                                                 app.playbackController.playQueue(mostPlayed, index, countAsUserPick = true)
+                                                openNowPlaying()
+                                            },
+                                            onThisDay = onThisDay,
+                                            onOnThisDayClick = { index ->
+                                                // Same as the most-played strip: the strip's own tracks are the queue.
+                                                app.playbackController.playQueue(onThisDay, index, countAsUserPick = true)
                                                 openNowPlaying()
                                             },
                                             onTrackOverflowClick = { index ->

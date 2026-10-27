@@ -65,6 +65,7 @@ import java.util.Locale
  *     is on ([LibraryUiState.Loaded.favoritesOnly] or [LibraryUiState.Loaded.minRating]): no tracks
  *     on the device, or the filter matching nothing.
  * - Most played: when [mostPlayed] has tracks and favorites-only is off, a quick-access strip heads the list ([MostPlayedRow]).
+ * - On this day: under it, when [onThisDay] has tracks and the same filters allow it ([OnThisDayRow], i57). Nothing is drawn when empty.
  * - Albums: [AlbumsGrid]; Artists: [ArtistsList]; Genres: [GenresList] (i54-a); Folders: [FoldersList] (i54-b).
  *   Each collects its own flow only while its tab is showing, so a tab that is not open costs nothing.
  *   [onAlbumClick], [onArtistClick], [onGenreClick] and [onFolderClick] open the detail screens.
@@ -88,6 +89,9 @@ fun LibraryScreen(
     onFolderClick: (Folder) -> Unit = {},
     mostPlayed: List<Track> = emptyList(),
     onMostPlayedClick: (index: Int) -> Unit = {},
+    /** Songs listened to around today's date in earlier years (i57); the strip is hidden when empty. */
+    onThisDay: List<Track> = emptyList(),
+    onOnThisDayClick: (index: Int) -> Unit = {},
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
     initialTab: LibraryTab = LibraryTab.TRACKS,
@@ -135,6 +139,8 @@ fun LibraryScreen(
                 listState = tracksListState,
                 mostPlayed = mostPlayed,
                 onMostPlayedClick = onMostPlayedClick,
+                onThisDay = onThisDay,
+                onOnThisDayClick = onOnThisDayClick,
                 isRescanning = isRescanning,
                 onRescan = onRescan,
             )
@@ -246,6 +252,8 @@ private fun TracksTab(
     listState: LazyListState,
     mostPlayed: List<Track>,
     onMostPlayedClick: (index: Int) -> Unit,
+    onThisDay: List<Track>,
+    onOnThisDayClick: (index: Int) -> Unit,
     isRescanning: Boolean,
     onRescan: () -> Unit,
 ) {
@@ -296,6 +304,11 @@ private fun TracksTab(
                     if (showsMostPlayedRow(mostPlayed, state.favoritesOnly, state.minRating)) {
                         item(key = "most-played") {
                             MostPlayedRow(tracks = mostPlayed, onTrackClick = onMostPlayedClick)
+                        }
+                    }
+                    if (showsOnThisDayRow(onThisDay, state.favoritesOnly, state.minRating)) {
+                        item(key = "on-this-day") {
+                            OnThisDayRow(tracks = onThisDay, onTrackClick = onOnThisDayClick)
                         }
                     }
                     itemsIndexed(

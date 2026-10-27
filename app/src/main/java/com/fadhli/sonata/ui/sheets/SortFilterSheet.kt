@@ -91,7 +91,7 @@ fun SortFilterSheet(
 ) {
     var draft by remember { mutableStateOf(SortFilterDraft(sortOrder, direction, favoritesOnly, minRating)) }
     // The sheet is taller than a 360x740 window with the minimum-rating row (i66-b): scroll it rather than clip the
-    // rescan row and apply. The paper and torn edge stay put; only the rows scroll.
+    // rescan row and apply. The whole sheet (paper, torn edge and title) scrolls as one piece.
     BottomSheetFrame(onDismiss = onDismiss, modifier = Modifier.verticalScroll(rememberScrollState())) {
         SheetTitle(stringResource(R.string.sheet_sort_filter_title))
         SheetRule()

@@ -396,7 +396,21 @@ class ScreenshotTest {
             sortOrder = SortOrder.TITLE,
             direction = SortDirection.DEFAULT,
             favoritesOnly = false,
-            onApply = { _, _, _ -> },
+            onApply = { _, _, _, _ -> },
+            onDismiss = {},
+            onRescan = {},
+        )
+    }
+
+    // i66-b: the rating sort and a minimum rating of 3 selected (the Filter row's one selected choice).
+    @Test
+    fun sheet_sortFilter_ratingMin3() = shoot("sheet_sort_filter_rating_min3") {
+        SortFilterSheet(
+            sortOrder = SortOrder.RATING,
+            direction = SortDirection.DEFAULT,
+            favoritesOnly = false,
+            minRating = 3,
+            onApply = { _, _, _, _ -> },
             onDismiss = {},
             onRescan = {},
         )

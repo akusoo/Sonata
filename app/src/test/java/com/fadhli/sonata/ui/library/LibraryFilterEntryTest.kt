@@ -23,6 +23,7 @@ class LibraryFilterEntryTest {
             favoritesOnly = false,
             sortOrder = SortOrder.TITLE,
             sortDirection = SortDirection.DEFAULT,
+            minRating = null,
         )
 
         assertThat(result).isFalse()
@@ -34,6 +35,7 @@ class LibraryFilterEntryTest {
             favoritesOnly = true,
             sortOrder = SortOrder.TITLE,
             sortDirection = SortDirection.DEFAULT,
+            minRating = null,
         )
 
         assertThat(result).isTrue()
@@ -45,6 +47,7 @@ class LibraryFilterEntryTest {
             favoritesOnly = false,
             sortOrder = SortOrder.ARTIST,
             sortDirection = SortDirection.DEFAULT,
+            minRating = null,
         )
 
         assertThat(result).isTrue()
@@ -56,6 +59,7 @@ class LibraryFilterEntryTest {
             favoritesOnly = false,
             sortOrder = SortOrder.TITLE,
             sortDirection = SortDirection.REVERSED,
+            minRating = null,
         )
 
         assertThat(result).isTrue()
@@ -67,6 +71,7 @@ class LibraryFilterEntryTest {
             favoritesOnly = true,
             sortOrder = SortOrder.DURATION,
             sortDirection = SortDirection.REVERSED,
+            minRating = null,
         )
 
         assertThat(result).isTrue()
@@ -80,6 +85,7 @@ class LibraryFilterEntryTest {
                 favoritesOnly = false,
                 sortOrder = order,
                 sortDirection = SortDirection.DEFAULT,
+                minRating = null,
             )
             assertThat(result).isTrue()
         }
@@ -92,9 +98,49 @@ class LibraryFilterEntryTest {
                 favoritesOnly = false,
                 sortOrder = order,
                 sortDirection = SortDirection.REVERSED,
+                minRating = null,
             )
             assertThat(result).isTrue()
         }
+    }
+
+    // ========== showEntryLine: minimum rating (i66-b) ==========
+
+    @Test
+    fun `showEntryLine returns true when a minimum rating is set`() {
+        val result = showEntryLine(
+            favoritesOnly = false,
+            sortOrder = SortOrder.TITLE,
+            sortDirection = SortDirection.DEFAULT,
+            minRating = 3,
+        )
+
+        assertThat(result).isTrue()
+    }
+
+    @Test
+    fun `showEntryLine returns true for every minimum rating from 1 to 5`() {
+        for (rating in 1..5) {
+            val result = showEntryLine(
+                favoritesOnly = false,
+                sortOrder = SortOrder.TITLE,
+                sortDirection = SortDirection.DEFAULT,
+                minRating = rating,
+            )
+            assertThat(result).isTrue()
+        }
+    }
+
+    @Test
+    fun `showEntryLine returns false when the minimum rating is off`() {
+        val result = showEntryLine(
+            favoritesOnly = false,
+            sortOrder = SortOrder.TITLE,
+            sortDirection = SortDirection.DEFAULT,
+            minRating = null,
+        )
+
+        assertThat(result).isFalse()
     }
 
     // ========== sortIndicatorSpec ==========
@@ -199,5 +245,23 @@ class LibraryFilterEntryTest {
             assertThat(reversedSpec.fieldRes)
                 .isEqualTo(defaultSpec.fieldRes)
         }
+    }
+
+    // ========== sortIndicatorSpec: rating (i66-b) ==========
+
+    @Test
+    fun `sortIndicatorSpec RATING + DEFAULT returns rating field + highest direction`() {
+        val result = sortIndicatorSpec(SortOrder.RATING, SortDirection.DEFAULT)
+
+        assertThat(result.fieldRes).isEqualTo(R.string.sort_indicator_field_rating)
+        assertThat(result.directionRes).isEqualTo(R.string.sort_indicator_dir_highest)
+    }
+
+    @Test
+    fun `sortIndicatorSpec RATING + REVERSED returns rating field + lowest direction`() {
+        val result = sortIndicatorSpec(SortOrder.RATING, SortDirection.REVERSED)
+
+        assertThat(result.fieldRes).isEqualTo(R.string.sort_indicator_field_rating)
+        assertThat(result.directionRes).isEqualTo(R.string.sort_indicator_dir_lowest)
     }
 }

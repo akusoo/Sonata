@@ -6,11 +6,16 @@ import com.fadhli.sonata.R
 /**
  * Determines whether to show the sort/filter entry line (showing current sort field
  * and direction, and/or favorites-only status). The line is shown when anything
- * non-default is active: favoritesOnly is true, sortOrder is not TITLE, or
- * sortDirection is not DEFAULT.
+ * non-default is active: favoritesOnly is true, minRating is set (i66-b), sortOrder is
+ * not TITLE, or sortDirection is not DEFAULT.
  */
-internal fun showEntryLine(favoritesOnly: Boolean, sortOrder: SortOrder, sortDirection: SortDirection): Boolean =
-    favoritesOnly || sortOrder != SortOrder.TITLE || sortDirection != SortDirection.DEFAULT
+internal fun showEntryLine(
+    favoritesOnly: Boolean,
+    sortOrder: SortOrder,
+    sortDirection: SortDirection,
+    minRating: Int?,
+): Boolean =
+    favoritesOnly || minRating != null || sortOrder != SortOrder.TITLE || sortDirection != SortDirection.DEFAULT
 
 /**
  * Mapping from (SortOrder, SortDirection) to the string resource IDs that
@@ -50,10 +55,10 @@ internal fun sortIndicatorSpec(sortOrder: SortOrder, direction: SortDirection): 
             R.string.sort_indicator_field_duration,
             if (reversed) R.string.sort_indicator_dir_longest else R.string.sort_indicator_dir_shortest,
         )
-        // i66-b STUB: placeholder labels (Title). The rating field and direction strings are TODO(i66-b).
+        // Rated tracks come highest first; reversed is lowest first (unrated tracks stay last either way).
         SortOrder.RATING -> SortIndicatorSpec(
-            R.string.sort_indicator_field_title,
-            if (reversed) R.string.sort_indicator_dir_za else R.string.sort_indicator_dir_az,
+            R.string.sort_indicator_field_rating,
+            if (reversed) R.string.sort_indicator_dir_lowest else R.string.sort_indicator_dir_highest,
         )
     }
 }

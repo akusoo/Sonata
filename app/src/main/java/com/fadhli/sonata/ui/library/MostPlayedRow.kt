@@ -43,11 +43,11 @@ private val MostPlayedTitleStyle = TextStyle(
 
 /**
  * The quick-access strip is hidden when there is nothing to show (no play data yet, or every
- * counted track has left the library) and while the favorites-only filter is on: the strip is
- * not filtered, so showing it would contradict the filter.
+ * counted track has left the library) and while the favorites-only filter or a minimum rating
+ * (i66-b) is on: the strip is not filtered, so showing it would contradict the filter.
  */
-internal fun showsMostPlayedRow(mostPlayed: List<Track>, favoritesOnly: Boolean): Boolean =
-    mostPlayed.isNotEmpty() && !favoritesOnly
+internal fun showsMostPlayedRow(mostPlayed: List<Track>, favoritesOnly: Boolean, minRating: Int?): Boolean =
+    mostPlayed.isNotEmpty() && !favoritesOnly && minRating == null
 
 /**
  * A horizontal strip at the top of the Tracks tab: a "most played" [SectionHeader], then up to 10

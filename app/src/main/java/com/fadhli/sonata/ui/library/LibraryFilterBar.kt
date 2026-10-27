@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -96,9 +97,10 @@ internal fun SortIconButton(
 
 /**
  * The active state: the line `sort: <field> <direction>` on the left (it opens the
- * sheet), and with the favorites filter on also `FAVORITES ONLY` (accentStrong
- * underline: it is an active-filter indicator, like the sheet's selected option) and a
- * `clear` link at the right that turns only the favorites filter off, never the sort.
+ * sheet), and with the favorites filter on also `FAVORITES ONLY`, and with a minimum
+ * rating set (i66-b) `MIN RATING 3+` (both accentStrong underlined: they are active-filter
+ * indicators, like the sheet's selected option). A `clear` link at the right turns only the
+ * favorites filter off, never the sort; the minimum rating is changed from the sheet.
  */
 @Composable
 internal fun LibraryFilterLine(
@@ -108,6 +110,8 @@ internal fun LibraryFilterLine(
     onOpenSort: () -> Unit,
     onFavoritesOnlyChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    /** The minimum-rating filter (i66-b): null when off, otherwise 1 to 5 stars. */
+    minRating: Int? = null,
 ) {
     val indicator = sortIndicatorSpec(sortOrder, sortDirection)
     val field = stringResource(indicator.fieldRes)
@@ -149,6 +153,19 @@ internal fun LibraryFilterLine(
                 )
             }
         }
+        if (minRating != null) {
+            val label = stringResource(R.string.library_min_rating_line, minRating)
+            val description = stringResource(R.string.library_min_rating_line_content_description, minRating)
+            Text(
+                text = label.uppercase(),
+                style = FavoritesOnlyStyle,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier
+                    // TalkBack reads "minimum rating 3 of 5", not the all-caps short form.
+                    .clearAndSetSemantics { contentDescription = description }
+                    .activeFilterUnderline(underlineColor),
+            )
+        }
         if (favoritesOnly) {
             val label = stringResource(R.string.library_favorites_only_line)
             Text(
@@ -158,16 +175,7 @@ internal fun LibraryFilterLine(
                 modifier = Modifier
                     // TalkBack reads the natural-case label, not an all-caps one.
                     .clearAndSetSemantics { contentDescription = label }
-                    .drawBehind {
-                        val stroke = 2.dp.toPx()
-                        drawLine(
-                            color = underlineColor,
-                            start = Offset(0f, size.height - stroke / 2),
-                            end = Offset(size.width, size.height - stroke / 2),
-                            strokeWidth = stroke,
-                        )
-                    }
-                    .padding(bottom = 2.dp),
+                    .activeFilterUnderline(underlineColor),
             )
             Spacer(Modifier.weight(1f))
             UnderlineButton(
@@ -181,6 +189,19 @@ internal fun LibraryFilterLine(
         }
     }
 }
+
+/** The 2dp accent underline under an active-filter token, with the token's text sitting 2dp above it. */
+private fun Modifier.activeFilterUnderline(color: Color): Modifier = this
+    .drawBehind {
+        val stroke = 2.dp.toPx()
+        drawLine(
+            color = color,
+            start = Offset(0f, size.height - stroke / 2),
+            end = Offset(size.width, size.height - stroke / 2),
+            strokeWidth = stroke,
+        )
+    }
+    .padding(bottom = 2.dp)
 
 @Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
 @Composable
@@ -203,5 +224,13 @@ private fun LibraryFilterLineSortedPreview() {
 private fun LibraryFilterLineFavoritesPreview() {
     SonataTheme {
         LibraryFilterLine(SortOrder.ARTIST, SortDirection.REVERSED, true, {}, {})
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFE9E6DF)
+@Composable
+private fun LibraryFilterLineMinRatingPreview() {
+    SonataTheme {
+        LibraryFilterLine(SortOrder.RATING, SortDirection.DEFAULT, false, {}, {}, minRating = 3)
     }
 }

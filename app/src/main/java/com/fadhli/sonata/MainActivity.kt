@@ -575,9 +575,9 @@ class MainActivity : ComponentActivity() {
                                                 overflowTrack = loaded?.tracks?.getOrNull(index)
                                             },
                                             onFavoritesOnlyChange = libraryViewModel::onFavoritesOnlyChange,
-                                            onSortFilterApply = { order, direction, favoritesOnly ->
+                                            onSortFilterApply = { order, direction, favoritesOnly, minRating ->
                                                 libraryViewModel.onApplySortFilter(
-                                                    SortFilterDraft(order, direction, favoritesOnly),
+                                                    SortFilterDraft(order, direction, favoritesOnly, minRating),
                                                 )
                                             },
                                             onAlbumClick = { album -> navController.navigate(albumDetailRoute(album.id)) { launchSingleTop = true } },

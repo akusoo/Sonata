@@ -136,6 +136,7 @@ class ScreenshotTest {
         state: LibraryUiState,
         tab: LibraryTab = LibraryTab.TRACKS,
         mostPlayed: List<Track> = emptyList(),
+        onThisDay: List<Track> = emptyList(),
     ): @Composable () -> Unit = {
         LibraryScreen(
             state = state,
@@ -147,6 +148,7 @@ class ScreenshotTest {
             header = { Text("Library", Modifier.padding(16.dp)) },
             initialTab = tab,
             mostPlayed = mostPlayed,
+            onThisDay = onThisDay,
         )
     }
 
@@ -157,6 +159,17 @@ class ScreenshotTest {
     fun library_tracks_mostPlayed() = shoot(
         "library_tracks_most_played",
         content = library(LibraryUiState.Loaded(tracks, setOf(1L, 3L)), mostPlayed = listOf(tracks[3], tracks[0], tracks[4], tracks[2], tracks[1])),
+    )
+
+    // Both quick-access strips: "most played" over "on this day" (fixture listens, test-only data).
+    @Test
+    fun library_tracks_mostPlayed_onThisDay() = shoot(
+        "library_tracks_most_played_on_this_day",
+        content = library(
+            LibraryUiState.Loaded(tracks, setOf(1L, 3L)),
+            mostPlayed = listOf(tracks[3], tracks[0], tracks[4], tracks[2], tracks[1]),
+            onThisDay = listOf(tracks[1], tracks[4], tracks[0]),
+        ),
     )
 
     @Test

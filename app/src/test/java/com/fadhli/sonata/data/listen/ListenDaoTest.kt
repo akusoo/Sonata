@@ -281,6 +281,106 @@ class ListenDaoTest {
         }
     }
 
+    // --- earliestListenedStartedAt (the "on this day" window anchor, i57) -------------------------
+
+    @Test
+    fun `earliestListenedStartedAt is null on an empty table`() = runBlocking {
+        dao.earliestListenedStartedAt(ListenRules.LISTENED_CAP_MS).test {
+            assertThat(awaitItem()).isNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `earliestListenedStartedAt is the oldest listened play and ignores an older skip`() = runBlocking {
+        dao.insert(ListenEntity(trackId = 1L, startedAt = 500L, listenedMs = 5_000L, durationMs = 180_000L, source = "QUEUE"))
+        dao.insert(listened(trackId = 2L, startedAt = 2_000L))
+        dao.insert(listened(trackId = 3L, startedAt = 1_000L))
+
+        dao.earliestListenedStartedAt(ListenRules.LISTENED_CAP_MS).test {
+            assertThat(awaitItem()).isEqualTo(1_000L)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `earliestListenedStartedAt is null when every play is a skip`() = runBlocking {
+        dao.insert(ListenEntity(trackId = 1L, startedAt = 500L, listenedMs = 5_000L, durationMs = 180_000L, source = "QUEUE"))
+
+        dao.earliestListenedStartedAt(ListenRules.LISTENED_CAP_MS).test {
+            assertThat(awaitItem()).isNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `earliestListenedStartedAt takes the cap from the caller`() = runBlocking {
+        dao.insert(ListenEntity(trackId = 1L, startedAt = 1_000L, listenedMs = 10_000L, durationMs = null, source = "QUEUE"))
+
+        dao.earliestListenedStartedAt(capMs = 10_000L).test {
+            assertThat(awaitItem()).isEqualTo(1_000L)
+            cancelAndIgnoreRemainingEvents()
+        }
+        dao.earliestListenedStartedAt(capMs = ListenRules.LISTENED_CAP_MS).test {
+            assertThat(awaitItem()).isNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // --- listenedBetween (the "on this day" range read, closed on both ends, i57) -----------------
+
+    @Test
+    fun `listenedBetween includes a listen at either end of the range`() = runBlocking {
+        dao.insert(listened(trackId = 1L, startedAt = 999L))
+        dao.insert(listened(trackId = 2L, startedAt = 1_000L))
+        dao.insert(listened(trackId = 3L, startedAt = 2_000L))
+        dao.insert(listened(trackId = 4L, startedAt = 2_001L))
+
+        dao.listenedBetween(fromMillis = 1_000L, toMillis = 2_000L, capMs = ListenRules.LISTENED_CAP_MS).test {
+            assertThat(awaitItem().map { it.trackId }).containsExactly(2L, 3L)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `listenedBetween leaves out skipped plays inside the range`() = runBlocking {
+        dao.insert(listened(trackId = 1L, startedAt = 1_500L))
+        dao.insert(ListenEntity(trackId = 2L, startedAt = 1_600L, listenedMs = 5_000L, durationMs = 180_000L, source = "USER"))
+
+        dao.listenedBetween(fromMillis = 1_000L, toMillis = 2_000L, capMs = ListenRules.LISTENED_CAP_MS).test {
+            assertThat(awaitItem().map { it.trackId }).containsExactly(1L)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `listenedBetween takes the cap from the caller`() = runBlocking {
+        dao.insert(ListenEntity(trackId = 1L, startedAt = 1_500L, listenedMs = 10_000L, durationMs = null, source = "QUEUE"))
+
+        dao.listenedBetween(fromMillis = 1_000L, toMillis = 2_000L, capMs = 10_000L).test {
+            assertThat(awaitItem().map { it.trackId }).containsExactly(1L)
+            cancelAndIgnoreRemainingEvents()
+        }
+        dao.listenedBetween(fromMillis = 1_000L, toMillis = 2_000L, capMs = ListenRules.LISTENED_CAP_MS).test {
+            assertThat(awaitItem()).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `listenedBetween re-emits when a listen lands inside the range`() = runBlocking {
+        dao.insert(listened(trackId = 1L, startedAt = 1_500L))
+
+        dao.listenedBetween(fromMillis = 1_000L, toMillis = 2_000L, capMs = ListenRules.LISTENED_CAP_MS).test {
+            assertThat(awaitItem().map { it.trackId }).containsExactly(1L)
+
+            dao.insert(listened(trackId = 2L, startedAt = 1_700L))
+
+            assertThat(awaitItem().map { it.trackId }).containsExactly(1L, 2L)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     // --- helpers -----------------------------------------------------------------------------------
 
     private fun listened(trackId: Long = 1L, startedAt: Long) =

@@ -13,6 +13,7 @@ import com.fadhli.sonata.data.library.TrackDetailsReader
 import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.m3u.M3uExporter
 import com.fadhli.sonata.data.m3u.M3uImporter
+import com.fadhli.sonata.data.onthisday.OnThisDayRepository
 import com.fadhli.sonata.data.playcount.PlayCountRepository
 import com.fadhli.sonata.data.playlist.PlaylistRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
@@ -131,6 +132,11 @@ class SonataApplication : Application() {
 
     val statsRepository: StatsRepository by lazy {
         StatsRepository(listenRepository, mediaLibraryRepository)
+    }
+
+    /** "On this day" (i57): tracks listened to around today's date in earlier years; real history only. */
+    val onThisDayRepository: OnThisDayRepository by lazy {
+        OnThisDayRepository(listenRepository, mediaLibraryRepository)
     }
 
     val favoriteRepository: FavoriteRepository by lazy {

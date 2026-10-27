@@ -53,6 +53,13 @@ internal const val SMART_SHUFFLE_SESSION_ARTIST_FLOOR = 0.25
 internal const val SMART_SHUFFLE_SESSION_GENRE_FACTOR = 0.75
 internal const val SMART_SHUFFLE_SESSION_GENRE_FLOOR = 0.5
 
+/**
+ * Ceiling on how far learned history can raise the out-of-family share: at most this multiple of the setting
+ * (strict 0.15, balanced 0.45) and never above [SMART_SHUFFLE_OUT_SHARE_MAX] (free 0.60).
+ */
+internal const val SMART_SHUFFLE_OUT_SHARE_MAX_FACTOR = 3.0
+internal const val SMART_SHUFFLE_OUT_SHARE_MAX = 0.60
+
 /** Artist-transition boost: the artist count at which the boost starts, and the count at which it reaches [SMART_SHUFFLE_ARTIST_BOOST_MAX]. */
 internal const val SMART_SHUFFLE_ARTIST_BOOST_MIN_COUNT = 3
 internal const val SMART_SHUFFLE_ARTIST_BOOST_FULL_COUNT = 10
@@ -355,13 +362,16 @@ private class GroupLearning(
     private fun learnedShare(to: GenreKey): Double = ((pairs[reference to to] ?: 0) + 1.0) / (total + groupCount)
 
     /**
-     * The out-of-family share for this reference. [base] (the setting) is a floor: when the reference is left more often
-     * than [base] (leave rate L = share of transitions out of its group that go elsewhere), the related share is scaled
-     * down by the confidence-weighted excess, out = base + confidence * max(0, L - base).
+     * The out-of-family share for this reference. [base] (the setting) is the starting point: when the reference is
+     * left more often than [base] (leave rate L = share of transitions out of its group that go elsewhere), the
+     * confidence-weighted excess raises the share, out = base + confidence * max(0, L - base). The history only
+     * shapes the distribution, not the size (decision 3), so the result is capped at [SMART_SHUFFLE_OUT_SHARE_MAX_FACTOR]
+     * times [base] and at [SMART_SHUFFLE_OUT_SHARE_MAX]: strict stays near 1 in 20, balanced under 1 in 2, free at 3 in 5.
      */
     fun effectiveOutOfFamilyShare(base: Double): Double {
         val leaveRate = (total - (pairs[reference to reference] ?: 0)).toDouble() / total
-        return base + confidence * maxOf(0.0, leaveRate - base)
+        val raw = base + confidence * maxOf(0.0, leaveRate - base)
+        return minOf(raw, base * SMART_SHUFFLE_OUT_SHARE_MAX_FACTOR, SMART_SHUFFLE_OUT_SHARE_MAX)
     }
 
     /** The candidates of one group of [pool], drawn by the learned/static blend of the groups' weights. */

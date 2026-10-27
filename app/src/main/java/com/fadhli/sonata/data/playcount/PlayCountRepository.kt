@@ -27,6 +27,12 @@ class PlayCountRepository(
             selectMostPlayed(counts, tracks.associateBy { it.id })
         }
 
+    /**
+     * Tap count per track id, for smart shuffle's signals (i67-a). Tracks never tapped have no entry.
+     * STUB: the body is filled in by the implementing slice.
+     */
+    fun tapCounts(): Flow<Map<Long, Int>> = TODO("i67-a: map play_counts rows to trackId -> count")
+
     /** Counts one deliberate tap of [trackId]; the clock is read here, not in the DAO. */
     suspend fun recordTap(trackId: Long) {
         playCountDao.recordTap(trackId, System.currentTimeMillis())

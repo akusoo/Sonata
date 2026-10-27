@@ -2,6 +2,7 @@ package com.fadhli.sonata.playback
 
 import android.net.Uri
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.data.smartshuffle.SmartShuffleSignals
 import com.google.common.truth.Truth.assertThat
 import io.mockk.mockk
 import kotlin.random.Random
@@ -26,17 +27,33 @@ class SmartShuffleTest {
 
     private fun library(size: Int) = (1..size).map { track(it.toLong()) }
 
+    /**
+     * The picker's old shape, adapted to i67-a's signature: no history, no reference track, no follow track.
+     * These tests cover the no-signal path, which is today's plain random pick.
+     */
+    private fun pick(library: List<Track>, alreadyQueued: Set<Long>, count: Int, random: Random): List<Track> =
+        pickSmartShuffleTracks(
+            library = library,
+            signals = SmartShuffleSignals(),
+            alreadyQueued = alreadyQueued,
+            playing = null,
+            lastQueued = null,
+            count = count,
+            now = 0L,
+            random = random,
+        )
+
     // ---- pickSmartShuffleTracks
 
     @Test
     fun `a big library gives exactly the requested count`() {
-        val picked = pickSmartShuffleTracks(library(100), emptySet(), 20, Random(1))
+        val picked = pick(library(100), emptySet(), 20, Random(1))
         assertThat(picked).hasSize(20)
     }
 
     @Test
     fun `picks are distinct`() {
-        val picked = pickSmartShuffleTracks(library(100), emptySet(), 20, Random(2))
+        val picked = pick(library(100), emptySet(), 20, Random(2))
         assertThat(picked.map { it.id }.toSet()).hasSize(20)
     }
 
@@ -44,49 +61,49 @@ class SmartShuffleTest {
     fun `already queued tracks are never picked`() {
         val queued = (1L..30L).toSet()
         repeat(20) { seed ->
-            val picked = pickSmartShuffleTracks(library(50), queued, 20, Random(seed))
+            val picked = pick(library(50), queued, 20, Random(seed))
             assertThat(picked.map { it.id }.toSet().intersect(queued)).isEmpty()
         }
     }
 
     @Test
     fun `the current track is excluded when it is in the queued set`() {
-        val picked = pickSmartShuffleTracks(library(21), setOf(7L), 20, Random(3))
+        val picked = pick(library(21), setOf(7L), 20, Random(3))
         assertThat(picked.map { it.id }).doesNotContain(7L)
         assertThat(picked).hasSize(20)
     }
 
     @Test
     fun `a small library uses what is there without repeating`() {
-        val picked = pickSmartShuffleTracks(library(8), setOf(1L), 20, Random(4))
+        val picked = pick(library(8), setOf(1L), 20, Random(4))
         assertThat(picked.map { it.id }).containsExactly(2L, 3L, 4L, 5L, 6L, 7L, 8L)
         assertThat(picked.map { it.id }.toSet()).hasSize(picked.size)
     }
 
     @Test
     fun `nothing left returns empty without crashing`() {
-        assertThat(pickSmartShuffleTracks(library(5), (1L..5L).toSet(), 20, Random(5))).isEmpty()
-        assertThat(pickSmartShuffleTracks(emptyList(), emptySet(), 20, Random(5))).isEmpty()
+        assertThat(pick(library(5), (1L..5L).toSet(), 20, Random(5))).isEmpty()
+        assertThat(pick(emptyList(), emptySet(), 20, Random(5))).isEmpty()
     }
 
     @Test
     fun `a zero or negative count returns empty`() {
-        assertThat(pickSmartShuffleTracks(library(10), emptySet(), 0, Random(6))).isEmpty()
-        assertThat(pickSmartShuffleTracks(library(10), emptySet(), -3, Random(6))).isEmpty()
+        assertThat(pick(library(10), emptySet(), 0, Random(6))).isEmpty()
+        assertThat(pick(library(10), emptySet(), -3, Random(6))).isEmpty()
     }
 
     @Test
     fun `the same seed gives the same picks and different seeds differ`() {
-        val a = pickSmartShuffleTracks(library(100), emptySet(), 20, Random(7)).map { it.id }
-        val b = pickSmartShuffleTracks(library(100), emptySet(), 20, Random(7)).map { it.id }
-        val c = pickSmartShuffleTracks(library(100), emptySet(), 20, Random(8)).map { it.id }
+        val a = pick(library(100), emptySet(), 20, Random(7)).map { it.id }
+        val b = pick(library(100), emptySet(), 20, Random(7)).map { it.id }
+        val c = pick(library(100), emptySet(), 20, Random(8)).map { it.id }
         assertThat(a).isEqualTo(b)
         assertThat(a).isNotEqualTo(c)
     }
 
     @Test
     fun `the picks are in random order not library order`() {
-        val picked = pickSmartShuffleTracks(library(100), emptySet(), 20, Random(9)).map { it.id }
+        val picked = pick(library(100), emptySet(), 20, Random(9)).map { it.id }
         assertThat(picked).isNotEqualTo(picked.sorted())
     }
 
@@ -94,7 +111,7 @@ class SmartShuffleTest {
     fun `the library list is not mutated`() {
         val lib = library(30)
         val before = lib.toList()
-        pickSmartShuffleTracks(lib, emptySet(), 20, Random(10))
+        pick(lib, emptySet(), 20, Random(10))
         assertThat(lib).isEqualTo(before)
     }
 

@@ -12,6 +12,7 @@ import com.fadhli.sonata.data.listen.ListenSource
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.prefs.LastPlayedState
 import com.fadhli.sonata.data.prefs.PreferencesRepository
+import com.fadhli.sonata.data.smartshuffle.SmartShuffleSignals
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
@@ -391,7 +392,17 @@ class PlaybackController(
         if (needed == 0) return
         val queuedIds = (0 until mediaController.mediaItemCount)
             .mapNotNullTo(HashSet()) { mediaController.getMediaItemAt(it).mediaId.toLongOrNull() }
-        val picks = pickSmartShuffleTracks(smartShuffleLibrary, queuedIds, needed, Random.Default)
+        // i67-a call-site shim: signals, reference and follow track are wired by the i67-a wiring slice.
+        val picks = pickSmartShuffleTracks(
+            library = smartShuffleLibrary,
+            signals = SmartShuffleSignals(),
+            alreadyQueued = queuedIds,
+            playing = null,
+            lastQueued = null,
+            count = needed,
+            now = System.currentTimeMillis(),
+            random = Random.Default,
+        )
         if (picks.isEmpty()) return
         mediaController.addMediaItems(
             addToQueueInsertIndex(mediaController.currentMediaItemIndex, mediaController.mediaItemCount),

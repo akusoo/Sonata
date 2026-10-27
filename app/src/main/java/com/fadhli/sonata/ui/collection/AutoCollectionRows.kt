@@ -100,7 +100,11 @@ private fun AutoCollectionRow(
 private fun AutoCollectionRowsPreview() {
     SonataTheme {
         AutoCollectionRows(
-            counts = mapOf(AutoCollection.RECENTLY_ADDED to 100, AutoCollection.MOST_PLAYED to 12),
+            counts = mapOf(
+                AutoCollection.RECENTLY_ADDED to 100,
+                AutoCollection.NEVER_PLAYED to 37,
+                AutoCollection.MOST_PLAYED to 12,
+            ),
             onCollectionClick = {},
         )
     }

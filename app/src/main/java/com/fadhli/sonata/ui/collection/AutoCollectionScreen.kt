@@ -121,9 +121,13 @@ private fun AutoCollectionTitle(kind: AutoCollection, tracks: List<Track>) {
     }
 }
 
-/** The EmptyState icon per collection: recently added shows a plus (songs being added), most played a chart. */
+/**
+ * The EmptyState icon per collection: recently added shows a plus (songs being added), never played a check (all
+ * caught up), most played a chart.
+ */
 private fun emptyIcon(kind: AutoCollection): ImageVector = when (kind) {
     AutoCollection.RECENTLY_ADDED -> SonataIcons.Plus
+    AutoCollection.NEVER_PLAYED -> SonataIcons.Check
     AutoCollection.MOST_PLAYED -> SonataIcons.Stats
 }
 

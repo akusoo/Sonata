@@ -4,11 +4,14 @@ import android.util.Log
 import com.fadhli.sonata.data.db.ListenEntity
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.listen.ListenRepository
+import com.fadhli.sonata.data.listen.ListenRules
+import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.playcount.PlayCountRepository
 import com.fadhli.sonata.data.rating.RatingRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -34,6 +37,11 @@ class SmartShuffleSignalsSource(
     favoriteRepository: FavoriteRepository,
     playCountRepository: PlayCountRepository,
     listenRepository: ListenRepository,
+    /**
+     * The unfiltered library (i67-b): learned transitions resolve a listened track's genre and artist by id, and a
+     * track the library filter hides must still resolve. CONTRACT: i67-b implementers read it; not yet used.
+     */
+    allTracks: Flow<List<Track>>,
     scope: CoroutineScope,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
@@ -43,7 +51,11 @@ class SmartShuffleSignalsSource(
         ratingRepository.ratings(),
         favoriteRepository.favoriteTrackIds(),
         playCountRepository.tapCounts(),
-        listenRepository.listenedPlays().map(::aggregateListens),
+        // i67-b: the raw rows (skips included) are read once; the listened subset is what the listens map counts.
+        // TODO(i67-b): learned transitions and skipped suggestions are derived from the same rows plus [allTracks].
+        listenRepository.allPlays().map { rows ->
+            aggregateListens(rows.filter { ListenRules.isListened(it.listenedMs, it.durationMs) })
+        },
     ) { ratings, favorites, tapCounts, listens ->
         SmartShuffleSignals(ratings = ratings, favorites = favorites, listens = listens, tapCounts = tapCounts)
     }

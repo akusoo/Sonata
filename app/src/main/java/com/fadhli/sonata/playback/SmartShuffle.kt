@@ -27,6 +27,48 @@ internal const val SMART_SHUFFLE_HIGH_WEIGHT = 0.5
 internal const val SMART_SHUFFLE_MID_WEIGHT = 0.3
 internal const val SMART_SHUFFLE_NEW_WEIGHT = 0.2
 
+// ---- i67-b: learned transitions, skip penalties, similarity setting. CONTRACT ONLY: the values are the PM's
+// decisions (handoff i67-b); the code that uses them is still the i67-a body until the implementers land.
+
+/** Two LISTENED plays are one transition when the second started at most this long after the first's listened end. */
+internal const val SMART_SHUFFLE_TRANSITION_WINDOW_MS = 30L * 60 * 1000
+
+/** Confidence constant K: the learned weight counts n / (n + K) where n = transitions out of the reference's group. */
+internal const val SMART_SHUFFLE_CONFIDENCE_K = 50
+
+/** A SKIPPED smart-shuffle suggestion counts against its track for this long. */
+internal const val SMART_SHUFFLE_SKIP_WINDOW_MS = 60L * 24 * 60 * 60 * 1000
+
+/** Persistent per-track penalty: each skipped suggestion in the window multiplies the track's weight by this. */
+internal const val SMART_SHUFFLE_SKIP_TRACK_FACTOR = 0.5
+
+/** Floor of the persistent per-track penalty. */
+internal const val SMART_SHUFFLE_SKIP_TRACK_FLOOR = 0.125
+
+/** Session penalty per skipped suggestion (this session only): candidates sharing an artist. */
+internal const val SMART_SHUFFLE_SESSION_ARTIST_FACTOR = 0.5
+internal const val SMART_SHUFFLE_SESSION_ARTIST_FLOOR = 0.25
+
+/** Session penalty per skipped suggestion (this session only): candidates sharing the exact genre. */
+internal const val SMART_SHUFFLE_SESSION_GENRE_FACTOR = 0.75
+internal const val SMART_SHUFFLE_SESSION_GENRE_FLOOR = 0.5
+
+/** Artist-transition boost: the artist count at which the boost starts, and the count at which it reaches [SMART_SHUFFLE_ARTIST_BOOST_MAX]. */
+internal const val SMART_SHUFFLE_ARTIST_BOOST_MIN_COUNT = 3
+internal const val SMART_SHUFFLE_ARTIST_BOOST_FULL_COUNT = 10
+internal const val SMART_SHUFFLE_ARTIST_BOOST_MAX = 2.0
+
+/**
+ * The "how similar" setting (i67-b): the share of picks drawn from outside the playing track's family, per level.
+ * [balanced] equals i67-a's [SMART_SHUFFLE_OUT_OF_FAMILY_SHARE], so nothing changes until the setting is changed.
+ * The learned weights shape how this share is spread over the other families; they do not change its size.
+ */
+enum class SmartShuffleSimilarity(val outOfFamilyShare: Double) {
+    STRICT(0.05),
+    BALANCED(0.15),
+    FREE(0.40),
+}
+
 /**
  * Weighted smart-shuffle pick (i67-a). Up to [count] distinct tracks, ONE AT A TIME. Each pick is relative to
  * [playing] (the track playing now; null when there is none), and the spread rule compares it with the track the
@@ -56,6 +98,10 @@ internal fun pickSmartShuffleTracks(
     count: Int,
     now: Long,
     random: Random,
+    // i67-b CONTRACT (stub, not read yet): the smart-shuffle session's start (null = no session, so no session
+    // penalty) and the "how similar" level. Learned transitions and skipped suggestions come in through [signals].
+    sessionStartedAt: Long? = null,
+    similarity: SmartShuffleSimilarity = SmartShuffleSimilarity.BALANCED,
 ): List<Track> {
     if (count <= 0 || library.isEmpty()) return emptyList()
 

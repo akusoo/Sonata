@@ -14,6 +14,7 @@ import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.data.library.LibraryFilter
 import com.fadhli.sonata.playback.RepeatMode
 import com.fadhli.sonata.playback.ReplayGainMode
+import com.fadhli.sonata.playback.SmartShuffleSimilarity
 import com.fadhli.sonata.ui.library.SortDirection
 import com.fadhli.sonata.ui.library.SortOrder
 import kotlinx.coroutines.flow.Flow
@@ -132,6 +133,17 @@ class PreferencesRepository(
 
     suspend fun setReplayGainMode(mode: ReplayGainMode) {
         dataStore.edit { preferences -> preferences[KEY_REPLAY_GAIN_MODE] = mode.name }
+    }
+
+    /**
+     * Smart shuffle's "how similar" level (i67-b); [SmartShuffleSimilarity.BALANCED] until changed, and for any unknown
+     * stored value. CONTRACT ONLY: a getter, so constructing the repository never throws; the implementer replaces it.
+     */
+    val smartShuffleSimilarity: Flow<SmartShuffleSimilarity>
+        get() = TODO("i67-b: smartShuffleSimilarity is not implemented yet")
+
+    suspend fun setSmartShuffleSimilarity(level: SmartShuffleSimilarity) {
+        TODO("i67-b: setSmartShuffleSimilarity is not implemented yet")
     }
 
     /** Whether a headset (wired, USB or Bluetooth) connecting resumes the queue (i51-a), false until set. */

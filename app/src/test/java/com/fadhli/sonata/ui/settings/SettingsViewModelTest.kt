@@ -9,6 +9,7 @@ import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.fadhli.sonata.playback.ReplayGainMode
+import com.fadhli.sonata.playback.SmartShuffleSimilarity
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import io.mockk.coEvery
@@ -198,14 +199,17 @@ class SettingsViewModelTest {
         excluded: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet()),
         replayGain: MutableStateFlow<ReplayGainMode> = MutableStateFlow(ReplayGainMode.TRACK),
         autoPlay: MutableStateFlow<Boolean> = MutableStateFlow(false),
+        similarity: MutableStateFlow<SmartShuffleSimilarity> = MutableStateFlow(SmartShuffleSimilarity.BALANCED),
     ): PreferencesRepository = mockk {
         every { minDurationSeconds } returns minDuration
         every { excludedFolders } returns excluded
         every { replayGainMode } returns replayGain
         every { autoPlayOnHeadset } returns autoPlay
+        every { smartShuffleSimilarity } returns similarity
         coEvery { setMinDurationSeconds(any()) } answers { minDuration.value = firstArg() }
         coEvery { setReplayGainMode(any()) } answers { replayGain.value = firstArg() }
         coEvery { setAutoPlayOnHeadset(any()) } answers { autoPlay.value = firstArg() }
+        coEvery { setSmartShuffleSimilarity(any()) } answers { similarity.value = firstArg() }
     }
 
     private fun libraryRowsOf(state: SettingsUiState): List<SettingsRow> =
@@ -338,6 +342,7 @@ class SettingsViewModelTest {
             every { excludedFolders } returns MutableStateFlow(emptySet())
             every { replayGainMode } returns MutableSharedFlow()
             every { autoPlayOnHeadset } returns MutableStateFlow(false)
+            every { smartShuffleSimilarity } returns MutableStateFlow(SmartShuffleSimilarity.BALANCED)
         }
         val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
 
@@ -462,6 +467,7 @@ class SettingsViewModelTest {
                 assertThat(audioRowsOf(expectMostRecentItem())).containsExactly(
                     SettingsRow.VolumeNormalization(ReplayGainMode.ALBUM),
                     SettingsRow.HeadsetAutoPlay(false),
+                    SettingsRow.SmartShuffle(SmartShuffleSimilarity.BALANCED),
                     SettingsRow.Equalizer,
                 ).inOrder()
                 cancelAndIgnoreRemainingEvents()
@@ -481,6 +487,7 @@ class SettingsViewModelTest {
             every { excludedFolders } returns MutableStateFlow(emptySet())
             every { replayGainMode } returns MutableStateFlow(ReplayGainMode.TRACK)
             every { autoPlayOnHeadset } returns MutableSharedFlow()
+            every { smartShuffleSimilarity } returns MutableStateFlow(SmartShuffleSimilarity.BALANCED)
         }
         val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
 
@@ -581,6 +588,109 @@ class SettingsViewModelTest {
 
             coVerify(exactly = 1) { preferences.setAutoPlayOnHeadset(true) }
             coVerify(exactly = 1) { preferences.setAutoPlayOnHeadset(false) }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // --- i67-b: the smart shuffle "how similar" row, through the similarity preference ---
+
+    private fun smartShuffleRowOf(state: SettingsUiState): SettingsRow.SmartShuffle? =
+        audioRowsOf(state).filterIsInstance<SettingsRow.SmartShuffle>().firstOrNull()
+
+    @Test
+    fun smartShuffle_isBalancedBeforeThePreferenceAnswers_notBlankOrAbsent() = runTest(mainDispatcherRule.dispatcher) {
+        // The similarity flow never answers here: the very first state must already carry BALANCED (the default).
+        val preferences = mockk<PreferencesRepository> {
+            every { minDurationSeconds } returns MutableStateFlow(DEFAULT_MIN_DURATION_SECONDS)
+            every { excludedFolders } returns MutableStateFlow(emptySet())
+            every { replayGainMode } returns MutableStateFlow(ReplayGainMode.TRACK)
+            every { autoPlayOnHeadset } returns MutableStateFlow(false)
+            every { smartShuffleSimilarity } returns MutableSharedFlow()
+        }
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+
+        viewModel.uiState.test {
+            assertThat(smartShuffleRowOf(awaitItem()))
+                .isEqualTo(SettingsRow.SmartShuffle(SmartShuffleSimilarity.BALANCED))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun smartShuffle_showsAStoredLevel_strictAndFree() = runTest(mainDispatcherRule.dispatcher) {
+        listOf(SmartShuffleSimilarity.STRICT, SmartShuffleSimilarity.FREE).forEach { level ->
+            val viewModel = SettingsViewModel(
+                emptyLibrary(),
+                versionProvider,
+                listenRepository(),
+                preferencesFake(similarity = MutableStateFlow(level)),
+            )
+
+            viewModel.uiState.test {
+                advanceUntilIdle()
+                assertWithMessage("row for $level")
+                    .that(smartShuffleRowOf(expectMostRecentItem()))
+                    .isEqualTo(SettingsRow.SmartShuffle(level))
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+    }
+
+    @Test
+    fun smartShuffle_followsThePreferenceFlow_asTheStoreEmitsNewValues() = runTest(mainDispatcherRule.dispatcher) {
+        val similarity = MutableStateFlow(SmartShuffleSimilarity.BALANCED)
+        val viewModel = SettingsViewModel(
+            emptyLibrary(),
+            versionProvider,
+            listenRepository(),
+            preferencesFake(similarity = similarity),
+        )
+
+        viewModel.uiState.test {
+            advanceUntilIdle()
+            assertThat(smartShuffleRowOf(expectMostRecentItem()))
+                .isEqualTo(SettingsRow.SmartShuffle(SmartShuffleSimilarity.BALANCED))
+
+            // A later emission from the store updates the row without reopening the screen.
+            similarity.value = SmartShuffleSimilarity.FREE
+            advanceUntilIdle()
+            assertThat(smartShuffleRowOf(expectMostRecentItem()))
+                .isEqualTo(SettingsRow.SmartShuffle(SmartShuffleSimilarity.FREE))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun choosingALevel_savesThatExactLevel_forEachOfTheThreeChoices() = runTest(mainDispatcherRule.dispatcher) {
+        val preferences = preferencesFake()
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+
+        SmartShuffleSimilarity.values().forEach { level ->
+            viewModel.onSmartShuffleSimilarityChosen(level)
+            advanceUntilIdle()
+            coVerify(exactly = 1) { preferences.setSmartShuffleSimilarity(level) }
+        }
+    }
+
+    @Test
+    fun choosingALevel_isShownThroughThePreferenceFlow() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = SettingsViewModel(
+            emptyLibrary(),
+            versionProvider,
+            listenRepository(),
+            preferencesFake(similarity = MutableStateFlow(SmartShuffleSimilarity.BALANCED)),
+        )
+
+        viewModel.uiState.test {
+            advanceUntilIdle()
+            assertThat(smartShuffleRowOf(expectMostRecentItem()))
+                .isEqualTo(SettingsRow.SmartShuffle(SmartShuffleSimilarity.BALANCED))
+
+            // The save goes to the store; the row updates because it follows the flow, not because the VM poked it.
+            viewModel.onSmartShuffleSimilarityChosen(SmartShuffleSimilarity.STRICT)
+            advanceUntilIdle()
+            assertThat(smartShuffleRowOf(expectMostRecentItem()))
+                .isEqualTo(SettingsRow.SmartShuffle(SmartShuffleSimilarity.STRICT))
             cancelAndIgnoreRemainingEvents()
         }
     }

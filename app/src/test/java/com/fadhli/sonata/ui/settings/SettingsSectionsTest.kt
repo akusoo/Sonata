@@ -1,6 +1,7 @@
 package com.fadhli.sonata.ui.settings
 
 import com.fadhli.sonata.playback.ReplayGainMode
+import com.fadhli.sonata.playback.SmartShuffleSimilarity
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
@@ -156,22 +157,24 @@ class SettingsSectionsTest {
     }
 
     @Test
-    fun audioSection_withoutEqualizer_holdsVolumeNormalizationThenHeadsetRow_defaultingToTrackAndOff() {
-        // No replayGainMode or headsetAutoPlay given: the defaults (TRACK, off) are what the rows carry.
-        // No equalizer row without a panel. The headset row is always there (i51-b), like the normalization row.
+    fun audioSection_withoutEqualizer_holdsVolumeNormalizationThenHeadsetThenSmartShuffle_defaultingToTrackOffAndBalanced() {
+        // No replayGainMode, headsetAutoPlay or similarity given: the defaults (TRACK, off, BALANCED) are what the rows
+        // carry. No equalizer row without a panel. The headset row (i51-b) and the smart shuffle row (i67-b) are always there.
         val audio = audioRows(buildSettingsSections(version, trackCount = 42, equalizerAvailable = false))
         assertThat(audio).containsExactly(
             SettingsRow.VolumeNormalization(ReplayGainMode.TRACK),
             SettingsRow.HeadsetAutoPlay(false),
+            SettingsRow.SmartShuffle(SmartShuffleSimilarity.BALANCED),
         ).inOrder()
     }
 
     @Test
-    fun audioSection_withEqualizer_holdsVolumeNormalizationThenHeadsetThenEqualizerRow() {
+    fun audioSection_withEqualizer_holdsVolumeNormalizationThenHeadsetThenSmartShuffleThenEqualizerRow() {
         val audio = audioRows(buildSettingsSections(version, trackCount = 42, equalizerAvailable = true))
         assertThat(audio).containsExactly(
             SettingsRow.VolumeNormalization(ReplayGainMode.TRACK),
             SettingsRow.HeadsetAutoPlay(false),
+            SettingsRow.SmartShuffle(SmartShuffleSimilarity.BALANCED),
             SettingsRow.Equalizer,
         ).inOrder()
     }
@@ -323,6 +326,7 @@ class SettingsSectionsTest {
         assertThat(audio).containsExactly(
             SettingsRow.VolumeNormalization(ReplayGainMode.ALBUM),
             SettingsRow.HeadsetAutoPlay(true),
+            SettingsRow.SmartShuffle(SmartShuffleSimilarity.BALANCED),
             SettingsRow.Equalizer,
         ).inOrder()
     }
@@ -340,6 +344,89 @@ class SettingsSectionsTest {
         sections.filter { it.title != SettingsSectionTitle.AUDIO }.forEach { section ->
             assertWithMessage("no headset row in ${section.title}")
                 .that(section.rows.filterIsInstance<SettingsRow.HeadsetAutoPlay>())
+                .isEmpty()
+        }
+        assertThat(libraryRows(sections)).containsExactly(
+            SettingsRow.TrackCount(42),
+            SettingsRow.ListenedPlays(7),
+            SettingsRow.Rescan,
+            SettingsRow.MinimumLength(30),
+            SettingsRow.ExcludedFolders(0),
+        ).inOrder()
+    }
+
+    // --- i67-b: the smart shuffle "how similar" row, in the Audio section after the headset row, before the equalizer ---
+
+    /** The smart shuffle rows in the Audio section; a missing row shows as an empty list, not an exception. */
+    private fun smartShuffleRowsOf(sections: List<SettingsSection>): List<SettingsRow.SmartShuffle> =
+        audioRows(sections).filterIsInstance<SettingsRow.SmartShuffle>()
+
+    @Test
+    fun smartShuffleRow_isInTheAudioSection_withOrWithoutTheEqualizer() {
+        listOf(false, true).forEach { equalizer ->
+            val sections = buildSettingsSections(
+                version,
+                trackCount = 42,
+                equalizerAvailable = equalizer,
+                smartShuffleSimilarity = SmartShuffleSimilarity.FREE,
+            )
+            assertWithMessage("smart shuffle row, equalizerAvailable=$equalizer")
+                .that(smartShuffleRowsOf(sections))
+                .containsExactly(SettingsRow.SmartShuffle(SmartShuffleSimilarity.FREE))
+        }
+    }
+
+    @Test
+    fun smartShuffleRow_defaultsToBalanced_whenNotGiven() {
+        // Fresh install: the preference has not answered, so the row shows balanced, never absent.
+        val sections = buildSettingsSections(version, trackCount = 42)
+        assertThat(smartShuffleRowsOf(sections)).containsExactly(SettingsRow.SmartShuffle(SmartShuffleSimilarity.BALANCED))
+    }
+
+    @Test
+    fun smartShuffleRow_carriesEachOfTheThreeLevels() {
+        // strict, balanced, free. The row's label and the "strict" / "balanced" / "free" text are the composable's job.
+        SmartShuffleSimilarity.values().forEach { level ->
+            val sections = buildSettingsSections(version, trackCount = 42, smartShuffleSimilarity = level)
+            assertWithMessage("smart shuffle row for $level")
+                .that(smartShuffleRowsOf(sections))
+                .containsExactly(SettingsRow.SmartShuffle(level))
+        }
+    }
+
+    @Test
+    fun smartShuffleRow_isAfterTheHeadsetRow_andBeforeTheEqualizer() {
+        val audio = audioRows(
+            buildSettingsSections(
+                version,
+                trackCount = 42,
+                equalizerAvailable = true,
+                replayGainMode = ReplayGainMode.OFF,
+                headsetAutoPlay = false,
+                smartShuffleSimilarity = SmartShuffleSimilarity.STRICT,
+            ),
+        )
+        assertThat(audio).containsExactly(
+            SettingsRow.VolumeNormalization(ReplayGainMode.OFF),
+            SettingsRow.HeadsetAutoPlay(false),
+            SettingsRow.SmartShuffle(SmartShuffleSimilarity.STRICT),
+            SettingsRow.Equalizer,
+        ).inOrder()
+    }
+
+    @Test
+    fun smartShuffleRow_isOnlyInTheAudioSection_theLibraryRowsDoNotChange() {
+        val sections = buildSettingsSections(
+            version,
+            trackCount = 42,
+            listenedCount = 7,
+            minDurationSeconds = 30,
+            excludedFolderCount = 0,
+            smartShuffleSimilarity = SmartShuffleSimilarity.FREE,
+        )
+        sections.filter { it.title != SettingsSectionTitle.AUDIO }.forEach { section ->
+            assertWithMessage("no smart shuffle row in ${section.title}")
+                .that(section.rows.filterIsInstance<SettingsRow.SmartShuffle>())
                 .isEmpty()
         }
         assertThat(libraryRows(sections)).containsExactly(

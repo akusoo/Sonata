@@ -12,6 +12,7 @@ import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.data.library.LibraryFilter
 import com.fadhli.sonata.playback.RepeatMode
 import com.fadhli.sonata.playback.ReplayGainMode
+import com.fadhli.sonata.playback.SmartShuffleSimilarity
 import com.fadhli.sonata.ui.library.SortDirection
 import com.fadhli.sonata.ui.library.SortOrder
 import com.google.common.truth.Truth.assertThat
@@ -823,6 +824,75 @@ class PreferencesRepositoryTest {
 
         PreferencesRepository(dataStore).replayGainMode.test {
             assertThat(awaitItem()).isEqualTo(ReplayGainMode.TRACK)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // --- smartShuffleSimilarity (i67-b): strict, balanced (default) or free ---
+
+    @Test
+    fun `smartShuffleSimilarity emits BALANCED before anything is saved`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.smartShuffleSimilarity.test {
+            assertThat(awaitItem()).isEqualTo(SmartShuffleSimilarity.BALANCED)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `smartShuffleSimilarity round-trips STRICT and FREE and back to BALANCED`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.smartShuffleSimilarity.test {
+            assertThat(awaitItem()).isEqualTo(SmartShuffleSimilarity.BALANCED)
+
+            repository.setSmartShuffleSimilarity(SmartShuffleSimilarity.STRICT)
+            assertThat(awaitItem()).isEqualTo(SmartShuffleSimilarity.STRICT)
+
+            repository.setSmartShuffleSimilarity(SmartShuffleSimilarity.FREE)
+            assertThat(awaitItem()).isEqualTo(SmartShuffleSimilarity.FREE)
+
+            repository.setSmartShuffleSimilarity(SmartShuffleSimilarity.BALANCED)
+            assertThat(awaitItem()).isEqualTo(SmartShuffleSimilarity.BALANCED)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a chosen smartShuffleSimilarity is still there for a new repository over the same store`() = runTest {
+        val dataStore = createTestDataStore()
+        PreferencesRepository(dataStore).setSmartShuffleSimilarity(SmartShuffleSimilarity.FREE)
+
+        PreferencesRepository(dataStore).smartShuffleSimilarity.test {
+            assertThat(awaitItem()).isEqualTo(SmartShuffleSimilarity.FREE)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `smartShuffleSimilarity reads a value stored under the smart_shuffle_similarity key as its enum name`() = runTest {
+        val dataStore = createTestDataStore()
+        dataStore.edit { preferences ->
+            preferences[stringPreferencesKey("smart_shuffle_similarity")] = "STRICT"
+        }
+
+        PreferencesRepository(dataStore).smartShuffleSimilarity.test {
+            assertThat(awaitItem()).isEqualTo(SmartShuffleSimilarity.STRICT)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `smartShuffleSimilarity falls back to BALANCED for an unknown stored value`() = runTest {
+        val dataStore = createTestDataStore()
+        dataStore.edit { preferences ->
+            preferences[stringPreferencesKey("smart_shuffle_similarity")] = "SOMEWHAT_UNKNOWN"
+        }
+
+        PreferencesRepository(dataStore).smartShuffleSimilarity.test {
+            assertThat(awaitItem()).isEqualTo(SmartShuffleSimilarity.BALANCED)
             cancelAndIgnoreRemainingEvents()
         }
     }

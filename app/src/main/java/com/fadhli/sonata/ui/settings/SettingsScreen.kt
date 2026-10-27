@@ -180,6 +180,8 @@ private fun SettingsRowItem(
             onClick = onLicenses,
             showDivider = showDivider,
         )
+        // i67-b CONTRACT: the smart shuffle row is not drawn yet (slice C adds the LedgerRow and its option sheet).
+        is SettingsRow.SmartShuffle -> Unit
         SettingsRow.Equalizer -> LedgerRow(
             title = stringResource(R.string.settings_label_equalizer),
             onClick = onEqualizer,
@@ -288,6 +290,7 @@ private fun SettingsRow.stableKey(): String = when (this) {
     SettingsRow.Equalizer -> "equalizer"
     is SettingsRow.VolumeNormalization -> "volume-normalization"
     is SettingsRow.HeadsetAutoPlay -> "headset-auto-play"
+    is SettingsRow.SmartShuffle -> "smart-shuffle"
     is SettingsRow.MinimumLength -> "minimum-length"
     is SettingsRow.ExcludedFolders -> "excluded-folders"
 }

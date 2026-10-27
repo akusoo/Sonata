@@ -9,6 +9,7 @@ import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.fadhli.sonata.playback.ReplayGainMode
+import com.fadhli.sonata.playback.SmartShuffleSimilarity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -69,6 +70,14 @@ class SettingsViewModel(
                 preferencesRepository.setAutoPlayOnHeadset(!current)
             }
         }
+    }
+
+    /**
+     * Saves the smart shuffle "how similar" level chosen in its sheet (i67-b). CONTRACT ONLY: the implementer writes
+     * [PreferencesRepository.setSmartShuffleSimilarity] and adds the row to [uiState].
+     */
+    fun onSmartShuffleSimilarityChosen(level: SmartShuffleSimilarity) {
+        TODO("i67-b: onSmartShuffleSimilarityChosen is not implemented yet")
     }
 
     /** Saves the minimum track length (seconds, 0 = off) chosen in the minimum-length sheet. */

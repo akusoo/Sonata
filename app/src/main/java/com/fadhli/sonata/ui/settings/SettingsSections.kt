@@ -2,6 +2,7 @@ package com.fadhli.sonata.ui.settings
 
 import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.playback.ReplayGainMode
+import com.fadhli.sonata.playback.SmartShuffleSimilarity
 
 /**
  * The Settings screen's content as an ordered list of sections (i15-a). Adding a section (Backup, Crash log) is
@@ -46,6 +47,12 @@ sealed interface SettingsRow {
      */
     data class HeadsetAutoPlay(val enabled: Boolean) : SettingsRow
 
+    /**
+     * Value row (i67-b): smart shuffle's "how similar" level ([similarity] = STRICT, BALANCED or FREE), opens its
+     * option sheet. In the Audio section after [HeadsetAutoPlay] and before [Equalizer].
+     */
+    data class SmartShuffle(val similarity: SmartShuffleSimilarity) : SettingsRow
+
     /** Value row (i50-b): the minimum track length, opens the minimum-length sheet. [seconds] 0 = off. */
     data class MinimumLength(val seconds: Int) : SettingsRow
 
@@ -81,6 +88,8 @@ fun buildSettingsSections(
     replayGainMode: ReplayGainMode = ReplayGainMode.TRACK,
     /** The saved headset auto-play switch (i51-b); off until the preference answers. */
     headsetAutoPlay: Boolean = false,
+    /** The saved smart shuffle similarity (i67-b); BALANCED until the preference answers. CONTRACT: not drawn yet. */
+    smartShuffleSimilarity: SmartShuffleSimilarity = SmartShuffleSimilarity.BALANCED,
 ): List<SettingsSection> = listOf(
     SettingsSection(
         title = SettingsSectionTitle.ABOUT,

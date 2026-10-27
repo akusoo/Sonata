@@ -161,6 +161,7 @@ class SonataApplication : Application() {
             favoriteRepository = favoriteRepository,
             playCountRepository = playCountRepository,
             listenRepository = listenRepository,
+            allTracks = mediaLibraryRepository.allTracks(),
             scope = applicationScope,
         )
     }

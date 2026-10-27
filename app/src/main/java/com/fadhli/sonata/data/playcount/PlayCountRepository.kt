@@ -28,14 +28,10 @@ class PlayCountRepository(
     /**
      * Up to [limit] tracks, most tapped first ([MOST_PLAYED_LIMIT] for the strip, [MOST_PLAYED_PAGE_LIMIT] for the
      * collection page). Re-emits when counts or the library change.
-     *
-     * STUB (i53-a contract, tests-first): [limit] is accepted but ignored, so this still returns the strip's ten.
-     * The i53-a implementation passes [limit] through to [selectMostPlayed].
      */
-    @Suppress("UNUSED_PARAMETER")
     fun mostPlayed(limit: Int = MOST_PLAYED_LIMIT): Flow<List<Track>> =
         combine(playCountDao.all(), mediaLibraryRepository.tracks()) { counts, tracks ->
-            selectMostPlayed(counts, tracks.associateBy { it.id })
+            selectMostPlayed(counts, tracks.associateBy { it.id }, limit)
         }
 
     /**

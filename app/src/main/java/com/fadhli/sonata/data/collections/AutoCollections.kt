@@ -6,10 +6,14 @@ import com.fadhli.sonata.data.model.Track
 internal const val RECENTLY_ADDED_LIMIT = 100
 
 /**
- * STUB (i53-a contract, tests-first): signature only, the real selection is not written yet.
- *
  * The tracks for the "recently added" collection: newest [Track.dateAddedSeconds] first, ties by title
- * (case-insensitive), then by id, at most [limit]. Empty in, empty out.
+ * (case-insensitive), then by id so the order is stable, at most [limit]. Empty in, empty out.
  */
 internal fun selectRecentlyAdded(tracks: List<Track>, limit: Int = RECENTLY_ADDED_LIMIT): List<Track> =
-    TODO("i53-a: selectRecentlyAdded is not implemented yet")
+    tracks
+        .sortedWith(
+            compareByDescending<Track> { it.dateAddedSeconds }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.title }
+                .thenBy { it.id },
+        )
+        .take(limit)

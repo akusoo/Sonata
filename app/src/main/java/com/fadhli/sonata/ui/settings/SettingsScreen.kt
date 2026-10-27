@@ -21,13 +21,16 @@ import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.playback.ReplayGainMode
+import com.fadhli.sonata.playback.SmartShuffleSimilarity
 import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.SectionHeader
 import com.fadhli.sonata.ui.common.rememberOpenSystemEqualizer
 import com.fadhli.sonata.ui.common.showsDividerAfter
 import com.fadhli.sonata.ui.sheets.MinimumLengthSheet
+import com.fadhli.sonata.ui.sheets.SmartShuffleSheet
 import com.fadhli.sonata.ui.sheets.VolumeNormalizationSheet
 import com.fadhli.sonata.ui.sheets.minimumLengthLabel
+import com.fadhli.sonata.ui.sheets.smartShuffleLabel
 import com.fadhli.sonata.ui.sheets.volumeNormalizationValueLabel
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataTheme
@@ -45,7 +48,9 @@ import com.fadhli.sonata.ui.theme.SonataTheme
  * volume normalization row (i49-b) opens [VolumeNormalizationSheet] the same way; its choice goes out through
  * [onVolumeNormalizationSelected]. The listening-history row (i59-b) keeps its plays value and calls
  * [onListeningHistoryClick], which opens the stats page. The "play on headphones" row (i51-b) is a tap-to-flip
- * value row: each tap calls [onHeadsetAutoPlayToggled], which saves the opposite value.
+ * value row: each tap calls [onHeadsetAutoPlayToggled], which saves the opposite value. The smart shuffle row (i67-b)
+ * opens [SmartShuffleSheet] the same way as the normalization row; its choice goes out through
+ * [onSmartShuffleSimilarityChosen].
  */
 @Composable
 fun SettingsScreen(
@@ -58,6 +63,7 @@ fun SettingsScreen(
     onVolumeNormalizationSelected: (ReplayGainMode) -> Unit = {},
     onListeningHistoryClick: () -> Unit = {},
     onHeadsetAutoPlayToggled: () -> Unit = {},
+    onSmartShuffleSimilarityChosen: (SmartShuffleSimilarity) -> Unit = {},
 
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -66,6 +72,7 @@ fun SettingsScreen(
     val openEqualizer = rememberOpenSystemEqualizer()
     var minimumLengthSheetOpen by rememberSaveable { mutableStateOf(false) }
     var volumeNormalizationSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var smartShuffleSheetOpen by rememberSaveable { mutableStateOf(false) }
     val minimumLengthSeconds = state.sections.asSequence()
         .flatMap { it.rows.asSequence() }
         .filterIsInstance<SettingsRow.MinimumLength>()
@@ -75,6 +82,11 @@ fun SettingsScreen(
         .flatMap { it.rows.asSequence() }
         .filterIsInstance<SettingsRow.VolumeNormalization>()
         .firstOrNull()?.mode ?: ReplayGainMode.TRACK
+    // BALANCED until the preference answers, the same default the ViewModel starts from.
+    val smartShuffleSimilarity = state.sections.asSequence()
+        .flatMap { it.rows.asSequence() }
+        .filterIsInstance<SettingsRow.SmartShuffle>()
+        .firstOrNull()?.similarity ?: SmartShuffleSimilarity.BALANCED
     Column(modifier = modifier.fillMaxSize()) {
         header()
         LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -98,6 +110,7 @@ fun SettingsScreen(
                         onVolumeNormalization = { volumeNormalizationSheetOpen = true },
                         onListeningHistory = onListeningHistoryClick,
                         onHeadsetAutoPlay = onHeadsetAutoPlayToggled,
+                        onSmartShuffle = { smartShuffleSheetOpen = true },
                     )
                 }
             }
@@ -117,6 +130,13 @@ fun SettingsScreen(
             onDismiss = { volumeNormalizationSheetOpen = false },
         )
     }
+    if (smartShuffleSheetOpen) {
+        SmartShuffleSheet(
+            selected = smartShuffleSimilarity,
+            onSelect = onSmartShuffleSimilarityChosen,
+            onDismiss = { smartShuffleSheetOpen = false },
+        )
+    }
 }
 
 @Composable
@@ -132,6 +152,7 @@ private fun SettingsRowItem(
     onVolumeNormalization: () -> Unit,
     onListeningHistory: () -> Unit,
     onHeadsetAutoPlay: () -> Unit,
+    onSmartShuffle: () -> Unit,
 ) {
     val valueStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     when (row) {
@@ -180,6 +201,24 @@ private fun SettingsRowItem(
             onClick = onLicenses,
             showDivider = showDivider,
         )
+        is SettingsRow.SmartShuffle -> {
+            val value = smartShuffleLabel(row.similarity)
+            LedgerRow(
+                title = stringResource(R.string.settings_label_smart_shuffle),
+                onClick = onSmartShuffle,
+                showDivider = showDivider,
+                // TalkBack reads "smart shuffle, balanced", then the hint that it opens a choice.
+                description = stringResource(R.string.settings_smart_shuffle_description, value),
+                onClickLabel = stringResource(R.string.settings_smart_shuffle_action),
+                trailing = {
+                    Text(
+                        text = value,
+                        style = valueStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+        }
         SettingsRow.Equalizer -> LedgerRow(
             title = stringResource(R.string.settings_label_equalizer),
             onClick = onEqualizer,
@@ -288,6 +327,7 @@ private fun SettingsRow.stableKey(): String = when (this) {
     SettingsRow.Equalizer -> "equalizer"
     is SettingsRow.VolumeNormalization -> "volume-normalization"
     is SettingsRow.HeadsetAutoPlay -> "headset-auto-play"
+    is SettingsRow.SmartShuffle -> "smart-shuffle"
     is SettingsRow.MinimumLength -> "minimum-length"
     is SettingsRow.ExcludedFolders -> "excluded-folders"
 }

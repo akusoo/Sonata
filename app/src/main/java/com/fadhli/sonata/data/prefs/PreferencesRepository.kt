@@ -14,6 +14,7 @@ import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.data.library.LibraryFilter
 import com.fadhli.sonata.playback.RepeatMode
 import com.fadhli.sonata.playback.ReplayGainMode
+import com.fadhli.sonata.playback.SmartShuffleSimilarity
 import com.fadhli.sonata.ui.library.SortDirection
 import com.fadhli.sonata.ui.library.SortOrder
 import kotlinx.coroutines.flow.Flow
@@ -134,6 +135,17 @@ class PreferencesRepository(
         dataStore.edit { preferences -> preferences[KEY_REPLAY_GAIN_MODE] = mode.name }
     }
 
+    /** Smart shuffle's "how similar" level (i67-b); [SmartShuffleSimilarity.BALANCED] until changed, and for any unknown stored value. */
+    val smartShuffleSimilarity: Flow<SmartShuffleSimilarity> = dataStore.data.map { preferences ->
+        preferences[KEY_SMART_SHUFFLE_SIMILARITY]
+            ?.let { runCatching { SmartShuffleSimilarity.valueOf(it) }.getOrNull() }
+            ?: SmartShuffleSimilarity.BALANCED
+    }.distinctUntilChanged()
+
+    suspend fun setSmartShuffleSimilarity(level: SmartShuffleSimilarity) {
+        dataStore.edit { preferences -> preferences[KEY_SMART_SHUFFLE_SIMILARITY] = level.name }
+    }
+
     /** Whether a headset (wired, USB or Bluetooth) connecting resumes the queue (i51-a), false until set. */
     val autoPlayOnHeadset: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[KEY_AUTO_PLAY_ON_HEADSET] ?: false
@@ -211,6 +223,8 @@ private val KEY_SORT_ORDER = stringPreferencesKey("sort_order")
 // internal (not private) so PreferencesRepositoryTest can write an unknown raw value under it.
 internal val KEY_SORT_DIRECTION = stringPreferencesKey("sort_direction")
 private val KEY_REPLAY_GAIN_MODE = stringPreferencesKey("replay_gain_mode")
+// i67-b: smart shuffle "how similar", stored as the enum name, absent means BALANCED.
+private val KEY_SMART_SHUFFLE_SIMILARITY = stringPreferencesKey("smart_shuffle_similarity")
 // i51-a: resume the queue when a headset connects, absent means off.
 private val KEY_AUTO_PLAY_ON_HEADSET = booleanPreferencesKey("auto_play_on_headset")
 private val KEY_FAVORITES_ONLY = booleanPreferencesKey("favorites_only")

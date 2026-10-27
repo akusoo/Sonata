@@ -1,8 +1,10 @@
 package com.fadhli.sonata
 
 import android.app.Application
+import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
 import android.os.Environment
+import androidx.core.content.ContextCompat
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import com.fadhli.sonata.data.db.SonataDatabase
@@ -23,12 +25,18 @@ import com.fadhli.sonata.data.stats.StatsRepository
 import android.media.AudioManager
 import com.fadhli.sonata.playback.AudioSessionProvider
 import com.fadhli.sonata.playback.PlaybackController
+import com.fadhli.sonata.playback.SmartShuffleSimilarity
 import com.fadhli.sonata.ui.library.LibraryRescanCoordinator
+import com.fadhli.sonata.ui.permission.libraryAudioPermission
 import com.fadhli.sonata.ui.common.AlbumArtFetcher
 import com.fadhli.sonata.ui.common.AlbumArtKeyer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
@@ -111,6 +119,7 @@ class SonataApplication : Application() {
             applicationContext,
             preferencesRepository,
             smartShuffleSignals = { smartShuffleSignalsSource.signals.value },
+            smartShuffleSimilarity = { smartShuffleSimilarityState.value },
         )
     }
 
@@ -151,9 +160,28 @@ class SonataApplication : Application() {
     /** 1 to 5 star track ratings (i66-a), keyed by MediaStore track ID; separate from favorites. */
     val ratingRepository: RatingRepository by lazy { RatingRepository(database.ratingDao()) }
 
+    private val _mediaPermissionGranted by lazy {
+        MutableStateFlow(
+            ContextCompat.checkSelfPermission(applicationContext, libraryAudioPermission()) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+
     /**
-     * Smart shuffle's history snapshot (i67-a). Collects from the moment it is constructed, in [applicationScope];
-     * [onCreate] constructs it off the main thread so the snapshot is usually loaded before the first pick.
+     * Whether the media permission is held right now. Seeded from `checkSelfPermission`, then kept current by
+     * [onMediaPermissionChecked], which `MainActivity` calls with every fresh check (the dialog result and each
+     * resume). Anything that collects [MediaLibraryRepository.allTracks] outside a permission-gated screen waits on it.
+     */
+    val mediaPermissionGranted: StateFlow<Boolean> get() = _mediaPermissionGranted
+
+    /** Called by `MainActivity` with the result of every media-permission check. */
+    fun onMediaPermissionChecked(granted: Boolean) {
+        _mediaPermissionGranted.value = granted
+    }
+
+    /**
+     * Smart shuffle's history snapshot (i67-a). Collects from the moment it is constructed, in [applicationScope]; it subscribes to the
+     * library only while [mediaPermissionGranted] is true. [onCreate] constructs it off the main thread so the snapshot
+     * is usually loaded before the first pick.
      */
     val smartShuffleSignalsSource: SmartShuffleSignalsSource by lazy {
         SmartShuffleSignalsSource(
@@ -161,8 +189,20 @@ class SonataApplication : Application() {
             favoriteRepository = favoriteRepository,
             playCountRepository = playCountRepository,
             listenRepository = listenRepository,
+            allTracks = mediaLibraryRepository.allTracks(),
+            mediaPermissionGranted = mediaPermissionGranted,
             scope = applicationScope,
         )
+    }
+
+    /**
+     * Smart shuffle's "how similar" level (i67-b) as a value the playback controller reads at each pick. Collected
+     * eagerly in [applicationScope] (DataStore reads happen off the main thread); BALANCED, the default, until the
+     * first read lands, so nothing on the cold-start path waits for it.
+     */
+    val smartShuffleSimilarityState: StateFlow<SmartShuffleSimilarity> by lazy {
+        preferencesRepository.smartShuffleSimilarity
+            .stateIn(applicationScope, SharingStarted.Eagerly, SmartShuffleSimilarity.BALANCED)
     }
 
     /** Process-wide scope for work that must outlive any screen or the playback service (e.g. listen writes). */
@@ -179,6 +219,8 @@ class SonataApplication : Application() {
         // Starts the smart-shuffle signals collection without making cold start wait for it: the lazy builds the
         // repositories (and so the database object) on a background thread; nothing here or later blocks on it.
         applicationScope.launch { smartShuffleSignalsSource }
+        // Same for the "how similar" preference: the lazy starts its collection, off the main thread.
+        applicationScope.launch { smartShuffleSimilarityState }
 
         // Registers AlbumArtFetcher/AlbumArtKeyer on the singleton ImageLoader
         // that coil-compose's AsyncImage uses by default (see ui/common/AlbumArt.kt).

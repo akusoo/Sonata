@@ -8,7 +8,7 @@ import java.util.Locale
  * so "synthpop" (POP before ELECTRONIC) and "j-rock" (ROCK before POP) land deterministically. OTHER is never
  * matched by keyword: it is what a genre becomes when nothing matches, and it relates only to the identical name.
  */
-internal enum class SmartShuffleFamily {
+enum class SmartShuffleFamily {
     ROCK,
     POP,
     HIPHOP_RNB,

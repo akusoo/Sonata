@@ -107,6 +107,9 @@ class PlaybackController(
     // SmartShuffleSignalsSource's StateFlow `.value`, so constructing the controller never touches the database;
     // the default (no signals) makes every pick degrade to a plain random one, as tests and previews expect.
     private val smartShuffleSignals: () -> SmartShuffleSignals = { SmartShuffleSignals() },
+    // Smart shuffle's "how similar" level (i67-b), read at every pick so a change applies from the next top-up. A
+    // lambda over the application's eagerly collected preference, so the controller never waits on DataStore.
+    private val smartShuffleSimilarity: () -> SmartShuffleSimilarity = { SmartShuffleSimilarity.BALANCED },
     // Media3's MediaController must be built and driven from a single
     // Looper-bound thread — the main thread in production. Overridable so
     // a future test could supply a test dispatcher; today's tests don't
@@ -149,10 +152,23 @@ class PlaybackController(
     private var smartShuffleActive = false
     private var smartShuffleLibrary: List<Track> = emptyList()
 
-    /** Ends smart shuffle (no more top-ups) and drops the library snapshot; tracks already queued stay. */
+    // i67-b: epoch millis smart shuffle's current session began (turned on, or restored on cold start), null while it is
+    // off. In memory only: the session penalty for skipped suggestions applies to plays at or after this time, and a
+    // process restart starts a new session, same as the smartShuffleActive lifetime it follows.
+    private var smartShuffleSessionStartedAt: Long? = null
+
+    /** Starts a smart-shuffle session over [libraryTracks] (turning on, or restoring on cold start). */
+    private fun startSmartShuffle(libraryTracks: List<Track>) {
+        smartShuffleLibrary = libraryTracks
+        smartShuffleActive = true
+        smartShuffleSessionStartedAt = System.currentTimeMillis()
+    }
+
+    /** Ends smart shuffle (no more top-ups) and drops the library snapshot and the session; tracks already queued stay. */
     private fun stopSmartShuffle() {
         smartShuffleActive = false
         smartShuffleLibrary = emptyList()
+        smartShuffleSessionStartedAt = null
     }
 
     private val playerListener = object : Player.Listener {
@@ -371,8 +387,7 @@ class PlaybackController(
             return
         }
         if (isUpNextEmpty(mediaController.currentMediaItemIndex, mediaController.mediaItemCount)) {
-            smartShuffleLibrary = libraryTracks
-            smartShuffleActive = true
+            startSmartShuffle(libraryTracks)
             topUpSmartShuffle()
             _state.update { it.copy(shuffleModeEnabled = true) }
             persistPlaybackState(mediaController)
@@ -414,6 +429,8 @@ class PlaybackController(
             count = needed,
             now = System.currentTimeMillis(),
             random = Random.Default,
+            sessionStartedAt = smartShuffleSessionStartedAt,
+            similarity = smartShuffleSimilarity(),
         )
         if (picks.isEmpty()) return
         mediaController.addMediaItems(
@@ -603,8 +620,7 @@ class PlaybackController(
         mediaController.setMediaItems(result.tracks.map { it.toMediaItem() }, result.currentIndex, saved.positionMs)
         mediaController.prepare()
         if (restoreSmartShuffle) {
-            smartShuffleLibrary = libraryTracks
-            smartShuffleActive = true
+            startSmartShuffle(libraryTracks)
             topUpSmartShuffle()
             _state.update { it.copy(shuffleModeEnabled = true) }
         }

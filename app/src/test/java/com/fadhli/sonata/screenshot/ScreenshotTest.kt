@@ -60,6 +60,7 @@ import com.fadhli.sonata.ui.nowplaying.NowPlayingUiState
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
 import com.fadhli.sonata.playback.ReplayGainMode
+import com.fadhli.sonata.playback.SmartShuffleSimilarity
 import com.fadhli.sonata.ui.queue.QueueScreen
 import com.fadhli.sonata.ui.search.SearchScreen
 import com.fadhli.sonata.ui.search.SearchUiState
@@ -77,6 +78,7 @@ import com.fadhli.sonata.ui.settings.buildSettingsSections
 import com.fadhli.sonata.ui.stats.StatsScreen
 import com.fadhli.sonata.ui.stats.StatsUiState
 import com.fadhli.sonata.ui.sheets.MinimumLengthSheet
+import com.fadhli.sonata.ui.sheets.SmartShuffleSheet
 import com.fadhli.sonata.ui.sheets.SortFilterSheet
 import com.fadhli.sonata.ui.sheets.TrackInfoSheet
 import com.fadhli.sonata.ui.sheets.TrackOverflowSheet
@@ -588,6 +590,12 @@ class ScreenshotTest {
     @Test
     fun settings_volumeNormalizationSheet() = shoot("settings_volume_normalization_sheet") {
         VolumeNormalizationSheet(selectedMode = ReplayGainMode.ALBUM, onSelect = {}, onDismiss = {})
+    }
+
+    // i67-b: the smart shuffle "how similar" sheet at its default level (balanced, the one in effect).
+    @Test
+    fun settings_smartShuffleSheet() = shoot("settings_smart_shuffle_sheet") {
+        SmartShuffleSheet(selected = SmartShuffleSimilarity.BALANCED, onSelect = {}, onDismiss = {})
     }
 
     private val excludedFolderRows = listOf(

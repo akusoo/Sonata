@@ -1,13 +1,17 @@
 package com.fadhli.sonata.data.smartshuffle
 
+import android.net.Uri
 import android.util.Log
 import app.cash.turbine.test
 import com.fadhli.sonata.MainDispatcherRule
 import com.fadhli.sonata.data.db.ListenEntity
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.listen.ListenRepository
+import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.playcount.PlayCountRepository
 import com.fadhli.sonata.data.rating.RatingRepository
+import com.fadhli.sonata.playback.GenreKey
+import com.fadhli.sonata.playback.SmartShuffleFamily
 import com.google.common.truth.Truth.assertThat
 import io.mockk.every
 import io.mockk.mockk
@@ -17,11 +21,13 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -70,9 +76,35 @@ class SmartShuffleSignalsSourceTest {
         every { tapCounts() } returns flow
     }
 
+    /** i67-b: the source reads the raw rows (skips included), not just the listened ones. */
     private fun listensOf(flow: Flow<List<ListenEntity>>) = mockk<ListenRepository> {
-        every { listenedPlays() } returns flow
+        every { allPlays() } returns flow
     }
+
+    private fun track(id: Long, genre: String?) = Track(
+        id = id,
+        title = "Track $id",
+        artist = "Artist $id",
+        artistId = 1L,
+        album = "Album $id",
+        albumId = id,
+        durationMs = 180_000L,
+        trackNumber = null,
+        dateAddedSeconds = 0L,
+        contentUri = mockk<Uri>(relaxed = true),
+        albumArtUri = mockk<Uri>(relaxed = true),
+        genre = genre,
+    )
+
+    /** A play row with the 180 s track length the listened/skipped rule needs. */
+    private fun play(id: Long, trackId: Long, startedAt: Long, listenedMs: Long, source: String) = ListenEntity(
+        id = id,
+        trackId = trackId,
+        startedAt = startedAt,
+        listenedMs = listenedMs,
+        durationMs = 180_000L,
+        source = source,
+    )
 
     @Test
     fun `combines ratings, favorites, listened plays and tap counts into one snapshot per track`() =
@@ -84,6 +116,7 @@ class SmartShuffleSignalsSourceTest {
                 listenRepository = listensOf(
                     flowOf(listOf(listen(3, 1L, 500L), listen(2, 3L, 200L), listen(1, 1L, 100L))),
                 ),
+                allTracks = flowOf(emptyList()),
                 scope = backgroundScope,
                 dispatcher = mainDispatcherRule.dispatcher,
             )
@@ -113,6 +146,7 @@ class SmartShuffleSignalsSourceTest {
                 favoriteRepository = favoritesOf(flowOf(emptySet())),
                 playCountRepository = tapsOf(flowOf(emptyMap())),
                 listenRepository = listensOf(flowOf(listOf(listen(1, 7L, 100L), listen(2, 7L, 900L)))),
+                allTracks = flowOf(emptyList()),
                 scope = backgroundScope,
                 dispatcher = mainDispatcherRule.dispatcher,
             )
@@ -132,6 +166,7 @@ class SmartShuffleSignalsSourceTest {
             favoriteRepository = favoritesOf(flowOf(emptySet())),
             playCountRepository = tapsOf(flowOf(emptyMap())),
             listenRepository = listensOf(flowOf(emptyList())),
+            allTracks = flowOf(emptyList()),
             scope = backgroundScope,
             dispatcher = mainDispatcherRule.dispatcher,
         )
@@ -156,6 +191,7 @@ class SmartShuffleSignalsSourceTest {
                 favoriteRepository = favoritesOf(flowOf(setOf(2L))),
                 playCountRepository = tapsOf(flowOf(emptyMap())),
                 listenRepository = listensOf(flowOf(emptyList())),
+                allTracks = flowOf(emptyList()),
                 scope = applicationLikeScope,
                 dispatcher = mainDispatcherRule.dispatcher,
             )
@@ -183,6 +219,7 @@ class SmartShuffleSignalsSourceTest {
                 favoriteRepository = favoritesOf(flowOf(emptySet())),
                 playCountRepository = tapsOf(flowOf(emptyMap())),
                 listenRepository = listensOf(flowOf(emptyList())),
+                allTracks = flowOf(emptyList()),
                 scope = applicationLikeScope,
                 dispatcher = mainDispatcherRule.dispatcher,
             )
@@ -194,6 +231,153 @@ class SmartShuffleSignalsSourceTest {
 
             assertThat(source.signals.value).isEqualTo(SmartShuffleSignals())
             assertThat(uncaught).isEmpty()
+        }
+
+    @Test
+    fun `the snapshot carries the learned transitions, from listened plays, with genres from the unfiltered library`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val source = SmartShuffleSignalsSource(
+                ratingRepository = ratingsOf(flowOf(emptyMap())),
+                favoriteRepository = favoritesOf(flowOf(emptySet())),
+                playCountRepository = tapsOf(flowOf(emptyMap())),
+                listenRepository = listensOf(
+                    // Newest first, as the DAO hands them over: a rock song (1), then a K-Pop song (2) four minutes later.
+                    flowOf(
+                        listOf(
+                            play(2, 2L, startedAt = 240_000L, listenedMs = 40_000L, source = "QUEUE"),
+                            play(1, 1L, startedAt = 0L, listenedMs = 40_000L, source = "USER"),
+                        ),
+                    ),
+                ),
+                allTracks = flowOf(listOf(track(1L, "Rock"), track(2L, "K-Pop"))),
+                scope = backgroundScope,
+                dispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            runCurrent()
+
+            val rock = GenreKey.Family(SmartShuffleFamily.ROCK)
+            val pop = GenreKey.Family(SmartShuffleFamily.POP)
+            assertThat(source.signals.value.learned.genrePairs).containsExactly(rock to pop, 1)
+        }
+
+    @Test
+    fun `a skipped smart-shuffle suggestion is in the snapshot, while other skips are not and skips are never listens`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val source = SmartShuffleSignalsSource(
+                ratingRepository = ratingsOf(flowOf(emptyMap())),
+                favoriteRepository = favoritesOf(flowOf(emptySet())),
+                playCountRepository = tapsOf(flowOf(emptyMap())),
+                listenRepository = listensOf(
+                    flowOf(
+                        listOf(
+                            play(4, 3L, startedAt = 700L, listenedMs = 40_000L, source = "SMART_SHUFFLE"),
+                            play(3, 2L, startedAt = 600L, listenedMs = 5_000L, source = "USER"),
+                            play(2, 1L, startedAt = 500L, listenedMs = 5_000L, source = "SMART_SHUFFLE"),
+                        ),
+                    ),
+                ),
+                allTracks = flowOf(emptyList()),
+                scope = backgroundScope,
+                dispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            runCurrent()
+
+            assertThat(source.signals.value.skippedSuggestions).containsExactly(SkippedSuggestion(trackId = 1L, startedAt = 500L))
+            assertThat(source.signals.value.listens).isEqualTo(mapOf(3L to ListenStat(listenedCount = 1, lastListenedAt = 700L)))
+        }
+
+    /**
+     * A library flow that counts how many times it is collected (as the shared `allTracks()` would be subscribed to),
+     * plus the repositories around it: two listened plays, rock then K-Pop, so the library decides whether a learned pair exists.
+     */
+    private class CountingLibrary(private val tracks: List<Track>) {
+        var subscriptions = 0
+            private set
+        val flow: Flow<List<Track>> = flow {
+            subscriptions++
+            emit(tracks)
+            awaitCancellation()
+        }
+    }
+
+    private fun sourceOver(allTracks: Flow<List<Track>>, gate: Flow<Boolean>, scope: CoroutineScope) = SmartShuffleSignalsSource(
+        ratingRepository = ratingsOf(flowOf(emptyMap())),
+        favoriteRepository = favoritesOf(flowOf(emptySet())),
+        playCountRepository = tapsOf(flowOf(emptyMap())),
+        listenRepository = listensOf(
+            flowOf(
+                listOf(
+                    play(2, 2L, startedAt = 240_000L, listenedMs = 40_000L, source = "QUEUE"),
+                    play(1, 1L, startedAt = 0L, listenedMs = 40_000L, source = "USER"),
+                ),
+            ),
+        ),
+        allTracks = allTracks,
+        mediaPermissionGranted = gate,
+        scope = scope,
+        dispatcher = mainDispatcherRule.dispatcher,
+    )
+
+    @Test
+    fun `the library is not subscribed to while the media permission is missing, and the snapshot has no learned data`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val library = CountingLibrary(listOf(track(1L, "Rock"), track(2L, "K-Pop")))
+            val gate = MutableStateFlow(false)
+
+            val source = sourceOver(library.flow, gate, backgroundScope)
+            runCurrent()
+
+            assertThat(library.subscriptions).isEqualTo(0)
+            assertThat(source.signals.value.learned.genrePairs).isEmpty()
+        }
+
+    @Test
+    fun `once the media permission is granted the library is subscribed once and the learned snapshot appears`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val library = CountingLibrary(listOf(track(1L, "Rock"), track(2L, "K-Pop")))
+            val gate = MutableStateFlow(false)
+            val source = sourceOver(library.flow, gate, backgroundScope)
+            runCurrent()
+
+            gate.value = true
+            runCurrent()
+
+            val rock = GenreKey.Family(SmartShuffleFamily.ROCK)
+            val pop = GenreKey.Family(SmartShuffleFamily.POP)
+            assertThat(library.subscriptions).isEqualTo(1)
+            assertThat(source.signals.value.learned.genrePairs).containsExactly(rock to pop, 1)
+        }
+
+    @Test
+    fun `a library that is already permitted at construction is subscribed straight away`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val library = CountingLibrary(listOf(track(1L, "Rock"), track(2L, "K-Pop")))
+
+            val source = sourceOver(library.flow, MutableStateFlow(true), backgroundScope)
+            runCurrent()
+
+            assertThat(library.subscriptions).isEqualTo(1)
+            assertThat(source.signals.value.learned.genrePairs).isNotEmpty()
+        }
+
+    @Test
+    fun `losing the media permission drops the library and the learned data until it is granted again`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val library = CountingLibrary(listOf(track(1L, "Rock"), track(2L, "K-Pop")))
+            val gate = MutableStateFlow(true)
+            val source = sourceOver(library.flow, gate, backgroundScope)
+            runCurrent()
+
+            gate.value = false
+            runCurrent()
+            assertThat(source.signals.value.learned.genrePairs).isEmpty()
+
+            gate.value = true
+            runCurrent()
+            assertThat(library.subscriptions).isEqualTo(2)
+            assertThat(source.signals.value.learned.genrePairs).isNotEmpty()
         }
 
     /**

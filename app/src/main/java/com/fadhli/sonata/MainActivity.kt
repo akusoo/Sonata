@@ -257,6 +257,7 @@ class MainActivity : ComponentActivity() {
                 val launcher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission(),
                 ) { granted ->
+                    app.onMediaPermissionChecked(granted)
                     viewModel.onPermissionChecked(
                         granted = granted,
                         shouldShowRationale = ActivityCompat.shouldShowRequestPermissionRationale(
@@ -272,6 +273,7 @@ class MainActivity : ComponentActivity() {
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
+                            app.onMediaPermissionChecked(isPermissionGranted(permission))
                             viewModel.onPermissionChecked(
                                 granted = isPermissionGranted(permission),
                                 shouldShowRationale = ActivityCompat.shouldShowRequestPermissionRationale(
@@ -659,6 +661,7 @@ class MainActivity : ComponentActivity() {
                                             onMinDurationSelected = settingsViewModel::onMinDurationSelected,
                                             onVolumeNormalizationSelected = settingsViewModel::onVolumeNormalizationSelected,
                                             onHeadsetAutoPlayToggled = settingsViewModel::onHeadsetAutoPlayToggled,
+                                            onSmartShuffleSimilarityChosen = settingsViewModel::onSmartShuffleSimilarityChosen,
                                             onExcludedFoldersClick = {
                                                 navController.navigate(ROUTE_EXCLUDED_FOLDERS) { launchSingleTop = true }
                                             },

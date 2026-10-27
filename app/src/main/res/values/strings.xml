@@ -383,7 +383,7 @@
     <string name="settings_value_on">on</string>
     <string name="settings_value_off">off</string>
     <!-- TalkBack reads the row as "play on headphones, off": %1$s is the trailing value -->
-    <string name="settings_headset_auto_play_description">play on headphones, %1$s</string>
+    <string name="settings_headset_auto_play_description">play on headphones, %1$s, only while sonata is open or recently paused</string>
     <!-- TalkBack hint, "double tap to turn on" (off) or "double tap to turn off" (on) -->
     <string name="settings_headset_auto_play_action_on">turn on</string>
     <string name="settings_headset_auto_play_action_off">turn off</string>

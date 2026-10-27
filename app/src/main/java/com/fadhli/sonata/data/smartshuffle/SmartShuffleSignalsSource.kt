@@ -1,5 +1,6 @@
 package com.fadhli.sonata.data.smartshuffle
 
+import android.util.Log
 import com.fadhli.sonata.data.db.ListenEntity
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.listen.ListenRepository
@@ -10,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -24,7 +26,8 @@ import kotlinx.coroutines.flow.stateIn
  * [signals] starts collecting immediately ([SharingStarted.Eagerly]) in [scope] because its only reader is the
  * playback controller's `.value`, which is never a subscriber. It holds an empty snapshot until all four sources
  * have emitted once (the picker then degrades to a plain random pick) and follows every later change, so it never
- * drifts from Room. Any `combine`/`flowOn` runs on the injected [dispatcher], never a hardcoded one.
+ * drifts from Room. If a source fails, the failure is logged and the snapshot goes back to empty (the flow ends
+ * there, it does not retry). Any `combine`/`flowOn` runs on the injected [dispatcher], never a hardcoded one.
  */
 class SmartShuffleSignalsSource(
     ratingRepository: RatingRepository,
@@ -45,6 +48,12 @@ class SmartShuffleSignalsSource(
         SmartShuffleSignals(ratings = ratings, favorites = favorites, listens = listens, tapCounts = tapCounts)
     }
         .flowOn(dispatcher)
+        // [scope] is the application scope (SupervisorJob, no handler), so a Room failure in any source would be an
+        // uncaught exception that kills the process. Log it and fall back to the empty snapshot (a plain random pick).
+        .catch { error ->
+            Log.w("SmartShuffleSignals", "Signals source failed, smart shuffle falls back to a plain random pick", error)
+            emit(SmartShuffleSignals())
+        }
         .stateIn(scope, SharingStarted.Eagerly, SmartShuffleSignals())
 }
 

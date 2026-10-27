@@ -30,9 +30,8 @@ internal const val ROUTE_AUTO_COLLECTION_PREFIX = "autoCollection/"
 
 internal fun playlistDetailRoute(playlistId: Long) = "$ROUTE_PLAYLIST_DETAIL_PREFIX$playlistId"
 
-/** STUB (i53-a contract, tests-first): not implemented yet. Builds `autoCollection/{routeKey}`. */
-internal fun autoCollectionRoute(kind: AutoCollection): String =
-    TODO("i53-a: autoCollectionRoute is not implemented yet")
+/** Builds `autoCollection/{routeKey}` for [kind] (i53-a). */
+internal fun autoCollectionRoute(kind: AutoCollection): String = "$ROUTE_AUTO_COLLECTION_PREFIX${kind.routeKey}"
 
 internal fun licenseTextRoute(licenseKey: String): String = "$ROUTE_LICENSE_TEXT_PREFIX$licenseKey"
 

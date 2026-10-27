@@ -55,6 +55,10 @@ fun headerForRoute(route: String?): ScreenHeader? = when {
     route != null && route.startsWith(ROUTE_FOLDER_DETAIL_PREFIX) &&
         route.length > ROUTE_FOLDER_DETAIL_PREFIX.length ->
         ScreenHeader.Back(BackTarget.LIBRARY, "FOLDER", title = null)
+    // Auto collections (i53-a) are reached from the Lists screen's "auto" section, so the back link goes there.
+    route != null && route.startsWith(ROUTE_AUTO_COLLECTION_PREFIX) &&
+        route.length > ROUTE_AUTO_COLLECTION_PREFIX.length ->
+        ScreenHeader.Back(BackTarget.LISTS, "AUTO", title = null)
     else -> null
 }
 

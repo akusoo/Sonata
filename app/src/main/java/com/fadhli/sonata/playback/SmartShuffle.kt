@@ -282,13 +282,18 @@ private class Weighting(
         .groupingBy { it.trackId }
         .eachCount()
 
-    /** The tracks skipped as suggestions in this session, resolved by id from the library passed to the pick. */
+    /**
+     * The tracks skipped as suggestions in this session, resolved by id from the library passed to the pick. The row of
+     * the track playing right now is ignored: an in-progress play has listenedMs 0 for its first 30 s, which reads as a skip.
+     */
     private val sessionSkipped: List<Track> =
         if (sessionStartedAt == null || signals.skippedSuggestions.isEmpty()) {
             emptyList()
         } else {
             val byId = library.associateBy { it.id }
-            signals.skippedSuggestions.filter { it.startedAt >= sessionStartedAt }.mapNotNull { byId[it.trackId] }
+            signals.skippedSuggestions
+                .filter { it.startedAt >= sessionStartedAt && it.trackId != playing?.id }
+                .mapNotNull { byId[it.trackId] }
         }
     private val sessionSkippedGenres: List<String?> = sessionSkipped.map { normalizeGenre(it.genre) }
 

@@ -2,6 +2,7 @@ package com.fadhli.sonata.playback
 
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.smartshuffle.SmartShuffleSignals
+import kotlin.math.pow
 import kotlin.random.Random
 
 /** Smart shuffle keeps about this many tracks in Up Next. */
@@ -27,8 +28,7 @@ internal const val SMART_SHUFFLE_HIGH_WEIGHT = 0.5
 internal const val SMART_SHUFFLE_MID_WEIGHT = 0.3
 internal const val SMART_SHUFFLE_NEW_WEIGHT = 0.2
 
-// ---- i67-b: learned transitions, skip penalties, similarity setting. CONTRACT ONLY: the values are the PM's
-// decisions (handoff i67-b); the code that uses them is still the i67-a body until the implementers land.
+// ---- i67-b: learned transitions, skip penalties, similarity setting. The values are the PM's decisions (handoff i67-b).
 
 /** Two LISTENED plays are one transition when the second started at most this long after the first's listened end. */
 internal const val SMART_SHUFFLE_TRANSITION_WINDOW_MS = 30L * 60 * 1000
@@ -98,8 +98,8 @@ internal fun pickSmartShuffleTracks(
     count: Int,
     now: Long,
     random: Random,
-    // i67-b CONTRACT (stub, not read yet): the smart-shuffle session's start (null = no session, so no session
-    // penalty) and the "how similar" level. Learned transitions and skipped suggestions come in through [signals].
+    // i67-b: the smart-shuffle session's start (null = no session, so no session penalty) and the "how similar"
+    // level. Learned transitions and skipped suggestions come in through [signals].
     sessionStartedAt: Long? = null,
     similarity: SmartShuffleSimilarity = SmartShuffleSimilarity.BALANCED,
 ): List<Track> {
@@ -131,15 +131,20 @@ internal fun pickSmartShuffleTracks(
     for (candidate in filtered) {
         if (reference.isRelatedTo(candidate)) related += candidate else unrelated += candidate
     }
+    val weighting = Weighting(library, signals, playing, now, sessionStartedAt)
+    val learning = GroupLearning.of(playing, signals.learned, filtered)
+    val outOfFamilyShare = learning?.effectiveOutOfFamilyShare(similarity.outOfFamilyShare) ?: similarity.outOfFamilyShare
 
     var follows = lastQueued
     while (picked.size < count) {
-        val outOfFamily = random.nextDouble() < SMART_SHUFFLE_OUT_OF_FAMILY_SHARE
+        val outOfFamily = random.nextDouble() < outOfFamilyShare
         val first = if (outOfFamily) unrelated else related
         val second = if (outOfFamily) related else unrelated
-        val pool = (first.filterNot { it.id in pickedIds }).ifEmpty { second.filterNot { it.id in pickedIds } }
+        val firstPool = first.filterNot { it.id in pickedIds }
+        val fromUnrelated = if (firstPool.isNotEmpty()) outOfFamily else !outOfFamily
+        val pool = firstPool.ifEmpty { second.filterNot { it.id in pickedIds } }
         val next = if (pool.isNotEmpty()) {
-            pickFromPool(pool, follows, signals, random)
+            pickFromPool(pool, follows, signals, weighting, if (fromUnrelated) learning else null, random)
         } else {
             // Filtered pool exhausted (only when the cooldown was applied): plain random over the eligible library.
             val rest = eligible.filterNot { it.id in pickedIds }
@@ -156,7 +161,8 @@ internal fun pickSmartShuffleTracks(
 private val LOW_RATINGS = 1..2
 
 private fun SmartShuffleSignals.isEmpty(): Boolean =
-    ratings.isEmpty() && favorites.isEmpty() && listens.isEmpty() && tapCounts.isEmpty()
+    ratings.isEmpty() && favorites.isEmpty() && listens.isEmpty() && tapCounts.isEmpty() &&
+        learned.genrePairs.isEmpty() && learned.artistPairs.isEmpty() && skippedSuggestions.isEmpty()
 
 /**
  * Cooldown (hard filter c), decided once per call: 24 h, then 6 h, then none, taking the first window that leaves at
@@ -211,16 +217,25 @@ private fun basketOf(track: Track, signals: SmartShuffleSignals): Basket {
 }
 
 /**
- * Spread, then basket, then uniform track. [pool] is non-empty. The spread rule (no shared artist or album with
+ * Spread, then (for the unrelated pool, when there is learned history) the group by learned weight, then a basket,
+ * then a track by its penalty/boost weight. [pool] is non-empty. The spread rule (no shared artist or album with
  * [follows]) gives way when every track in the pool breaks it.
  */
-private fun pickFromPool(pool: List<Track>, follows: Track?, signals: SmartShuffleSignals, random: Random): Track {
+private fun pickFromPool(
+    pool: List<Track>,
+    follows: Track?,
+    signals: SmartShuffleSignals,
+    weighting: Weighting,
+    learning: GroupLearning?,
+    random: Random,
+): Track {
     val spread = if (follows == null) {
         pool
     } else {
         pool.filter { it.albumId != follows.albumId && !sharesArtist(follows.artists, it) }.ifEmpty { pool }
     }
-    val baskets = spread.groupBy { basketOf(it, signals) }
+    val candidates = if (learning != null) learning.chooseGroup(spread, random) else spread
+    val baskets = candidates.groupBy { basketOf(it, signals) }
     val weights = listOf(
         Basket.HIGH to SMART_SHUFFLE_HIGH_WEIGHT,
         Basket.MID to SMART_SHUFFLE_MID_WEIGHT,
@@ -236,7 +251,150 @@ private fun pickFromPool(pool: List<Track>, follows: Track?, signals: SmartShuff
         roll -= weight
     }
     val members = baskets.getValue(chosen)
-    return members[random.nextInt(members.size)]
+    return weighting.pickWeighted(members, random)
+}
+
+/**
+ * Per-track weight inside a basket (i67-b): the persistent skip penalty of the track, the session penalties of its
+ * artist and exact genre, and the artist-transition boost. All 1.0 when nothing applies, in which case [pickWeighted]
+ * is the plain uniform draw of i67-a (same random consumption).
+ */
+private class Weighting(
+    library: List<Track>,
+    signals: SmartShuffleSignals,
+    playing: Track?,
+    now: Long,
+    sessionStartedAt: Long?,
+) {
+    /** Skipped suggestions per track inside the window and not cleared by a later listen. */
+    private val trackSkips: Map<Long, Int> = signals.skippedSuggestions
+        .filter { skip ->
+            val last = signals.listens[skip.trackId]?.lastListenedAt
+            now - skip.startedAt <= SMART_SHUFFLE_SKIP_WINDOW_MS && (last == null || last <= skip.startedAt)
+        }
+        .groupingBy { it.trackId }
+        .eachCount()
+
+    /** The tracks skipped as suggestions in this session, resolved by id from the library passed to the pick. */
+    private val sessionSkipped: List<Track> =
+        if (sessionStartedAt == null || signals.skippedSuggestions.isEmpty()) {
+            emptyList()
+        } else {
+            val byId = library.associateBy { it.id }
+            signals.skippedSuggestions.filter { it.startedAt >= sessionStartedAt }.mapNotNull { byId[it.trackId] }
+        }
+    private val sessionSkippedGenres: List<String?> = sessionSkipped.map { normalizeGenre(it.genre) }
+
+    private val artistPairs = signals.learned.artistPairs
+    private val referenceArtist: String? = if (artistPairs.isEmpty() || playing == null) null else primaryArtistKey(playing)
+
+    private val active = trackSkips.isNotEmpty() || sessionSkipped.isNotEmpty() || referenceArtist != null
+
+    fun pickWeighted(members: List<Track>, random: Random): Track {
+        if (!active || members.size == 1) return members[random.nextInt(members.size)]
+        val weights = DoubleArray(members.size) { weightOf(members[it]) }
+        if (weights.all { it == 1.0 }) return members[random.nextInt(members.size)]
+        var roll = random.nextDouble() * weights.sum()
+        for (i in members.indices) {
+            if (roll < weights[i]) return members[i]
+            roll -= weights[i]
+        }
+        return members.last()
+    }
+
+    private fun weightOf(track: Track): Double {
+        var weight = 1.0
+        trackSkips[track.id]?.let { weight *= penalty(it, SMART_SHUFFLE_SKIP_TRACK_FACTOR, SMART_SHUFFLE_SKIP_TRACK_FLOOR) }
+        if (sessionSkipped.isNotEmpty()) {
+            val artistSkips = sessionSkipped.count { sharesArtist(it.artists, track) }
+            if (artistSkips > 0) weight *= penalty(artistSkips, SMART_SHUFFLE_SESSION_ARTIST_FACTOR, SMART_SHUFFLE_SESSION_ARTIST_FLOOR)
+            val genre = normalizeGenre(track.genre)
+            if (genre != null) {
+                val genreSkips = sessionSkippedGenres.count { it == genre }
+                if (genreSkips > 0) weight *= penalty(genreSkips, SMART_SHUFFLE_SESSION_GENRE_FACTOR, SMART_SHUFFLE_SESSION_GENRE_FLOOR)
+            }
+        }
+        if (referenceArtist != null) {
+            weight *= artistBoost(artistPairs[referenceArtist to primaryArtistKey(track)] ?: 0)
+        }
+        return weight
+    }
+
+    private fun penalty(skips: Int, factor: Double, floor: Double): Double = maxOf(floor, factor.pow(skips))
+
+    /**
+     * 1.0 below [SMART_SHUFFLE_ARTIST_BOOST_MIN_COUNT] transitions, then linear up to [SMART_SHUFFLE_ARTIST_BOOST_MAX]
+     * at [SMART_SHUFFLE_ARTIST_BOOST_FULL_COUNT] (the line starts at 1.0 one count below the minimum, so it is continuous).
+     */
+    private fun artistBoost(count: Int): Double {
+        if (count < SMART_SHUFFLE_ARTIST_BOOST_MIN_COUNT) return 1.0
+        val start = SMART_SHUFFLE_ARTIST_BOOST_MIN_COUNT - 1
+        val progress = (minOf(count, SMART_SHUFFLE_ARTIST_BOOST_FULL_COUNT) - start).toDouble() /
+            (SMART_SHUFFLE_ARTIST_BOOST_FULL_COUNT - start)
+        return 1.0 + (SMART_SHUFFLE_ARTIST_BOOST_MAX - 1.0) * progress
+    }
+}
+
+/**
+ * Learned family weights for one pick call (i67-b), for a reference whose genre group is [reference]. [total] is
+ * n = count(reference -> *), [confidence] is n / (n + K), and [groupCount] is the smoothing constant K (the number of
+ * groups candidates can fall into, reference included). Null when the reference has no genre group or no history.
+ */
+private class GroupLearning(
+    private val reference: GenreKey,
+    private val pairs: Map<Pair<GenreKey, GenreKey>, Int>,
+    private val total: Int,
+    private val groupCount: Int,
+) {
+    private val confidence = total.toDouble() / (total + SMART_SHUFFLE_CONFIDENCE_K)
+    private val keyCache = HashMap<String?, GenreKey>()
+
+    private fun keyOf(track: Track): GenreKey = keyCache.getOrPut(track.genre) { genreKeyOf(track.genre) }
+
+    /** Smoothed learned share of group [to] after the reference: (count + 1) / (n + K). */
+    private fun learnedShare(to: GenreKey): Double = ((pairs[reference to to] ?: 0) + 1.0) / (total + groupCount)
+
+    /**
+     * The out-of-family share for this reference. [base] (the setting) is a floor: when the reference is left more often
+     * than [base] (leave rate L = share of transitions out of its group that go elsewhere), the related share is scaled
+     * down by the confidence-weighted excess, out = base + confidence * max(0, L - base).
+     */
+    fun effectiveOutOfFamilyShare(base: Double): Double {
+        val leaveRate = (total - (pairs[reference to reference] ?: 0)).toDouble() / total
+        return base + confidence * maxOf(0.0, leaveRate - base)
+    }
+
+    /** The candidates of one group of [pool], drawn by the learned/static blend of the groups' weights. */
+    fun chooseGroup(pool: List<Track>, random: Random): List<Track> {
+        val groups = pool.groupBy { keyOf(it) }
+        if (groups.size <= 1) return pool
+        val staticTotal = pool.size.toDouble()
+        val learnedTotal = groups.keys.sumOf { learnedShare(it) }
+        val entries = groups.entries.toList()
+        val weights = DoubleArray(entries.size) { i ->
+            val (key, members) = entries[i]
+            confidence * (learnedShare(key) / learnedTotal) + (1 - confidence) * (members.size / staticTotal)
+        }
+        var roll = random.nextDouble() * weights.sum()
+        for (i in entries.indices) {
+            if (roll < weights[i]) return entries[i].value
+            roll -= weights[i]
+        }
+        return entries.last().value
+    }
+
+    companion object {
+        fun of(playing: Track?, learned: LearnedTransitions, candidates: List<Track>): GroupLearning? {
+            val reference = genreKeyOf(playing?.genre).takeIf { it != GenreKey.None } ?: return null
+            val total = learned.genrePairs.entries.sumOf { (key, count) -> if (key.first == reference) count else 0 }
+            if (total == 0) return null
+            val groups = HashSet<GenreKey>()
+            groups += reference
+            val seen = HashSet<String?>()
+            for (c in candidates) if (seen.add(c.genre)) groups += genreKeyOf(c.genre)
+            return GroupLearning(reference, learned.genrePairs, total, groups.size)
+        }
+    }
 }
 
 /** How many tracks to add to bring an Up Next of [upNextCount] tracks up to [target]; never negative. */

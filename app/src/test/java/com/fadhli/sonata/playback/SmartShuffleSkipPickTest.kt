@@ -270,7 +270,7 @@ class SmartShuffleSkipPickTest {
 
         val picks = singlePicks(library, signals, alreadyQueued = setOf(1L, 2L), sessionStartedAt = NOW - HOUR)
 
-        assertShare(shareOf(picks) { it.artist == "X" }, expected = 5.0 / 15.0)
+        assertShare(shareOf(picks) { it.artist == "X" }, expected = 5.0 / 12.5)
         assertShare(shareOf(picks) { it.artist == "W" }, expected = 2.5 / 12.5)
     }
 }

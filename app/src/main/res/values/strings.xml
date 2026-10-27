@@ -377,6 +377,16 @@
     <string name="sheet_volume_normalization_off">off</string>
     <string name="sheet_volume_normalization_track">track (each song)</string>
     <string name="sheet_volume_normalization_album">album (keep album dynamics)</string>
+    <!-- Play on headphones (i51-b): the Audio row, a tap flips it; the second line says the limit plainly -->
+    <string name="settings_label_headset_auto_play">play on headphones</string>
+    <string name="settings_headset_auto_play_secondary">only while sonata is open or recently paused</string>
+    <string name="settings_value_on">on</string>
+    <string name="settings_value_off">off</string>
+    <!-- TalkBack reads the row as "play on headphones, off": %1$s is the trailing value -->
+    <string name="settings_headset_auto_play_description">play on headphones, %1$s, only while sonata is open or recently paused</string>
+    <!-- TalkBack hint, "double tap to turn on" (off) or "double tap to turn off" (on) -->
+    <string name="settings_headset_auto_play_action_on">turn on</string>
+    <string name="settings_headset_auto_play_action_off">turn off</string>
     <!-- Shown in place of the track count until the library has answered: a placeholder, not zero -->
     <string name="settings_value_loading">…</string>
 

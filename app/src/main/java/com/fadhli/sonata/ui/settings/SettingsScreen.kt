@@ -44,7 +44,8 @@ import com.fadhli.sonata.ui.theme.SonataTheme
  * choice goes out through [onMinDurationSelected]. The excluded-folders row calls [onExcludedFoldersClick]. The
  * volume normalization row (i49-b) opens [VolumeNormalizationSheet] the same way; its choice goes out through
  * [onVolumeNormalizationSelected]. The listening-history row (i59-b) keeps its plays value and calls
- * [onListeningHistoryClick], which opens the stats page.
+ * [onListeningHistoryClick], which opens the stats page. The "play on headphones" row (i51-b) is a tap-to-flip
+ * value row: each tap calls [onHeadsetAutoPlayToggled], which saves the opposite value.
  */
 @Composable
 fun SettingsScreen(
@@ -56,6 +57,7 @@ fun SettingsScreen(
     onExcludedFoldersClick: () -> Unit = {},
     onVolumeNormalizationSelected: (ReplayGainMode) -> Unit = {},
     onListeningHistoryClick: () -> Unit = {},
+    onHeadsetAutoPlayToggled: () -> Unit = {},
 
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -95,6 +97,7 @@ fun SettingsScreen(
                         onExcludedFolders = onExcludedFoldersClick,
                         onVolumeNormalization = { volumeNormalizationSheetOpen = true },
                         onListeningHistory = onListeningHistoryClick,
+                        onHeadsetAutoPlay = onHeadsetAutoPlayToggled,
                     )
                 }
             }
@@ -128,6 +131,7 @@ private fun SettingsRowItem(
     onExcludedFolders: () -> Unit,
     onVolumeNormalization: () -> Unit,
     onListeningHistory: () -> Unit,
+    onHeadsetAutoPlay: () -> Unit,
 ) {
     val valueStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     when (row) {
@@ -199,6 +203,41 @@ private fun SettingsRowItem(
                 },
             )
         }
+        is SettingsRow.HeadsetAutoPlay -> {
+            val value = stringResource(
+                if (row.enabled) R.string.settings_value_on else R.string.settings_value_off,
+            )
+            LedgerRow(
+                title = stringResource(R.string.settings_label_headset_auto_play),
+                onClick = onHeadsetAutoPlay,
+                showDivider = showDivider,
+                // The limit stays visible as the second line; it is not part of TalkBack's label. A custom slot, not
+                // [LedgerRow.secondary], so the line wraps instead of ending in an ellipsis: the limit must read in full.
+                secondaryContent = {
+                    Text(
+                        text = stringResource(R.string.settings_headset_auto_play_secondary),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                // TalkBack reads "play on headphones, off, double tap to turn on".
+                description = stringResource(R.string.settings_headset_auto_play_description, value),
+                onClickLabel = stringResource(
+                    if (row.enabled) {
+                        R.string.settings_headset_auto_play_action_off
+                    } else {
+                        R.string.settings_headset_auto_play_action_on
+                    },
+                ),
+                trailing = {
+                    Text(
+                        text = value,
+                        style = valueStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+        }
         is SettingsRow.MinimumLength -> LedgerRow(
             title = stringResource(R.string.settings_label_minimum_length),
             onClick = onMinimumLength,
@@ -248,6 +287,7 @@ private fun SettingsRow.stableKey(): String = when (this) {
     SettingsRow.Licenses -> "licenses"
     SettingsRow.Equalizer -> "equalizer"
     is SettingsRow.VolumeNormalization -> "volume-normalization"
+    is SettingsRow.HeadsetAutoPlay -> "headset-auto-play"
     is SettingsRow.MinimumLength -> "minimum-length"
     is SettingsRow.ExcludedFolders -> "excluded-folders"
 }

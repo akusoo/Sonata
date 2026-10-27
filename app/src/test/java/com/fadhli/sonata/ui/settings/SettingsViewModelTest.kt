@@ -197,12 +197,15 @@ class SettingsViewModelTest {
         minDuration: MutableStateFlow<Int> = MutableStateFlow(DEFAULT_MIN_DURATION_SECONDS),
         excluded: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet()),
         replayGain: MutableStateFlow<ReplayGainMode> = MutableStateFlow(ReplayGainMode.TRACK),
+        autoPlay: MutableStateFlow<Boolean> = MutableStateFlow(false),
     ): PreferencesRepository = mockk {
         every { minDurationSeconds } returns minDuration
         every { excludedFolders } returns excluded
         every { replayGainMode } returns replayGain
+        every { autoPlayOnHeadset } returns autoPlay
         coEvery { setMinDurationSeconds(any()) } answers { minDuration.value = firstArg() }
         coEvery { setReplayGainMode(any()) } answers { replayGain.value = firstArg() }
+        coEvery { setAutoPlayOnHeadset(any()) } answers { autoPlay.value = firstArg() }
     }
 
     private fun libraryRowsOf(state: SettingsUiState): List<SettingsRow> =
@@ -334,6 +337,7 @@ class SettingsViewModelTest {
             every { minDurationSeconds } returns MutableStateFlow(DEFAULT_MIN_DURATION_SECONDS)
             every { excludedFolders } returns MutableStateFlow(emptySet())
             every { replayGainMode } returns MutableSharedFlow()
+            every { autoPlayOnHeadset } returns MutableStateFlow(false)
         }
         val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
 
@@ -443,21 +447,140 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun audioSection_withTheEqualizer_showsTheSavedModeThenTheEqualizerRow() = runTest(mainDispatcherRule.dispatcher) {
+    fun audioSection_withTheEqualizer_showsTheSavedModeThenTheHeadsetRowThenTheEqualizerRow() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val viewModel = SettingsViewModel(
+                emptyLibrary(),
+                versionProvider,
+                listenRepository(),
+                preferencesFake(replayGain = MutableStateFlow(ReplayGainMode.ALBUM)),
+                equalizerAvailable = true,
+            )
+
+            viewModel.uiState.test {
+                advanceUntilIdle()
+                assertThat(audioRowsOf(expectMostRecentItem())).containsExactly(
+                    SettingsRow.VolumeNormalization(ReplayGainMode.ALBUM),
+                    SettingsRow.HeadsetAutoPlay(false),
+                    SettingsRow.Equalizer,
+                ).inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    // --- i51-b: the "play on headphones" row, through the headset auto-play preference ---
+
+    private fun headsetRowOf(state: SettingsUiState): SettingsRow.HeadsetAutoPlay? =
+        audioRowsOf(state).filterIsInstance<SettingsRow.HeadsetAutoPlay>().firstOrNull()
+
+    @Test
+    fun headsetAutoPlay_isOffBeforeThePreferenceAnswers_notBlankOrAbsent() = runTest(mainDispatcherRule.dispatcher) {
+        // Fresh install: the switch flow never answers here, so the very first state must already carry off.
+        val preferences = mockk<PreferencesRepository> {
+            every { minDurationSeconds } returns MutableStateFlow(DEFAULT_MIN_DURATION_SECONDS)
+            every { excludedFolders } returns MutableStateFlow(emptySet())
+            every { replayGainMode } returns MutableStateFlow(ReplayGainMode.TRACK)
+            every { autoPlayOnHeadset } returns MutableSharedFlow()
+        }
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+
+        viewModel.uiState.test {
+            assertThat(headsetRowOf(awaitItem())).isEqualTo(SettingsRow.HeadsetAutoPlay(false))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun headsetAutoPlay_showsAStoredOn() = runTest(mainDispatcherRule.dispatcher) {
         val viewModel = SettingsViewModel(
             emptyLibrary(),
             versionProvider,
             listenRepository(),
-            preferencesFake(replayGain = MutableStateFlow(ReplayGainMode.ALBUM)),
-            equalizerAvailable = true,
+            preferencesFake(autoPlay = MutableStateFlow(true)),
         )
 
         viewModel.uiState.test {
             advanceUntilIdle()
-            assertThat(audioRowsOf(expectMostRecentItem())).containsExactly(
-                SettingsRow.VolumeNormalization(ReplayGainMode.ALBUM),
-                SettingsRow.Equalizer,
-            ).inOrder()
+            assertThat(headsetRowOf(expectMostRecentItem())).isEqualTo(SettingsRow.HeadsetAutoPlay(true))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun headsetAutoPlay_followsThePreferenceFlow_throughOffAndOn() = runTest(mainDispatcherRule.dispatcher) {
+        val autoPlay = MutableStateFlow(false)
+        val viewModel = SettingsViewModel(
+            emptyLibrary(),
+            versionProvider,
+            listenRepository(),
+            preferencesFake(autoPlay = autoPlay),
+        )
+
+        viewModel.uiState.test {
+            advanceUntilIdle()
+            assertThat(headsetRowOf(expectMostRecentItem())).isEqualTo(SettingsRow.HeadsetAutoPlay(false))
+
+            // A later emission from the store updates the row without reopening the screen.
+            autoPlay.value = true
+            advanceUntilIdle()
+            assertThat(headsetRowOf(expectMostRecentItem())).isEqualTo(SettingsRow.HeadsetAutoPlay(true))
+
+            autoPlay.value = false
+            advanceUntilIdle()
+            assertThat(headsetRowOf(expectMostRecentItem())).isEqualTo(SettingsRow.HeadsetAutoPlay(false))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun toggle_fromOff_writesOn_andOnlyTheHeadsetPreference() = runTest(mainDispatcherRule.dispatcher) {
+        val preferences = preferencesFake(autoPlay = MutableStateFlow(false))
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+
+        viewModel.onHeadsetAutoPlayToggled()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { preferences.setAutoPlayOnHeadset(true) }
+        coVerify(exactly = 0) { preferences.setAutoPlayOnHeadset(false) }
+        coVerify(exactly = 0) { preferences.setReplayGainMode(any()) }
+        coVerify(exactly = 0) { preferences.setMinDurationSeconds(any()) }
+    }
+
+    @Test
+    fun toggle_fromOn_writesOff_withNoScreenSubscribed() = runTest(mainDispatcherRule.dispatcher) {
+        // Nobody is collecting uiState here, so a toggle that read the screen's state would see the default (off)
+        // and wrongly write on. The write must come from the stored value.
+        val preferences = preferencesFake(autoPlay = MutableStateFlow(true))
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+
+        viewModel.onHeadsetAutoPlayToggled()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { preferences.setAutoPlayOnHeadset(false) }
+        coVerify(exactly = 0) { preferences.setAutoPlayOnHeadset(true) }
+    }
+
+    @Test
+    fun toggle_isShownThroughThePreferenceFlow_offThenOnThenOff() = runTest(mainDispatcherRule.dispatcher) {
+        val preferences = preferencesFake(autoPlay = MutableStateFlow(false))
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+
+        viewModel.uiState.test {
+            advanceUntilIdle()
+            assertThat(headsetRowOf(expectMostRecentItem())).isEqualTo(SettingsRow.HeadsetAutoPlay(false))
+
+            // The save goes to the store; the row updates because it follows the flow, not because the VM poked it.
+            viewModel.onHeadsetAutoPlayToggled()
+            advanceUntilIdle()
+            assertThat(headsetRowOf(expectMostRecentItem())).isEqualTo(SettingsRow.HeadsetAutoPlay(true))
+
+            // Second tap reads the value the first tap saved, and flips it back.
+            viewModel.onHeadsetAutoPlayToggled()
+            advanceUntilIdle()
+            assertThat(headsetRowOf(expectMostRecentItem())).isEqualTo(SettingsRow.HeadsetAutoPlay(false))
+
+            coVerify(exactly = 1) { preferences.setAutoPlayOnHeadset(true) }
+            coVerify(exactly = 1) { preferences.setAutoPlayOnHeadset(false) }
             cancelAndIgnoreRemainingEvents()
         }
     }

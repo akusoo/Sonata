@@ -156,17 +156,22 @@ class SettingsSectionsTest {
     }
 
     @Test
-    fun audioSection_withoutEqualizer_holdsOnlyTheVolumeNormalizationRow_defaultingToTrack() {
-        // No replayGainMode given: the default (TRACK) is what the row carries. No equalizer row without a panel.
+    fun audioSection_withoutEqualizer_holdsVolumeNormalizationThenHeadsetRow_defaultingToTrackAndOff() {
+        // No replayGainMode or headsetAutoPlay given: the defaults (TRACK, off) are what the rows carry.
+        // No equalizer row without a panel. The headset row is always there (i51-b), like the normalization row.
         val audio = audioRows(buildSettingsSections(version, trackCount = 42, equalizerAvailable = false))
-        assertThat(audio).containsExactly(SettingsRow.VolumeNormalization(ReplayGainMode.TRACK))
+        assertThat(audio).containsExactly(
+            SettingsRow.VolumeNormalization(ReplayGainMode.TRACK),
+            SettingsRow.HeadsetAutoPlay(false),
+        ).inOrder()
     }
 
     @Test
-    fun audioSection_withEqualizer_holdsVolumeNormalizationRowThenEqualizerRow() {
+    fun audioSection_withEqualizer_holdsVolumeNormalizationThenHeadsetThenEqualizerRow() {
         val audio = audioRows(buildSettingsSections(version, trackCount = 42, equalizerAvailable = true))
         assertThat(audio).containsExactly(
             SettingsRow.VolumeNormalization(ReplayGainMode.TRACK),
+            SettingsRow.HeadsetAutoPlay(false),
             SettingsRow.Equalizer,
         ).inOrder()
     }
@@ -255,5 +260,94 @@ class SettingsSectionsTest {
             SettingsRow.MinimumLength(15),
             SettingsRow.ExcludedFolders(2),
         )
+    }
+
+    // --- i51-b: the "play on headphones" row, in the Audio section after volume normalization, before the equalizer ---
+
+    /** The headset rows in the Audio section; a missing row shows as an empty list, not an exception. */
+    private fun headsetRowsOf(sections: List<SettingsSection>): List<SettingsRow.HeadsetAutoPlay> =
+        audioRows(sections).filterIsInstance<SettingsRow.HeadsetAutoPlay>()
+
+    @Test
+    fun headsetAutoPlayRow_isPresentInTheAudioSection_withOrWithoutTheEqualizer() {
+        listOf(false, true).forEach { equalizer ->
+            val audio = audioRows(
+                buildSettingsSections(
+                    version,
+                    trackCount = 42,
+                    equalizerAvailable = equalizer,
+                    headsetAutoPlay = true,
+                ),
+            )
+            assertWithMessage("headset row, equalizerAvailable=$equalizer").that(audio)
+                .contains(SettingsRow.HeadsetAutoPlay(true))
+        }
+    }
+
+    @Test
+    fun headsetAutoPlayRow_defaultsToOff_whenNotGiven() {
+        // Fresh install: the preference has not answered, so the row shows off, never absent.
+        val audio = audioRows(buildSettingsSections(version, trackCount = 42))
+        assertThat(audio).contains(SettingsRow.HeadsetAutoPlay(false))
+    }
+
+    @Test
+    fun headsetAutoPlayRow_carriesTheGivenValue_onAndOff() {
+        // The row carries the saved switch unchanged; its label and "on"/"off" text are the composable's job.
+        listOf(false, true).forEach { value ->
+            listOf(false, true).forEach { equalizer ->
+                val sections = buildSettingsSections(
+                    version,
+                    trackCount = 42,
+                    equalizerAvailable = equalizer,
+                    headsetAutoPlay = value,
+                )
+                assertWithMessage("headset row for enabled=$value, equalizerAvailable=$equalizer")
+                    .that(headsetRowsOf(sections))
+                    .containsExactly(SettingsRow.HeadsetAutoPlay(value))
+            }
+        }
+    }
+
+    @Test
+    fun headsetAutoPlayRow_isAfterVolumeNormalization_andBeforeTheEqualizer() {
+        val audio = audioRows(
+            buildSettingsSections(
+                version,
+                trackCount = 42,
+                equalizerAvailable = true,
+                replayGainMode = ReplayGainMode.ALBUM,
+                headsetAutoPlay = true,
+            ),
+        )
+        assertThat(audio).containsExactly(
+            SettingsRow.VolumeNormalization(ReplayGainMode.ALBUM),
+            SettingsRow.HeadsetAutoPlay(true),
+            SettingsRow.Equalizer,
+        ).inOrder()
+    }
+
+    @Test
+    fun headsetAutoPlayRow_isOnlyInTheAudioSection_theLibraryRowsDoNotChange() {
+        val sections = buildSettingsSections(
+            version,
+            trackCount = 42,
+            listenedCount = 7,
+            minDurationSeconds = 30,
+            excludedFolderCount = 0,
+            headsetAutoPlay = true,
+        )
+        sections.filter { it.title != SettingsSectionTitle.AUDIO }.forEach { section ->
+            assertWithMessage("no headset row in ${section.title}")
+                .that(section.rows.filterIsInstance<SettingsRow.HeadsetAutoPlay>())
+                .isEmpty()
+        }
+        assertThat(libraryRows(sections)).containsExactly(
+            SettingsRow.TrackCount(42),
+            SettingsRow.ListenedPlays(7),
+            SettingsRow.Rescan,
+            SettingsRow.MinimumLength(30),
+            SettingsRow.ExcludedFolders(0),
+        ).inOrder()
     }
 }

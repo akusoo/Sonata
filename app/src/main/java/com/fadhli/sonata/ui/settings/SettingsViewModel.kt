@@ -13,10 +13,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Drives [SettingsUiState] (i15-a, i52). The About rows come from [versionProvider], synchronously, so they are
@@ -30,6 +33,9 @@ import kotlinx.coroutines.launch
  * The Audio section's volume normalization row (i49-b) follows [PreferencesRepository.replayGainMode]. It shows
  * TRACK (the default) until the store answers, never a blank; a choice in its sheet is saved through
  * [onVolumeNormalizationSelected] and shows up when the store emits it.
+ *
+ * The Audio section's "play on headphones" row (i51-b) follows [PreferencesRepository.autoPlayOnHeadset] the same
+ * way: off until the store answers. [onHeadsetAutoPlayToggled] writes the opposite of the stored value.
  */
 class SettingsViewModel(
     mediaLibraryRepository: MediaLibraryRepository,
@@ -46,6 +52,25 @@ class SettingsViewModel(
         viewModelScope.launch { preferencesRepository.setReplayGainMode(mode) }
     }
 
+    /**
+     * Serializes headset toggles: a second tap waits for the first write to land, so it reads the value the first
+     * tap saved instead of the stale one (a double tap must not write the same value twice).
+     */
+    private val headsetToggleLock = Mutex()
+
+    /**
+     * Flips the headset auto-play preference (i51-b): reads the stored value at tap time (not the UI state, which
+     * may lag a write in flight) and writes the opposite.
+     */
+    fun onHeadsetAutoPlayToggled() {
+        viewModelScope.launch {
+            headsetToggleLock.withLock {
+                val current = preferencesRepository.autoPlayOnHeadset.first()
+                preferencesRepository.setAutoPlayOnHeadset(!current)
+            }
+        }
+    }
+
     /** Saves the minimum track length (seconds, 0 = off) chosen in the minimum-length sheet. */
     fun onMinDurationSelected(seconds: Int) {
         viewModelScope.launch { preferencesRepository.setMinDurationSeconds(seconds) }
@@ -59,13 +84,23 @@ class SettingsViewModel(
         .map<_, Int?> { count -> count }
         .onStart { emit(null) }
 
+    // Six inputs: past the typed 5-flow combine overloads, so the vararg overload (values in an array), as in
+    // LibraryViewModel.
     val uiState: StateFlow<SettingsUiState> = combine(
         trackCount,
         listenedCount,
         preferencesRepository.minDurationSeconds,
         preferencesRepository.excludedFolders,
         preferencesRepository.replayGainMode,
-    ) { tracks, listened, minDuration, excluded, replayGain ->
+        preferencesRepository.autoPlayOnHeadset,
+    ) { values ->
+        val tracks = values[0] as Int?
+        val listened = values[1] as Int?
+        val minDuration = values[2] as Int
+        @Suppress("UNCHECKED_CAST")
+        val excluded = values[3] as Set<String>
+        val replayGain = values[4] as ReplayGainMode
+        val autoPlay = values[5] as Boolean
         SettingsUiState(
             sections = buildSettingsSections(
                 version = version,
@@ -75,6 +110,7 @@ class SettingsViewModel(
                 minDurationSeconds = minDuration,
                 excludedFolderCount = excluded.size,
                 replayGainMode = replayGain,
+                headsetAutoPlay = autoPlay,
             ),
         )
     }.stateIn(
@@ -89,6 +125,7 @@ class SettingsViewModel(
                 minDurationSeconds = DEFAULT_MIN_DURATION_SECONDS,
                 excludedFolderCount = 0,
                 replayGainMode = ReplayGainMode.TRACK,
+                headsetAutoPlay = false,
             ),
         ),
     )

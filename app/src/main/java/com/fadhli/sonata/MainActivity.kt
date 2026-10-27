@@ -649,6 +649,7 @@ class MainActivity : ComponentActivity() {
                                             onLicensesClick = { navController.navigate(ROUTE_LICENSES) { launchSingleTop = true } },
                                             onMinDurationSelected = settingsViewModel::onMinDurationSelected,
                                             onVolumeNormalizationSelected = settingsViewModel::onVolumeNormalizationSelected,
+                                            onHeadsetAutoPlayToggled = settingsViewModel::onHeadsetAutoPlayToggled,
                                             onExcludedFoldersClick = {
                                                 navController.navigate(ROUTE_EXCLUDED_FOLDERS) { launchSingleTop = true }
                                             },

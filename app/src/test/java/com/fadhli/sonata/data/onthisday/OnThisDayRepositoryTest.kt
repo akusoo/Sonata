@@ -18,6 +18,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -35,8 +36,8 @@ import org.robolectric.annotation.Config
  * 2025 and the radius is 3 days either side of it (24 to 30 October 2025).
  *
  * Covered: a listen on the day a year ago appears, the edge of the radius appears and one day beyond does not, a
- * listen from this year and a skip do not, a deleted track drops out while its listen row stays, and a new listen
- * re-emits the strip. Selection and the date math are covered by the pure tests.
+ * listen from this year and a skip do not, a deleted track drops out while its listen row stays, a new listen
+ * re-emits the strip, and a listen after the date rolls over re-reads "today". Selection and the date math are covered by the pure tests.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -171,6 +172,26 @@ class OnThisDayRepositoryTest {
     }
 
     @Test
+    fun `a listen after the date rolls over re-emits using the new day's windows`() = runBlocking {
+        // On 27 Oct 2026 the window is 24..30 Oct 2025: track 1 (24 Oct) is inside.
+        insertListen(trackId = 1L, at = jakarta(2025, 10, 24, 15, 0))
+        val library = library(1L, 3L)
+        val clock = MutableClock(NOW)
+
+        onThisDayRepository(library, clock).onThisDay().test {
+            assertThat(awaitMatching { it.ids() == listOf(1L) }.ids()).containsExactly(1L)
+
+            // The date rolls over to 28 Oct 2026 (window 25..31 Oct 2025: track 1 falls out, 31 Oct falls in), and a
+            // listen is then written. It lands outside the old window, so only a re-read of "today" can show it.
+            clock.now = NOW.plus(1, ChronoUnit.DAYS)
+            insertListen(trackId = 3L, at = jakarta(2025, 10, 31, 15, 0))
+
+            assertThat(awaitMatching { it.ids() == listOf(3L) }.ids()).containsExactly(3L)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `with no listens the strip is empty`() = runBlocking {
         val library = library(1L)
 
@@ -182,15 +203,18 @@ class OnThisDayRepositoryTest {
 
     // --- fixtures and helpers ----------------------------------------------------------------------
 
-    /** Clock fixed at 27 October 2026, 10:00 in Jakarta; the library mock serves [library]. */
-    private fun onThisDayRepository(library: MutableStateFlow<List<Track>>): OnThisDayRepository {
+    /** Clock fixed at 27 October 2026, 10:00 in Jakarta unless [clock] is given; the library mock serves [library]. */
+    private fun onThisDayRepository(
+        library: MutableStateFlow<List<Track>>,
+        clock: Clock = Clock.fixed(NOW, JAKARTA),
+    ): OnThisDayRepository {
         val mediaLibraryRepository = mockk<MediaLibraryRepository> {
             every { tracks() } returns library
         }
         return OnThisDayRepository(
             listenRepository = ListenRepository(listenDao),
             mediaLibraryRepository = mediaLibraryRepository,
-            clock = Clock.fixed(NOW, JAKARTA),
+            clock = clock,
             zone = JAKARTA,
             // runBlocking has no test scheduler, and Room emits on its own executor; Unconfined keeps the combine
             // from adding a dispatch hop of its own.
@@ -235,6 +259,13 @@ class OnThisDayRepositoryTest {
         contentUri = Uri.parse("content://media/external/audio/media/$id"),
         albumArtUri = Uri.parse("content://media/external/audio/albumart/2"),
     )
+
+    /** A clock the test can move; [now] is read on every [instant] call. */
+    private class MutableClock(@Volatile var now: Instant) : Clock() {
+        override fun getZone(): ZoneId = JAKARTA
+        override fun withZone(zone: ZoneId): Clock = this
+        override fun instant(): Instant = now
+    }
 
     private companion object {
         val JAKARTA: ZoneId = ZoneId.of("Asia/Jakarta")

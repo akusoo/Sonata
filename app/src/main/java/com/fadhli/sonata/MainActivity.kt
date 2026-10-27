@@ -659,6 +659,7 @@ class MainActivity : ComponentActivity() {
                                             onMinDurationSelected = settingsViewModel::onMinDurationSelected,
                                             onVolumeNormalizationSelected = settingsViewModel::onVolumeNormalizationSelected,
                                             onHeadsetAutoPlayToggled = settingsViewModel::onHeadsetAutoPlayToggled,
+                                            onSmartShuffleSimilarityChosen = settingsViewModel::onSmartShuffleSimilarityChosen,
                                             onExcludedFoldersClick = {
                                                 navController.navigate(ROUTE_EXCLUDED_FOLDERS) { launchSingleTop = true }
                                             },

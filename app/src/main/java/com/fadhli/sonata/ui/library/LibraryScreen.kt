@@ -61,9 +61,9 @@ import java.util.Locale
  *   track rows (dashed dividers, press stamp). Each row is clickable to play,
  *   with a heart to favorite and an overflow menu.
  *   - [LibraryUiState.Loading]: centered [LoadingIndicator] with the "scanning your library…" caption.
- *   - [LibraryUiState.Loaded] with an empty list: [EmptyState], branched on
- *     [LibraryUiState.Loaded.favoritesOnly] (no tracks on the device vs. the
- *     favorites filter matching nothing).
+ *   - [LibraryUiState.Loaded] with an empty list: [EmptyState], branched on whether a filter
+ *     is on ([LibraryUiState.Loaded.favoritesOnly] or [LibraryUiState.Loaded.minRating]): no tracks
+ *     on the device, or the filter matching nothing.
  * - Most played: when [mostPlayed] has tracks and favorites-only is off, a quick-access strip heads the list ([MostPlayedRow]).
  * - Albums: [AlbumsGrid]; Artists: [ArtistsList]; Genres: [GenresList] (i54-a); Folders: [FoldersList] (i54-b).
  *   Each collects its own flow only while its tab is showing, so a tab that is not open costs nothing.
@@ -79,7 +79,7 @@ fun LibraryScreen(
     onTrackClick: (index: Int) -> Unit,
     onTrackOverflowClick: (index: Int) -> Unit = {},
     onFavoritesOnlyChange: (Boolean) -> Unit = {},
-    onSortFilterApply: (SortOrder, SortDirection, Boolean) -> Unit = { _, _, _ -> },
+    onSortFilterApply: (SortOrder, SortDirection, Boolean, Int?) -> Unit = { _, _, _, _ -> },
     /** Starts a manual library rescan (i14); the empty states and the Sort & Filter sheet offer it. */
     onRescan: () -> Unit = {},
     onAlbumClick: (Album) -> Unit = {},
@@ -111,7 +111,7 @@ fun LibraryScreen(
         // The rescan actions are disabled while a scan runs (the ViewModel also ignores a second call).
         val isRescanning = loaded?.isRescanning == true
         val sortIconInTabRow = selectedTab == LibraryTab.TRACKS && loaded != null &&
-            !showEntryLine(loaded.favoritesOnly, loaded.sortOrder, loaded.sortDirection)
+            !showEntryLine(loaded.favoritesOnly, loaded.sortOrder, loaded.sortDirection, loaded.minRating)
         LibrarySubTabRow(
             selected = selectedTab,
             onSelect = { selectedTab = it },
@@ -130,6 +130,7 @@ fun LibraryScreen(
                 onTrackClick = onTrackClick,
                 onTrackOverflowClick = onTrackOverflowClick,
                 onFavoritesOnlyChange = onFavoritesOnlyChange,
+                onSortFilterApply = onSortFilterApply,
                 onOpenSort = { showSortSheet = true },
                 listState = tracksListState,
                 mostPlayed = mostPlayed,
@@ -216,6 +217,7 @@ fun LibraryScreen(
                 sortOrder = loaded.sortOrder,
                 direction = loaded.sortDirection,
                 favoritesOnly = loaded.favoritesOnly,
+                minRating = loaded.minRating,
                 onApply = onSortFilterApply,
                 onDismiss = { showSortSheet = false },
                 isRescanning = isRescanning,
@@ -239,6 +241,7 @@ private fun TracksTab(
     onTrackClick: (index: Int) -> Unit,
     onTrackOverflowClick: (index: Int) -> Unit,
     onFavoritesOnlyChange: (Boolean) -> Unit,
+    onSortFilterApply: (SortOrder, SortDirection, Boolean, Int?) -> Unit,
     onOpenSort: () -> Unit,
     listState: LazyListState,
     mostPlayed: List<Track>,
@@ -251,23 +254,32 @@ private fun TracksTab(
 
         is LibraryUiState.Loaded -> {
             // Nothing active: the sort icon is in the sub-tab row above, so no row here at all.
-            if (showEntryLine(state.favoritesOnly, state.sortOrder, state.sortDirection)) {
+            if (showEntryLine(state.favoritesOnly, state.sortOrder, state.sortDirection, state.minRating)) {
                 LibraryFilterLine(
                     sortOrder = state.sortOrder,
                     sortDirection = state.sortDirection,
                     favoritesOnly = state.favoritesOnly,
                     onOpenSort = onOpenSort,
                     onFavoritesOnlyChange = onFavoritesOnlyChange,
+                    minRating = state.minRating,
                 )
             }
             if (state.tracks.isEmpty()) {
-                if (state.favoritesOnly) {
+                if (state.favoritesOnly || state.minRating != null) {
                     EmptyState(
-                        icon = SonataIcons.HeartOutline,
-                        title = stringResource(R.string.library_empty_favorites_title),
-                        body = stringResource(R.string.library_empty_favorites_body),
-                        actionLabel = stringResource(R.string.library_empty_favorites_button),
-                        onAction = { onFavoritesOnlyChange(false) },
+                        icon = SonataIcons.Filter,
+                        title = stringResource(R.string.library_empty_filtered_title),
+                        body = stringResource(R.string.library_empty_filtered_body),
+                        actionLabel = stringResource(R.string.library_empty_filtered_button),
+                        onAction = {
+                            // "show all tracks" clears the filter: the minimum rating goes too, which the
+                            // favorites-only toggle cannot do. The sort stays either way.
+                            if (state.minRating != null) {
+                                onSortFilterApply(state.sortOrder, state.sortDirection, false, null)
+                            } else {
+                                onFavoritesOnlyChange(false)
+                            }
+                        },
                     )
                 } else {
                     EmptyState(
@@ -281,7 +293,7 @@ private fun TracksTab(
                 }
             } else {
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                    if (showsMostPlayedRow(mostPlayed, state.favoritesOnly)) {
+                    if (showsMostPlayedRow(mostPlayed, state.favoritesOnly, state.minRating)) {
                         item(key = "most-played") {
                             MostPlayedRow(tracks = mostPlayed, onTrackClick = onMostPlayedClick)
                         }

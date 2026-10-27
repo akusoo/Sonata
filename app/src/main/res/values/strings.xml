@@ -93,6 +93,7 @@
     <string name="library_sort_album">Album</string>
     <string name="library_sort_date_added">Date added</string>
     <string name="library_sort_duration">Duration</string>
+    <string name="library_sort_rating">Rating</string>
 
     <!-- Library screen: favorites-only filter -->
     <string name="library_favorites_only_filter_label">Favorites only</string>
@@ -101,10 +102,10 @@
     <string name="library_empty_title">No tracks found</string>
     <string name="library_empty_body">We looked, but your library came up empty. Add some audio files to your device and they will show up here.</string>
 
-    <!-- Library screen: empty state, favorites-only filter with zero matches -->
-    <string name="library_empty_favorites_title">No favorites yet</string>
-    <string name="library_empty_favorites_body">Heart a track to see it here.</string>
-    <string name="library_empty_favorites_button">show all tracks</string>
+    <!-- Library screen: empty state, a filter (favorites only, or a minimum rating) with zero matches -->
+    <string name="library_empty_filtered_title">No songs match this filter</string>
+    <string name="library_empty_filtered_body">Clear the filter to see every track.</string>
+    <string name="library_empty_filtered_button">show all tracks</string>
 
     <!-- Manual rescan (i14): empty-state and Sort & Filter action, plus the snackbar feedback -->
     <string name="library_rescan_action">rescan library</string>
@@ -183,12 +184,15 @@
     <string name="sort_indicator_field_album">album</string>
     <string name="sort_indicator_field_date_added">date added</string>
     <string name="sort_indicator_field_duration">duration</string>
+    <string name="sort_indicator_field_rating">rating</string>
     <string name="sort_indicator_dir_az">a→z</string>
     <string name="sort_indicator_dir_za">z→a</string>
     <string name="sort_indicator_dir_newest">newest first</string>
     <string name="sort_indicator_dir_oldest">oldest first</string>
     <string name="sort_indicator_dir_shortest">shortest first</string>
     <string name="sort_indicator_dir_longest">longest first</string>
+    <string name="sort_indicator_dir_highest">highest first</string>
+    <string name="sort_indicator_dir_lowest">lowest first</string>
     <string name="library_tab_tracks">Tracks</string>
     <string name="library_tab_albums">Albums</string>
     <string name="library_tab_artists">Artists</string>
@@ -196,6 +200,9 @@
     <string name="library_sort_line">sort: %1$s %2$s</string>
     <string name="library_sort_line_content_description">Sort by %1$s, %2$s. Change sort</string>
     <string name="library_favorites_only_line">favorites only</string>
+    <!-- i66-b: the active minimum-rating token on the entry line, e.g. "min rating 3+" (shown uppercase); 1$ = the rating -->
+    <string name="library_min_rating_line">min rating %1$d+</string>
+    <string name="library_min_rating_line_content_description">minimum rating %1$d of 5</string>
     <string name="library_clear_favorites_filter">clear</string>
     <string name="library_clear_favorites_filter_content_description">Clear favorites filter</string>
     <string name="library_albums_empty_title">No albums found</string>
@@ -299,6 +306,12 @@
     <string name="sheet_order">Order</string>
     <string name="sheet_filter">Filter</string>
     <string name="sheet_favorites_only">favorites only</string>
+    <!-- i66-b: the minimum-rating row in the Filter section. The digits are the visible choices; TalkBack reads the descriptions. -->
+    <string name="sheet_min_rating_label">minimum rating</string>
+    <string name="sheet_min_rating_off">off</string>
+    <string name="sheet_min_rating_off_description">minimum rating off</string>
+    <!-- 1$ = the rating, 1 to 5 -->
+    <string name="sheet_min_rating_option_description">minimum rating %1$d of 5</string>
     <string name="sheet_reset">reset</string>
     <string name="sheet_apply">apply</string>
 

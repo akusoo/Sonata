@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.flow.first
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import app.cash.turbine.test
 import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.data.library.LibraryFilter
@@ -15,6 +16,12 @@ import com.fadhli.sonata.ui.library.SortDirection
 import com.fadhli.sonata.ui.library.SortOrder
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -143,7 +150,7 @@ class PreferencesRepositoryTest {
         val dataStore = createTestDataStore()
         val repository = PreferencesRepository(dataStore)
 
-        repository.setSortAndFilter(SortOrder.ARTIST, SortDirection.REVERSED, favoritesOnly = true)
+        repository.setSortAndFilter(SortOrder.ARTIST, SortDirection.REVERSED, favoritesOnly = true, minRating = null)
 
         // Read all three from one snapshot: they must already agree.
         val snapshot = dataStore.data.first()
@@ -158,9 +165,9 @@ class PreferencesRepositoryTest {
     @Test
     fun `setSortAndFilter overwrites earlier choices including back to the defaults`() = runTest {
         val repository = PreferencesRepository(createTestDataStore())
-        repository.setSortAndFilter(SortOrder.DURATION, SortDirection.REVERSED, favoritesOnly = true)
+        repository.setSortAndFilter(SortOrder.DURATION, SortDirection.REVERSED, favoritesOnly = true, minRating = null)
 
-        repository.setSortAndFilter(SortOrder.TITLE, SortDirection.DEFAULT, favoritesOnly = false)
+        repository.setSortAndFilter(SortOrder.TITLE, SortDirection.DEFAULT, favoritesOnly = false, minRating = null)
 
         assertThat(repository.sortOrder.first()).isEqualTo(SortOrder.TITLE)
         assertThat(repository.sortDirection.first()).isEqualTo(SortDirection.DEFAULT)
@@ -820,6 +827,93 @@ class PreferencesRepositoryTest {
         }
     }
 
+    // --- minRating (i66-b): the minimum-rating filter, off (null) until set ---
+
+    @Test
+    fun `minRating emits null, which is off, before anything is saved`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.minRating.test {
+            assertThat(awaitItem()).isNull()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `setSortAndFilter round-trips a minimum rating`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.setSortAndFilter(SortOrder.RATING, SortDirection.DEFAULT, favoritesOnly = false, minRating = 3)
+
+        assertThat(repository.minRating.first()).isEqualTo(3)
+    }
+
+    @Test
+    fun `setSortAndFilter with a null minRating turns the filter back off`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+        repository.setSortAndFilter(SortOrder.TITLE, SortDirection.DEFAULT, favoritesOnly = false, minRating = 4)
+        assertThat(repository.minRating.first()).isEqualTo(4)
+
+        repository.setSortAndFilter(SortOrder.TITLE, SortDirection.DEFAULT, favoritesOnly = false, minRating = null)
+
+        assertThat(repository.minRating.first()).isNull()
+    }
+
+    @Test
+    fun `setSortAndFilter writes the minimum rating in the same edit as sort and filter`() = runTest {
+        val dataStore = createTestDataStore()
+        val repository = PreferencesRepository(dataStore)
+
+        repository.setSortAndFilter(SortOrder.RATING, SortDirection.REVERSED, favoritesOnly = true, minRating = 5)
+
+        // One snapshot must hold all four choices together.
+        val snapshot = dataStore.data.first()
+        assertThat(snapshot[stringPreferencesKey("sort_order")]).isEqualTo("RATING")
+        assertThat(snapshot[KEY_SORT_DIRECTION]).isEqualTo("REVERSED")
+        assertThat(snapshot[booleanPreferencesKey("favorites_only")]).isTrue()
+        assertThat(snapshot[intPreferencesKey("min_rating")]).isEqualTo(5)
+    }
+
+    @Test
+    fun `minRating survives reopening the store from the same file`() = runBlocking {
+        // A restart: write through one DataStore, shut it down, then open a fresh one on the same file. Real time
+        // on Dispatchers.IO, not runTest: DataStore releases the file only once its scope has really finished.
+        withTimeout(TIMEOUT_MS) {
+            val file = tempFolder.newFile("reopen_test.preferences_pb")
+            val firstJob = SupervisorJob()
+            val firstScope = CoroutineScope(firstJob + Dispatchers.IO)
+            PreferencesRepository(PreferenceDataStoreFactory.create(scope = firstScope, produceFile = { file }))
+                .setSortAndFilter(SortOrder.RATING, SortDirection.DEFAULT, favoritesOnly = false, minRating = 2)
+            firstJob.cancelAndJoin()
+
+            val secondJob = SupervisorJob()
+            val secondScope = CoroutineScope(secondJob + Dispatchers.IO)
+            val reopened = PreferencesRepository(PreferenceDataStoreFactory.create(scope = secondScope, produceFile = { file }))
+            try {
+                assertThat(reopened.minRating.first()).isEqualTo(2)
+                assertThat(reopened.sortOrder.first()).isEqualTo(SortOrder.RATING)
+            } finally {
+                secondJob.cancelAndJoin()
+            }
+        }
+    }
+
+    @Test
+    fun `minRating reads a stored 0 as off`() = runTest {
+        val dataStore = createTestDataStore()
+        dataStore.edit { preferences -> preferences[intPreferencesKey("min_rating")] = 0 }
+
+        assertThat(PreferencesRepository(dataStore).minRating.first()).isNull()
+    }
+
+    @Test
+    fun `minRating reads a stored 6 as off`() = runTest {
+        val dataStore = createTestDataStore()
+        dataStore.edit { preferences -> preferences[intPreferencesKey("min_rating")] = 6 }
+
+        assertThat(PreferencesRepository(dataStore).minRating.first()).isNull()
+    }
+
     // --- Helper ---
 
     /**
@@ -836,3 +930,5 @@ class PreferencesRepositoryTest {
             },
         )
 }
+
+private const val TIMEOUT_MS = 10_000L

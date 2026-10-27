@@ -19,7 +19,7 @@ sealed interface LibraryUiState {
      * favorites-only filter matching nothing.
      *
      * [tracks] is already sorted/filtered per [sortOrder], [sortDirection],
-     * and [favoritesOnly] — see `sortAndFilterTracks` in `LibraryViewModel.kt`.
+     * [favoritesOnly] and [minRating] — see `sortAndFilterTracks` in `LibraryViewModel.kt`.
      */
     data class Loaded(
         val tracks: List<Track>,
@@ -27,6 +27,8 @@ sealed interface LibraryUiState {
         val sortOrder: SortOrder = SortOrder.TITLE,
         val favoritesOnly: Boolean = false,
         val sortDirection: SortDirection = SortDirection.DEFAULT,
+        /** The minimum-rating filter (i66-b): null when off, otherwise 1 to 5 stars. */
+        val minRating: Int? = null,
         /** True while a manual rescan (i14) is running; drives the disabled rescan actions. */
         val isRescanning: Boolean = false,
     ) : LibraryUiState

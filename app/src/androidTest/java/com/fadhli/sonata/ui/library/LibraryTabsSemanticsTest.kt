@@ -78,7 +78,7 @@ class LibraryTabsSemanticsTest {
         onTrackClick: (Int) -> Unit = {},
         onFavoritesOnlyChange: (Boolean) -> Unit = {},
         onOverflow: (Int) -> Unit = {},
-        onSortFilterApply: (SortOrder, SortDirection, Boolean) -> Unit = { _, _, _ -> },
+        onSortFilterApply: (SortOrder, SortDirection, Boolean, Int?) -> Unit = { _, _, _, _ -> },
     ) {
         composeRule.setContent {
             SonataTheme {
@@ -98,6 +98,14 @@ class LibraryTabsSemanticsTest {
     }
 
     private fun tab(name: String) = composeRule.onNode(hasContentDescription(name) and hasRole(Role.Tab))
+
+    /** What the sheet's apply reported: the four draft choices (i66-b added [minRating]). */
+    private data class Applied(
+        val sortOrder: SortOrder,
+        val direction: SortDirection,
+        val favoritesOnly: Boolean,
+        val minRating: Int?,
+    )
 
     @Test
     fun subTabs_areTabs_withTracksSelectedFirst() {
@@ -159,19 +167,64 @@ class LibraryTabsSemanticsTest {
 
     @Test
     fun sortIcon_opensTheSortAndFilterSheet_andApplyReportsTheDraft() {
-        var applied: Triple<SortOrder, SortDirection, Boolean>? = null
-        show(onSortFilterApply = { order, direction, favoritesOnly -> applied = Triple(order, direction, favoritesOnly) })
+        var applied: Applied? = null
+        show(onSortFilterApply = { order, direction, favoritesOnly, minRating ->
+            applied = Applied(order, direction, favoritesOnly, minRating)
+        })
         composeRule.onNodeWithContentDescription("Sort library").performClick()
         composeRule.onNode(hasContentDescription("Sort & filter")).assertExists()
         composeRule.onNodeWithText("artist").performClick()
         composeRule.onNodeWithText("favorites only").performClick()
         composeRule.onNode(hasText("apply") and hasRole(Role.Button)).performClick()
-        assertThat(applied).isEqualTo(Triple(SortOrder.ARTIST, SortDirection.DEFAULT, true))
+        assertThat(applied).isEqualTo(Applied(SortOrder.ARTIST, SortDirection.DEFAULT, true, null))
+    }
+
+    @Test
+    fun sortSheet_ratingSortAndMinimumRating_applyReportsBoth() {
+        var applied: Applied? = null
+        show(onSortFilterApply = { order, direction, favoritesOnly, minRating ->
+            applied = Applied(order, direction, favoritesOnly, minRating)
+        })
+        composeRule.onNodeWithContentDescription("Sort library").performClick()
+        composeRule.onNodeWithText("Rating").performClick()
+        composeRule.onNodeWithContentDescription("minimum rating 3 of 5").performClick()
+        composeRule.onNode(hasText("apply") and hasRole(Role.Button)).performClick()
+        assertThat(applied).isEqualTo(Applied(SortOrder.RATING, SortDirection.DEFAULT, false, 3))
+    }
+
+    @Test
+    fun minimumRatingRow_hasSixChoices_andTheSelectedOneIsSelected() {
+        // With a minimum rating on, the entry line replaces the sort icon; tapping the line opens the sheet.
+        show(state = LibraryUiState.Loaded(listOf(track(1, "A")), minRating = 4))
+        composeRule.onNode(
+            hasContentDescription("Sort by title, a→z. Change sort") and hasRole(Role.Button),
+        ).performClick()
+        composeRule.onNodeWithContentDescription("minimum rating off").assertIsNotSelected()
+        composeRule.onNodeWithContentDescription("minimum rating 4 of 5").assertIsSelected()
+        composeRule.onNodeWithContentDescription("minimum rating 1 of 5").assertIsNotSelected()
+    }
+
+    @Test
+    fun filteredEmpty_byMinimumRating_saysNoSongsMatch_andShowAllClearsTheRating() {
+        var applied: Applied? = null
+        show(
+            state = LibraryUiState.Loaded(
+                tracks = emptyList(),
+                sortOrder = SortOrder.RATING,
+                minRating = 5,
+            ),
+            onSortFilterApply = { order, direction, favoritesOnly, minRating ->
+                applied = Applied(order, direction, favoritesOnly, minRating)
+            },
+        )
+        composeRule.onNodeWithText("No songs match this filter").assertExists()
+        composeRule.onNode(hasText("show all tracks") and hasRole(Role.Button)).performClick()
+        assertThat(applied).isEqualTo(Applied(SortOrder.RATING, SortDirection.DEFAULT, false, null))
     }
 
     @Test
     fun sortSheet_resetKeepsTheSheetOpen_andApplyThenReportsTheDefaults() {
-        var applied: Triple<SortOrder, SortDirection, Boolean>? = null
+        var applied: Applied? = null
         show(
             state = LibraryUiState.Loaded(
                 listOf(track(1, "A")),
@@ -179,13 +232,15 @@ class LibraryTabsSemanticsTest {
                 sortDirection = SortDirection.REVERSED,
                 favoritesOnly = true,
             ),
-            onSortFilterApply = { order, direction, favoritesOnly -> applied = Triple(order, direction, favoritesOnly) },
+            onSortFilterApply = { order, direction, favoritesOnly, minRating ->
+                applied = Applied(order, direction, favoritesOnly, minRating)
+            },
         )
         composeRule.onNode(hasContentDescription("Sort by duration, longest first. Change sort")).performClick()
         composeRule.onNode(hasText("reset") and hasRole(Role.Button)).performClick()
         composeRule.onNode(hasContentDescription("Sort & filter")).assertExists()
         composeRule.onNode(hasText("apply") and hasRole(Role.Button)).performClick()
-        assertThat(applied).isEqualTo(Triple(SortOrder.TITLE, SortDirection.DEFAULT, false))
+        assertThat(applied).isEqualTo(Applied(SortOrder.TITLE, SortDirection.DEFAULT, false, null))
     }
 
     @Test

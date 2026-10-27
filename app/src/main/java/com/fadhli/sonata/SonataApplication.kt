@@ -23,12 +23,16 @@ import com.fadhli.sonata.data.stats.StatsRepository
 import android.media.AudioManager
 import com.fadhli.sonata.playback.AudioSessionProvider
 import com.fadhli.sonata.playback.PlaybackController
+import com.fadhli.sonata.playback.SmartShuffleSimilarity
 import com.fadhli.sonata.ui.library.LibraryRescanCoordinator
 import com.fadhli.sonata.ui.common.AlbumArtFetcher
 import com.fadhli.sonata.ui.common.AlbumArtKeyer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
@@ -111,6 +115,7 @@ class SonataApplication : Application() {
             applicationContext,
             preferencesRepository,
             smartShuffleSignals = { smartShuffleSignalsSource.signals.value },
+            smartShuffleSimilarity = { smartShuffleSimilarityState.value },
         )
     }
 
@@ -166,6 +171,16 @@ class SonataApplication : Application() {
         )
     }
 
+    /**
+     * Smart shuffle's "how similar" level (i67-b) as a value the playback controller reads at each pick. Collected
+     * eagerly in [applicationScope] (DataStore reads happen off the main thread); BALANCED, the default, until the
+     * first read lands, so nothing on the cold-start path waits for it.
+     */
+    val smartShuffleSimilarityState: StateFlow<SmartShuffleSimilarity> by lazy {
+        preferencesRepository.smartShuffleSimilarity
+            .stateIn(applicationScope, SharingStarted.Eagerly, SmartShuffleSimilarity.BALANCED)
+    }
+
     /** Process-wide scope for work that must outlive any screen or the playback service (e.g. listen writes). */
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -180,6 +195,8 @@ class SonataApplication : Application() {
         // Starts the smart-shuffle signals collection without making cold start wait for it: the lazy builds the
         // repositories (and so the database object) on a background thread; nothing here or later blocks on it.
         applicationScope.launch { smartShuffleSignalsSource }
+        // Same for the "how similar" preference: the lazy starts its collection, off the main thread.
+        applicationScope.launch { smartShuffleSimilarityState }
 
         // Registers AlbumArtFetcher/AlbumArtKeyer on the singleton ImageLoader
         // that coil-compose's AsyncImage uses by default (see ui/common/AlbumArt.kt).

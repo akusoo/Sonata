@@ -17,3 +17,15 @@ internal fun selectRecentlyAdded(tracks: List<Track>, limit: Int = RECENTLY_ADDE
                 .thenBy { it.id },
         )
         .take(limit)
+
+/**
+ * The tracks for the "never played" collection (i53-b): library tracks whose id is not in [listenedTrackIds], newest
+ * [Track.dateAddedSeconds] first, same tie rule as [selectRecentlyAdded] (title case-insensitive, then id). No limit.
+ * Empty library gives an empty list; a listened id with no matching library track is ignored.
+ *
+ * [listenedTrackIds] must be the LISTENED-only ids from #52's history (`ListenRepository.listenedTrackIds`), so a play
+ * skipped before the threshold never reaches here. Tap counts are not an input at all.
+ */
+// CONTRACT STUB (i53-b tests first): the implementation lands with the playback-or-data implementer.
+internal fun selectNeverPlayed(tracks: List<Track>, listenedTrackIds: Set<Long>): List<Track> =
+    TODO("i53-b: selectNeverPlayed is not implemented yet")

@@ -187,6 +187,21 @@ class ListenDaoTest {
     }
 
     @Test
+    fun `listenedTrackIds re-emits when a listen lands for a track heard for the first time`() = runBlocking {
+        // The never played collection (i53-b) depends on this: a new listen removes its track from the list.
+        dao.insert(listened(trackId = 1L, startedAt = 1_000L))
+
+        dao.listenedTrackIds(ListenRules.LISTENED_CAP_MS).test {
+            assertThat(awaitItem()).containsExactly(1L)
+
+            dao.insert(listened(trackId = 2L, startedAt = 2_000L))
+
+            assertThat(awaitItem()).containsExactly(1L, 2L)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `listenedCount counts listened rows only`() = runBlocking {
         dao.insert(listened(startedAt = 1_000L))
         dao.insert(listened(startedAt = 2_000L))

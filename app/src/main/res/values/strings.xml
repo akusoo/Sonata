@@ -516,6 +516,9 @@
     <string name="auto_section_title">auto</string>
     <string name="auto_collection_recently_added">recently added</string>
     <string name="auto_collection_most_played">most played</string>
+    <string name="auto_collection_never_played">never played</string>
+    <string name="auto_collection_never_played_empty_title">All caught up</string>
+    <string name="auto_collection_never_played_empty_body">You\'ve listened to every song in your library.</string>
     <string name="auto_collection_recently_added_empty_title">No songs yet</string>
     <string name="auto_collection_recently_added_empty_body">Songs you add to your phone show up here.</string>
     <string name="auto_collection_most_played_empty_title">Nothing played yet</string>

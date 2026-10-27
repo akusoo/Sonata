@@ -1070,6 +1070,7 @@ class MainActivity : ComponentActivity() {
                                                     app.mediaLibraryRepository,
                                                     app.playCountRepository,
                                                     app.favoriteRepository,
+                                                    app.listenRepository,
                                                 ),
                                             )
                                             val autoCollectionState by autoCollectionViewModel.uiState.collectAsStateWithLifecycle()
@@ -1241,6 +1242,7 @@ private fun autoCollectionCounts(app: SonataApplication): Map<AutoCollection, In
                 app.mediaLibraryRepository,
                 app.playCountRepository,
                 app.favoriteRepository,
+                app.listenRepository,
             ),
         )
         val state by viewModel.uiState.collectAsStateWithLifecycle()

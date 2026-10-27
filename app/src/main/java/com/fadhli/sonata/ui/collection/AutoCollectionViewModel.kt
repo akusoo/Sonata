@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import com.fadhli.sonata.data.collections.selectRecentlyAdded
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
+import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.playcount.MOST_PLAYED_PAGE_LIMIT
 import com.fadhli.sonata.data.playcount.PlayCountRepository
@@ -32,12 +33,16 @@ class AutoCollectionViewModel(
     private val mediaLibraryRepository: MediaLibraryRepository,
     private val playCountRepository: PlayCountRepository,
     private val favoriteRepository: FavoriteRepository,
+    // CONTRACT (i53-b): the listened-only track ids (#52) feed NEVER_PLAYED. Tap counts are never read for it.
+    private val listenRepository: ListenRepository,
     // Overridable only so tests can pass the TestDispatcher backing MainDispatcherRule.
     derivationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val source: Flow<List<Track>> = when (kind) {
         AutoCollection.RECENTLY_ADDED -> mediaLibraryRepository.tracks().map { selectRecentlyAdded(it) }
+        // CONTRACT STUB (i53-b tests first): library tracks minus listenRepository.listenedTrackIds(), via selectNeverPlayed.
+        AutoCollection.NEVER_PLAYED -> TODO("i53-b: never played source is not implemented yet")
         AutoCollection.MOST_PLAYED -> playCountRepository.mostPlayed(MOST_PLAYED_PAGE_LIMIT)
     }
 
@@ -59,10 +64,17 @@ class AutoCollectionViewModel(
         private val mediaLibraryRepository: MediaLibraryRepository,
         private val playCountRepository: PlayCountRepository,
         private val favoriteRepository: FavoriteRepository,
+        private val listenRepository: ListenRepository,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
-            return AutoCollectionViewModel(kind, mediaLibraryRepository, playCountRepository, favoriteRepository) as T
+            return AutoCollectionViewModel(
+                kind,
+                mediaLibraryRepository,
+                playCountRepository,
+                favoriteRepository,
+                listenRepository,
+            ) as T
         }
     }
 }

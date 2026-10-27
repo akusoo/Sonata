@@ -606,4 +606,21 @@ class ScreenChromeTest {
     fun activeNavTab_autoCollection() {
         assertThat(activeNavTab("autoCollection/mostPlayed")).isNull()
     }
+
+    // Never played (i53-b): the route is the same autoCollection/{kind} pattern, so it gets the same back header.
+
+    @Test
+    fun autoCollectionRoute_neverPlayed() {
+        assertThat(autoCollectionRoute(AutoCollection.NEVER_PLAYED)).isEqualTo("autoCollection/neverPlayed")
+    }
+
+    @Test
+    fun headerForRoute_autoCollection_neverPlayed() {
+        val result = headerForRoute("autoCollection/neverPlayed")
+        assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
+        val back = result as ScreenHeader.Back
+        assertThat(back.target).isEqualTo(BackTarget.LISTS)
+        assertThat(back.ghostWord).isEqualTo("AUTO")
+        assertThat(back.title).isNull()
+    }
 }

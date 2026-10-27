@@ -8,8 +8,8 @@ import com.fadhli.sonata.R
  *
  * [routeKey] is the `{kind}` segment of the `autoCollection/{kind}` route. [titleRes] is the page title and the
  * Lists row name; [emptyTitleRes] and [emptyBodyRes] are the page's EmptyState copy. A new collection is one more
- * value here plus a selection function. NEVER_PLAYED is not declared yet: it arrives with i53-b, which needs a
- * listening history (issue #52).
+ * value here plus a selection function. NEVER_PLAYED (i53-b) needs the listening history from issue #52 and is listed
+ * second, between "recently added" and "most played", which is the Lists row order.
  */
 enum class AutoCollection(
     val routeKey: String,
@@ -22,6 +22,12 @@ enum class AutoCollection(
         titleRes = R.string.auto_collection_recently_added,
         emptyTitleRes = R.string.auto_collection_recently_added_empty_title,
         emptyBodyRes = R.string.auto_collection_recently_added_empty_body,
+    ),
+    NEVER_PLAYED(
+        routeKey = "neverPlayed",
+        titleRes = R.string.auto_collection_never_played,
+        emptyTitleRes = R.string.auto_collection_never_played_empty_title,
+        emptyBodyRes = R.string.auto_collection_never_played_empty_body,
     ),
     MOST_PLAYED(
         routeKey = "mostPlayed",

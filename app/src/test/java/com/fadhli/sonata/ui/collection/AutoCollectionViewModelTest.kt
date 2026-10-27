@@ -5,6 +5,7 @@ import app.cash.turbine.test
 import com.fadhli.sonata.MainDispatcherRule
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
+import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.playcount.MOST_PLAYED_PAGE_LIMIT
 import com.fadhli.sonata.data.playcount.PlayCountRepository
@@ -26,9 +27,13 @@ import org.junit.Test
  * - "most played" re-emits when the play counts change, and reads the 100-track page from [PlayCountRepository]
  * - favorited track ids are passed through
  * - an empty collection is Loaded with no tracks, not a stuck Loading
+ * - "never played" (i53-b): the library minus the LISTENED track ids, re-emitting when a listen is recorded, so the
+ *   track leaves the list; "all caught up" (every track listened) is Loaded and empty
  *
  * The repositories are mocked at their boundary. The "most played" page joins the library inside
  * [PlayCountRepository.mostPlayed] (covered by `PlayCountRepositoryTest`), so these tests drive it through its flow.
+ * "Never played" reads the listened-only ids from [ListenRepository.listenedTrackIds]; the DAO side of that
+ * (a listen landing re-emits the ids) is pinned in `ListenDaoTest`.
  */
 class AutoCollectionViewModelTest {
 
@@ -238,16 +243,179 @@ class AutoCollectionViewModelTest {
         }
     }
 
+    // ========== Never played (i53-b) ==========
+
+    @Test
+    fun `never played starts in Loading`() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = viewModel(
+            AutoCollection.NEVER_PLAYED,
+            library = MutableSharedFlow(),
+            listened = MutableSharedFlow(),
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(AutoCollectionUiState.Loading)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `never played goes Loading then Loaded with the library minus the listened tracks, newest first`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val heard = track(1L, "Heard", dateAddedSeconds = 300L)
+            val unheardNewer = track(2L, "Unheard newer", dateAddedSeconds = 200L)
+            val unheardOlder = track(3L, "Unheard older", dateAddedSeconds = 100L)
+            val viewModel = viewModel(
+                AutoCollection.NEVER_PLAYED,
+                library = flowOf(listOf(unheardOlder, heard, unheardNewer)),
+                listened = flowOf(listOf(1L)),
+            )
+
+            viewModel.uiState.test {
+                assertThat(awaitItem()).isEqualTo(AutoCollectionUiState.Loading)
+                assertThat(awaitItem()).isEqualTo(
+                    AutoCollectionUiState.Loaded(tracks = listOf(unheardNewer, unheardOlder), favoriteTrackIds = emptySet()),
+                )
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `never played re-emits so a track leaves the list when a listen is recorded`() = runTest(mainDispatcherRule.dispatcher) {
+        val first = track(1L, "First", dateAddedSeconds = 200L)
+        val second = track(2L, "Second", dateAddedSeconds = 100L)
+        val listened = MutableStateFlow(emptyList<Long>())
+        val viewModel = viewModel(
+            AutoCollection.NEVER_PLAYED,
+            library = flowOf(listOf(first, second)),
+            listened = listened,
+        )
+
+        viewModel.uiState.test {
+            awaitItem() // Loading
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = listOf(first, second), favoriteTrackIds = emptySet()),
+            )
+
+            // The first track is played past the threshold: the listened-only ids now include it.
+            listened.value = listOf(1L)
+
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = listOf(second), favoriteTrackIds = emptySet()),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `never played re-emits when a track is added to the library and has no listen`() = runTest(mainDispatcherRule.dispatcher) {
+        val original = track(1L, "Original", dateAddedSeconds = 100L)
+        val added = track(2L, "Added", dateAddedSeconds = 200L)
+        val library = MutableStateFlow(listOf(original))
+        val viewModel = viewModel(AutoCollection.NEVER_PLAYED, library = library, listened = flowOf(emptyList()))
+
+        viewModel.uiState.test {
+            awaitItem() // Loading
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = listOf(original), favoriteTrackIds = emptySet()),
+            )
+
+            library.value = listOf(original, added)
+
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = listOf(added, original), favoriteTrackIds = emptySet()),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a listened track does not come back when the library changes`() = runTest(mainDispatcherRule.dispatcher) {
+        val heard = track(1L, "Heard", dateAddedSeconds = 100L)
+        val unheard = track(2L, "Unheard", dateAddedSeconds = 200L)
+        val added = track(3L, "Added", dateAddedSeconds = 300L)
+        val library = MutableStateFlow(listOf(heard, unheard))
+        val viewModel = viewModel(AutoCollection.NEVER_PLAYED, library = library, listened = flowOf(listOf(1L)))
+
+        viewModel.uiState.test {
+            awaitItem() // Loading
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = listOf(unheard), favoriteTrackIds = emptySet()),
+            )
+
+            library.value = listOf(heard, unheard, added)
+
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = listOf(added, unheard), favoriteTrackIds = emptySet()),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `never played passes favorited track ids through`() = runTest(mainDispatcherRule.dispatcher) {
+        val heard = track(1L, "Heard", dateAddedSeconds = 200L)
+        val unheard = track(2L, "Unheard", dateAddedSeconds = 100L)
+        val viewModel = viewModel(
+            AutoCollection.NEVER_PLAYED,
+            library = flowOf(listOf(heard, unheard)),
+            listened = flowOf(listOf(1L)),
+            favoriteIds = setOf(2L),
+        )
+
+        viewModel.uiState.test {
+            awaitItem() // Loading
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = listOf(unheard), favoriteTrackIds = setOf(2L)),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `an empty library is Loaded with no tracks for never played`() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = viewModel(AutoCollection.NEVER_PLAYED, library = flowOf(emptyList()), listened = flowOf(emptyList()))
+
+        viewModel.uiState.test {
+            awaitItem() // Loading
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = emptyList(), favoriteTrackIds = emptySet()),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `when every track has been listened to, never played is Loaded and empty`() = runTest(mainDispatcherRule.dispatcher) {
+        val first = track(1L, "First", dateAddedSeconds = 200L)
+        val second = track(2L, "Second", dateAddedSeconds = 100L)
+        val viewModel = viewModel(
+            AutoCollection.NEVER_PLAYED,
+            library = flowOf(listOf(first, second)),
+            listened = flowOf(listOf(1L, 2L)),
+        )
+
+        viewModel.uiState.test {
+            awaitItem() // Loading
+            assertThat(awaitItem()).isEqualTo(
+                AutoCollectionUiState.Loaded(tracks = emptyList(), favoriteTrackIds = emptySet()),
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     // ========== Helpers ==========
 
     /**
      * Builds the ViewModel with the repositories mocked at their boundary. The most-played repository is strict on
-     * purpose: the page must ask for [MOST_PLAYED_PAGE_LIMIT] (100), not the strip's default of 10.
+     * purpose: the page must ask for [MOST_PLAYED_PAGE_LIMIT] (100), not the strip's default of 10. [listened] is the
+     * listened-only track ids from [ListenRepository.listenedTrackIds].
      */
     private fun viewModel(
         kind: AutoCollection,
         library: Flow<List<Track>> = flowOf(emptyList()),
         mostPlayed: Flow<List<Track>> = flowOf(emptyList()),
+        listened: Flow<List<Long>> = flowOf(emptyList()),
         favoriteIds: Set<Long> = emptySet(),
     ): AutoCollectionViewModel {
         val mediaLibraryRepository = mockk<MediaLibraryRepository> {
@@ -259,11 +427,15 @@ class AutoCollectionViewModelTest {
         val favoriteRepository = mockk<FavoriteRepository> {
             every { favoriteTrackIds() } returns flowOf(favoriteIds)
         }
+        val listenRepository = mockk<ListenRepository> {
+            every { listenedTrackIds() } returns listened
+        }
         return AutoCollectionViewModel(
             kind = kind,
             mediaLibraryRepository = mediaLibraryRepository,
             playCountRepository = playCountRepository,
             favoriteRepository = favoriteRepository,
+            listenRepository = listenRepository,
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
     }

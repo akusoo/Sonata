@@ -64,21 +64,20 @@ class PreferencesRepository(
      * so the library sees them change together (one re-sort, never a new field with the old direction).
      */
     suspend fun setSortAndFilter(sortOrder: SortOrder, direction: SortDirection, favoritesOnly: Boolean, minRating: Int?) {
-        // i66-b STUB (contract, not final logic): minRating is accepted but not written yet.
-        // TODO(i66-b): write KEY_MIN_RATING here, removing the key when minRating is null.
         dataStore.edit { preferences ->
             preferences[KEY_SORT_ORDER] = sortOrder.name
             preferences[KEY_SORT_DIRECTION] = direction.name
             preferences[KEY_FAVORITES_ONLY] = favoritesOnly
+            if (minRating != null) preferences[KEY_MIN_RATING] = minRating else preferences.remove(KEY_MIN_RATING)
         }
     }
 
     /**
      * The minimum-rating filter (i66-b): null when off (the default), otherwise 1 to 5 stars.
-     * i66-b STUB: reads the raw stored value; out-of-range values must come back as null (TODO).
+     * A stored value outside 1..5 reads as null (off).
      */
     val minRating: Flow<Int?> = dataStore.data.map { preferences ->
-        preferences[KEY_MIN_RATING]
+        preferences[KEY_MIN_RATING]?.takeIf { it in 1..5 }
     }.distinctUntilChanged()
 
     /** Minimum track length in seconds below which a track is hidden; [DEFAULT_MIN_DURATION_SECONDS] until changed, 0 = off. */

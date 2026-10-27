@@ -14,14 +14,7 @@ internal data class SortFilterDraft(
     val favoritesOnly: Boolean = false,
     val minRating: Int? = null,
 ) {
-    // i66-b STUB (contract, not final logic): reset must also clear minRating. It currently keeps the
-    // draft's minRating, so the reset tests fail for the right reason.
-    // TODO(i66-b): reset to SortFilterDraft() so minRating goes back to null.
-    fun reset(): SortFilterDraft = copy(
-        sortOrder = SortOrder.TITLE,
-        direction = SortDirection.DEFAULT,
-        favoritesOnly = false,
-    )
+    fun reset(): SortFilterDraft = SortFilterDraft()
 
     /** True when [reset] would change something. */
     fun isModified(): Boolean = this != SortFilterDraft()

@@ -31,7 +31,6 @@ import kotlinx.coroutines.launch
 class LibraryViewModel(
     private val mediaLibraryRepository: MediaLibraryRepository,
     private val favoriteRepository: FavoriteRepository,
-    // i66-b STUB: injected like favorites; the uiState combine does not read it yet (TODO(i66-b)).
     private val ratingRepository: RatingRepository,
     private val playbackController: PlaybackController,
     private val preferencesRepository: PreferencesRepository,
@@ -43,13 +42,26 @@ class LibraryViewModel(
     sortDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
+    // Seven inputs: past the typed 5-flow combine overloads, so the vararg overload (values in an array).
     val uiState: StateFlow<LibraryUiState> = combine(
         mediaLibraryRepository.tracks(),
         favoriteRepository.favoriteTrackIds(),
+        ratingRepository.ratings(),
         preferencesRepository.sortOrder,
         preferencesRepository.favoritesOnly,
         preferencesRepository.sortDirection,
-    ) { tracks, favoriteIds, currentSortOrder, currentFavoritesOnly, currentSortDirection ->
+        preferencesRepository.minRating,
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val tracks = values[0] as List<Track>
+        @Suppress("UNCHECKED_CAST")
+        val favoriteIds = values[1] as Set<Long>
+        @Suppress("UNCHECKED_CAST")
+        val ratings = values[2] as Map<Long, Int>
+        val currentSortOrder = values[3] as SortOrder
+        val currentFavoritesOnly = values[4] as Boolean
+        val currentSortDirection = values[5] as SortDirection
+        val currentMinRating = values[6] as Int?
         LibraryUiState.Loaded(
             tracks = sortAndFilterTracks(
                 tracks,
@@ -57,11 +69,14 @@ class LibraryViewModel(
                 currentSortOrder,
                 currentFavoritesOnly,
                 currentSortDirection,
+                ratings,
+                currentMinRating,
             ),
             favoriteTrackIds = favoriteIds,
             sortOrder = currentSortOrder,
             favoritesOnly = currentFavoritesOnly,
             sortDirection = currentSortDirection,
+            minRating = currentMinRating,
         ) as LibraryUiState
     }
         // Sorting/filtering is CPU work (comparator over the whole library on
@@ -146,12 +161,15 @@ class LibraryViewModel(
 }
 
 /**
- * Sorts [tracks] per [sortOrder] and, if [favoritesOnly], filters down to
- * only those whose ID is in [favoriteTrackIds] first. Every [SortOrder]
- * breaks ties on its primary key by ascending [Track.id], so two tracks
- * with (e.g.) the same title always land in the same relative order rather
- * than flickering between recompositions with equal-but-unstable input.
- * If [direction] is [SortDirection.REVERSED], the sort order is reversed.
+ * Filters then sorts [tracks]. Filters first: if [favoritesOnly], only IDs in [favoriteTrackIds]; if
+ * [minRating] is non-null, only tracks whose rating in [ratings] is at least that (unrated tracks are
+ * hidden); both together are an AND. [ratings] entries for tracks not in [tracks] are ignored.
+ *
+ * Every [SortOrder] breaks ties on its primary key by ascending [Track.id], so two tracks with (e.g.) the
+ * same title always land in the same relative order rather than flickering between recompositions with
+ * equal-but-unstable input. If [direction] is [SortDirection.REVERSED], the sort order is reversed, except
+ * for [SortOrder.RATING]: there only the rated part is reversed (lowest first) and unrated tracks stay last,
+ * in their unreversed order (lowercase title, then id).
  */
 internal fun sortAndFilterTracks(
     tracks: List<Track>,
@@ -159,16 +177,24 @@ internal fun sortAndFilterTracks(
     sortOrder: SortOrder,
     favoritesOnly: Boolean,
     direction: SortDirection = SortDirection.DEFAULT,
-    // i66-b STUB: ratings (trackId -> stars) and the minimum-rating filter are accepted but not applied yet.
-    // TODO(i66-b): RATING order (rated high to low, unrated last), REVERSED reverses only the rated part,
-    // and minRating keeps tracks rated minRating or more (unrated hidden).
     ratings: Map<Long, Int> = emptyMap(),
     minRating: Int? = null,
 ): List<Track> {
-    val filtered = if (favoritesOnly) {
-        tracks.filter { it.id in favoriteTrackIds }
-    } else {
-        tracks
+    val filtered = tracks.filter { track ->
+        (!favoritesOnly || track.id in favoriteTrackIds) &&
+            (minRating == null || (ratings[track.id] ?: 0) >= minRating)
+    }
+
+    if (sortOrder == SortOrder.RATING) {
+        val (rated, unrated) = filtered.partition { it.id in ratings }
+        val ratedComparator = compareByDescending<Track> { ratings.getValue(it.id) }
+            .thenBy { it.title.lowercase() }
+            .thenBy { it.id }
+        val unratedComparator = compareBy<Track> { it.title.lowercase() }.thenBy { it.id }
+        val sortedRated = rated.sortedWith(
+            if (direction == SortDirection.REVERSED) ratedComparator.reversed() else ratedComparator,
+        )
+        return sortedRated + unrated.sortedWith(unratedComparator)
     }
 
     val comparator = when (sortOrder) {
@@ -177,8 +203,7 @@ internal fun sortAndFilterTracks(
         SortOrder.ALBUM -> compareBy<Track> { it.album.lowercase() }
         SortOrder.DATE_ADDED -> compareByDescending<Track> { it.dateAddedSeconds }
         SortOrder.DURATION -> compareBy<Track> { it.durationMs }
-        // i66-b STUB: placeholder that sorts by title; the rating order is TODO(i66-b).
-        SortOrder.RATING -> compareBy<Track> { it.title.lowercase() }
+        SortOrder.RATING -> error("handled above")
     }.thenBy { it.id }
 
     val finalComparator = if (direction == SortDirection.REVERSED) {

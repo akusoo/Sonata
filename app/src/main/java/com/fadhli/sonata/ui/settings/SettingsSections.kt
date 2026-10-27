@@ -62,10 +62,12 @@ data class SettingsUiState(val sections: List<SettingsSection>)
 /**
  * Builds the ordered Settings sections from the inputs. Pure. [trackCount] null means the library has not
  * answered yet (the screen shows a placeholder, not 0). The Audio section is always present (i49-b): its first
- * row is the volume normalization row carrying [replayGainMode], then the system equalizer row (i16) only when
- * [equalizerAvailable] (a device without a panel gets Audio with only the normalization row). [listenedCount] null
- * means the listening history has not answered yet (same placeholder rule as [trackCount]). [minDurationSeconds] and
- * [excludedFolderCount] are the saved library filter (i50-b); both rows sit after Rescan in the Library section.
+ * row is the volume normalization row carrying [replayGainMode], then the headset auto-play row (i51-b) carrying
+ * [headsetAutoPlay] (always present, off until the preference answers), then the system equalizer row (i16) only
+ * when [equalizerAvailable] (a device without a panel gets Audio with the normalization and headset rows).
+ * [listenedCount] null means the listening history has not answered yet (same placeholder rule as [trackCount]).
+ * [minDurationSeconds] and [excludedFolderCount] are the saved library filter (i50-b); both rows sit after Rescan
+ * in the Library section.
  */
 fun buildSettingsSections(
     version: AppVersion,
@@ -102,6 +104,7 @@ fun buildSettingsSections(
         title = SettingsSectionTitle.AUDIO,
         rows = buildList {
             add(SettingsRow.VolumeNormalization(replayGainMode))
+            add(SettingsRow.HeadsetAutoPlay(headsetAutoPlay))
             if (equalizerAvailable) add(SettingsRow.Equalizer)
         },
     ),

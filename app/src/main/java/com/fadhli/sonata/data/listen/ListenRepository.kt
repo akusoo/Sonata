@@ -35,18 +35,12 @@ class ListenRepository(private val listenDao: ListenDao) {
     fun listenedSince(fromMillis: Long): Flow<List<ListenEntity>> =
         listenDao.listenedSince(fromMillis, ListenRules.LISTENED_CAP_MS)
 
-    /**
-     * CONTRACT STUB (i57 tests-first). Epoch millis of the oldest LISTENED play, or null when there is none.
-     * Skips are not considered.
-     */
-    fun earliestListenedAt(): Flow<Long?> = TODO("i57: ListenRepository.earliestListenedAt is a contract stub")
+    /** Epoch millis of the oldest LISTENED play, or null when there is none. Skips are not considered. */
+    fun earliestListenedAt(): Flow<Long?> = listenDao.earliestListenedStartedAt(ListenRules.LISTENED_CAP_MS)
 
-    /**
-     * CONTRACT STUB (i57 tests-first). Listened plays starting in [fromMillis]..[toMillis], both ends inclusive,
-     * newest first.
-     */
+    /** Listened plays starting in [fromMillis]..[toMillis], both ends inclusive (epoch millis), newest first. */
     fun listenedBetween(fromMillis: Long, toMillis: Long): Flow<List<ListenEntity>> =
-        TODO("i57: ListenRepository.listenedBetween is a contract stub")
+        listenDao.listenedBetween(fromMillis, toMillis, ListenRules.LISTENED_CAP_MS)
 
     fun listenedCount(): Flow<Int> = listenDao.listenedCount(ListenRules.LISTENED_CAP_MS)
 

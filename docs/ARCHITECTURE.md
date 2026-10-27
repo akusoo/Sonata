@@ -251,7 +251,7 @@ The stats ("edition") page is a `ScreenHeader.Back` route (`ROUTE_STATS`, header
 
 ### Auto collections (i53-a, `ui/collection/`)
 
-The automatic collections (recently added, never played, most played) share one parameterized route and screen, `autoCollection/{kind}` and `AutoCollectionScreen`, reached from the Lists screen's "auto" section (`AutoCollectionRows`, counts from the same view models). A new collection is a new `AutoCollection` value plus a selection function; its Lists row comes with it. "Never played" (i53-b) is the library minus `ListenRepository.listenedTrackIds()` (the distinct LISTENED track ids of #52's history, re-emitting on each new listen), through `selectNeverPlayed`; tap counts are not an input.
+The automatic collections (recently added, never played, most played) share one parameterized route and screen, `autoCollection/{kind}` and `AutoCollectionScreen`, reached from the Lists screen's "auto" section (`AutoCollectionRows`, counts from the same view models). A new collection is a new `AutoCollection` value plus a selection function; its Lists row comes with it. "Never played" (i53-b) is the library minus `ListenRepository.listenedTrackIds()` (the distinct LISTENED track ids of #52's history, re-emitting on every listens write, deduped by id set), through `selectNeverPlayed`; tap counts are not an input.
 
 ## Package layout (package-by-feature, not package-by-layer)
 

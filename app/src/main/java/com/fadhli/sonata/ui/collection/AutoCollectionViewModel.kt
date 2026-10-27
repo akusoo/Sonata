@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.CreationExtras
+import com.fadhli.sonata.data.collections.selectNeverPlayed
 import com.fadhli.sonata.data.collections.selectRecentlyAdded
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
@@ -25,6 +26,8 @@ import kotlinx.coroutines.flow.stateIn
  * Drives one automatic collection page (i53-a): [kind] picks the track source and the order, the favorited ids come
  * from [FavoriteRepository]. "Recently added" derives from the library ([MediaLibraryRepository.tracks] through
  * `selectRecentlyAdded`); "most played" is [PlayCountRepository.mostPlayed] at [com.fadhli.sonata.data.playcount.MOST_PLAYED_PAGE_LIMIT].
+ * "Never played" (i53-b) is the library minus the LISTENED track ids ([ListenRepository.listenedTrackIds], #52) through
+ * `selectNeverPlayed`; tap counts are never read for it.
  *
  * Re-emits when its source changes. Derives on [derivationDispatcher] (`flowOn`), like [com.fadhli.sonata.ui.detail.FolderDetailViewModel].
  */
@@ -33,7 +36,7 @@ class AutoCollectionViewModel(
     private val mediaLibraryRepository: MediaLibraryRepository,
     private val playCountRepository: PlayCountRepository,
     private val favoriteRepository: FavoriteRepository,
-    // CONTRACT (i53-b): the listened-only track ids (#52) feed NEVER_PLAYED. Tap counts are never read for it.
+    // The listened-only track ids (#52) feed NEVER_PLAYED. Tap counts are never read for it.
     private val listenRepository: ListenRepository,
     // Overridable only so tests can pass the TestDispatcher backing MainDispatcherRule.
     derivationDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -41,8 +44,10 @@ class AutoCollectionViewModel(
 
     private val source: Flow<List<Track>> = when (kind) {
         AutoCollection.RECENTLY_ADDED -> mediaLibraryRepository.tracks().map { selectRecentlyAdded(it) }
-        // CONTRACT STUB (i53-b tests first): library tracks minus listenRepository.listenedTrackIds(), via selectNeverPlayed.
-        AutoCollection.NEVER_PLAYED -> TODO("i53-b: never played source is not implemented yet")
+        AutoCollection.NEVER_PLAYED -> combine(
+            mediaLibraryRepository.tracks(),
+            listenRepository.listenedTrackIds().map { it.toSet() },
+        ) { tracks, listenedTrackIds -> selectNeverPlayed(tracks, listenedTrackIds) }
         AutoCollection.MOST_PLAYED -> playCountRepository.mostPlayed(MOST_PLAYED_PAGE_LIMIT)
     }
 

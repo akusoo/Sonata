@@ -43,7 +43,11 @@ private val autoSamplePlaylists = listOf(
     PlaylistEntity(id = 3L, name = "Focus Sessions", createdAt = 1234567910L, pinnedAt = 1234568000L),
 )
 
-private val autoCounts = mapOf(AutoCollection.RECENTLY_ADDED to 100, AutoCollection.MOST_PLAYED to 12)
+private val autoCounts = mapOf(
+    AutoCollection.RECENTLY_ADDED to 100,
+    AutoCollection.NEVER_PLAYED to 37,
+    AutoCollection.MOST_PLAYED to 12,
+)
 
 /**
  * Captures [content] on the paper background with the clock paused, as [ScreenshotTest] does, so the screen sits on
@@ -151,6 +155,24 @@ class AutoCollectionScreenshotTest {
     )
 
     @Test
+    fun autoCollection_neverPlayed_withTracks() = composeRule.captureAuto(
+        "auto_collection_never_played",
+        content = collectionPage(
+            AutoCollection.NEVER_PLAYED,
+            AutoCollectionUiState.Loaded(tracks = tracks.take(4), favoriteTrackIds = setOf(1L)),
+        ),
+    )
+
+    @Test
+    fun autoCollection_neverPlayed_allCaughtUp() = composeRule.captureAuto(
+        "auto_collection_never_played_empty",
+        content = collectionPage(
+            AutoCollection.NEVER_PLAYED,
+            AutoCollectionUiState.Loaded(tracks = emptyList(), favoriteTrackIds = emptySet()),
+        ),
+    )
+
+    @Test
     fun autoCollection_recentlyAdded_empty() = composeRule.captureAuto(
         "auto_collection_recently_added_empty",
         content = collectionPage(
@@ -182,5 +204,14 @@ class AutoCollectionScreenshotTest360 {
     fun lists_autoSection_withPlaylists_360() = composeRule.captureAuto(
         "lists_auto_section_with_playlists_360",
         content = listsScreen(PlaylistsUiState.Loaded(autoSamplePlaylists)),
+    )
+
+    @Test
+    fun autoCollection_neverPlayed_allCaughtUp_360() = composeRule.captureAuto(
+        "auto_collection_never_played_empty_360",
+        content = collectionPage(
+            AutoCollection.NEVER_PLAYED,
+            AutoCollectionUiState.Loaded(tracks = emptyList(), favoriteTrackIds = emptySet()),
+        ),
     )
 }

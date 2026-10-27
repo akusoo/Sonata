@@ -70,8 +70,10 @@ data class SettingsUiState(val sections: List<SettingsSection>)
  * Builds the ordered Settings sections from the inputs. Pure. [trackCount] null means the library has not
  * answered yet (the screen shows a placeholder, not 0). The Audio section is always present (i49-b): its first
  * row is the volume normalization row carrying [replayGainMode], then the headset auto-play row (i51-b) carrying
- * [headsetAutoPlay] (always present, off until the preference answers), then the system equalizer row (i16) only
- * when [equalizerAvailable] (a device without a panel gets Audio with the normalization and headset rows).
+ * [headsetAutoPlay] (always present, off until the preference answers), then the smart shuffle row (i67-b) carrying
+ * [smartShuffleSimilarity] (always present, balanced until the preference answers), then the system equalizer row
+ * (i16) only when [equalizerAvailable] (a device without a panel gets Audio with the normalization, headset and
+ * smart shuffle rows).
  * [listenedCount] null means the listening history has not answered yet (same placeholder rule as [trackCount]).
  * [minDurationSeconds] and [excludedFolderCount] are the saved library filter (i50-b); both rows sit after Rescan
  * in the Library section.
@@ -88,7 +90,7 @@ fun buildSettingsSections(
     replayGainMode: ReplayGainMode = ReplayGainMode.TRACK,
     /** The saved headset auto-play switch (i51-b); off until the preference answers. */
     headsetAutoPlay: Boolean = false,
-    /** The saved smart shuffle similarity (i67-b); BALANCED until the preference answers. CONTRACT: not drawn yet. */
+    /** The saved smart shuffle similarity (i67-b); BALANCED until the preference answers. */
     smartShuffleSimilarity: SmartShuffleSimilarity = SmartShuffleSimilarity.BALANCED,
 ): List<SettingsSection> = listOf(
     SettingsSection(
@@ -114,6 +116,7 @@ fun buildSettingsSections(
         rows = buildList {
             add(SettingsRow.VolumeNormalization(replayGainMode))
             add(SettingsRow.HeadsetAutoPlay(headsetAutoPlay))
+            add(SettingsRow.SmartShuffle(smartShuffleSimilarity))
             if (equalizerAvailable) add(SettingsRow.Equalizer)
         },
     ),

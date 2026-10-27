@@ -37,6 +37,9 @@ import kotlinx.coroutines.sync.withLock
  *
  * The Audio section's "play on headphones" row (i51-b) follows [PreferencesRepository.autoPlayOnHeadset] the same
  * way: off until the store answers. [onHeadsetAutoPlayToggled] writes the opposite of the stored value.
+ *
+ * The Audio section's "smart shuffle" row (i67-b) follows [PreferencesRepository.smartShuffleSimilarity] the same
+ * way: balanced (the default) until the store answers. [onSmartShuffleSimilarityChosen] saves the sheet's choice.
  */
 class SettingsViewModel(
     mediaLibraryRepository: MediaLibraryRepository,
@@ -73,11 +76,12 @@ class SettingsViewModel(
     }
 
     /**
-     * Saves the smart shuffle "how similar" level chosen in its sheet (i67-b). CONTRACT ONLY: the implementer writes
-     * [PreferencesRepository.setSmartShuffleSimilarity] and adds the row to [uiState].
+     * Saves the smart shuffle "how similar" level chosen in its sheet (i67-b). The row follows
+     * [PreferencesRepository.smartShuffleSimilarity], so the new value shows when the store emits it. The value is
+     * read at each smart-shuffle pick, so it applies from the next top-up.
      */
     fun onSmartShuffleSimilarityChosen(level: SmartShuffleSimilarity) {
-        TODO("i67-b: onSmartShuffleSimilarityChosen is not implemented yet")
+        viewModelScope.launch { preferencesRepository.setSmartShuffleSimilarity(level) }
     }
 
     /** Saves the minimum track length (seconds, 0 = off) chosen in the minimum-length sheet. */
@@ -93,7 +97,7 @@ class SettingsViewModel(
         .map<_, Int?> { count -> count }
         .onStart { emit(null) }
 
-    // Six inputs: past the typed 5-flow combine overloads, so the vararg overload (values in an array), as in
+    // Seven inputs: past the typed 5-flow combine overloads, so the vararg overload (values in an array), as in
     // LibraryViewModel.
     val uiState: StateFlow<SettingsUiState> = combine(
         trackCount,
@@ -102,6 +106,7 @@ class SettingsViewModel(
         preferencesRepository.excludedFolders,
         preferencesRepository.replayGainMode,
         preferencesRepository.autoPlayOnHeadset,
+        preferencesRepository.smartShuffleSimilarity,
     ) { values ->
         val tracks = values[0] as Int?
         val listened = values[1] as Int?
@@ -110,6 +115,7 @@ class SettingsViewModel(
         val excluded = values[3] as Set<String>
         val replayGain = values[4] as ReplayGainMode
         val autoPlay = values[5] as Boolean
+        val similarity = values[6] as SmartShuffleSimilarity
         SettingsUiState(
             sections = buildSettingsSections(
                 version = version,
@@ -120,6 +126,7 @@ class SettingsViewModel(
                 excludedFolderCount = excluded.size,
                 replayGainMode = replayGain,
                 headsetAutoPlay = autoPlay,
+                smartShuffleSimilarity = similarity,
             ),
         )
     }.stateIn(
@@ -135,6 +142,7 @@ class SettingsViewModel(
                 excludedFolderCount = 0,
                 replayGainMode = ReplayGainMode.TRACK,
                 headsetAutoPlay = false,
+                smartShuffleSimilarity = SmartShuffleSimilarity.BALANCED,
             ),
         ),
     )

@@ -12,6 +12,7 @@ import com.fadhli.sonata.data.listen.ListenSource
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.prefs.LastPlayedState
 import com.fadhli.sonata.data.prefs.PreferencesRepository
+import com.fadhli.sonata.data.smartshuffle.SmartShuffleSignals
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.CoroutineScope
@@ -102,6 +103,10 @@ import kotlin.random.Random
 class PlaybackController(
     private val context: Context,
     private val preferencesRepository: PreferencesRepository,
+    // Smart shuffle's history snapshot (i67-a), read at every pick. A lambda over the process-wide
+    // SmartShuffleSignalsSource's StateFlow `.value`, so constructing the controller never touches the database;
+    // the default (no signals) makes every pick degrade to a plain random one, as tests and previews expect.
+    private val smartShuffleSignals: () -> SmartShuffleSignals = { SmartShuffleSignals() },
     // Media3's MediaController must be built and driven from a single
     // Looper-bound thread — the main thread in production. Overridable so
     // a future test could supply a test dispatcher; today's tests don't
@@ -391,7 +396,25 @@ class PlaybackController(
         if (needed == 0) return
         val queuedIds = (0 until mediaController.mediaItemCount)
             .mapNotNullTo(HashSet()) { mediaController.getMediaItemAt(it).mediaId.toLongOrNull() }
-        val picks = pickSmartShuffleTracks(smartShuffleLibrary, queuedIds, needed, Random.Default)
+        // The reference tracks come from the library snapshot by id, not from queue items: the picker needs genre,
+        // year and artists, which a MediaItem does not carry. A track missing from the snapshot (deleted since)
+        // resolves to null and the picker degrades for that pick. Shuffle is off while smart shuffle runs, so the
+        // last item in play order is the one the first pick will directly follow.
+        val libraryById = smartShuffleLibrary.associateBy { it.id }
+        val playing = mediaController.currentMediaItem?.mediaId?.toLongOrNull()?.let(libraryById::get)
+        val lastQueued = order.lastOrNull()
+            ?.let { mediaController.getMediaItemAt(it).mediaId.toLongOrNull() }
+            ?.let(libraryById::get)
+        val picks = pickSmartShuffleTracks(
+            library = smartShuffleLibrary,
+            signals = smartShuffleSignals(),
+            alreadyQueued = queuedIds,
+            playing = playing,
+            lastQueued = lastQueued,
+            count = needed,
+            now = System.currentTimeMillis(),
+            random = Random.Default,
+        )
         if (picks.isEmpty()) return
         mediaController.addMediaItems(
             addToQueueInsertIndex(mediaController.currentMediaItemIndex, mediaController.mediaItemCount),

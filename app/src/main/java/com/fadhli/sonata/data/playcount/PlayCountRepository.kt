@@ -6,6 +6,7 @@ import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Track
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 
 /** How many tracks the Library's "most played" strip shows. */
 internal const val MOST_PLAYED_LIMIT = 10
@@ -26,6 +27,13 @@ class PlayCountRepository(
         combine(playCountDao.all(), mediaLibraryRepository.tracks()) { counts, tracks ->
             selectMostPlayed(counts, tracks.associateBy { it.id })
         }
+
+    /**
+     * Tap count per track id, for smart shuffle's signals (i67-a). Tracks never tapped have no entry. Not joined
+     * with the library: the picker only looks up tracks it already has, so a deleted file's row is just unused.
+     */
+    fun tapCounts(): Flow<Map<Long, Int>> =
+        playCountDao.all().map { rows -> rows.associate { it.trackId to it.count } }
 
     /** Counts one deliberate tap of [trackId]; the clock is read here, not in the DAO. */
     suspend fun recordTap(trackId: Long) {

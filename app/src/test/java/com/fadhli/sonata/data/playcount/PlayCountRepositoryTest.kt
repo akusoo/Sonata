@@ -121,6 +121,42 @@ class PlayCountRepositoryTest {
         }
     }
 
+    // --- tapCounts (smart shuffle's signal, i67-a) ---
+
+    @Test
+    fun `tapCounts maps each counted track id to its tap count`() = runTest {
+        val playCountDao = mockk<PlayCountDao> {
+            every { all() } returns flowOf(
+                listOf(
+                    PlayCountEntity(trackId = 2L, count = 3, lastTappedAt = 1_000L),
+                    PlayCountEntity(trackId = 1L, count = 7, lastTappedAt = 2_000L),
+                ),
+            )
+        }
+        val repository = PlayCountRepository(playCountDao, mockk<MediaLibraryRepository>())
+
+        repository.tapCounts().test {
+            assertThat(awaitItem()).isEqualTo(mapOf(2L to 3, 1L to 7))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `tapCounts is empty before anything is tapped and re-emits on a new tap`() = runTest {
+        val counts = MutableStateFlow(emptyList<PlayCountEntity>())
+        val playCountDao = mockk<PlayCountDao> { every { all() } returns counts }
+        val repository = PlayCountRepository(playCountDao, mockk<MediaLibraryRepository>())
+
+        repository.tapCounts().test {
+            assertThat(awaitItem()).isEmpty()
+
+            counts.value = listOf(PlayCountEntity(trackId = 5L, count = 1, lastTappedAt = 3_000L))
+
+            assertThat(awaitItem()).isEqualTo(mapOf(5L to 1))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     // --- recordTap ---
 
     @Test

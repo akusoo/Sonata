@@ -353,6 +353,41 @@ class AutoCollectionViewModelTest {
     }
 
     @Test
+    fun `never played does not recompute when the listened ids repeat as the same set`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val heard = track(1L, "Heard", dateAddedSeconds = 300L)
+            val alsoHeard = track(2L, "Also heard", dateAddedSeconds = 200L)
+            val unheard = track(3L, "Unheard", dateAddedSeconds = 100L)
+            // Every pass of selectNeverPlayed iterates the library list once, so the iteration count is the number of
+            // recomputations (the final stateIn dedupes equal Loaded values, so Loaded emissions can't show it).
+            val library = CountingList(listOf(heard, alsoHeard, unheard))
+            // A listens write (progress update) re-emits the ids; a SharedFlow, unlike a StateFlow, passes equal values.
+            val listened = MutableSharedFlow<List<Long>>()
+            val viewModel = viewModel(
+                AutoCollection.NEVER_PLAYED,
+                library = flowOf(library),
+                listened = listened,
+            )
+
+            viewModel.uiState.test {
+                assertThat(awaitItem()).isEqualTo(AutoCollectionUiState.Loading)
+                testScheduler.advanceUntilIdle() // let the upstream subscribe to `listened` before emitting
+                listened.emit(listOf(1L, 2L))
+                assertThat(awaitItem()).isEqualTo(
+                    AutoCollectionUiState.Loaded(tracks = listOf(unheard), favoriteTrackIds = emptySet()),
+                )
+                assertThat(library.iterations).isEqualTo(1)
+
+                // The same set again, in a different order: nothing changed, so the library must not be re-filtered.
+                listened.emit(listOf(2L, 1L))
+                testScheduler.advanceUntilIdle()
+
+                assertThat(library.iterations).isEqualTo(1)
+                expectNoEvents()
+            }
+        }
+
+    @Test
     fun `never played passes favorited track ids through`() = runTest(mainDispatcherRule.dispatcher) {
         val heard = track(1L, "Heard", dateAddedSeconds = 200L)
         val unheard = track(2L, "Unheard", dateAddedSeconds = 100L)
@@ -438,6 +473,21 @@ class AutoCollectionViewModelTest {
             listenRepository = listenRepository,
             derivationDispatcher = mainDispatcherRule.dispatcher,
         )
+    }
+
+    /** A read-only list that counts how many times it is iterated, to observe how often the library is re-processed. */
+    private class CountingList(private val delegate: List<Track>) : AbstractList<Track>() {
+        var iterations = 0
+            private set
+
+        override val size: Int get() = delegate.size
+
+        override fun get(index: Int): Track = delegate[index]
+
+        override fun iterator(): Iterator<Track> {
+            iterations++
+            return delegate.iterator()
+        }
     }
 
     private fun track(id: Long, title: String, dateAddedSeconds: Long = 0L): Track = Track(

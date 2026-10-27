@@ -39,6 +39,21 @@ interface ListenDao {
     @Query("SELECT * FROM listens WHERE $LISTENED_WHERE AND startedAt >= :fromMillis ORDER BY startedAt DESC, id DESC")
     fun listenedSince(fromMillis: Long, capMs: Long): Flow<List<ListenEntity>>
 
+    /**
+     * CONTRACT STUB (i57 tests-first): the real query is `MIN(startedAt)` over the listened plays (drop the
+     * `0 AND`). The stub always yields null, so the tests that expect a start fail on the value.
+     */
+    @Query("SELECT MIN(startedAt) FROM listens WHERE 0 AND $LISTENED_WHERE")
+    fun earliestListenedStartedAt(capMs: Long): Flow<Long?>
+
+    /**
+     * CONTRACT STUB (i57 tests-first): the real query is the listened plays with `startedAt` BETWEEN
+     * [fromMillis] and [toMillis], both ends inclusive (a closed range, as `LongRange`). Drop the `0 AND`.
+     * The stub always yields an empty list.
+     */
+    @Query("SELECT * FROM listens WHERE 0 AND startedAt BETWEEN :fromMillis AND :toMillis AND $LISTENED_WHERE")
+    fun listenedBetween(fromMillis: Long, toMillis: Long, capMs: Long): Flow<List<ListenEntity>>
+
     @Query("SELECT COUNT(*) FROM listens WHERE $LISTENED_WHERE")
     fun listenedCount(capMs: Long): Flow<Int>
 

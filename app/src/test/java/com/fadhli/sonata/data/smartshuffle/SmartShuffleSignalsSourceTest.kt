@@ -1,5 +1,6 @@
 package com.fadhli.sonata.data.smartshuffle
 
+import android.util.Log
 import app.cash.turbine.test
 import com.fadhli.sonata.MainDispatcherRule
 import com.fadhli.sonata.data.db.ListenEntity
@@ -10,10 +11,20 @@ import com.fadhli.sonata.data.rating.RatingRepository
 import com.google.common.truth.Truth.assertThat
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -25,6 +36,18 @@ class SmartShuffleSignalsSourceTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
+
+    @Before
+    fun stubLog() {
+        // android.util.Log is not available on the plain JVM; the source logs a swallowed failure through it.
+        mockkStatic(Log::class)
+        every { Log.w(any<String>(), any<String>(), any<Throwable>()) } returns 0
+    }
+
+    @After
+    fun unstubLog() {
+        unmockkStatic(Log::class)
+    }
 
     private fun listen(id: Long, trackId: Long, startedAt: Long) = ListenEntity(
         id = id,
@@ -122,4 +145,63 @@ class SmartShuffleSignalsSourceTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `a failing source leaves the empty snapshot and does not crash the scope`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val uncaught = mutableListOf<Throwable>()
+            val applicationLikeScope = applicationLikeScope(uncaught)
+            val source = SmartShuffleSignalsSource(
+                ratingRepository = ratingsOf(flow { throw IllegalStateException("room is down") }),
+                favoriteRepository = favoritesOf(flowOf(setOf(2L))),
+                playCountRepository = tapsOf(flowOf(emptyMap())),
+                listenRepository = listensOf(flowOf(emptyList())),
+                scope = applicationLikeScope,
+                dispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            advanceUntilIdle()
+
+            assertThat(source.signals.value).isEqualTo(SmartShuffleSignals())
+            assertThat(uncaught).isEmpty()
+        }
+
+    @Test
+    fun `a source failing after a good snapshot degrades back to the empty snapshot`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val uncaught = mutableListOf<Throwable>()
+            val applicationLikeScope = applicationLikeScope(uncaught)
+            val fail = CompletableDeferred<Unit>()
+            val source = SmartShuffleSignalsSource(
+                ratingRepository = ratingsOf(
+                    flow {
+                        emit(mapOf(1L to 5))
+                        fail.await()
+                        throw IllegalStateException("room went away")
+                    },
+                ),
+                favoriteRepository = favoritesOf(flowOf(emptySet())),
+                playCountRepository = tapsOf(flowOf(emptyMap())),
+                listenRepository = listensOf(flowOf(emptyList())),
+                scope = applicationLikeScope,
+                dispatcher = mainDispatcherRule.dispatcher,
+            )
+            advanceUntilIdle()
+            assertThat(source.signals.value).isEqualTo(SmartShuffleSignals(ratings = mapOf(1L to 5)))
+
+            fail.complete(Unit)
+            advanceUntilIdle()
+
+            assertThat(source.signals.value).isEqualTo(SmartShuffleSignals())
+            assertThat(uncaught).isEmpty()
+        }
+
+    /**
+     * Stands in for the app's `applicationScope`: a SupervisorJob and no handler of its own, so a failure inside the
+     * eagerly started `stateIn` would reach the uncaught-exception path (and kill the process). The handler here only
+     * records what would have escaped.
+     */
+    private fun applicationLikeScope(uncaught: MutableList<Throwable>) = CoroutineScope(
+        SupervisorJob() + mainDispatcherRule.dispatcher + CoroutineExceptionHandler { _, e -> uncaught += e },
+    )
 }

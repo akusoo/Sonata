@@ -2,7 +2,11 @@ package com.fadhli.sonata.playback
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.audiofx.AudioEffect
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -29,6 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -165,8 +170,66 @@ class PlaybackService : MediaSessionService() {
         mainHandler.postDelayed(listenTick, delay)
     }
 
+    // Headset auto-play (i51-a): the callback only feeds the tracker; the decision is shouldAutoPlay.
+    // Works while this process is alive, by design (no manifest receiver, no extra permission).
+    private var audioManager: AudioManager? = null
+    private var headsetTracker: HeadsetConnectionTracker? = null
+
+    private val audioDeviceCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = onOutputDevicesChanged(emptySet())
+
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) =
+            onOutputDevicesChanged(removedDevices.mapTo(HashSet()) { it.id })
+    }
+
+    /** Connected output sinks by type; [excludedIds] covers a platform that still lists a device being removed. */
+    private fun outputDeviceTypes(excludedIds: Set<Int> = emptySet()): List<Int> =
+        audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            ?.filter { it.isSink && it.id !in excludedIds }
+            ?.map { it.type }
+            ?: emptyList()
+
+    private fun onOutputDevicesChanged(removedIds: Set<Int>) {
+        val tracker = headsetTracker ?: return
+        if (!tracker.update(outputDeviceTypes(removedIds))) return
+        // A real none -> headset transition, once per connection (the tracker swallows A2DP + BLE repeats).
+        val scope = serviceScope ?: return
+        val app = application as SonataApplication
+        scope.launch {
+            val enabled = try {
+                app.preferencesRepository.autoPlayOnHeadset.first()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Auto-play preference read failed; not auto-playing", e)
+                return@launch
+            }
+            // Player state is read after the preference answered, so it is current at decision time.
+            val exo = player ?: return@launch
+            if (!tracker.isConnected) return@launch // unplugged again while the read was in flight
+            val sonataPlaying = exo.isPlaying
+            // isMusicActive is true for Sonata's own audio too; shouldAutoPlay already refuses when
+            // Sonata is playing, so only count it as another app when Sonata is not the one playing.
+            val otherAppPlaying = !sonataPlaying && audioManager?.isMusicActive == true
+            if (shouldAutoPlay(enabled, headsetWasConnected = false, headsetIsConnected = true, exo.mediaItemCount, sonataPlaying, otherAppPlaying)) {
+                if (exo.playbackState == Player.STATE_IDLE) exo.prepare()
+                exo.play()
+            }
+        }
+    }
+
+    // Android 12+ can refuse to start the foreground service when playback begins from the background
+    // (auto-play with no activity). Pause again so sound never plays without a notification.
+    private val serviceListener = object : Listener {
+        override fun onForegroundServiceStartNotAllowedException() {
+            Log.w(TAG, "Foreground service start not allowed; pausing playback")
+            player?.pause()
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        setListener(serviceListener)
 
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
@@ -209,6 +272,17 @@ class PlaybackService : MediaSessionService() {
             } catch (e: Exception) {
                 Log.w(TAG, "ReplayGain mode read failed; keeping $replayGainMode", e)
             }
+        }
+
+        val am = getSystemService(AudioManager::class.java)
+        audioManager = am
+        if (am != null) {
+            // Seeded with the devices already connected so opening the app with earphones in is never a
+            // connection; the callback's own initial call then repeats this state.
+            val tracker = HeadsetConnectionTracker(Build.VERSION.SDK_INT)
+            headsetTracker = tracker
+            tracker.update(outputDeviceTypes())
+            am.registerAudioDeviceCallback(audioDeviceCallback, mainHandler)
         }
 
         // One stable session id per process so the UI can open the system equalizer for it, and
@@ -264,6 +338,10 @@ class PlaybackService : MediaSessionService() {
         // `mediaSession` finished building, both still need releasing here
         // rather than leaking the player.
         mainHandler.removeCallbacks(listenTick)
+        audioManager?.unregisterAudioDeviceCallback(audioDeviceCallback)
+        audioManager = null
+        headsetTracker = null
+        clearListener()
         serviceScope?.cancel()
         serviceScope = null
         player?.removeListener(listenListener)

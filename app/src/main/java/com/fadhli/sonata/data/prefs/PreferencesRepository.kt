@@ -134,6 +134,15 @@ class PreferencesRepository(
         dataStore.edit { preferences -> preferences[KEY_REPLAY_GAIN_MODE] = mode.name }
     }
 
+    /** Whether a headset (wired, USB or Bluetooth) connecting resumes the queue (i51-a), false until set. */
+    val autoPlayOnHeadset: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[KEY_AUTO_PLAY_ON_HEADSET] ?: false
+    }.distinctUntilChanged()
+
+    suspend fun setAutoPlayOnHeadset(enabled: Boolean) {
+        dataStore.edit { preferences -> preferences[KEY_AUTO_PLAY_ON_HEADSET] = enabled }
+    }
+
     /**
      * Persists the full playback state needed to restore the queue on cold
      * start, as one atomic [DataStore.edit] touching every field together.
@@ -202,6 +211,8 @@ private val KEY_SORT_ORDER = stringPreferencesKey("sort_order")
 // internal (not private) so PreferencesRepositoryTest can write an unknown raw value under it.
 internal val KEY_SORT_DIRECTION = stringPreferencesKey("sort_direction")
 private val KEY_REPLAY_GAIN_MODE = stringPreferencesKey("replay_gain_mode")
+// i51-a: resume the queue when a headset connects, absent means off.
+private val KEY_AUTO_PLAY_ON_HEADSET = booleanPreferencesKey("auto_play_on_headset")
 private val KEY_FAVORITES_ONLY = booleanPreferencesKey("favorites_only")
 // i66-b: minimum-rating filter, absent means off. Values outside 1..5 read as off.
 private val KEY_MIN_RATING = intPreferencesKey("min_rating")

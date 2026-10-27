@@ -297,6 +297,15 @@ need enterprise modularization.
 - Queue is the single source of truth for "what's playing next" — playlists
   and the library screen both just call into the controller to set/append to
   the queue, they don't maintain their own playback ordering.
+- Auto-play on headset (i51-a): `PlaybackService` registers an
+  `AudioDeviceCallback` on the main handler and feeds the connected output
+  sinks to `HeadsetConnectionTracker`; on a real none -> headset transition
+  (not the initial device list, not a second device) it reads the
+  `autoPlayOnHeadset` preference and asks the pure `shouldAutoPlay`. The limit
+  is deliberate: it only works while the process is alive (no extra
+  permission, no manifest receiver, `ACTION_HEADSET_PLUG` cannot be declared
+  on API 26+). If Android 12+ refuses the foreground-service start, Media3's
+  `MediaSessionService.Listener` makes the service pause again.
 
 ## Data layer
 

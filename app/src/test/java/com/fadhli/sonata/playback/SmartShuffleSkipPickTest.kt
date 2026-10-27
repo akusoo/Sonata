@@ -273,4 +273,17 @@ class SmartShuffleSkipPickTest {
         assertShare(shareOf(picks) { it.artist == "X" }, expected = 5.0 / 12.5)
         assertShare(shareOf(picks) { it.artist == "W" }, expected = 2.5 / 12.5)
     }
+
+    @Test
+    fun `the play row of the track that is playing right now is not a skip, so it does not penalise its artist`() {
+        // An in-progress play has listenedMs 0 for its first 30 s, so the signals count it as a skipped suggestion.
+        // Track 1 (artist X) is playing and has such a row in this session: X's other tracks must keep weight 1.
+        val playing = track(1L, artist = "X")
+        val library = listOf(playing) + (2L..6L).map { track(it, artist = "X") } + (7L..11L).map { track(it, artist = "Y") }
+        val signals = SmartShuffleSignals(skippedSuggestions = listOf(skipMinutesAgo(1L, 1)))
+
+        val picks = singlePicks(library, signals, playing = playing, sessionStartedAt = NOW - HOUR)
+
+        assertShare(shareOf(picks) { it.artist == "X" }, expected = 0.5)
+    }
 }

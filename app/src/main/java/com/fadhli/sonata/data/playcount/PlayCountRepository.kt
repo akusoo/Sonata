@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.map
 /** How many tracks the Library's "most played" strip shows. */
 internal const val MOST_PLAYED_LIMIT = 10
 
+/** How many tracks the "most played" collection page shows (i53-a). */
+internal const val MOST_PLAYED_PAGE_LIMIT = 100
+
 /**
  * Joins Room's tap counts ([PlayCountDao]) with the live library, like
  * [com.fadhli.sonata.data.favorites.FavoriteRepository]: a count row stores only a track id, so
@@ -22,10 +25,13 @@ class PlayCountRepository(
     private val mediaLibraryRepository: MediaLibraryRepository,
 ) {
 
-    /** Up to [MOST_PLAYED_LIMIT] tracks, most tapped first. Re-emits when counts or the library change. */
-    fun mostPlayed(): Flow<List<Track>> =
+    /**
+     * Up to [limit] tracks, most tapped first ([MOST_PLAYED_LIMIT] for the strip, [MOST_PLAYED_PAGE_LIMIT] for the
+     * collection page). Re-emits when counts or the library change.
+     */
+    fun mostPlayed(limit: Int = MOST_PLAYED_LIMIT): Flow<List<Track>> =
         combine(playCountDao.all(), mediaLibraryRepository.tracks()) { counts, tracks ->
-            selectMostPlayed(counts, tracks.associateBy { it.id })
+            selectMostPlayed(counts, tracks.associateBy { it.id }, limit)
         }
 
     /**

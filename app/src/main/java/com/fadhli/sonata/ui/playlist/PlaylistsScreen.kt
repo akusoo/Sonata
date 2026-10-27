@@ -51,6 +51,8 @@ import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.UnderlineButton
 import com.fadhli.sonata.ui.common.UnderlineTextField
 import com.fadhli.sonata.ui.common.truncateWithEllipsis
+import com.fadhli.sonata.ui.collection.AutoCollection
+import com.fadhli.sonata.ui.collection.AutoCollectionRows
 import com.fadhli.sonata.ui.theme.SonataShock
 import com.fadhli.sonata.ui.theme.SonataTheme
 
@@ -93,6 +95,10 @@ fun PlaylistsScreen(
     onExportClick: (playlistId: Long, playlistName: String) -> Unit = { _, _ -> },
     // The `import .m3u` link (i55-b): the caller opens the system open picker.
     onImportClick: () -> Unit = {},
+    // The "auto" section (i53-a): the current track count of each collection (absent while it loads), and the tap
+    // that opens a collection's page. Lives beside [state], not in it: the counts come from the collection view models.
+    autoCounts: Map<AutoCollection, Int> = emptyMap(),
+    onAutoCollectionClick: (AutoCollection) -> Unit = {},
     // The M3U import dialogs (i55-b), a stateful host the caller supplies. A slot rather than a ViewModel
     // parameter, so this screen stays stateless.
     importDialogs: @Composable () -> Unit = {},
@@ -139,13 +145,19 @@ fun PlaylistsScreen(
                         .background(SonataShock),
                 )
                 if (state.playlists.isEmpty()) {
-                    EmptyState(
-                        icon = SonataIcons.Queue,
-                        title = stringResource(R.string.playlist_empty_title),
-                        body = stringResource(R.string.playlist_empty_body),
-                        actionLabel = stringResource(R.string.playlist_empty_button),
-                        onAction = { showCreateDialog = true },
-                    )
+                    // The auto section stays above the empty state: the collections exist without playlists.
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        AutoCollectionRows(counts = autoCounts, onCollectionClick = onAutoCollectionClick)
+                        Box(modifier = Modifier.weight(1f)) {
+                            EmptyState(
+                                icon = SonataIcons.Queue,
+                                title = stringResource(R.string.playlist_empty_title),
+                                body = stringResource(R.string.playlist_empty_body),
+                                actionLabel = stringResource(R.string.playlist_empty_button),
+                                onAction = { showCreateDialog = true },
+                            )
+                        }
+                    }
                 } else {
                     // Playlists list
                     LazyColumn(
@@ -168,6 +180,10 @@ fun PlaylistsScreen(
                             } else {
                                 Spacer(Modifier.height(1.dp))
                             }
+                        }
+                        // The auto section (i53-a) sits below the pinned section and above the playlist rows.
+                        item(key = AUTO_SECTION_KEY) {
+                            AutoCollectionRows(counts = autoCounts, onCollectionClick = onAutoCollectionClick)
                         }
                         items(
                             items = state.playlists,
@@ -389,6 +405,9 @@ private fun PlaylistRow(
 
 /** Key of the pinned section's item; a `String` so it can never collide with a playlist's `Long` id. */
 private const val PINNED_SECTION_KEY = "pinned-section"
+
+/** Key of the auto collections section's item (i53-a); a `String`, like [PINNED_SECTION_KEY]. */
+private const val AUTO_SECTION_KEY = "auto-section"
 
 // --- Previews ---
 

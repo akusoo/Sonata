@@ -1,5 +1,6 @@
 package com.fadhli.sonata.ui.navigation
 
+import com.fadhli.sonata.ui.collection.AutoCollection
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 
@@ -558,5 +559,51 @@ class ScreenChromeTest {
         assertThat(back.target).isEqualTo(BackTarget.SETTINGS)
         assertThat(back.ghostWord).isEqualTo("EDITION")
         assertThat(back.title).isEqualTo(ScreenTitle.STATS)
+    }
+
+    // ====== Auto collection route (i53-a) ======
+
+    @Test
+    fun autoCollectionRoute_buildsCorrectly() {
+        assertThat(autoCollectionRoute(AutoCollection.RECENTLY_ADDED)).isEqualTo("autoCollection/recentlyAdded")
+        assertThat(autoCollectionRoute(AutoCollection.MOST_PLAYED)).isEqualTo("autoCollection/mostPlayed")
+    }
+
+    @Test
+    fun headerForRoute_autoCollection() {
+        // Literal route, so this fails on the header assertion (not on the route builder stub).
+        // Reached from the Lists screen's "auto" section, so the back link goes to Lists, like playlist detail.
+        // The collection name is drawn by the screen body (ScreenTitle is a fixed enum), as on folder detail.
+        val result = headerForRoute("autoCollection/recentlyAdded")
+        assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
+        val back = result as ScreenHeader.Back
+        assertThat(back.target).isEqualTo(BackTarget.LISTS)
+        assertThat(back.ghostWord).isEqualTo("AUTO")
+        assertThat(back.title).isNull()
+    }
+
+    @Test
+    fun headerForRoute_autoCollection_mostPlayed() {
+        val result = headerForRoute("autoCollection/mostPlayed")
+        assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
+        val back = result as ScreenHeader.Back
+        assertThat(back.target).isEqualTo(BackTarget.LISTS)
+        assertThat(back.ghostWord).isEqualTo("AUTO")
+        assertThat(back.title).isNull()
+    }
+
+    @Test
+    fun headerForRoute_autoCollection_empty() {
+        assertThat(headerForRoute("autoCollection/")).isNull()
+    }
+
+    @Test
+    fun headerForRoute_autoCollection_nearMiss() {
+        assertThat(headerForRoute("autoCollectionX/mostPlayed")).isNull()
+    }
+
+    @Test
+    fun activeNavTab_autoCollection() {
+        assertThat(activeNavTab("autoCollection/mostPlayed")).isNull()
     }
 }

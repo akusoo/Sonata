@@ -249,6 +249,10 @@ Each license text is a raw resource (`res/raw/<licenseKey>.txt`, e.g. `apache_2_
 
 The stats ("edition") page is a `ScreenHeader.Back` route (`ROUTE_STATS`, header "EDITION", back link to Settings), reached from the Settings > Library "listening history" row (`SettingsRow.ListenedPlays`, now tappable and keeping its plays value; `SettingsScreen`'s `onListeningHistoryClick`). Its `StatsViewModel` (via `StatsViewModel.Factory(app.statsRepository)`, scoped to the back-stack entry) holds the range choice in memory only (week, month, year, all time; default month) and maps `StatsRepository.stats(range)` to `StatsUiState` (Loading, Empty, Loaded, each carrying the range). `StatsScreen` is stateless: it takes the state, a `today: LocalDate` captured once per visit in `MainActivity`, and `onRangeSelected`. The range picker stays on screen in every state. The dates and the plural and duration wording come from the pure `StatsFormat.kt` (`formatListenTotal`, `mastheadText`, `busiestDayText`, `playsText`), which is English-only and JVM-tested. The top tracks, artists and albums are display-only `LedgerRow`s, numbered and read as one TalkBack item each; nothing on this page is tappable besides the range picker.
 
+### Auto collections (i53-a, `ui/collection/`)
+
+The automatic collections (recently added, most played) share one parameterized route and screen, `autoCollection/{kind}` and `AutoCollectionScreen`, reached from the Lists screen's "auto" section (`AutoCollectionRows`, counts from the same view models). A new collection is a new `AutoCollection` value plus a selection function; its Lists row comes with it.
+
 ## Package layout (package-by-feature, not package-by-layer)
 
 ```

@@ -83,10 +83,15 @@ import com.fadhli.sonata.ui.library.LibraryCollectionsViewModel
 import com.fadhli.sonata.ui.library.LibraryScreen
 import com.fadhli.sonata.ui.library.LibraryUiState
 import com.fadhli.sonata.ui.library.LibraryViewModel
+import com.fadhli.sonata.ui.collection.AutoCollection
+import com.fadhli.sonata.ui.collection.AutoCollectionScreen
+import com.fadhli.sonata.ui.collection.AutoCollectionUiState
+import com.fadhli.sonata.ui.collection.AutoCollectionViewModel
 import com.fadhli.sonata.ui.detail.AlbumDetailScreen
 import com.fadhli.sonata.ui.detail.AlbumDetailViewModel
 import com.fadhli.sonata.ui.detail.ArtistDetailScreen
 import com.fadhli.sonata.ui.detail.ArtistDetailViewModel
+import com.fadhli.sonata.ui.detail.DetailPlayback
 import com.fadhli.sonata.ui.detail.FolderDetailScreen
 import com.fadhli.sonata.ui.detail.FolderDetailUiState
 import com.fadhli.sonata.ui.detail.FolderDetailViewModel
@@ -104,6 +109,7 @@ import com.fadhli.sonata.ui.navigation.ROUTE_LICENSE_TEXT_PATTERN
 import com.fadhli.sonata.ui.navigation.licenseTextRoute
 import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
 import com.fadhli.sonata.ui.navigation.ROUTE_NOW_PLAYING
+import com.fadhli.sonata.ui.navigation.ROUTE_AUTO_COLLECTION_PATTERN
 import com.fadhli.sonata.ui.navigation.ROUTE_PLAYLISTS
 import com.fadhli.sonata.ui.navigation.ROUTE_PLAYLIST_DETAIL_PATTERN
 import com.fadhli.sonata.ui.navigation.ROUTE_QUEUE
@@ -113,6 +119,7 @@ import com.fadhli.sonata.ui.navigation.ROUTE_STATS
 import com.fadhli.sonata.ui.navigation.RouteHeader
 import com.fadhli.sonata.ui.navigation.albumDetailRoute
 import com.fadhli.sonata.ui.navigation.artistDetailRoute
+import com.fadhli.sonata.ui.navigation.autoCollectionRoute
 import com.fadhli.sonata.ui.navigation.folderDetailRoute
 import com.fadhli.sonata.ui.navigation.genreDetailRoute
 import com.fadhli.sonata.ui.navigation.navTabAction
@@ -798,6 +805,10 @@ class MainActivity : ComponentActivity() {
                                         val playlistsState by playlistsViewModel.uiState.collectAsStateWithLifecycle()
                                         PlaylistsScreen(
                                             state = playlistsState,
+                                            autoCounts = autoCollectionCounts(app),
+                                            onAutoCollectionClick = { kind ->
+                                                navController.navigate(autoCollectionRoute(kind)) { launchSingleTop = true }
+                                            },
                                             onPlaylistClick = { playlistId ->
                                                 navController.navigate(playlistDetailRoute(playlistId))
                                             },
@@ -1041,6 +1052,48 @@ class MainActivity : ComponentActivity() {
                                             LaunchedEffect(Unit) { navController.popBackStack() }
                                         }
                                     }
+                                    // Auto collections (i53-a): "recently added" and "most played", reached from the Lists
+                                    // screen's "auto" section. One parameterized page; its rows open the track overflow sheet
+                                    // hosted here. The view model takes no PlaybackController, so playback is done here.
+                                    screen(
+                                        route = ROUTE_AUTO_COLLECTION_PATTERN,
+                                        scaffoldBottom = scaffoldBottom,
+                                        navBarBottom = navBarBottom,
+                                        arguments = listOf(navArgument("kind") { type = NavType.StringType }),
+                                    ) { backStackEntry ->
+                                        val kind = AutoCollection.fromRouteKey(backStackEntry.arguments?.getString("kind"))
+                                        if (kind != null) {
+                                            val autoCollectionViewModel: AutoCollectionViewModel = viewModel(
+                                                key = "autoCollection_${kind.routeKey}",
+                                                factory = AutoCollectionViewModel.Factory(
+                                                    kind,
+                                                    app.mediaLibraryRepository,
+                                                    app.playCountRepository,
+                                                    app.favoriteRepository,
+                                                ),
+                                            )
+                                            val autoCollectionState by autoCollectionViewModel.uiState.collectAsStateWithLifecycle()
+                                            val tracks = (autoCollectionState as? AutoCollectionUiState.Loaded)?.tracks.orEmpty()
+                                            val playback = remember(app) { DetailPlayback(app.playbackController) }
+                                            AutoCollectionScreen(
+                                                kind = kind,
+                                                state = autoCollectionState,
+                                                onPlayAll = { playback.playAll(tracks) },
+                                                onShuffle = { playback.shuffle(tracks) },
+                                                onTrackClick = { index ->
+                                                    playback.playFrom(tracks, index)
+                                                    openNowPlaying()
+                                                },
+                                                onTrackOverflowClick = { index -> overflowTrack = tracks.getOrNull(index) },
+                                                header = {
+                                                    NavControllerHeader(autoCollectionRoute(kind), navController)
+                                                },
+                                            )
+                                        } else {
+                                            // Only autoCollectionRoute() builds this route; bail out rather than leave a blank screen.
+                                            LaunchedEffect(Unit) { navController.popBackStack() }
+                                        }
+                                    }
                                 }
                             }
 
@@ -1169,6 +1222,31 @@ class MainActivity : ComponentActivity() {
         }
         startActivity(intent)
     }
+}
+
+/**
+ * The current track count of each auto collection (i53-a), for the Lists screen's "auto" rows. Each count is the size
+ * of that collection's own page (the same [AutoCollectionViewModel] the page uses), so a row and its page cannot
+ * disagree. A kind whose count has not loaded yet is absent from the map. The view models are scoped to the Lists
+ * back-stack entry, and their flows only run while Lists is shown.
+ */
+@Composable
+private fun autoCollectionCounts(app: SonataApplication): Map<AutoCollection, Int> {
+    val counts = mutableMapOf<AutoCollection, Int>()
+    AutoCollection.entries.forEach { kind ->
+        val viewModel: AutoCollectionViewModel = viewModel(
+            key = "autoCollectionCount_${kind.routeKey}",
+            factory = AutoCollectionViewModel.Factory(
+                kind,
+                app.mediaLibraryRepository,
+                app.playCountRepository,
+                app.favoriteRepository,
+            ),
+        )
+        val state by viewModel.uiState.collectAsStateWithLifecycle()
+        (state as? AutoCollectionUiState.Loaded)?.let { counts[kind] = it.tracks.size }
+    }
+    return counts
 }
 
 /**

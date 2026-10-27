@@ -511,4 +511,17 @@
     <string name="m3u_playlist_empty">playlist is empty</string>
     <string name="m3u_export_failed">couldn\'t save the file</string>
     <string name="m3u_import_failed">couldn\'t import the file</string>
+
+    <!-- Auto collections (i53-a): the "auto" section on Lists, and the collection page (recently added, most played). -->
+    <string name="auto_section_title">auto</string>
+    <string name="auto_collection_recently_added">recently added</string>
+    <string name="auto_collection_most_played">most played</string>
+    <string name="auto_collection_recently_added_empty_title">No songs yet</string>
+    <string name="auto_collection_recently_added_empty_body">Songs you add to your phone show up here.</string>
+    <string name="auto_collection_most_played_empty_title">Nothing played yet</string>
+    <string name="auto_collection_most_played_empty_body">Songs you pick most often show up here.</string>
+    <!-- Lists row TalkBack label when the count is known. 1$ = collection name, 2$ = track count ("12 tracks"). -->
+    <string name="auto_collection_row_description">%1$s, %2$s</string>
+    <!-- Collection page meta, e.g. "24 tracks · 1h 40m"; 1$ = track count, 2$ = duration -->
+    <string name="detail_auto_meta">%1$s · %2$s</string>
 </resources>

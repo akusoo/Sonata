@@ -165,6 +165,38 @@ class SmartShuffleLearnedPickTest {
         assertThat(shareOf(picks) { it.genre == "Rock" }).isLessThan(0.6)
     }
 
+    @Test
+    fun `a history of always leaving the group cannot push strict far above its one in twenty`() {
+        // Same 900 leaves / 10 stays history as above. Learned weights shape the distribution, not the size (decision 3):
+        // the history may raise the share, but only to a small multiple of the setting (strict ceiling 0.15).
+        val rockLibrary = (1L..50L).map { track(it, genre = "Rock") }
+        val popLibrary = (51L..100L).map { track(it, genre = "K-Pop") }
+        val learned = learnedFrom(rock, mapOf(pop to 900, rock to 10))
+
+        val picks = singlePicks(
+            rockLibrary + popLibrary,
+            SmartShuffleSignals(learned = learned),
+            similarity = SmartShuffleSimilarity.STRICT,
+        )
+
+        assertThat(shareOf(picks) { it.genre != "Rock" }).isAtMost(0.17)
+    }
+
+    @Test
+    fun `a history of always leaving the group stays within the 60 percent ceiling on free`() {
+        val rockLibrary = (1L..50L).map { track(it, genre = "Rock") }
+        val popLibrary = (51L..100L).map { track(it, genre = "K-Pop") }
+        val learned = learnedFrom(rock, mapOf(pop to 900, rock to 10))
+
+        val picks = singlePicks(
+            rockLibrary + popLibrary,
+            SmartShuffleSignals(learned = learned),
+            similarity = SmartShuffleSimilarity.FREE,
+        )
+
+        assertThat(shareOf(picks) { it.genre != "Rock" }).isAtMost(0.63)
+    }
+
     // ---- artist-transition boost
 
     private val twoBands = listOf(track(1L, artist = "Band A", genre = "Rock"), track(2L, artist = "Band B", genre = "Rock"))

@@ -9,6 +9,7 @@ import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.library.RescanResult
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.prefs.PreferencesRepository
+import com.fadhli.sonata.data.rating.RatingRepository
 import com.fadhli.sonata.playback.PlaybackController
 import com.google.common.truth.Truth.assertThat
 import io.mockk.coEvery
@@ -20,6 +21,7 @@ import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -75,21 +77,25 @@ class LibraryViewModelTest {
         initialSortOrder: SortOrder = SortOrder.TITLE,
         initialFavoritesOnly: Boolean = false,
         initialSortDirection: SortDirection = SortDirection.DEFAULT,
+        initialMinRating: Int? = null,
     ): PreferencesRepository {
         val sortOrderFlow = MutableStateFlow(initialSortOrder)
         val favoritesOnlyFlow = MutableStateFlow(initialFavoritesOnly)
         val sortDirectionFlow = MutableStateFlow(initialSortDirection)
+        val minRatingFlow = MutableStateFlow(initialMinRating)
         return mockk {
             every { sortOrder } returns sortOrderFlow
             every { favoritesOnly } returns favoritesOnlyFlow
             every { sortDirection } returns sortDirectionFlow
+            every { minRating } returns minRatingFlow
             coEvery { setSortOrder(any()) } answers { sortOrderFlow.value = firstArg() }
             coEvery { setFavoritesOnly(any()) } answers { favoritesOnlyFlow.value = firstArg() }
             coEvery { setSortDirection(any()) } answers { sortDirectionFlow.value = firstArg() }
-            coEvery { setSortAndFilter(any(), any(), any()) } answers {
+            coEvery { setSortAndFilter(any(), any(), any(), any()) } answers {
                 sortOrderFlow.value = firstArg()
                 sortDirectionFlow.value = secondArg()
                 favoritesOnlyFlow.value = thirdArg()
+                minRatingFlow.value = arg<Int?>(3)
             }
         }
     }
@@ -107,6 +113,7 @@ class LibraryViewModelTest {
             favoriteRepository = favoriteRepository,
             playbackController = mockk(relaxed = true),
             preferencesRepository = createFakePreferencesRepository(),
+            ratingRepository = ratingRepositoryWith(),
             rescanCoordinator = idleRescanCoordinator(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -130,6 +137,7 @@ class LibraryViewModelTest {
             favoriteRepository = favoriteRepository,
             playbackController = mockk(relaxed = true),
             preferencesRepository = createFakePreferencesRepository(),
+            ratingRepository = ratingRepositoryWith(),
             rescanCoordinator = idleRescanCoordinator(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -158,6 +166,7 @@ class LibraryViewModelTest {
             favoriteRepository = favoriteRepository,
             playbackController = mockk(relaxed = true),
             preferencesRepository = createFakePreferencesRepository(),
+            ratingRepository = ratingRepositoryWith(),
             rescanCoordinator = idleRescanCoordinator(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -186,6 +195,7 @@ class LibraryViewModelTest {
             favoriteRepository = favoriteRepository,
             playbackController = mockk(relaxed = true),
             preferencesRepository = createFakePreferencesRepository(),
+            ratingRepository = ratingRepositoryWith(),
             rescanCoordinator = idleRescanCoordinator(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -220,6 +230,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = createFakePreferencesRepository(),
+                ratingRepository = ratingRepositoryWith(),
                 rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
@@ -255,6 +266,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = createFakePreferencesRepository(),
+                ratingRepository = ratingRepositoryWith(),
                 rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
@@ -296,6 +308,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = createFakePreferencesRepository(),
+                ratingRepository = ratingRepositoryWith(),
                 rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
@@ -335,6 +348,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = createFakePreferencesRepository(),
+                ratingRepository = ratingRepositoryWith(),
                 rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
@@ -384,6 +398,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
+                ratingRepository = ratingRepositoryWith(),
                 rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
@@ -416,6 +431,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
+                ratingRepository = ratingRepositoryWith(),
                 rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
@@ -441,6 +457,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
+                ratingRepository = ratingRepositoryWith(),
                 rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
@@ -466,6 +483,7 @@ class LibraryViewModelTest {
             favoriteRepository = favoriteRepository,
             playbackController = playbackController,
             preferencesRepository = createFakePreferencesRepository(),
+            ratingRepository = ratingRepositoryWith(),
             rescanCoordinator = idleRescanCoordinator(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -497,6 +515,7 @@ class LibraryViewModelTest {
             favoriteRepository = favoriteRepository,
             playbackController = playbackController,
             preferencesRepository = createFakePreferencesRepository(),
+            ratingRepository = ratingRepositoryWith(),
             rescanCoordinator = idleRescanCoordinator(),
             sortDispatcher = mainDispatcherRule.dispatcher,
         )
@@ -623,6 +642,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
+                ratingRepository = ratingRepositoryWith(),
                 rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
@@ -658,6 +678,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
+                ratingRepository = ratingRepositoryWith(),
                 rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
@@ -695,6 +716,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
+                ratingRepository = ratingRepositoryWith(),
                 rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
@@ -732,6 +754,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
+                ratingRepository = ratingRepositoryWith(),
                 rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
@@ -773,6 +796,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
+                ratingRepository = ratingRepositoryWith(),
                 rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
@@ -781,7 +805,7 @@ class LibraryViewModelTest {
 
             testScheduler.advanceUntilIdle()
             coVerify(exactly = 1) {
-                preferencesRepository.setSortAndFilter(SortOrder.ARTIST, SortDirection.REVERSED, true)
+                preferencesRepository.setSortAndFilter(SortOrder.ARTIST, SortDirection.REVERSED, true, null)
             }
             // One atomic write, not three separate ones (each would re-sort the library).
             coVerify(exactly = 0) { preferencesRepository.setSortOrder(any()) }
@@ -808,6 +832,7 @@ class LibraryViewModelTest {
                 favoriteRepository = favoriteRepository,
                 playbackController = mockk(relaxed = true),
                 preferencesRepository = preferencesRepository,
+                ratingRepository = ratingRepositoryWith(),
                 rescanCoordinator = idleRescanCoordinator(),
                 sortDispatcher = mainDispatcherRule.dispatcher,
             )
@@ -816,7 +841,188 @@ class LibraryViewModelTest {
 
             testScheduler.advanceUntilIdle()
             coVerify(exactly = 1) {
-                preferencesRepository.setSortAndFilter(SortOrder.TITLE, SortDirection.DEFAULT, false)
+                preferencesRepository.setSortAndFilter(SortOrder.TITLE, SortDirection.DEFAULT, false, null)
+            }
+        }
+
+    // ========== Rating sort and minimum-rating filter (i66-b) ==========
+
+    /** A rating source backed by [source] (a fixed flow, or a MutableStateFlow a test drives). */
+    private fun ratingRepositoryWith(source: Flow<Map<Long, Int>> = flowOf(emptyMap())): RatingRepository =
+        mockk { every { ratings() } returns source }
+
+    /** A view model over [libraryTracks]; always pins sortDispatcher to the rule's dispatcher (see CONVENTIONS). */
+    private fun ratingViewModel(
+        libraryTracks: List<Track>,
+        favoriteIds: Set<Long> = emptySet(),
+        ratingSource: Flow<Map<Long, Int>> = flowOf(emptyMap()),
+        prefs: PreferencesRepository = createFakePreferencesRepository(),
+    ): LibraryViewModel = LibraryViewModel(
+        mediaLibraryRepository = mockk<MediaLibraryRepository> {
+            every { tracks() } returns flowOf(libraryTracks)
+        },
+        favoriteRepository = mockk<FavoriteRepository> {
+            every { favoriteTrackIds() } returns flowOf(favoriteIds)
+        },
+        ratingRepository = ratingRepositoryWith(ratingSource),
+        playbackController = mockk(relaxed = true),
+        preferencesRepository = prefs,
+        rescanCoordinator = idleRescanCoordinator(),
+        sortDispatcher = mainDispatcherRule.dispatcher,
+    )
+
+    @Test
+    fun `initial Loaded sorts by rating with unrated tracks last when RATING is the saved sort`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val viewModel = ratingViewModel(
+                libraryTracks = listOf(
+                    createFakeTrack(1, "Alpha"), // unrated
+                    createFakeTrack(2, "Bravo"), // 3 stars
+                    createFakeTrack(3, "Charlie"), // 5 stars
+                ),
+                ratingSource = flowOf(mapOf(2L to 3, 3L to 5)),
+                prefs = createFakePreferencesRepository(initialSortOrder = SortOrder.RATING),
+            )
+
+            viewModel.uiState.test {
+                assertThat(awaitItem()).isEqualTo(LibraryUiState.Loading)
+                val loaded = awaitItem() as LibraryUiState.Loaded
+                assertThat(loaded.sortOrder).isEqualTo(SortOrder.RATING)
+                assertThat(loaded.tracks.map { it.title }).containsExactly("Charlie", "Bravo", "Alpha").inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a rating change re-sorts the library when sorting by rating`() = runTest(mainDispatcherRule.dispatcher) {
+        val ratings = MutableStateFlow(mapOf(1L to 1, 2L to 5, 3L to 4))
+        val viewModel = ratingViewModel(
+            libraryTracks = listOf(
+                createFakeTrack(1, "Alpha"),
+                createFakeTrack(2, "Bravo"),
+                createFakeTrack(3, "Charlie"),
+            ),
+            ratingSource = ratings,
+            prefs = createFakePreferencesRepository(initialSortOrder = SortOrder.RATING),
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(LibraryUiState.Loading)
+            val first = awaitItem() as LibraryUiState.Loaded
+            assertThat(first.tracks.map { it.title }).containsExactly("Bravo", "Charlie", "Alpha").inOrder()
+
+            // Alpha goes up to 5 stars: it ties Bravo, and the title breaks the tie ahead of Bravo.
+            ratings.value = mapOf(1L to 5, 2L to 5, 3L to 4)
+
+            val resorted = awaitItem() as LibraryUiState.Loaded
+            assertThat(resorted.tracks.map { it.title }).containsExactly("Alpha", "Bravo", "Charlie").inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `initial Loaded hides tracks below the saved minimum rating and reports it`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val viewModel = ratingViewModel(
+                libraryTracks = listOf(
+                    createFakeTrack(1, "Alpha"), // 1 star
+                    createFakeTrack(2, "Bravo"), // 3 stars
+                    createFakeTrack(3, "Charlie"), // unrated
+                    createFakeTrack(4, "Delta"), // 5 stars
+                ),
+                ratingSource = flowOf(mapOf(1L to 1, 2L to 3, 4L to 5)),
+                prefs = createFakePreferencesRepository(initialMinRating = 3),
+            )
+
+            viewModel.uiState.test {
+                assertThat(awaitItem()).isEqualTo(LibraryUiState.Loading)
+                val loaded = awaitItem() as LibraryUiState.Loaded
+                assertThat(loaded.minRating).isEqualTo(3)
+                assertThat(loaded.tracks.map { it.title }).containsExactly("Bravo", "Delta").inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `with the minimum rating off every track shows, rated or not`() = runTest(mainDispatcherRule.dispatcher) {
+        val viewModel = ratingViewModel(
+            libraryTracks = listOf(
+                createFakeTrack(1, "Alpha"),
+                createFakeTrack(2, "Bravo"),
+                createFakeTrack(3, "Charlie"),
+                createFakeTrack(4, "Delta"),
+            ),
+            ratingSource = flowOf(mapOf(1L to 1, 2L to 3, 4L to 5)),
+            prefs = createFakePreferencesRepository(initialMinRating = null),
+        )
+
+        viewModel.uiState.test {
+            assertThat(awaitItem()).isEqualTo(LibraryUiState.Loading)
+            val loaded = awaitItem() as LibraryUiState.Loaded
+            assertThat(loaded.minRating).isNull()
+            assertThat(loaded.tracks.map { it.title }).containsExactly("Alpha", "Bravo", "Charlie", "Delta").inOrder()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `applying a minimum rating filters the library and writes it with the sort and filter in one call`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val preferencesRepository = createFakePreferencesRepository()
+            val viewModel = ratingViewModel(
+                libraryTracks = listOf(
+                    createFakeTrack(1, "Alpha"),
+                    createFakeTrack(2, "Bravo"),
+                    createFakeTrack(3, "Charlie"),
+                    createFakeTrack(4, "Delta"),
+                ),
+                ratingSource = flowOf(mapOf(1L to 1, 2L to 3, 4L to 5)),
+                prefs = preferencesRepository,
+            )
+
+            viewModel.uiState.test {
+                assertThat(awaitItem()).isEqualTo(LibraryUiState.Loading)
+                assertThat((awaitItem() as LibraryUiState.Loaded).tracks.map { it.title })
+                    .containsExactly("Alpha", "Bravo", "Charlie", "Delta").inOrder()
+
+                viewModel.onApplySortFilter(SortFilterDraft(minRating = 3))
+
+                val filtered = awaitItem() as LibraryUiState.Loaded
+                assertThat(filtered.minRating).isEqualTo(3)
+                assertThat(filtered.tracks.map { it.title }).containsExactly("Bravo", "Delta").inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            coVerify(exactly = 1) {
+                preferencesRepository.setSortAndFilter(SortOrder.TITLE, SortDirection.DEFAULT, false, 3)
+            }
+        }
+
+    @Test
+    fun `applying the default draft clears a saved minimum rating and shows every track again`() =
+        runTest(mainDispatcherRule.dispatcher) {
+            val viewModel = ratingViewModel(
+                libraryTracks = listOf(
+                    createFakeTrack(1, "Alpha"),
+                    createFakeTrack(2, "Bravo"),
+                    createFakeTrack(3, "Charlie"),
+                    createFakeTrack(4, "Delta"),
+                ),
+                ratingSource = flowOf(mapOf(1L to 1, 2L to 3, 4L to 5)),
+                prefs = createFakePreferencesRepository(initialMinRating = 4),
+            )
+
+            viewModel.uiState.test {
+                assertThat(awaitItem()).isEqualTo(LibraryUiState.Loading)
+                val held = awaitItem() as LibraryUiState.Loaded
+                assertThat(held.tracks.map { it.title }).containsExactly("Delta")
+
+                viewModel.onApplySortFilter(SortFilterDraft())
+
+                val cleared = awaitItem() as LibraryUiState.Loaded
+                assertThat(cleared.minRating).isNull()
+                assertThat(cleared.tracks.map { it.title }).containsExactly("Alpha", "Bravo", "Charlie", "Delta").inOrder()
+                cancelAndIgnoreRemainingEvents()
             }
         }
 
@@ -834,6 +1040,7 @@ class LibraryViewModelTest {
         favoriteRepository = mockk<FavoriteRepository> {
             every { favoriteTrackIds() } returns flowOf(emptySet())
         },
+        ratingRepository = ratingRepositoryWith(),
         playbackController = mockk(relaxed = true),
         preferencesRepository = createFakePreferencesRepository(),
         rescanCoordinator = rescanCoordinator,

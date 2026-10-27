@@ -8,6 +8,7 @@ import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.prefs.PreferencesRepository
+import com.fadhli.sonata.data.rating.RatingRepository
 import com.fadhli.sonata.playback.PlaybackController
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,8 @@ import kotlinx.coroutines.launch
 class LibraryViewModel(
     private val mediaLibraryRepository: MediaLibraryRepository,
     private val favoriteRepository: FavoriteRepository,
+    // i66-b STUB: injected like favorites; the uiState combine does not read it yet (TODO(i66-b)).
+    private val ratingRepository: RatingRepository,
     private val playbackController: PlaybackController,
     private val preferencesRepository: PreferencesRepository,
     private val rescanCoordinator: LibraryRescanCoordinator,
@@ -107,7 +110,7 @@ class LibraryViewModel(
     /** Commits the Sort & Filter sheet's [draft]: sort order, direction and the favorites filter, together. */
     internal fun onApplySortFilter(draft: SortFilterDraft) {
         viewModelScope.launch {
-            preferencesRepository.setSortAndFilter(draft.sortOrder, draft.direction, draft.favoritesOnly)
+            preferencesRepository.setSortAndFilter(draft.sortOrder, draft.direction, draft.favoritesOnly, draft.minRating)
         }
     }
 
@@ -123,6 +126,7 @@ class LibraryViewModel(
     class Factory(
         private val mediaLibraryRepository: MediaLibraryRepository,
         private val favoriteRepository: FavoriteRepository,
+        private val ratingRepository: RatingRepository,
         private val playbackController: PlaybackController,
         private val preferencesRepository: PreferencesRepository,
         private val rescanCoordinator: LibraryRescanCoordinator,
@@ -132,6 +136,7 @@ class LibraryViewModel(
             return LibraryViewModel(
                 mediaLibraryRepository = mediaLibraryRepository,
                 favoriteRepository = favoriteRepository,
+                ratingRepository = ratingRepository,
                 playbackController = playbackController,
                 preferencesRepository = preferencesRepository,
                 rescanCoordinator = rescanCoordinator,
@@ -154,6 +159,11 @@ internal fun sortAndFilterTracks(
     sortOrder: SortOrder,
     favoritesOnly: Boolean,
     direction: SortDirection = SortDirection.DEFAULT,
+    // i66-b STUB: ratings (trackId -> stars) and the minimum-rating filter are accepted but not applied yet.
+    // TODO(i66-b): RATING order (rated high to low, unrated last), REVERSED reverses only the rated part,
+    // and minRating keeps tracks rated minRating or more (unrated hidden).
+    ratings: Map<Long, Int> = emptyMap(),
+    minRating: Int? = null,
 ): List<Track> {
     val filtered = if (favoritesOnly) {
         tracks.filter { it.id in favoriteTrackIds }
@@ -167,6 +177,8 @@ internal fun sortAndFilterTracks(
         SortOrder.ALBUM -> compareBy<Track> { it.album.lowercase() }
         SortOrder.DATE_ADDED -> compareByDescending<Track> { it.dateAddedSeconds }
         SortOrder.DURATION -> compareBy<Track> { it.durationMs }
+        // i66-b STUB: placeholder that sorts by title; the rating order is TODO(i66-b).
+        SortOrder.RATING -> compareBy<Track> { it.title.lowercase() }
     }.thenBy { it.id }
 
     val finalComparator = if (direction == SortDirection.REVERSED) {

@@ -60,16 +60,26 @@ class PreferencesRepository(
     }
 
     /**
-     * Writes sort order, direction and the favorites filter in ONE [DataStore.edit], so the library sees the
-     * three change together (one re-sort, never a new field with the old direction).
+     * Writes sort order, direction, the favorites filter and the minimum-rating filter in ONE [DataStore.edit],
+     * so the library sees them change together (one re-sort, never a new field with the old direction).
      */
-    suspend fun setSortAndFilter(sortOrder: SortOrder, direction: SortDirection, favoritesOnly: Boolean) {
+    suspend fun setSortAndFilter(sortOrder: SortOrder, direction: SortDirection, favoritesOnly: Boolean, minRating: Int?) {
+        // i66-b STUB (contract, not final logic): minRating is accepted but not written yet.
+        // TODO(i66-b): write KEY_MIN_RATING here, removing the key when minRating is null.
         dataStore.edit { preferences ->
             preferences[KEY_SORT_ORDER] = sortOrder.name
             preferences[KEY_SORT_DIRECTION] = direction.name
             preferences[KEY_FAVORITES_ONLY] = favoritesOnly
         }
     }
+
+    /**
+     * The minimum-rating filter (i66-b): null when off (the default), otherwise 1 to 5 stars.
+     * i66-b STUB: reads the raw stored value; out-of-range values must come back as null (TODO).
+     */
+    val minRating: Flow<Int?> = dataStore.data.map { preferences ->
+        preferences[KEY_MIN_RATING]
+    }.distinctUntilChanged()
 
     /** Minimum track length in seconds below which a track is hidden; [DEFAULT_MIN_DURATION_SECONDS] until changed, 0 = off. */
     val minDurationSeconds: Flow<Int> = dataStore.data.map { preferences ->
@@ -194,6 +204,8 @@ private val KEY_SORT_ORDER = stringPreferencesKey("sort_order")
 internal val KEY_SORT_DIRECTION = stringPreferencesKey("sort_direction")
 private val KEY_REPLAY_GAIN_MODE = stringPreferencesKey("replay_gain_mode")
 private val KEY_FAVORITES_ONLY = booleanPreferencesKey("favorites_only")
+// i66-b: minimum-rating filter, absent means off. Values outside 1..5 read as off.
+private val KEY_MIN_RATING = intPreferencesKey("min_rating")
 private val KEY_MIN_DURATION_SECONDS = intPreferencesKey("library_min_duration_seconds")
 private val KEY_EXCLUDED_FOLDERS = stringSetPreferencesKey("library_excluded_folders")
 private val KEY_QUEUE_TRACK_IDS = stringPreferencesKey("last_played_queue_track_ids")

@@ -50,5 +50,10 @@ internal fun sortIndicatorSpec(sortOrder: SortOrder, direction: SortDirection): 
             R.string.sort_indicator_field_duration,
             if (reversed) R.string.sort_indicator_dir_longest else R.string.sort_indicator_dir_shortest,
         )
+        // i66-b STUB: placeholder labels (Title). The rating field and direction strings are TODO(i66-b).
+        SortOrder.RATING -> SortIndicatorSpec(
+            R.string.sort_indicator_field_title,
+            if (reversed) R.string.sort_indicator_dir_za else R.string.sort_indicator_dir_az,
+        )
     }
 }

@@ -292,6 +292,7 @@ class MainActivity : ComponentActivity() {
                                 factory = LibraryViewModel.Factory(
                                     app.mediaLibraryRepository,
                                     app.favoriteRepository,
+                                    app.ratingRepository,
                                     app.playbackController,
                                     app.preferencesRepository,
                                     app.libraryRescanCoordinator,

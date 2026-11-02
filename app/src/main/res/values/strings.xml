@@ -530,4 +530,12 @@
     <string name="auto_collection_row_description">%1$s, %2$s</string>
     <!-- Collection page meta, e.g. "24 tracks · 1h 40m"; 1$ = track count, 2$ = duration -->
     <string name="detail_auto_meta">%1$s · %2$s</string>
+    <!-- Crash report dialog (i97-b): shown once, on the next start after a crash. English, like the rest of the copy. -->
+    <string name="crash_report_title">Sonata stopped unexpectedly</string>
+    <string name="crash_report_body">A crash report was saved on this phone. Copy it and send it to Fadli. It holds no song titles, playlist names or file paths.</string>
+    <string name="crash_report_copy">copy</string>
+    <string name="crash_report_copied">copied</string>
+    <string name="crash_report_close">close</string>
+    <!-- Label on the clipboard entry the crash report is copied under. -->
+    <string name="crash_report_clip_label">Sonata crash report</string>
 </resources>

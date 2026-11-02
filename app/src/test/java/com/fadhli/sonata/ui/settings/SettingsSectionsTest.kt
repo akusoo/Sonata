@@ -22,13 +22,15 @@ class SettingsSectionsTest {
     }
 
     @Test
-    fun sections_areAboutLibraryAudioThenLicenses_inOrder() {
+    fun sections_areAboutLibraryDataAudioThenLicenses_inOrder() {
         // The Audio section is there even without an equalizer panel (i49-b): it holds the normalization row.
+        // The Data section (i99) sits directly after Library.
         val sections = buildSettingsSections(version, trackCount = 42)
         assertThat(sections.map { it.title })
             .containsExactly(
                 SettingsSectionTitle.ABOUT,
                 SettingsSectionTitle.LIBRARY,
+                SettingsSectionTitle.DATA,
                 SettingsSectionTitle.AUDIO,
                 SettingsSectionTitle.LICENSES,
             )
@@ -151,6 +153,7 @@ class SettingsSectionsTest {
                 .containsExactly(
                     SettingsSectionTitle.ABOUT,
                     SettingsSectionTitle.LIBRARY,
+                    SettingsSectionTitle.DATA,
                     SettingsSectionTitle.AUDIO,
                     SettingsSectionTitle.LICENSES,
                 )
@@ -198,6 +201,47 @@ class SettingsSectionsTest {
                     .that(audio.firstOrNull())
                     .isEqualTo(SettingsRow.VolumeNormalization(mode))
             }
+        }
+    }
+
+    // --- i99: the Data section, directly after Library: "Buat cadangan" and "Pulihkan" ---
+
+    /** The Data section's rows; a missing section fails as an assertion via [section]. */
+    private fun dataRows(sections: List<SettingsSection>): List<SettingsRow> =
+        sections.section(SettingsSectionTitle.DATA).rows
+
+    @Test
+    fun dataSection_isDirectlyAfterLibrary_andHoldsCreateBackupThenRestoreBackup() {
+        val sections = buildSettingsSections(version, trackCount = 42)
+        val titles = sections.map { it.title }
+        assertThat(titles.indexOf(SettingsSectionTitle.DATA))
+            .isEqualTo(titles.indexOf(SettingsSectionTitle.LIBRARY) + 1)
+        assertThat(dataRows(sections))
+            .containsExactly(SettingsRow.CreateBackup, SettingsRow.RestoreBackup)
+            .inOrder()
+    }
+
+    @Test
+    fun dataSection_isThereWhateverTheLibraryCountOrEqualizerSay() {
+        // Like the Audio section, it does not depend on the library answering or on the equalizer panel.
+        listOf<Int?>(null, 0, 42).forEach { count ->
+            listOf(false, true).forEach { equalizer ->
+                val sections = buildSettingsSections(version, trackCount = count, equalizerAvailable = equalizer)
+                assertWithMessage("data rows for trackCount=$count, equalizerAvailable=$equalizer")
+                    .that(dataRows(sections))
+                    .containsExactly(SettingsRow.CreateBackup, SettingsRow.RestoreBackup)
+                    .inOrder()
+            }
+        }
+    }
+
+    @Test
+    fun backupRows_appearOnlyInTheDataSection() {
+        val sections = buildSettingsSections(version, trackCount = 42, equalizerAvailable = true)
+        sections.filter { it.title != SettingsSectionTitle.DATA }.forEach { section ->
+            assertWithMessage("no backup row in ${section.title}")
+                .that(section.rows.filter { it == SettingsRow.CreateBackup || it == SettingsRow.RestoreBackup })
+                .isEmpty()
         }
     }
 
@@ -257,6 +301,7 @@ class SettingsSectionsTest {
             .containsExactly(
                 SettingsSectionTitle.ABOUT,
                 SettingsSectionTitle.LIBRARY,
+                SettingsSectionTitle.DATA,
                 SettingsSectionTitle.AUDIO,
                 SettingsSectionTitle.LICENSES,
             )

@@ -174,10 +174,12 @@ class PreferencesRepository(
     }
 
     /**
-     * Applies [settings] in ONE [DataStore.edit]. A null field, an unknown enum name or an out-of-range value
-     * leaves that setting as it is; an empty block (a file with no settings) changes nothing. In a block that
-     * has settings, a null [BackupSettings.minRating] turns the minimum-rating filter off (that is what a
-     * snapshot with the filter off holds).
+     * Applies [settings] in ONE [DataStore.edit]. A null field, an unknown enum name, or a non-null but
+     * out-of-range value (a rating outside 1..5, a negative minimum length) leaves that setting as it is; an
+     * empty block (a file with no settings) changes nothing. The exception is [BackupSettings.minRating]: in a
+     * block that has settings, a null rating turns the minimum-rating filter off, because that is what a
+     * snapshot with the filter off holds. [BackupSettings.excludedFolders] is always replaced, an empty list
+     * clearing it.
      */
     override suspend fun restore(settings: BackupSettings) {
         if (settings.isEmpty()) return
@@ -192,9 +194,12 @@ class PreferencesRepository(
                 ?.let { preferences[KEY_SMART_SHUFFLE_SIMILARITY] = it.name }
             settings.autoPlayOnHeadset?.let { preferences[KEY_AUTO_PLAY_ON_HEADSET] = it }
             settings.favoritesOnly?.let { preferences[KEY_FAVORITES_ONLY] = it }
-            val minRating = settings.minRating?.takeIf { it in 1..5 }
-            if (minRating != null) preferences[KEY_MIN_RATING] = minRating else preferences.remove(KEY_MIN_RATING)
-            settings.minDurationSeconds?.let { preferences[KEY_MIN_DURATION_SECONDS] = it.coerceAtLeast(0) }
+            // A null rating means the filter is off in the snapshot; an out-of-range one is left alone.
+            when (val minRating = settings.minRating) {
+                null -> preferences.remove(KEY_MIN_RATING)
+                in 1..5 -> preferences[KEY_MIN_RATING] = minRating
+            }
+            settings.minDurationSeconds?.takeIf { it >= 0 }?.let { preferences[KEY_MIN_DURATION_SECONDS] = it }
             preferences[KEY_EXCLUDED_FOLDERS] = settings.excludedFolders.toSet()
         }
     }

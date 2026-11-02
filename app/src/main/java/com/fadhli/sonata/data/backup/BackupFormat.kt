@@ -45,8 +45,10 @@ data class BackupListen(
 
 /**
  * The user-chosen preferences a backup carries (never the queue or last position, whose ids are
- * device-specific). Enum values are stored by name; a null field means "not in the file" and is left
- * untouched on restore ([minRating] null in a real snapshot means the filter is off).
+ * device-specific). Enum values are stored by name. On restore a null field, an unknown enum name or an
+ * out-of-range value leaves that setting untouched, with one exception: a null [minRating] in a block that
+ * has settings turns the rating filter off, since that is what a snapshot with the filter off holds.
+ * [excludedFolders] is always replaced.
  */
 data class BackupSettings(
     val sortOrder: String?,

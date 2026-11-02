@@ -10,7 +10,7 @@ import com.fadhli.sonata.playback.SmartShuffleSimilarity
  */
 
 /** Section titles; the composable maps each to a string resource. */
-enum class SettingsSectionTitle { ABOUT, LIBRARY, AUDIO, LICENSES }
+enum class SettingsSectionTitle { ABOUT, LIBRARY, DATA, AUDIO, LICENSES }
 
 /** Labels of the read-only About rows; the composable maps each to a string resource. */
 enum class SettingsLabel { APP_NAME, VERSION_NAME, VERSION_CODE }
@@ -31,6 +31,12 @@ sealed interface SettingsRow {
 
     /** Action row: rescan the library (same action as the Library screen's rescan, i14). */
     data object Rescan : SettingsRow
+
+    /** Action row (i99): saves a backup file (favorites, playlists, ratings, play counts, history, settings). */
+    data object CreateBackup : SettingsRow
+
+    /** Action row (i99): picks a backup file and previews it before anything is written. */
+    data object RestoreBackup : SettingsRow
 
     /** Navigation row: opens the offline Licenses screen (i15-b). */
     data object Licenses : SettingsRow
@@ -70,7 +76,8 @@ data class SettingsSection(val title: SettingsSectionTitle, val rows: List<Setti
 data class SettingsUiState(val sections: List<SettingsSection>)
 
 /**
- * Builds the ordered Settings sections from the inputs. Pure. [trackCount] null means the library has not
+ * Builds the ordered Settings sections from the inputs. Pure. The Data section (i99) sits after Library and is always
+ * there, whatever the library count or equalizer say. [trackCount] null means the library has not
  * answered yet (the screen shows a placeholder, not 0). The Audio section is always present (i49-b): its first
  * row is the volume normalization row carrying [replayGainMode], then the headset auto-play row (i51-b) carrying
  * [headsetAutoPlay] (always present, off until the preference answers), then the smart shuffle row (i67-b) carrying
@@ -114,6 +121,11 @@ fun buildSettingsSections(
             SettingsRow.MinimumLength(minDurationSeconds),
             SettingsRow.ExcludedFolders(excludedFolderCount),
         ),
+    ),
+    // i99: the Data section, directly after Library. Always present, like Audio.
+    SettingsSection(
+        title = SettingsSectionTitle.DATA,
+        rows = listOf(SettingsRow.CreateBackup, SettingsRow.RestoreBackup),
     ),
     SettingsSection(
         title = SettingsSectionTitle.AUDIO,

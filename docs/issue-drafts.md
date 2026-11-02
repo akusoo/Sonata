@@ -1,6 +1,8 @@
 # Issue drafts (Fadli files these after the trivial test issue has gone through the pipeline)
 
-## 1. Ekspor dan impor favorit dan playlist (besar)
+## 1. Ekspor dan impor favorit dan playlist (besar) — digantikan oleh #99
+
+> Draf ini sudah digantikan oleh #99 (cadangan dan pulihkan di Pengaturan, bagian Data). Tidak perlu difile ulang.
 
 Saya mau bisa menyimpan favorit dan playlist ke satu file di HP, dan memulihkannya dari file itu, supaya data tidak hilang kalau ada update yang salah atau app harus dipasang ulang. Cukup lokal, tanpa internet. Tombolnya boleh di pengaturan atau di tempat yang menurut PM paling pas.
 

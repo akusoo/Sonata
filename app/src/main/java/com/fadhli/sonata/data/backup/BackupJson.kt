@@ -44,7 +44,7 @@ object BackupJson {
 
     fun read(bytes: ByteArray): BackupReadResult {
         val root = try {
-            JSONObject(String(bytes, Charsets.UTF_8).removePrefix("﻿"))
+            JSONObject(String(bytes, Charsets.UTF_8).removePrefix("\uFEFF"))
         } catch (e: JSONException) {
             return malformed()
         }

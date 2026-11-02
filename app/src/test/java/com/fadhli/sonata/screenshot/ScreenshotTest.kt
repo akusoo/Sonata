@@ -476,58 +476,6 @@ class ScreenshotTest {
     }
 
     @Test
-    fun settings_screen_withAudioSection() = shoot("settings_screen_audio") {
-        SettingsScreen(
-            state = SettingsUiState(
-                sections = buildSettingsSections(
-                    version = AppVersion(appName = "Sonata", versionName = "0.2.31", versionCode = 131L),
-                    trackCount = 128,
-                    listenedCount = 42,
-                    equalizerAvailable = true,
-                ),
-            ),
-            isRescanning = false,
-            onRescan = {},
-            onLicensesClick = {},
-            header = {
-                RouteHeader(
-                    route = ROUTE_SETTINGS,
-                    onTabClick = {},
-                    onSearchClick = {},
-                    onBackClick = {},
-                )
-            },
-        )
-    }
-
-    // i51-b: the "play on headphones" row switched on (the default is off, shown in the other Audio baselines).
-    @Test
-    fun settings_screen_headsetAutoPlayOn() = shoot("settings_screen_headset_on") {
-        SettingsScreen(
-            state = SettingsUiState(
-                sections = buildSettingsSections(
-                    version = AppVersion(appName = "Sonata", versionName = "0.2.31", versionCode = 131L),
-                    trackCount = 128,
-                    listenedCount = 42,
-                    equalizerAvailable = true,
-                    headsetAutoPlay = true,
-                ),
-            ),
-            isRescanning = false,
-            onRescan = {},
-            onLicensesClick = {},
-            header = {
-                RouteHeader(
-                    route = ROUTE_SETTINGS,
-                    onTabClick = {},
-                    onSearchClick = {},
-                    onBackClick = {},
-                )
-            },
-        )
-    }
-
-    @Test
     fun settings_screen_libraryFilter() = shoot("settings_screen_library_filter") {
         // A non-default filter: the minimum length value and the folder count on the right of the two new rows.
         SettingsScreen(

@@ -96,4 +96,10 @@ class SettingsScreenshotTest {
         // Off, the wider of the two trailing values ("off" is longer than "on"), so this is the tight case.
         settingsAudio(headsetAutoPlay = false)()
     }
+
+    // i51-b: the "play on headphones" row switched on (moved here from the 390dp class: the Data section pushed it off-screen there).
+    @Test
+    fun settings_screen_headsetOn_360() = shoot("settings_screen_headset_on_360") {
+        settingsAudio(headsetAutoPlay = true)()
+    }
 }

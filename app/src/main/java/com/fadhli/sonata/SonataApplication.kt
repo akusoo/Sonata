@@ -15,6 +15,7 @@ import com.fadhli.sonata.data.crash.CrashReportStore
 import com.fadhli.sonata.data.db.SonataDatabase
 import java.io.File
 import java.time.ZonedDateTime
+import com.fadhli.sonata.data.backup.BackupRepository
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.LibraryRescanner
 import com.fadhli.sonata.data.library.MediaLibraryRepository
@@ -34,6 +35,9 @@ import com.fadhli.sonata.playback.AudioSessionProvider
 import com.fadhli.sonata.playback.PlaybackController
 import com.fadhli.sonata.playback.SmartShuffleSimilarity
 import com.fadhli.sonata.ui.library.LibraryRescanCoordinator
+import com.fadhli.sonata.ui.settings.BackupActions
+import com.fadhli.sonata.ui.settings.BackupRepositoryActions
+import com.fadhli.sonata.ui.settings.PackageVersionProvider
 import com.fadhli.sonata.ui.permission.libraryAudioPermission
 import com.fadhli.sonata.ui.common.AlbumArtFetcher
 import com.fadhli.sonata.ui.common.AlbumArtKeyer
@@ -139,6 +143,26 @@ class SonataApplication : Application() {
 
     val playlistRepository: PlaylistRepository by lazy {
         PlaylistRepository(database.playlistDao(), mediaLibraryRepository)
+    }
+
+    /**
+     * Backup export and restore (i99). Library metadata comes from the UNFILTERED library, so a backup keeps
+     * favorites and history for songs a hidden folder or the minimum length currently hides.
+     */
+    val backupRepository: BackupRepository by lazy {
+        BackupRepository(
+            database = database,
+            libraryTracks = { mediaLibraryRepository.allTracks() },
+            preferences = preferencesRepository,
+        )
+    }
+
+    /** The Settings backup rows' actions (i99): the repository with this app's version code. */
+    val backupActions: BackupActions by lazy {
+        BackupRepositoryActions(
+            repository = backupRepository,
+            appVersionCode = PackageVersionProvider(this).appVersion().versionCode.toInt(),
+        )
     }
 
     /** M3U playlist import/export (i55-a); the UI that uses them is i55-b. */

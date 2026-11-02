@@ -136,6 +136,12 @@ import com.fadhli.sonata.ui.nowplaying.MiniPlayer
 import com.fadhli.sonata.ui.nowplaying.NowPlayingScreen
 import com.fadhli.sonata.ui.nowplaying.NowPlayingViewModel
 import com.fadhli.sonata.ui.permission.LibraryPermissionScreen
+import com.fadhli.sonata.ui.settings.BACKUP_MIME_TYPE
+import com.fadhli.sonata.ui.settings.BACKUP_RESTORE_MIME_TYPES
+import com.fadhli.sonata.ui.settings.BackupDialogHost
+import com.fadhli.sonata.ui.settings.BackupViewModel
+import com.fadhli.sonata.ui.settings.BackupViewModelFactory
+import com.fadhli.sonata.ui.settings.text
 import com.fadhli.sonata.ui.settings.LicenseTextScreen
 import com.fadhli.sonata.ui.settings.LicenseTextViewModel
 import com.fadhli.sonata.ui.settings.ExcludedFoldersScreen
@@ -675,6 +681,36 @@ class MainActivity : ComponentActivity() {
                                         )
                                         val settingsScope = rememberCoroutineScope()
                                         val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+                                        // Backup and restore (i99). Save as / open go through the system pickers; the
+                                        // bytes move on the view model's IO dispatcher. A cancelled picker writes nothing.
+                                        val backupViewModel: BackupViewModel = viewModel(
+                                            factory = BackupViewModelFactory(app.backupActions),
+                                        )
+                                        val createBackupPicker = rememberLauncherForActivityResult(
+                                            ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE),
+                                        ) { uri ->
+                                            if (uri != null) {
+                                                backupViewModel.onBackupDestinationPicked { bytes ->
+                                                    writeAllBytes(context.contentResolver, uri, bytes)
+                                                }
+                                            }
+                                        }
+                                        val restoreBackupPicker = rememberLauncherForActivityResult(
+                                            ActivityResultContracts.OpenDocument(),
+                                        ) { uri ->
+                                            if (uri != null) {
+                                                backupViewModel.onRestoreFilePicked { readAllBytes(context.contentResolver, uri) }
+                                            }
+                                        }
+                                        LaunchedEffect(backupViewModel) {
+                                            backupViewModel.createRequests.collect { suggestedName -> createBackupPicker.launch(suggestedName) }
+                                        }
+                                        LaunchedEffect(backupViewModel) {
+                                            backupViewModel.messages.collect { message ->
+                                                snackbarHostState.currentSnackbarData?.dismiss()
+                                                snackbarHostState.showSnackbar(message.text(resources))
+                                            }
+                                        }
                                         val rescanInProgress by app.libraryRescanCoordinator.isRescanning
                                             .collectAsStateWithLifecycle()
                                         SettingsScreen(
@@ -707,8 +743,11 @@ class MainActivity : ComponentActivity() {
                                             onListeningHistoryClick = {
                                                 navController.navigate(ROUTE_STATS) { launchSingleTop = true }
                                             },
+                                            onCreateBackupClick = backupViewModel::onCreateBackupClicked,
+                                            onRestoreBackupClick = { restoreBackupPicker.launch(BACKUP_RESTORE_MIME_TYPES) },
                                             header = { NavControllerHeader(ROUTE_SETTINGS, navController) },
                                         )
+                                        BackupDialogHost(backupViewModel)
                                     }
                                     screen(ROUTE_EXCLUDED_FOLDERS, scaffoldBottom, navBarBottom) {
                                         // One view model per visit to the screen, scoped to its back-stack entry.

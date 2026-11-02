@@ -8,6 +8,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import app.cash.turbine.test
+import com.fadhli.sonata.data.backup.BackupSettings
+import com.fadhli.sonata.data.backup.fullSettings
+import com.fadhli.sonata.data.backup.noSettings
 import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.data.library.LibraryFilter
 import com.fadhli.sonata.playback.RepeatMode
@@ -1058,6 +1061,263 @@ class PreferencesRepositoryTest {
         assertThat(repository.autoPlayOnHeadset.first()).isTrue()
     }
 
+    // --- i99: snapshot() / restore() of the backed-up settings ---
+
+    /** Sets every backed-up setting to a non-default value; the snapshot of this store is [fullSettings]. */
+    private suspend fun changeEverything(repository: PreferencesRepository) {
+        repository.setSortAndFilter(SortOrder.ARTIST, SortDirection.REVERSED, favoritesOnly = true, minRating = 3)
+        repository.setReplayGainMode(ReplayGainMode.ALBUM)
+        repository.setSmartShuffleSimilarity(SmartShuffleSimilarity.FREE)
+        repository.setAutoPlayOnHeadset(true)
+        repository.setMinDurationSeconds(45)
+        repository.addExcludedFolder("Podcasts/")
+        repository.addExcludedFolder("Music/Recordings/")
+    }
+
+    @Test
+    fun `snapshot holds every backed-up setting of a store with each one changed`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+        changeEverything(repository)
+
+        assertThat(repository.snapshot()).isEqualTo(fullSettings())
+    }
+
+    @Test
+    fun `snapshot of a fresh store holds the defaults, with the rating filter off`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        assertThat(repository.snapshot()).isEqualTo(
+            BackupSettings(
+                sortOrder = "TITLE",
+                sortDirection = "DEFAULT",
+                replayGainMode = "TRACK",
+                smartShuffleSimilarity = "BALANCED",
+                autoPlayOnHeadset = false,
+                favoritesOnly = false,
+                minRating = null,
+                minDurationSeconds = 30,
+                excludedFolders = emptyList(),
+            ),
+        )
+    }
+
+    @Test
+    fun `restoring a snapshot into a fresh store gives back every backed-up setting`() = runTest {
+        val source = PreferencesRepository(createTestDataStore())
+        changeEverything(source)
+        val snapshot = source.snapshot()
+
+        val target = PreferencesRepository(createTestDataStore("restored.preferences_pb"))
+        target.restore(snapshot)
+
+        assertThat(target.snapshot()).isEqualTo(snapshot)
+        assertThat(target.sortOrder.first()).isEqualTo(SortOrder.ARTIST)
+        assertThat(target.sortDirection.first()).isEqualTo(SortDirection.REVERSED)
+        assertThat(target.replayGainMode.first()).isEqualTo(ReplayGainMode.ALBUM)
+        assertThat(target.smartShuffleSimilarity.first()).isEqualTo(SmartShuffleSimilarity.FREE)
+        assertThat(target.autoPlayOnHeadset.first()).isTrue()
+        assertThat(target.favoritesOnly.first()).isTrue()
+        assertThat(target.minRating.first()).isEqualTo(3)
+        assertThat(target.minDurationSeconds.first()).isEqualTo(45)
+        assertThat(target.excludedFolders.first()).containsExactly("Music/Recordings/", "Podcasts/")
+    }
+
+    @Test
+    fun `a snapshot of the defaults restored over changed settings brings the defaults back, minimum length 0 included`() = runTest {
+        val source = PreferencesRepository(createTestDataStore())
+        source.setMinDurationSeconds(0) // "off" is a real value, not the default 30
+        val defaults = source.snapshot()
+
+        val target = PreferencesRepository(createTestDataStore("target.preferences_pb"))
+        changeEverything(target)
+        target.restore(defaults)
+
+        assertThat(target.snapshot()).isEqualTo(defaults)
+        assertThat(target.snapshot().minDurationSeconds).isEqualTo(0)
+        assertThat(target.snapshot().excludedFolders).isEmpty()
+        assertThat(target.minRating.first()).isNull()
+    }
+
+    @Test
+    fun `an empty BackupSettings changes nothing`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+        changeEverything(repository)
+        val before = repository.snapshot()
+
+        repository.restore(noSettings())
+
+        assertThat(repository.snapshot()).isEqualTo(before)
+    }
+
+    @Test
+    fun `null fields in the restored block leave the saved settings alone`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+        repository.setSortAndFilter(SortOrder.ARTIST, SortDirection.REVERSED, favoritesOnly = true, minRating = null)
+        repository.setReplayGainMode(ReplayGainMode.ALBUM)
+        repository.setSmartShuffleSimilarity(SmartShuffleSimilarity.STRICT)
+        repository.setAutoPlayOnHeadset(true)
+        repository.setMinDurationSeconds(45)
+        repository.addExcludedFolder("Podcasts/")
+
+        // Only the sort order is in the block. The folder list is repeated so that this test is about the nulls.
+        repository.restore(
+            BackupSettings(
+                sortOrder = "ALBUM",
+                sortDirection = null,
+                replayGainMode = null,
+                smartShuffleSimilarity = null,
+                autoPlayOnHeadset = null,
+                favoritesOnly = null,
+                minRating = null,
+                minDurationSeconds = null,
+                excludedFolders = listOf("Podcasts/"),
+            ),
+        )
+
+        assertThat(repository.sortOrder.first()).isEqualTo(SortOrder.ALBUM)
+        assertThat(repository.sortDirection.first()).isEqualTo(SortDirection.REVERSED)
+        assertThat(repository.replayGainMode.first()).isEqualTo(ReplayGainMode.ALBUM)
+        assertThat(repository.smartShuffleSimilarity.first()).isEqualTo(SmartShuffleSimilarity.STRICT)
+        assertThat(repository.autoPlayOnHeadset.first()).isTrue()
+        assertThat(repository.favoritesOnly.first()).isTrue()
+        assertThat(repository.minDurationSeconds.first()).isEqualTo(45)
+        assertThat(repository.excludedFolders.first()).containsExactly("Podcasts/")
+    }
+
+    @Test
+    fun `unknown enum names in the restored block leave the saved settings alone`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+        repository.setSortAndFilter(SortOrder.ARTIST, SortDirection.REVERSED, favoritesOnly = false, minRating = null)
+        repository.setReplayGainMode(ReplayGainMode.ALBUM)
+        repository.setSmartShuffleSimilarity(SmartShuffleSimilarity.STRICT)
+
+        repository.restore(
+            BackupSettings(
+                sortOrder = "NOT_A_SORT",
+                sortDirection = "SIDEWAYS",
+                replayGainMode = "LOUD",
+                smartShuffleSimilarity = "MAYBE",
+                autoPlayOnHeadset = null,
+                favoritesOnly = null,
+                minRating = null,
+                minDurationSeconds = null,
+                excludedFolders = emptyList(),
+            ),
+        )
+
+        assertThat(repository.sortOrder.first()).isEqualTo(SortOrder.ARTIST)
+        assertThat(repository.sortDirection.first()).isEqualTo(SortDirection.REVERSED)
+        assertThat(repository.replayGainMode.first()).isEqualTo(ReplayGainMode.ALBUM)
+        assertThat(repository.smartShuffleSimilarity.first()).isEqualTo(SmartShuffleSimilarity.STRICT)
+    }
+
+    /**
+     * Documented exception (see `PreferencesRepository.restore`): in a block that has settings, a null
+     * minRating turns the saved rating filter off, so a snapshot taken with the filter off round-trips.
+     * This conflicts with the plain "null leaves it alone" rule; see the report.
+     */
+    @Test
+    fun `a snapshot with the rating filter off turns a saved rating filter off`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+        repository.setSortAndFilter(SortOrder.TITLE, SortDirection.DEFAULT, favoritesOnly = false, minRating = 4)
+
+        repository.restore(
+            BackupSettings(
+                sortOrder = "TITLE",
+                sortDirection = null,
+                replayGainMode = null,
+                smartShuffleSimilarity = null,
+                autoPlayOnHeadset = null,
+                favoritesOnly = null,
+                minRating = null,
+                minDurationSeconds = null,
+                excludedFolders = emptyList(),
+            ),
+        )
+
+        assertThat(repository.minRating.first()).isNull()
+    }
+
+    @Test
+    fun `an out-of-range minRating in the restored block leaves the saved rating filter alone`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+        repository.setSortAndFilter(SortOrder.TITLE, SortDirection.DEFAULT, favoritesOnly = false, minRating = 4)
+
+        repository.restore(
+            BackupSettings(
+                sortOrder = "ALBUM",
+                sortDirection = null,
+                replayGainMode = null,
+                smartShuffleSimilarity = null,
+                autoPlayOnHeadset = null,
+                favoritesOnly = null,
+                minRating = 9,
+                minDurationSeconds = null,
+                excludedFolders = emptyList(),
+            ),
+        )
+
+        assertThat(repository.minRating.first()).isEqualTo(4)
+    }
+
+    @Test
+    fun `a negative minimum length in the restored block leaves the saved minimum length alone`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+        repository.setMinDurationSeconds(45)
+
+        repository.restore(
+            BackupSettings(
+                sortOrder = "ALBUM",
+                sortDirection = null,
+                replayGainMode = null,
+                smartShuffleSimilarity = null,
+                autoPlayOnHeadset = null,
+                favoritesOnly = null,
+                minRating = null,
+                minDurationSeconds = -5,
+                excludedFolders = emptyList(),
+            ),
+        )
+
+        assertThat(repository.minDurationSeconds.first()).isEqualTo(45)
+    }
+
+    @Test
+    fun `restoring replaces the excluded folders, and an empty list clears them`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+        repository.addExcludedFolder("Podcasts/")
+
+        repository.restore(
+            BackupSettings(
+                sortOrder = "ALBUM",
+                sortDirection = null,
+                replayGainMode = null,
+                smartShuffleSimilarity = null,
+                autoPlayOnHeadset = null,
+                favoritesOnly = null,
+                minRating = null,
+                minDurationSeconds = null,
+                excludedFolders = listOf("Music/Recordings/"),
+            ),
+        )
+        assertThat(repository.excludedFolders.first()).containsExactly("Music/Recordings/")
+
+        repository.restore(
+            BackupSettings(
+                sortOrder = "ALBUM",
+                sortDirection = null,
+                replayGainMode = null,
+                smartShuffleSimilarity = null,
+                autoPlayOnHeadset = null,
+                favoritesOnly = null,
+                minRating = null,
+                minDurationSeconds = null,
+                excludedFolders = emptyList(),
+            ),
+        )
+        assertThat(repository.excludedFolders.first()).isEmpty()
+    }
+
     // --- Helper ---
 
     /**
@@ -1066,11 +1326,11 @@ class PreferencesRepositoryTest {
      * [UnconfinedTestDispatcher] to drive its coroutines during tests.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun createTestDataStore() =
+    private fun createTestDataStore(fileName: String = "preferences_test.preferences_pb") =
         PreferenceDataStoreFactory.create(
             scope = TestScope(UnconfinedTestDispatcher()),
             produceFile = {
-                tempFolder.newFile("preferences_test.preferences_pb")
+                tempFolder.newFile(fileName)
             },
         )
 }

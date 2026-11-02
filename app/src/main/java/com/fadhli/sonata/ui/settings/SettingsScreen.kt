@@ -51,7 +51,8 @@ import com.fadhli.sonata.ui.theme.SonataTheme
  * value row: each tap calls [onHeadsetAutoPlayToggled], which saves the opposite value. The smart shuffle row (i67-b)
  * opens [SmartShuffleSheet] the same way as the normalization row; its choice goes out through
  * [onSmartShuffleSimilarityChosen]. The "copy device info" row (i98) calls [onCopyDeviceInfo]; the caller owns the
- * clipboard and the snackbar.
+ * clipboard and the snackbar. The Data section's two rows (i99) call [onCreateBackupClick] and [onRestoreBackupClick];
+ * the caller owns the file pickers and the restore dialogs.
  */
 @Composable
 fun SettingsScreen(
@@ -66,6 +67,8 @@ fun SettingsScreen(
     onHeadsetAutoPlayToggled: () -> Unit = {},
     onSmartShuffleSimilarityChosen: (SmartShuffleSimilarity) -> Unit = {},
     onCopyDeviceInfo: () -> Unit = {},
+    onCreateBackupClick: () -> Unit = {},
+    onRestoreBackupClick: () -> Unit = {},
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -113,6 +116,8 @@ fun SettingsScreen(
                         onHeadsetAutoPlay = onHeadsetAutoPlayToggled,
                         onSmartShuffle = { smartShuffleSheetOpen = true },
                         onCopyDeviceInfo = onCopyDeviceInfo,
+                        onCreateBackup = onCreateBackupClick,
+                        onRestoreBackup = onRestoreBackupClick,
                     )
                 }
             }
@@ -156,6 +161,8 @@ private fun SettingsRowItem(
     onHeadsetAutoPlay: () -> Unit,
     onSmartShuffle: () -> Unit,
     onCopyDeviceInfo: () -> Unit,
+    onCreateBackup: () -> Unit,
+    onRestoreBackup: () -> Unit,
 ) {
     val valueStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     when (row) {
@@ -313,6 +320,16 @@ private fun SettingsRowItem(
             onClick = onCopyDeviceInfo,
             showDivider = showDivider,
         )
+        SettingsRow.CreateBackup -> LedgerRow(
+            title = stringResource(R.string.settings_label_create_backup),
+            onClick = onCreateBackup,
+            showDivider = showDivider,
+        )
+        SettingsRow.RestoreBackup -> LedgerRow(
+            title = stringResource(R.string.settings_label_restore_backup),
+            onClick = onRestoreBackup,
+            showDivider = showDivider,
+        )
         SettingsRow.Rescan -> {
             // Same label column as the other rows (no leading icon). Inert while a scan runs; the secondary line says why.
             LedgerRow(
@@ -332,6 +349,8 @@ private fun SettingsRow.stableKey(): String = when (this) {
     is SettingsRow.ListenedPlays -> "listened-plays"
     SettingsRow.Rescan -> "rescan"
     SettingsRow.CopyDeviceInfo -> "copy-device-info"
+    SettingsRow.CreateBackup -> "create-backup"
+    SettingsRow.RestoreBackup -> "restore-backup"
     SettingsRow.Licenses -> "licenses"
     SettingsRow.Equalizer -> "equalizer"
     is SettingsRow.VolumeNormalization -> "volume-normalization"
@@ -344,6 +363,7 @@ private fun SettingsRow.stableKey(): String = when (this) {
 private fun SettingsSectionTitle.stringRes(): Int = when (this) {
     SettingsSectionTitle.ABOUT -> R.string.settings_section_about
     SettingsSectionTitle.LIBRARY -> R.string.settings_section_library
+    SettingsSectionTitle.DATA -> R.string.settings_section_data
     SettingsSectionTitle.AUDIO -> R.string.settings_section_audio
     SettingsSectionTitle.LICENSES -> R.string.settings_section_licenses
 }

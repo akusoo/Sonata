@@ -1,0 +1,38 @@
+{
+  "format": "sonata-backup",
+  "version": 1,
+  "createdAt": 1767225600000,
+  "appVersionCode": 12,
+  "tracks": [
+    {"ref": "t1", "mediaStoreId": 101, "title": "Sunspot", "artist": "Sample Artist", "fileName": "Sunspot.mp3", "durationMs": 215000},
+    {"ref": "t2", "mediaStoreId": 102, "title": "Night Drive", "artist": "Sample Artist", "fileName": "Night Drive.mp3", "durationMs": 187500},
+    {"ref": "t3", "mediaStoreId": 103, "title": "Morning", "artist": "Other Artist", "fileName": "Morning.flac", "durationMs": 301000}
+  ],
+  "favorites": [
+    {"ref": "t1", "addedAt": 1767000000000}
+  ],
+  "playlists": [
+    {"name": "Road Trip", "createdAt": 1766000000000, "pinnedAt": 1766500000000, "tracks": ["t2", "t1"]},
+    {"name": "Empty", "createdAt": 1766100000000, "pinnedAt": null, "tracks": []}
+  ],
+  "ratings": [
+    {"ref": "t1", "rating": 5, "updatedAt": 1767000000000}
+  ],
+  "playCounts": [
+    {"ref": "t2", "count": 4, "lastTappedAt": 1766900000000}
+  ],
+  "listens": [
+    {"ref": "t1", "startedAt": 1766950000000, "listenedMs": 120000, "durationMs": 215000, "source": "USER"}
+  ],
+  "settings": {
+    "sortOrder": "TITLE",
+    "sortDirection": "DEFAULT",
+    "replayGainMode": "TRACK",
+    "smartShuffleSimilarity": "BALANCED",
+    "autoPlayOnHeadset": false,
+    "favoritesOnly": false,
+    "minRating": null,
+    "minDurationSeconds": 30,
+    "excludedFolders": ["Music/Recordings/"]
+  }
+}

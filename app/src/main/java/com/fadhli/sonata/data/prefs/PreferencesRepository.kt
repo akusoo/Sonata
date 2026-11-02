@@ -10,6 +10,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.fadhli.sonata.data.backup.BackupPreferences
+import com.fadhli.sonata.data.backup.BackupSettings
 import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.data.library.LibraryFilter
 import com.fadhli.sonata.playback.RepeatMode
@@ -34,7 +36,7 @@ import kotlinx.coroutines.flow.map
  */
 class PreferencesRepository(
     private val dataStore: DataStore<Preferences>,
-) {
+) : BackupPreferences {
 
     constructor(context: Context) : this(context.sonataDataStore)
 
@@ -153,6 +155,53 @@ class PreferencesRepository(
 
     suspend fun setAutoPlayOnHeadset(enabled: Boolean) {
         dataStore.edit { preferences -> preferences[KEY_AUTO_PLAY_ON_HEADSET] = enabled }
+    }
+
+    /** The user-chosen settings a backup carries (i99); queue and last position are deliberately not included. */
+    override suspend fun snapshot(): BackupSettings {
+        val preferences = dataStore.data.first()
+        return BackupSettings(
+            sortOrder = sortOrder.first().name,
+            sortDirection = sortDirection.first().name,
+            replayGainMode = replayGainMode.first().name,
+            smartShuffleSimilarity = smartShuffleSimilarity.first().name,
+            autoPlayOnHeadset = preferences[KEY_AUTO_PLAY_ON_HEADSET] ?: false,
+            favoritesOnly = preferences[KEY_FAVORITES_ONLY] ?: false,
+            minRating = preferences[KEY_MIN_RATING]?.takeIf { it in 1..5 },
+            minDurationSeconds = preferences[KEY_MIN_DURATION_SECONDS] ?: DEFAULT_MIN_DURATION_SECONDS,
+            excludedFolders = (preferences[KEY_EXCLUDED_FOLDERS] ?: emptySet()).sorted(),
+        )
+    }
+
+    /**
+     * Applies [settings] in ONE [DataStore.edit]. A null field, an unknown enum name, or a non-null but
+     * out-of-range value (a rating outside 1..5, a negative minimum length) leaves that setting as it is; an
+     * empty block (a file with no settings) changes nothing. The exception is [BackupSettings.minRating]: in a
+     * block that has settings, a null rating turns the minimum-rating filter off, because that is what a
+     * snapshot with the filter off holds. [BackupSettings.excludedFolders] is always replaced, an empty list
+     * clearing it.
+     */
+    override suspend fun restore(settings: BackupSettings) {
+        if (settings.isEmpty()) return
+        dataStore.edit { preferences ->
+            settings.sortOrder?.let { name -> runCatching { SortOrder.valueOf(name) }.getOrNull() }
+                ?.let { preferences[KEY_SORT_ORDER] = it.name }
+            settings.sortDirection?.let { name -> runCatching { SortDirection.valueOf(name) }.getOrNull() }
+                ?.let { preferences[KEY_SORT_DIRECTION] = it.name }
+            settings.replayGainMode?.let { name -> runCatching { ReplayGainMode.valueOf(name) }.getOrNull() }
+                ?.let { preferences[KEY_REPLAY_GAIN_MODE] = it.name }
+            settings.smartShuffleSimilarity?.let { name -> runCatching { SmartShuffleSimilarity.valueOf(name) }.getOrNull() }
+                ?.let { preferences[KEY_SMART_SHUFFLE_SIMILARITY] = it.name }
+            settings.autoPlayOnHeadset?.let { preferences[KEY_AUTO_PLAY_ON_HEADSET] = it }
+            settings.favoritesOnly?.let { preferences[KEY_FAVORITES_ONLY] = it }
+            // A null rating means the filter is off in the snapshot; an out-of-range one is left alone.
+            when (val minRating = settings.minRating) {
+                null -> preferences.remove(KEY_MIN_RATING)
+                in 1..5 -> preferences[KEY_MIN_RATING] = minRating
+            }
+            settings.minDurationSeconds?.takeIf { it >= 0 }?.let { preferences[KEY_MIN_DURATION_SECONDS] = it }
+            preferences[KEY_EXCLUDED_FOLDERS] = settings.excludedFolders.toSet()
+        }
     }
 
     /**

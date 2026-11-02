@@ -530,6 +530,41 @@
     <string name="auto_collection_row_description">%1$s, %2$s</string>
     <!-- Collection page meta, e.g. "24 tracks · 1h 40m"; 1$ = track count, 2$ = duration -->
     <string name="detail_auto_meta">%1$s · %2$s</string>
+
+    <!-- i99: Settings Data section (backup and restore). Indonesian, like the other recent settings copy. -->
+    <string name="settings_section_data">Data</string>
+    <string name="settings_label_create_backup">Buat cadangan</string>
+    <string name="settings_label_restore_backup">Pulihkan</string>
+    <!-- Restore preview dialog: one line per kind, 1$ = matched, 2$ = not found. -->
+    <string name="backup_dialog_title">pulihkan cadangan</string>
+    <string name="backup_preview_favorites">Favorit: %1$d cocok, %2$d tidak ditemukan</string>
+    <!-- 1$ = playlists in the file, 2$ = their songs matched, 3$ = their songs not found. -->
+    <string name="backup_preview_playlists">Playlist: %1$d, lagunya %2$d cocok, %3$d tidak ditemukan</string>
+    <string name="backup_preview_ratings">Rating: %1$d cocok, %2$d tidak ditemukan</string>
+    <string name="backup_preview_play_counts">Hitungan putar: %1$d cocok, %2$d tidak ditemukan</string>
+    <string name="backup_preview_listens">Riwayat dengar: %1$d cocok, %2$d tidak ditemukan</string>
+    <string name="backup_preview_settings">Pengaturan dari file ini juga akan diterapkan.</string>
+    <string name="backup_preview_note">Lagu yang tidak ada di HP ini dilewati. Salin musiknya, lalu pulihkan lagi untuk melengkapi. Belum ada yang berubah sampai kamu memilih.</string>
+    <string name="backup_preview_merge">Gabung</string>
+    <string name="backup_preview_replace">Ganti</string>
+    <string name="backup_cancel">Batal</string>
+    <!-- Replace confirmation: names everything the replace deletes before it fills the data from the file. -->
+    <string name="backup_replace_title">ganti semua data</string>
+    <string name="backup_replace_deletes">Favorit, playlist, rating, hitungan putar, dan riwayat dengar di HP ini akan dihapus.</string>
+    <string name="backup_replace_refill">Lalu semuanya diisi dari cadangan, dan pengaturan juga diganti. Tindakan ini tidak bisa dibatalkan.</string>
+    <string name="backup_replace_confirm">Ganti</string>
+    <string name="backup_reading_caption">membaca file cadangan…</string>
+    <string name="backup_restoring_caption">memulihkan cadangan…</string>
+    <!-- Snackbar messages. -->
+    <string name="backup_exported">Cadangan disimpan</string>
+    <string name="backup_export_failed">Cadangan tidak bisa disimpan</string>
+    <string name="backup_restored_merge">Cadangan digabung ke data yang ada</string>
+    <string name="backup_restored_replace">Data diganti dengan isi cadangan</string>
+    <string name="backup_preview_failed_not_backup">Ini bukan file cadangan Sonata</string>
+    <string name="backup_preview_failed_newer_version">File ini dibuat oleh versi Sonata yang lebih baru. Perbarui app untuk memulihkannya.</string>
+    <string name="backup_preview_failed_malformed">File cadangan rusak dan tidak bisa dibaca</string>
+    <string name="backup_restore_failed">Cadangan tidak bisa dipulihkan. Tidak ada data yang berubah.</string>
+
     <!-- Crash report dialog (i97-b): shown once, on the next start after a crash. English, like the rest of the copy. -->
     <string name="crash_report_title">Sonata stopped unexpectedly</string>
     <string name="crash_report_body">A crash report was saved on this phone. Copy it and send it to Fadli. It holds no song titles, playlist names or file paths.</string>

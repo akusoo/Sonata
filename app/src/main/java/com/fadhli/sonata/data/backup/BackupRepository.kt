@@ -170,7 +170,7 @@ class BackupRepository(
 
     private suspend fun restoreRatings(preview: BackupPreview) {
         val rows = preview.data.ratings.mapNotNull { r ->
-            preview.resolved[r.ref]?.let { RatingEntity(it, r.rating, r.updatedAt) }
+            if (r.rating !in 1..5) null else preview.resolved[r.ref]?.let { RatingEntity(it, r.rating, r.updatedAt) }
         }
         database.ratingDao().insertAllIgnoringExisting(rows)
     }

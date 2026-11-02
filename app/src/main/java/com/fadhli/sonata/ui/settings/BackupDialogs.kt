@@ -79,7 +79,9 @@ internal fun BackupPreviewSurface(
         confirmLabel = stringResource(R.string.backup_preview_merge),
         onDismissRequest = onCancel,
         onConfirm = onMerge,
-        secondaryLabel = stringResource(R.string.backup_preview_replace),
+        // No song matched (empty or unscanned library): "Ganti" would wipe the data and restore nothing, so hide it.
+        secondaryLabel = if (preview.tracks.matched == 0 && preview.tracks.notFound > 0) null
+        else stringResource(R.string.backup_preview_replace),
         secondaryStyle = UnderlineButtonStyle.Destructive,
         onSecondary = onReplace,
         content = { BackupPreviewContent(preview) },

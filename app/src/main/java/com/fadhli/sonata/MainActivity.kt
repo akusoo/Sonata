@@ -82,6 +82,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.fadhli.sonata.diagnostics.AndroidDeviceInfoProvider
 import com.fadhli.sonata.ui.common.rememberSystemEqualizerAvailable
+import com.fadhli.sonata.ui.crash.CrashReportDialog
+import com.fadhli.sonata.ui.crash.CrashReportViewModel
 import com.fadhli.sonata.ui.library.LibraryCollectionsViewModel
 import com.fadhli.sonata.ui.library.LibraryScreen
 import com.fadhli.sonata.ui.library.LibraryUiState
@@ -164,6 +166,7 @@ import com.fadhli.sonata.data.library.TrackDetails
 import com.fadhli.sonata.data.library.primaryArtistId
 import com.fadhli.sonata.data.model.Track
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.fadhli.sonata.ui.playlist.AddToPlaylistSheetContent
 import com.fadhli.sonata.ui.playlist.AddToPlaylistViewModel
 import com.fadhli.sonata.ui.playlist.PlaylistDetailScreen
@@ -296,6 +299,15 @@ class MainActivity : ComponentActivity() {
                     lifecycleOwner.lifecycle.addObserver(observer)
                     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                 }
+
+                // Stopped-unexpectedly dialog (i97-b). The report is read once per process start, on the IO dispatcher.
+                // loadOnce keeps a rotation (a new composition) from reading again: the store was already emptied,
+                // and that would wipe the report the ViewModel is still holding.
+                val crashReportViewModel: CrashReportViewModel = viewModel(
+                    factory = CrashReportViewModel.Factory(app.crashReportStore),
+                )
+                val crashReport by crashReportViewModel.report.collectAsStateWithLifecycle()
+                LaunchedEffect(Unit) { crashReportViewModel.loadOnce() }
 
                 Surface(modifier = Modifier.fillMaxSize()) {
                     when (val state = uiState) {
@@ -1227,6 +1239,20 @@ class MainActivity : ComponentActivity() {
                                 launcher.launch(permission)
                             },
                             onOpenSettingsClick = { openAppSettings() },
+                        )
+                    }
+
+                    // "Sonata stopped unexpectedly" (i97-b): over whichever screen is showing, the permission one included.
+                    // The window is a Dialog, so its place in this tree does not matter for layering.
+                    crashReport?.let { text ->
+                        CrashReportDialog(
+                            report = text,
+                            onCopy = {
+                                getSystemService(ClipboardManager::class.java).setPrimaryClip(
+                                    ClipData.newPlainText(getString(R.string.crash_report_clip_label), text),
+                                )
+                            },
+                            onClose = crashReportViewModel::onDismiss,
                         )
                     }
                 }

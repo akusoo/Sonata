@@ -48,6 +48,7 @@ class SettingsSectionsTest {
             SettingsRow.Info(SettingsLabel.APP_NAME, "Sonata"),
             SettingsRow.Info(SettingsLabel.VERSION_NAME, "0.2.31"),
             SettingsRow.Info(SettingsLabel.VERSION_CODE, "131"),
+            SettingsRow.CopyDeviceInfo,
         ).inOrder()
     }
 
@@ -60,6 +61,7 @@ class SettingsSectionsTest {
             SettingsRow.Info(SettingsLabel.APP_NAME, "Sonata"),
             SettingsRow.Info(SettingsLabel.VERSION_NAME, "0.2.7"),
             SettingsRow.Info(SettingsLabel.VERSION_CODE, "107"),
+            SettingsRow.CopyDeviceInfo,
         ).inOrder()
     }
 

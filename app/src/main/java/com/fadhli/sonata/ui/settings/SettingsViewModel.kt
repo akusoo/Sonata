@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewModelScope
 import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
+import com.fadhli.sonata.diagnostics.DeviceInfoProvider
+import com.fadhli.sonata.diagnostics.SettingsSnapshot
+import com.fadhli.sonata.diagnostics.formatDeviceInfoReport
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
@@ -47,9 +50,31 @@ class SettingsViewModel(
     listenRepository: ListenRepository,
     private val preferencesRepository: PreferencesRepository,
     equalizerAvailable: Boolean = false,
+    private val deviceInfoProvider: DeviceInfoProvider = DeviceInfoProvider { error("no device info provider") },
 ) : ViewModel() {
 
     private val version: AppVersion = versionProvider.appVersion()
+
+    /**
+     * The "Salin info perangkat" text (i98): device block plus the settings currently shown. Built from the latest
+     * [uiState] (the screen collects it), so it matches what the rows show. Counts only; no paths or titles.
+     */
+    fun deviceInfoReport(): String {
+        val rows = uiState.value.sections.flatMap { it.rows }
+        return formatDeviceInfoReport(
+            deviceInfoProvider.deviceInfo(),
+            SettingsSnapshot(
+                trackCount = rows.filterIsInstance<SettingsRow.TrackCount>().firstOrNull()?.count,
+                replayGainMode = rows.filterIsInstance<SettingsRow.VolumeNormalization>().firstOrNull()?.mode
+                    ?: ReplayGainMode.TRACK,
+                minDurationSeconds = rows.filterIsInstance<SettingsRow.MinimumLength>().firstOrNull()?.seconds
+                    ?: DEFAULT_MIN_DURATION_SECONDS,
+                excludedFolderCount = rows.filterIsInstance<SettingsRow.ExcludedFolders>().firstOrNull()?.count ?: 0,
+                smartShuffleSimilarity = rows.filterIsInstance<SettingsRow.SmartShuffle>().firstOrNull()?.similarity
+                    ?: SmartShuffleSimilarity.BALANCED,
+            ),
+        )
+    }
 
     /** Saves the ReplayGain mode chosen in the volume normalization sheet (i49-b). */
     fun onVolumeNormalizationSelected(mode: ReplayGainMode) {
@@ -153,6 +178,7 @@ class SettingsViewModel(
         private val listenRepository: ListenRepository,
         private val preferencesRepository: PreferencesRepository,
         private val equalizerAvailable: Boolean = false,
+        private val deviceInfoProvider: DeviceInfoProvider = DeviceInfoProvider { error("no device info provider") },
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
@@ -162,6 +188,7 @@ class SettingsViewModel(
                 listenRepository,
                 preferencesRepository,
                 equalizerAvailable,
+                deviceInfoProvider,
             ) as T
         }
     }

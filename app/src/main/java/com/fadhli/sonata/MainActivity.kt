@@ -1,5 +1,7 @@
 package com.fadhli.sonata
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContentResolver
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -78,6 +80,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.fadhli.sonata.diagnostics.AndroidDeviceInfoProvider
 import com.fadhli.sonata.ui.common.rememberSystemEqualizerAvailable
 import com.fadhli.sonata.ui.library.LibraryCollectionsViewModel
 import com.fadhli.sonata.ui.library.LibraryScreen
@@ -655,8 +658,10 @@ class MainActivity : ComponentActivity() {
                                                 app.listenRepository,
                                                 app.preferencesRepository,
                                                 equalizerAvailable,
+                                                AndroidDeviceInfoProvider(PackageVersionProvider(app)),
                                             ),
                                         )
+                                        val settingsScope = rememberCoroutineScope()
                                         val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
                                         val rescanInProgress by app.libraryRescanCoordinator.isRescanning
                                             .collectAsStateWithLifecycle()
@@ -669,6 +674,21 @@ class MainActivity : ComponentActivity() {
                                             onVolumeNormalizationSelected = settingsViewModel::onVolumeNormalizationSelected,
                                             onHeadsetAutoPlayToggled = settingsViewModel::onHeadsetAutoPlayToggled,
                                             onSmartShuffleSimilarityChosen = settingsViewModel::onSmartShuffleSimilarityChosen,
+                                            onCopyDeviceInfo = {
+                                                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                                                clipboard.setPrimaryClip(
+                                                    ClipData.newPlainText(
+                                                        resources.getString(R.string.settings_device_info_clip_label),
+                                                        settingsViewModel.deviceInfoReport(),
+                                                    ),
+                                                )
+                                                settingsScope.launch {
+                                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                                    snackbarHostState.showSnackbar(
+                                                        resources.getString(R.string.settings_device_info_copied),
+                                                    )
+                                                }
+                                            },
                                             onExcludedFoldersClick = {
                                                 navController.navigate(ROUTE_EXCLUDED_FOLDERS) { launchSingleTop = true }
                                             },

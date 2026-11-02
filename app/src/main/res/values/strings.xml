@@ -356,6 +356,9 @@
         <item quantity="other">%d plays</item>
     </plurals>
     <string name="settings_label_rescan">Rescan library</string>
+    <string name="settings_label_copy_device_info">Salin info perangkat</string>
+    <string name="settings_device_info_copied">Info perangkat disalin</string>
+    <string name="settings_device_info_clip_label">Info perangkat Sonata</string>
     <string name="header_title_licenses">Licenses</string>
     <string name="back_link_settings">‹ settings</string>
     <string name="back_link_licenses">‹ licenses</string>

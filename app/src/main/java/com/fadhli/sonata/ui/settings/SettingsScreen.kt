@@ -50,7 +50,8 @@ import com.fadhli.sonata.ui.theme.SonataTheme
  * [onListeningHistoryClick], which opens the stats page. The "play on headphones" row (i51-b) is a tap-to-flip
  * value row: each tap calls [onHeadsetAutoPlayToggled], which saves the opposite value. The smart shuffle row (i67-b)
  * opens [SmartShuffleSheet] the same way as the normalization row; its choice goes out through
- * [onSmartShuffleSimilarityChosen].
+ * [onSmartShuffleSimilarityChosen]. The "copy device info" row (i98) calls [onCopyDeviceInfo]; the caller owns the
+ * clipboard and the snackbar.
  */
 @Composable
 fun SettingsScreen(
@@ -64,7 +65,7 @@ fun SettingsScreen(
     onListeningHistoryClick: () -> Unit = {},
     onHeadsetAutoPlayToggled: () -> Unit = {},
     onSmartShuffleSimilarityChosen: (SmartShuffleSimilarity) -> Unit = {},
-
+    onCopyDeviceInfo: () -> Unit = {},
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -111,6 +112,7 @@ fun SettingsScreen(
                         onListeningHistory = onListeningHistoryClick,
                         onHeadsetAutoPlay = onHeadsetAutoPlayToggled,
                         onSmartShuffle = { smartShuffleSheetOpen = true },
+                        onCopyDeviceInfo = onCopyDeviceInfo,
                     )
                 }
             }
@@ -153,6 +155,7 @@ private fun SettingsRowItem(
     onListeningHistory: () -> Unit,
     onHeadsetAutoPlay: () -> Unit,
     onSmartShuffle: () -> Unit,
+    onCopyDeviceInfo: () -> Unit,
 ) {
     val valueStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     when (row) {
@@ -305,6 +308,11 @@ private fun SettingsRowItem(
                 )
             },
         )
+        SettingsRow.CopyDeviceInfo -> LedgerRow(
+            title = stringResource(R.string.settings_label_copy_device_info),
+            onClick = onCopyDeviceInfo,
+            showDivider = showDivider,
+        )
         SettingsRow.Rescan -> {
             // Same label column as the other rows (no leading icon). Inert while a scan runs; the secondary line says why.
             LedgerRow(
@@ -323,6 +331,7 @@ private fun SettingsRow.stableKey(): String = when (this) {
     is SettingsRow.TrackCount -> "track-count"
     is SettingsRow.ListenedPlays -> "listened-plays"
     SettingsRow.Rescan -> "rescan"
+    SettingsRow.CopyDeviceInfo -> "copy-device-info"
     SettingsRow.Licenses -> "licenses"
     SettingsRow.Equalizer -> "equalizer"
     is SettingsRow.VolumeNormalization -> "volume-normalization"

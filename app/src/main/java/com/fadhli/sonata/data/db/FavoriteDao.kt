@@ -46,4 +46,18 @@ interface FavoriteDao {
             addFavorite(FavoriteEntity(trackId, addedAt))
         }
     }
+
+    /** Every favorite, newest first. Re-emits on change (backup export, i99). */
+    @Query("SELECT * FROM favorites ORDER BY addedAt DESC")
+    fun all(): Flow<List<FavoriteEntity>>
+
+    @Query("SELECT * FROM favorites")
+    suspend fun allOnce(): List<FavoriteEntity>
+
+    /** Inserts rows whose track is not favorited yet; an existing row (and its `addedAt`) is kept (backup merge, i99). */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAllIgnoringExisting(favorites: List<FavoriteEntity>)
+
+    @Query("DELETE FROM favorites")
+    suspend fun deleteAll()
 }

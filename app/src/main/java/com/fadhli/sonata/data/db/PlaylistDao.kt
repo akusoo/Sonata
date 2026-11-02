@@ -140,6 +140,10 @@ interface PlaylistDao {
         deletePlaylistTracks(playlistId)
         insertPlaylistTracks(trackIds.mapIndexed { index, trackId -> PlaylistTrackEntity(playlistId, trackId, index) })
     }
+
+    /** Deletes every playlist; the `ON DELETE CASCADE` removes all membership rows too (backup replace, i99). */
+    @Query("DELETE FROM playlists")
+    suspend fun deleteAllPlaylists()
 }
 
 /** One row of [PlaylistDao.playlistTrackCounts]: a playlist id and how many track entries it has. */

@@ -66,4 +66,14 @@ interface ListenDao {
     /** Every row including skips, newest first (skip signals, backup). */
     @Query("SELECT * FROM listens ORDER BY startedAt DESC, id DESC")
     fun allPlaysNewestFirst(): Flow<List<ListenEntity>>
+
+    /** Every row including skips (backup, i99), one-shot. */
+    @Query("SELECT * FROM listens")
+    suspend fun allOnce(): List<ListenEntity>
+
+    @Insert
+    suspend fun insertAll(entities: List<ListenEntity>)
+
+    @Query("DELETE FROM listens")
+    suspend fun deleteAll()
 }

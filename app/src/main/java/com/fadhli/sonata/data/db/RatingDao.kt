@@ -28,4 +28,14 @@ interface RatingDao {
     /** Every stored rating, in no particular order. Re-emits on change. */
     @Query("SELECT * FROM ratings")
     fun all(): Flow<List<RatingEntity>>
+
+    @Query("SELECT * FROM ratings")
+    suspend fun allOnce(): List<RatingEntity>
+
+    /** Inserts rows whose track is not rated yet; an existing rating wins (backup merge, i99). */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAllIgnoringExisting(ratings: List<RatingEntity>)
+
+    @Query("DELETE FROM ratings")
+    suspend fun deleteAll()
 }

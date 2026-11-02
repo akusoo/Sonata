@@ -29,4 +29,14 @@ interface PlayCountDao {
     suspend fun recordTap(trackId: Long, at: Long) {
         if (increment(trackId, at) == 0) insert(PlayCountEntity(trackId, count = 1, lastTappedAt = at))
     }
+
+    @Query("SELECT * FROM play_counts")
+    suspend fun allOnce(): List<PlayCountEntity>
+
+    /** Inserts or replaces by track id (backup restore, i99); the caller decides the values. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<PlayCountEntity>)
+
+    @Query("DELETE FROM play_counts")
+    suspend fun deleteAll()
 }

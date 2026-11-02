@@ -48,7 +48,7 @@ abstract class SonataDatabase : RoomDatabase() {
     abstract fun ratingDao(): RatingDao
 
     companion object {
-        /** The schema version, the single number the `@Database` annotation and the device-info report share (i98). */
+        /** The schema version: shared by the `@Database` annotation, the device-info report (i98) and the crash report (i97) so they cannot drift. */
         const val VERSION = 5
 
         private const val DATABASE_NAME = "sonata.db"

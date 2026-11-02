@@ -7,7 +7,14 @@ import android.os.Environment
 import androidx.core.content.ContextCompat
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import androidx.core.content.pm.PackageInfoCompat
+import android.os.Build
+import com.fadhli.sonata.data.crash.CrashEnvironment
+import com.fadhli.sonata.data.crash.CrashHandler
+import com.fadhli.sonata.data.crash.CrashReportStore
 import com.fadhli.sonata.data.db.SonataDatabase
+import java.io.File
+import java.time.ZonedDateTime
 import com.fadhli.sonata.data.favorites.FavoriteRepository
 import com.fadhli.sonata.data.library.LibraryRescanner
 import com.fadhli.sonata.data.library.MediaLibraryRepository
@@ -73,6 +80,9 @@ import kotlinx.coroutines.launch
  *    last-played state), so it's constructed first.
  */
 class SonataApplication : Application() {
+
+    /** The one stored crash report (i97-a); read and cleared by the crash dialog (i97-b). */
+    val crashReportStore: CrashReportStore by lazy { CrashReportStore(File(noBackupFilesDir, "crash")) }
 
     val mediaLibraryRepository: MediaLibraryRepository by lazy {
         MediaLibraryRepository(applicationContext, libraryFilter = preferencesRepository.libraryFilter)
@@ -210,6 +220,8 @@ class SonataApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // First, before anything else is built, so a crash during the rest of startup is captured too.
+        CrashHandler.install(crashReportStore, ::crashEnvironment, ZonedDateTime::now)
         playbackController.connect()
         // The one place a deliberate track tap becomes a play count (see PlaybackController.playQueue).
         playbackController.onUserPick = { track ->
@@ -232,5 +244,19 @@ class SonataApplication : Application() {
                 }
                 .build()
         }
+    }
+
+    /** Read at crash time only; no heavy objects involved. */
+    private fun crashEnvironment(): CrashEnvironment {
+        val info = packageManager.getPackageInfo(packageName, 0)
+        return CrashEnvironment(
+            versionName = info.versionName ?: "unknown",
+            versionCode = PackageInfoCompat.getLongVersionCode(info),
+            manufacturer = Build.MANUFACTURER,
+            model = Build.MODEL,
+            androidRelease = Build.VERSION.RELEASE,
+            sdkInt = Build.VERSION.SDK_INT,
+            databaseVersion = SonataDatabase.VERSION,
+        )
     }
 }

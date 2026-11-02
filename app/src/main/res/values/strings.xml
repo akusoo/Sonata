@@ -564,4 +564,13 @@
     <string name="backup_preview_failed_newer_version">File ini dibuat oleh versi Sonata yang lebih baru. Perbarui app untuk memulihkannya.</string>
     <string name="backup_preview_failed_malformed">File cadangan rusak dan tidak bisa dibaca</string>
     <string name="backup_restore_failed">Cadangan tidak bisa dipulihkan. Tidak ada data yang berubah.</string>
+
+    <!-- Crash report dialog (i97-b): shown once, on the next start after a crash. English, like the rest of the copy. -->
+    <string name="crash_report_title">Sonata stopped unexpectedly</string>
+    <string name="crash_report_body">A crash report was saved on this phone. Copy it and send it to Fadli. It holds no song titles, playlist names or file paths.</string>
+    <string name="crash_report_copy">copy</string>
+    <string name="crash_report_copied">copied</string>
+    <string name="crash_report_close">close</string>
+    <!-- Label on the clipboard entry the crash report is copied under. -->
+    <string name="crash_report_clip_label">Sonata crash report</string>
 </resources>

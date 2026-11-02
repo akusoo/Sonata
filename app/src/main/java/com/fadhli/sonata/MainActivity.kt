@@ -80,6 +80,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.fadhli.sonata.diagnostics.AndroidDeviceInfoProvider
 import com.fadhli.sonata.ui.common.rememberSystemEqualizerAvailable
 import com.fadhli.sonata.ui.library.LibraryCollectionsViewModel
 import com.fadhli.sonata.ui.library.LibraryScreen
@@ -139,7 +140,6 @@ import com.fadhli.sonata.ui.settings.ExcludedFoldersScreen
 import com.fadhli.sonata.ui.settings.ExcludedFoldersViewModel
 import com.fadhli.sonata.ui.settings.LicensesScreen
 import com.fadhli.sonata.ui.settings.OpenSourceLicenses
-import com.fadhli.sonata.diagnostics.AndroidDeviceInfoProvider
 import com.fadhli.sonata.ui.settings.PackageVersionProvider
 import com.fadhli.sonata.ui.settings.SettingsScreen
 import com.fadhli.sonata.ui.settings.SettingsViewModel

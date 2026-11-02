@@ -239,6 +239,8 @@ Settings is a `ScreenHeader.Back` route (`ROUTE_SETTINGS`) reached from the "set
 
 The Audio section is always present (i49-b): its first row is `SettingsRow.VolumeNormalization(mode)` (ReplayGain off / track / album from `PreferencesRepository.replayGainMode`, TRACK until the store answers), then the system equalizer row only when a panel exists. The row's value is the trailing short label; tapping it opens `ui/sheets/VolumeNormalizationSheet` (a `BottomSheetFrame` with `OptionRow` choices, the same pattern as the minimum-length sheet, no `DropdownMenu`). Choosing a mode calls `SettingsViewModel.onVolumeNormalizationSelected`, which writes the store; the row follows the store's flow, not the tap.
 
+The last About row is `SettingsRow.CopyDeviceInfo` (i98, "Salin info perangkat"). `SettingsViewModel.deviceInfoReport()` builds the text from the rows currently shown plus a `DeviceInfoProvider` (production: `AndroidDeviceInfoProvider`, reads `Build.*`); `MainActivity` owns the clipboard write and the snackbar. The text format lives only in `diagnostics/DeviceInfoText.kt`: `formatDeviceBlock` (four lines: app version, database version, phone, Android) is the shared block, and the crash report (#97) must reuse it rather than define a second format. Counts only, never titles or paths.
+
 ### Licenses (i15-b, `ui/settings/`)
 
 The Licenses screen is a `ScreenHeader.Back` route (`ROUTE_LICENSES`, back link to Settings), reached from the "Open-source licenses" section's "Licenses" row (`SettingsRow.Licenses`). Its rows come from `OpenSourceLicenses.entries`: a hand-maintained, checked-in list, no Gradle plugin. A JVM drift guard (`OpenSourceLicensesTest`) fails if an `implementation(libs.…)` alias in `app/build.gradle.kts` is not covered by an entry (`covers`, exact or `prefix.*`), or if an entry's license text is missing. Adding a dependency means adding it to an entry in the same change.
@@ -259,6 +261,7 @@ The automatic collections (recently added, never played, most played) share one 
 com.fadhli.sonata/
   SonataApplication.kt
   MainActivity.kt
+  diagnostics/      # device-info text (formatDeviceBlock shared with the crash report), Build.* provider
   ui/
     theme/          # SonataTheme, color/type — fixed Concept C light theme, no dynamic color
     permission/      # runtime READ_MEDIA_AUDIO/READ_EXTERNAL_STORAGE gate

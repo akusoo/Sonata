@@ -32,6 +32,18 @@ class CrashReportViewModel(
     /** The report to show, or null when there is nothing to show. */
     val report: StateFlow<String?> = _report.asStateFlow()
 
+    private var requested = false
+
+    /**
+     * Calls [load] the first time only. The flag lives here, not in saved state: this ViewModel survives rotation
+     * (so the second composition must not read again) but not process death (a fresh start must read).
+     */
+    fun loadOnce() {
+        if (requested) return
+        requested = true
+        load()
+    }
+
     /**
      * Reads the stored report (if any), deletes its file, and exposes its text. A read that fails (an unreadable file)
      * exposes nothing rather than crashing the app that is trying to report a crash.

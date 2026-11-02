@@ -301,19 +301,13 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // Stopped-unexpectedly dialog (i97-b). The report is read once per process start, on the IO dispatcher.
-                // The flag is saved, not remembered, so a rotation (a new composition) does not read again: the store
-                // was already emptied, and that would wipe the report the ViewModel is still holding.
+                // loadOnce keeps a rotation (a new composition) from reading again: the store was already emptied,
+                // and that would wipe the report the ViewModel is still holding.
                 val crashReportViewModel: CrashReportViewModel = viewModel(
                     factory = CrashReportViewModel.Factory(app.crashReportStore),
                 )
                 val crashReport by crashReportViewModel.report.collectAsStateWithLifecycle()
-                var crashReportRequested by rememberSaveable { mutableStateOf(false) }
-                LaunchedEffect(Unit) {
-                    if (!crashReportRequested) {
-                        crashReportRequested = true
-                        crashReportViewModel.load()
-                    }
-                }
+                LaunchedEffect(Unit) { crashReportViewModel.loadOnce() }
 
                 Surface(modifier = Modifier.fillMaxSize()) {
                     when (val state = uiState) {

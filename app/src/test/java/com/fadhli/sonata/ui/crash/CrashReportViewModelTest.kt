@@ -116,4 +116,21 @@ class CrashReportViewModelTest {
 
         verify(exactly = 1) { store.delete() }
     }
+
+    @Test
+    fun `loadOnce reads the store only on the first call`() = runTest(mainDispatcherRule.dispatcher) {
+        val store = mockk<CrashReportStore>(relaxed = true) {
+            every { read() } returnsMany listOf(sampleReport, null)
+        }
+        val viewModel = viewModel(store)
+
+        viewModel.loadOnce()
+        testScheduler.advanceUntilIdle()
+        viewModel.loadOnce()
+        testScheduler.advanceUntilIdle()
+
+        assertThat(viewModel.report.value).isEqualTo(sampleReport)
+        verify(exactly = 1) { store.read() }
+        verify(exactly = 1) { store.delete() }
+    }
 }

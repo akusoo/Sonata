@@ -86,6 +86,7 @@ class SettingsViewModelTest {
                 SettingsRow.Info(SettingsLabel.APP_NAME, "Sonata"),
                 SettingsRow.Info(SettingsLabel.VERSION_NAME, "0.2.31"),
                 SettingsRow.Info(SettingsLabel.VERSION_CODE, "131"),
+                SettingsRow.CopyDeviceInfo,
             ).inOrder()
             cancelAndIgnoreRemainingEvents()
         }
@@ -691,6 +692,74 @@ class SettingsViewModelTest {
             advanceUntilIdle()
             assertThat(smartShuffleRowOf(expectMostRecentItem()))
                 .isEqualTo(SettingsRow.SmartShuffle(SmartShuffleSimilarity.STRICT))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // --- i98: "Salin info perangkat" text from the saved settings ---
+
+    private val fakeDevice = com.fadhli.sonata.diagnostics.DeviceInfo(
+        versionName = "0.2.31",
+        versionCode = 131L,
+        databaseVersion = 5,
+        manufacturer = "samsung",
+        model = "SM-A525F",
+        androidRelease = "14",
+        sdkInt = 34,
+    )
+
+    @Test
+    fun deviceInfoReport_carriesTheSavedSettingsAndTheDeviceFromTheProvider() = runTest(mainDispatcherRule.dispatcher) {
+        val library = mockk<MediaLibraryRepository> { every { tracks() } returns flowOf(fakeTracks(7)) }
+        val viewModel = SettingsViewModel(
+            library,
+            versionProvider,
+            listenRepository(),
+            preferencesFake(
+                minDuration = MutableStateFlow(60),
+                excluded = MutableStateFlow(setOf("/storage/emulated/0/Secret", "/storage/emulated/0/Podcasts")),
+                replayGain = MutableStateFlow(ReplayGainMode.ALBUM),
+                similarity = MutableStateFlow(SmartShuffleSimilarity.FREE),
+            ),
+            deviceInfoProvider = com.fadhli.sonata.diagnostics.DeviceInfoProvider { fakeDevice },
+        )
+
+        viewModel.uiState.test {
+            advanceUntilIdle()
+            expectMostRecentItem()
+            assertThat(viewModel.deviceInfoReport()).isEqualTo(
+                """
+                Sonata 0.2.31 (131)
+                Database: v5
+                HP: samsung SM-A525F
+                Android: 14 (API 34)
+                Lagu terdeteksi: 7
+                ReplayGain: ALBUM
+                Durasi minimum: 60 dtk
+                Folder dikecualikan: 2
+                Smart shuffle: FREE
+                """.trimIndent(),
+            )
+            assertThat(viewModel.deviceInfoReport()).doesNotContain("Secret")
+            assertThat(viewModel.deviceInfoReport()).doesNotContain("Title")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun deviceInfoReport_beforeTheLibraryAnswers_showsAQuestionMarkForTheCount() = runTest(mainDispatcherRule.dispatcher) {
+        val library = mockk<MediaLibraryRepository> { every { tracks() } returns MutableSharedFlow() }
+        val viewModel = SettingsViewModel(
+            library,
+            versionProvider,
+            listenRepository(),
+            preferencesFake(),
+            deviceInfoProvider = com.fadhli.sonata.diagnostics.DeviceInfoProvider { fakeDevice },
+        )
+        viewModel.uiState.test {
+            advanceUntilIdle()
+            expectMostRecentItem()
+            assertThat(viewModel.deviceInfoReport()).contains("Lagu terdeteksi: ?")
             cancelAndIgnoreRemainingEvents()
         }
     }

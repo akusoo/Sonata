@@ -18,7 +18,7 @@ import androidx.room.RoomDatabase
  */
 @Database(
     entities = [PlaylistEntity::class, PlaylistTrackEntity::class, FavoriteEntity::class, PlayCountEntity::class, ListenEntity::class, RatingEntity::class],
-    version = 5,
+    version = SonataDatabase.VERSION,
     // 1 -> 2: PlaylistEntity.pinnedAt (nullable, additive). Schema history
     // lives in app/schemas/ (1.json is the shipped v1 baseline, never edit
     // it). There is deliberately no fallbackToDestructiveMigration in
@@ -48,6 +48,9 @@ abstract class SonataDatabase : RoomDatabase() {
     abstract fun ratingDao(): RatingDao
 
     companion object {
+        /** The schema version, the single number the `@Database` annotation and the device-info report share (i98). */
+        const val VERSION = 5
+
         private const val DATABASE_NAME = "sonata.db"
 
         /** [name] is overridable only so the migration test opens a scratch file through this exact builder. */

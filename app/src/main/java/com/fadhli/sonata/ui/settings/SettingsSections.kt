@@ -26,6 +26,9 @@ sealed interface SettingsRow {
     /** Listened plays (i52, read-only). [count] is null while the history is still loading (a placeholder, not 0). */
     data class ListenedPlays(val count: Int?) : SettingsRow
 
+    /** Action row (i98): copies the device-info text (version, phone, Android, a few settings) to the clipboard. */
+    data object CopyDeviceInfo : SettingsRow
+
     /** Action row: rescan the library (same action as the Library screen's rescan, i14). */
     data object Rescan : SettingsRow
 
@@ -99,6 +102,7 @@ fun buildSettingsSections(
             SettingsRow.Info(SettingsLabel.APP_NAME, version.appName),
             SettingsRow.Info(SettingsLabel.VERSION_NAME, version.versionName),
             SettingsRow.Info(SettingsLabel.VERSION_CODE, version.versionCode.toString()),
+            SettingsRow.CopyDeviceInfo,
         ),
     ),
     SettingsSection(

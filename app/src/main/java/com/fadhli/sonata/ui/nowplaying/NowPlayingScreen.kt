@@ -1,5 +1,12 @@
 package com.fadhli.sonata.ui.nowplaying
 
+import androidx.compose.animation.core.animate
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import android.os.SystemClock
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.snap
@@ -36,9 +43,11 @@ import androidx.compose.runtime.LaunchedEffect
 import kotlin.math.cos
 import kotlin.math.PI
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -124,12 +133,21 @@ fun NowPlayingScreen(
     header: @Composable () -> Unit = {},
     onQueueClick: () -> Unit = {},
     onMoreClick: () -> Unit = {},
+    onDismiss: () -> Boolean = { false },
     modifier: Modifier = Modifier,
 ) {
     val animate = rememberAnimationsEnabled()
+    val dismissState = rememberDismissDrag(animate, onDismiss)
     val artSlide = rememberArtSlide(state.playback, animate)
     val wobblePhase = rememberWobblePhase(playing = state.playback.isPlaying)
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            // Swipe down to go back, same as the "< back" link. Content scrolls first; only the leftover downward
+            // drag (scroll already at the top) moves the screen. Offset is a layer property: draw phase only.
+            .nestedScroll(dismissState.connection)
+            .graphicsLayer { translationY = dismissState.visualOffsetPx },
+    ) {
         // The "< back" link (header slot) top left. The queue link that 3c-0 put top right
         // now lives in the queue / save row under the transport controls.
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -1065,5 +1083,66 @@ private fun NowPlayingScreenUnknownDurationPreview() {
             onRepeatClick = {},
             onToggleFavoriteClick = {},
         )
+    }
+}
+
+@Composable
+private fun rememberDismissDrag(animateOn: Boolean, onDismiss: () -> Boolean): DismissDragStateHolder {
+    val scope = rememberCoroutineScope()
+    val currentDismiss by rememberUpdatedState(onDismiss)
+    val density = LocalDensity.current
+    val config = LocalConfiguration.current
+    val minPx = with(density) { DISMISS_MIN_DISTANCE.toPx() }
+    val flingPx = with(density) { DISMISS_FLING_VELOCITY.toPx() }
+    val thresholdPx = dismissThresholdPx(with(density) { config.screenHeightDp.dp.toPx() }, minPx)
+    return remember(animateOn, thresholdPx, flingPx) {
+        DismissDragStateHolder(scope, animateOn, thresholdPx, flingPx) { currentDismiss() }
+    }
+}
+
+internal class DismissDragStateHolder(
+    private val scope: CoroutineScope,
+    private val animate: Boolean,
+    private val thresholdPx: Float,
+    private val flingPx: Float,
+    private val dismiss: () -> Boolean,
+) {
+    var offsetPx by mutableFloatStateOf(0f)
+        private set
+    /** What is drawn: the screen follows the finger only with system animations on. */
+    val visualOffsetPx: Float get() = if (animate) offsetPx else 0f
+    private var springJob: Job? = null
+    private var released = false
+
+    val connection = DismissNestedScroll(
+        onDrag = { delta ->
+            run {
+                released = false
+                springJob?.cancel()
+                val next = clampDismissDrag(offsetPx + delta)
+                val used = next - offsetPx
+                offsetPx = next
+                used
+            }
+        },
+        currentDrag = { offsetPx },
+        onRelease = { velocity -> release(velocity) },
+    )
+
+    private fun release(velocity: Float) {
+        // pre- and post-fling both report the same release; act once per gesture.
+        if (released) return
+        released = true
+        // Keep the offset on a dismiss: the nav pop-exit slide starts from where the finger left the screen (it adds
+        // to the drag instead of restarting from 0), so there is no jump.
+        if (shouldDismiss(offsetPx, velocity, thresholdPx, flingPx) && dismiss()) return
+        if (animate) {
+            springJob?.cancel()
+            springJob = scope.launch {
+                animate(offsetPx, 0f) { value, _ -> offsetPx = value }
+            }
+        } else {
+            offsetPx = 0f
+        }
     }
 }

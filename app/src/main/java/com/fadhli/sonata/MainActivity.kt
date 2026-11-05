@@ -35,6 +35,8 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -235,6 +237,9 @@ internal fun shouldShowMiniPlayer(currentRoute: String?, hasCurrentTrack: Boolea
  */
 internal fun screenBottomPadding(route: String?, scaffoldBottom: Dp, navigationBarBottom: Dp): Dp =
     if (route == ROUTE_NOW_PLAYING) navigationBarBottom else scaffoldBottom
+
+/** Status-bar inset from the `Scaffold`, applied by [screen] inside the animated layer. */
+private val LocalScreenTopPadding = compositionLocalOf { 0.dp }
 
 /** Now Playing sliding over the previous screen, which holds still underneath. */
 private const val NOW_PLAYING_SLIDE_MS = 420
@@ -536,12 +541,14 @@ class MainActivity : ComponentActivity() {
                                 val scaffoldBottom = innerPadding.calculateBottomPadding()
                                 val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                                 val animateNav = rememberAnimationsEnabled()
+                                // The top inset is applied inside each screen (see `screen`), not around the NavHost,
+                                // so ghost words that poke above a header stay inside the faded layer (i108).
+                                CompositionLocalProvider(LocalScreenTopPadding provides innerPadding.calculateTopPadding()) {
                                 NavHost(
                                     navController = navController,
                                     startDestination = ROUTE_LIBRARY,
                                     modifier = Modifier.padding(
                                         start = innerPadding.calculateStartPadding(layoutDirection),
-                                        top = innerPadding.calculateTopPadding(),
                                         end = innerPadding.calculateEndPadding(layoutDirection),
                                     ),
                                     enterTransition = {
@@ -1167,6 +1174,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
+                                }
                             }
 
                             // Track overflow sheet: hosted here (spans every screen above) because Library and
@@ -1349,7 +1357,12 @@ private fun NavGraphBuilder.screen(
 ) {
     composable(route, arguments) { entry ->
         val base = if (route == ROUTE_NOW_PLAYING) Modifier.background(MaterialTheme.colorScheme.background) else Modifier
-        Box(base.fillMaxSize().padding(bottom = screenBottomPadding(route, scaffoldBottom, navBarBottom))) {
+        Box(
+            base.fillMaxSize().padding(
+                top = LocalScreenTopPadding.current,
+                bottom = screenBottomPadding(route, scaffoldBottom, navBarBottom),
+            ),
+        ) {
             content(entry)
         }
     }

@@ -102,6 +102,7 @@ Order and parallelism are by file overlap: slices that touch `MainActivity`, `Li
 
 ### Autonomous changes
 
+- [x] i106 Library sub-tabs swipe (issue #106): `LibraryScreen` uses a `HorizontalPager`; swiping moves between Tracks/Albums/Artists/Genres/Folders, tab taps animate the pager, underline follows `currentPage`.
 One line per GitHub issue, added inside its PR by the worker session: `- [x] #<n> <summary> (merged <date>)`.
 
 - [x] #8 Rename-dialog title changed from "Rename list" to "Rename playlist" (merged 2026-10-18)

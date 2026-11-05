@@ -2,7 +2,6 @@ package com.fadhli.sonata.ui.nowplaying
 
 import androidx.compose.animation.core.animate
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import kotlinx.coroutines.CoroutineScope
@@ -134,7 +133,7 @@ fun NowPlayingScreen(
     header: @Composable () -> Unit = {},
     onQueueClick: () -> Unit = {},
     onMoreClick: () -> Unit = {},
-    onDismiss: () -> Unit = {},
+    onDismiss: () -> Boolean = { false },
     modifier: Modifier = Modifier,
 ) {
     val animate = rememberAnimationsEnabled()
@@ -1088,7 +1087,7 @@ private fun NowPlayingScreenUnknownDurationPreview() {
 }
 
 @Composable
-private fun rememberDismissDrag(animateOn: Boolean, onDismiss: () -> Unit): DismissDragStateHolder {
+private fun rememberDismissDrag(animateOn: Boolean, onDismiss: () -> Boolean): DismissDragStateHolder {
     val scope = rememberCoroutineScope()
     val currentDismiss by rememberUpdatedState(onDismiss)
     val density = LocalDensity.current
@@ -1106,18 +1105,19 @@ internal class DismissDragStateHolder(
     private val animate: Boolean,
     private val thresholdPx: Float,
     private val flingPx: Float,
-    private val dismiss: () -> Unit,
+    private val dismiss: () -> Boolean,
 ) {
     var offsetPx by mutableFloatStateOf(0f)
         private set
     /** What is drawn: the screen follows the finger only with system animations on. */
     val visualOffsetPx: Float get() = if (animate) offsetPx else 0f
     private var springJob: Job? = null
-    private var dismissed = false
+    private var released = false
 
     val connection = DismissNestedScroll(
         onDrag = { delta ->
-            if (dismissed) delta else {
+            run {
+                released = false
                 springJob?.cancel()
                 val next = clampDismissDrag(offsetPx + delta)
                 val used = next - offsetPx
@@ -1130,13 +1130,14 @@ internal class DismissDragStateHolder(
     )
 
     private fun release(velocity: Float) {
-        if (dismissed) return
-        if (shouldDismiss(offsetPx, velocity, thresholdPx, flingPx)) {
-            // Keep the offset: the nav pop-exit slide starts from where the finger left the screen (it adds to the
-            // drag instead of restarting from 0), so there is no jump.
-            dismissed = true
-            dismiss()
-        } else if (animate) {
+        // pre- and post-fling both report the same release; act once per gesture.
+        if (released) return
+        released = true
+        // Keep the offset on a dismiss: the nav pop-exit slide starts from where the finger left the screen (it adds
+        // to the drag instead of restarting from 0), so there is no jump.
+        if (shouldDismiss(offsetPx, velocity, thresholdPx, flingPx) && dismiss()) return
+        if (animate) {
+            springJob?.cancel()
             springJob = scope.launch {
                 animate(offsetPx, 0f) { value, _ -> offsetPx = value }
             }

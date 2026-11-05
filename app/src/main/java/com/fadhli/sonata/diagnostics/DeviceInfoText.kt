@@ -46,7 +46,7 @@ fun formatDeviceBlock(info: DeviceInfo): String {
     return listOf(
         "Sonata ${info.versionName} (${info.versionCode})",
         "Database: v${info.databaseVersion}",
-        "HP: $phone",
+        "Phone: $phone",
         "Android: ${info.androidRelease} (API ${info.sdkInt})",
     ).joinToString("\n")
 }
@@ -54,9 +54,9 @@ fun formatDeviceBlock(info: DeviceInfo): String {
 /** The device block followed by the five settings lines. */
 fun formatDeviceInfoReport(device: DeviceInfo, settings: SettingsSnapshot): String = listOf(
     formatDeviceBlock(device),
-    "Lagu terdeteksi: ${settings.trackCount?.toString() ?: "?"}",
+    "Tracks found: ${settings.trackCount?.toString() ?: "?"}",
     "ReplayGain: ${settings.replayGainMode.name}",
-    "Durasi minimum: ${if (settings.minDurationSeconds == 0) "mati" else "${settings.minDurationSeconds} dtk"}",
-    "Folder dikecualikan: ${settings.excludedFolderCount}",
+    "Minimum length: ${if (settings.minDurationSeconds == 0) "off" else "${settings.minDurationSeconds} s"}",
+    "Excluded folders: ${settings.excludedFolderCount}",
     "Smart shuffle: ${settings.smartShuffleSimilarity.name}",
 ).joinToString("\n")

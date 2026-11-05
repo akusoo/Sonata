@@ -12,9 +12,9 @@ These are the Roborazzi baselines rendered on the JVM (not photos of a phone), t
 |---|---|---|---|
 | ![Library tracks](app/src/test/screenshots/library_tracks.png) | ![Library albums](app/src/test/screenshots/library_albums.png) | ![Now Playing](app/src/test/screenshots/now_playing_playing.png) | ![Search](app/src/test/screenshots/search_with_results.png) |
 
-| Queue | Settings |
-|---|---|
-| ![Queue](app/src/test/screenshots/queue_history_above_now_playing.png) | ![Settings](app/src/test/screenshots/settings_screen_audio.png) |
+| Queue | Settings | Genres | Lists |
+|---|---|---|---|
+| ![Queue](app/src/test/screenshots/queue_history_above_now_playing.png) | ![Settings](app/src/test/screenshots/settings_screen.png) | ![Genres](app/src/test/screenshots/library_genres.png) | ![Lists](app/src/test/screenshots/lists_auto_section_with_playlists.png) |
 
 Mini-player (cropped from the Roborazzi baseline, `app/src/test/screenshots/mini_player_short_title.png`):
 
@@ -25,18 +25,24 @@ Mini-player (cropped from the Roborazzi baseline, `app/src/test/screenshots/mini
 Built and ticked in [`docs/ROADMAP.md`](docs/ROADMAP.md):
 
 - Local library scan through `MediaStore`: songs, albums, artists; album and artist detail screens.
-- Library browsing with sort (title, artist, album, date added, duration), filter and live search across the library.
+- Library browsing with sort (title, artist, album, date added, duration, rating), filter (favorites, minimum rating) and live search across the library. Sub-tabs Tracks, Albums, Artists, Genres and Folders, with genre and folder detail screens; swipe left or right to move between sub-tabs.
 - Now Playing: cover art, transport controls, scrub bar, a `more` menu for the track, and a queue view with reorder, jump to item, play next, add to queue. The Queue screen shows HISTORY above the playing song (five newest rows, older ones by scrolling; tap one to replay it).
 - Persistent mini-player on every screen, expandable to Now Playing.
 - Background playback through a Media3 `MediaSessionService`: survives closing the app, media notification, lockscreen controls.
-- Shuffle (including smart shuffle that fills Up Next), repeat off/one/all, play history that can be replayed.
-- Playlists: create, rename, delete, add/remove tracks, reorder, pin to the top of the Playlists screen.
-- Favorites, shown as a small heart on track rows.
-- Settings screen: app version and build, track count, rescan library, a link to Android's system equalizer, and offline open-source licenses. A rescan button also appears on the empty Library states and in the Sort & Filter sheet.
+- Swipe down on Now Playing to go back.
+- Shuffle (including smart shuffle that fills Up Next, follows the playing song and learns your habits; strict, balanced or free in Settings), repeat off/one/all, play history that can be replayed.
+- Playlists: create, rename, delete, add/remove tracks, reorder, pin to the top of the Playlists screen. Import and export as `.m3u`.
+- Auto collections on Lists: recently added, never played, most played.
+- Favorites, shown as a small heart on track rows, and a 1-5 star rating per track.
+- Listening history, with a newspaper-style "edition" stats page (week, month, year, all time) and an "On this day" strip on Tracks.
+- ReplayGain volume normalization (off, track or album).
+- Auto-play when headphones connect (an opt-in setting; see its note in Settings for the limit).
+- Settings screen, in sections: Audio (volume normalization, smart shuffle, headset auto-play, a link to Android's system equalizer), Library (minimum track length, excluded folders, listening history, rescan library), Data (backup and restore to one `.json` file) and About (app version and build, track count, "Salin info perangkat", offline open-source licenses). A rescan button also appears on the empty Library states and in the Sort & Filter sheet.
+- A local crash report shown once on the next start, with copy; nothing is sent anywhere.
 - Most-played ordering, and the last-played state restored on cold start.
 - Album art loading with in-memory and disk caching (Coil).
 
-Not built yet (see the open items in [`docs/ROADMAP.md`](docs/ROADMAP.md) and "Phase 2+" in [`docs/PRD.md`](docs/PRD.md)): sleep timer, playback speed, gapless playback and crossfade, folder view, tag editing, lyrics, home screen widget, Android Auto, an in-app equalizer (the system one is linked from Settings), `.m3u` import/export. Items planned from the owner's issues (listening history, auto collections, ReplayGain, library filters and more) are listed in the roadmap.
+Not built yet (see the open items in [`docs/ROADMAP.md`](docs/ROADMAP.md) and "Phase 2+" in [`docs/PRD.md`](docs/PRD.md)): sleep timer, playback speed, gapless playback and crossfade, tag editing, lyrics, home screen widget, Android Auto, an in-app equalizer (the system one is linked from Settings).
 
 ## Design
 
@@ -76,7 +82,7 @@ Versions are pinned in [`gradle/libs.versions.toml`](gradle/libs.versions.toml).
 - Kotlin 2.2.10, Android Gradle Plugin 9.2.1, KSP
 - Jetpack Compose (BOM 2026.02.01), Material 3, Navigation Compose
 - Media3 1.5.1 (`ExoPlayer`, `MediaSessionService`)
-- Room 2.8.5 for playlists and favorites, DataStore for preferences
+- Room 2.8.5 for playlists, favorites, ratings and listening history (database version 5), DataStore for preferences
 - Coil 3.3.0 for album art, Kotlin coroutines and Flow
 - Tests: JUnit, MockK, Turbine, Truth, Robolectric, Roborazzi
 

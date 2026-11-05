@@ -31,7 +31,7 @@ class DeviceInfoTextTest {
             """
             Sonata 0.2.31 (131)
             Database: v5
-            HP: samsung SM-A525F
+            Phone: samsung SM-A525F
             Android: 14 (API 34)
             """.trimIndent(),
         )
@@ -43,12 +43,12 @@ class DeviceInfoTextTest {
             """
             Sonata 0.2.31 (131)
             Database: v5
-            HP: samsung SM-A525F
+            Phone: samsung SM-A525F
             Android: 14 (API 34)
-            Lagu terdeteksi: 1234
+            Tracks found: 1234
             ReplayGain: TRACK
-            Durasi minimum: 30 dtk
-            Folder dikecualikan: 2
+            Minimum length: 30 s
+            Excluded folders: 2
             Smart shuffle: BALANCED
             """.trimIndent(),
         )
@@ -57,27 +57,27 @@ class DeviceInfoTextTest {
     @Test
     fun model_alreadyStartingWithTheBrand_isShownAloneIgnoringCase() {
         val text = formatDeviceBlock(device.copy(manufacturer = "Google", model = "google Pixel 7"))
-        assertThat(text).contains("HP: google Pixel 7\n")
+        assertThat(text).contains("Phone: google Pixel 7\n")
         assertThat(text).doesNotContain("Google google")
     }
 
     @Test
     fun model_notStartingWithTheBrand_getsTheBrandInFront() {
         assertThat(formatDeviceBlock(device.copy(manufacturer = "Google", model = "Pixel 7")))
-            .contains("HP: Google Pixel 7\n")
+            .contains("Phone: Google Pixel 7\n")
     }
 
     @Test
-    fun minimumDurationZero_isWrittenAsMati() {
+    fun minimumDurationZero_isWrittenAsOff() {
         assertThat(formatDeviceInfoReport(device, settings.copy(minDurationSeconds = 0)))
-            .contains("Durasi minimum: mati\n")
+            .contains("Minimum length: off\n")
     }
 
     @Test
     fun trackCountStillLoading_isAQuestionMark_notZero() {
         val text = formatDeviceInfoReport(device, settings.copy(trackCount = null))
-        assertThat(text).contains("Lagu terdeteksi: ?\n")
-        assertThat(text).doesNotContain("Lagu terdeteksi: 0")
+        assertThat(text).contains("Tracks found: ?\n")
+        assertThat(text).doesNotContain("Tracks found: 0")
     }
 
     @Test

@@ -731,12 +731,12 @@ class SettingsViewModelTest {
                 """
                 Sonata 0.2.31 (131)
                 Database: v5
-                HP: samsung SM-A525F
+                Phone: samsung SM-A525F
                 Android: 14 (API 34)
-                Lagu terdeteksi: 7
+                Tracks found: 7
                 ReplayGain: ALBUM
-                Durasi minimum: 60 dtk
-                Folder dikecualikan: 2
+                Minimum length: 60 s
+                Excluded folders: 2
                 Smart shuffle: FREE
                 """.trimIndent(),
             )
@@ -759,7 +759,7 @@ class SettingsViewModelTest {
         viewModel.uiState.test {
             advanceUntilIdle()
             expectMostRecentItem()
-            assertThat(viewModel.deviceInfoReport()).contains("Lagu terdeteksi: ?")
+            assertThat(viewModel.deviceInfoReport()).contains("Tracks found: ?")
             cancelAndIgnoreRemainingEvents()
         }
     }

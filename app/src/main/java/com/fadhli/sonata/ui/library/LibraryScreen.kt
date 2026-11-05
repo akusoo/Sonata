@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -24,6 +26,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,7 +101,11 @@ fun LibraryScreen(
     modifier: Modifier = Modifier,
     initialTab: LibraryTab = LibraryTab.TRACKS,
 ) {
-    var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
+    // The pager owns the selected tab (its state is saveable); tapping a tab animates it, swiping updates the row.
+    val pagerState = rememberPagerState(initialPage = initialTab.ordinal) { LibraryTab.entries.size }
+    val selectedTab = LibraryTab.entries[pagerState.currentPage]
+    val pagerScope = rememberCoroutineScope()
+    val animationsEnabled = rememberAnimationsEnabled()
     // Hoisted above the tab switch: each tab's list leaves composition when another tab is
     // selected, and its own state would be lost with it (back on Tracks you would be at the top).
     val tracksListState = rememberLazyListState()
@@ -118,7 +127,11 @@ fun LibraryScreen(
             !showEntryLine(loaded.favoritesOnly, loaded.sortOrder, loaded.sortDirection, loaded.minRating)
         LibrarySubTabRow(
             selected = selectedTab,
-            onSelect = { selectedTab = it },
+            onSelect = { tab ->
+                pagerScope.launch {
+                    if (animationsEnabled) pagerState.animateScrollToPage(tab.ordinal) else pagerState.scrollToPage(tab.ordinal)
+                }
+            },
             trailing = if (sortIconInTabRow && loaded != null) {
                 {
                     SortIconButton(onClick = { showSortSheet = true })
@@ -128,91 +141,93 @@ fun LibraryScreen(
             },
         )
 
-        when (selectedTab) {
-            LibraryTab.TRACKS -> TracksTab(
-                state = state,
-                onTrackClick = onTrackClick,
-                onTrackOverflowClick = onTrackOverflowClick,
-                onFavoritesOnlyChange = onFavoritesOnlyChange,
-                onSortFilterApply = onSortFilterApply,
-                onOpenSort = { showSortSheet = true },
-                listState = tracksListState,
-                mostPlayed = mostPlayed,
-                onMostPlayedClick = onMostPlayedClick,
-                onThisDay = onThisDay,
-                onOnThisDayClick = onOnThisDayClick,
-                isRescanning = isRescanning,
-                onRescan = onRescan,
-            )
-            LibraryTab.ALBUMS -> {
-                val albums by albumsState.collectAsStateWithLifecycle()
-                when (val current = albums) {
-                    is CollectionUiState.Loading -> LibraryLoading()
-                    is CollectionUiState.Loaded -> if (current.items.isEmpty()) {
-                        EmptyState(
-                            icon = SonataIcons.FolderOff,
-                            title = stringResource(R.string.library_albums_empty_title),
-                            body = stringResource(R.string.library_albums_empty_body),
-                            actionLabel = stringResource(R.string.library_rescan_action),
-                            onAction = onRescan,
-                            actionEnabled = !isRescanning,
-                        )
-                    } else {
-                        AlbumsGrid(albums = current.items, onAlbumClick = onAlbumClick, gridState = albumsGridState)
+        HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+            when (LibraryTab.entries[page]) {
+                LibraryTab.TRACKS -> TracksTab(
+                    state = state,
+                    onTrackClick = onTrackClick,
+                    onTrackOverflowClick = onTrackOverflowClick,
+                    onFavoritesOnlyChange = onFavoritesOnlyChange,
+                    onSortFilterApply = onSortFilterApply,
+                    onOpenSort = { showSortSheet = true },
+                    listState = tracksListState,
+                    mostPlayed = mostPlayed,
+                    onMostPlayedClick = onMostPlayedClick,
+                    onThisDay = onThisDay,
+                    onOnThisDayClick = onOnThisDayClick,
+                    isRescanning = isRescanning,
+                    onRescan = onRescan,
+                )
+                LibraryTab.ALBUMS -> {
+                    val albums by albumsState.collectAsStateWithLifecycle()
+                    when (val current = albums) {
+                        is CollectionUiState.Loading -> LibraryLoading()
+                        is CollectionUiState.Loaded -> if (current.items.isEmpty()) {
+                            EmptyState(
+                                icon = SonataIcons.FolderOff,
+                                title = stringResource(R.string.library_albums_empty_title),
+                                body = stringResource(R.string.library_albums_empty_body),
+                                actionLabel = stringResource(R.string.library_rescan_action),
+                                onAction = onRescan,
+                                actionEnabled = !isRescanning,
+                            )
+                        } else {
+                            AlbumsGrid(albums = current.items, onAlbumClick = onAlbumClick, gridState = albumsGridState)
+                        }
                     }
                 }
-            }
-            LibraryTab.ARTISTS -> {
-                val artists by artistsState.collectAsStateWithLifecycle()
-                when (val current = artists) {
-                    is CollectionUiState.Loading -> LibraryLoading()
-                    is CollectionUiState.Loaded -> if (current.items.isEmpty()) {
-                        EmptyState(
-                            icon = SonataIcons.FolderOff,
-                            title = stringResource(R.string.library_artists_empty_title),
-                            body = stringResource(R.string.library_artists_empty_body),
-                            actionLabel = stringResource(R.string.library_rescan_action),
-                            onAction = onRescan,
-                            actionEnabled = !isRescanning,
-                        )
-                    } else {
-                        ArtistsList(artists = current.items, onArtistClick = onArtistClick, listState = artistsListState)
+                LibraryTab.ARTISTS -> {
+                    val artists by artistsState.collectAsStateWithLifecycle()
+                    when (val current = artists) {
+                        is CollectionUiState.Loading -> LibraryLoading()
+                        is CollectionUiState.Loaded -> if (current.items.isEmpty()) {
+                            EmptyState(
+                                icon = SonataIcons.FolderOff,
+                                title = stringResource(R.string.library_artists_empty_title),
+                                body = stringResource(R.string.library_artists_empty_body),
+                                actionLabel = stringResource(R.string.library_rescan_action),
+                                onAction = onRescan,
+                                actionEnabled = !isRescanning,
+                            )
+                        } else {
+                            ArtistsList(artists = current.items, onArtistClick = onArtistClick, listState = artistsListState)
+                        }
                     }
                 }
-            }
-            LibraryTab.GENRES -> {
-                val genres by genresState.collectAsStateWithLifecycle()
-                when (val current = genres) {
-                    is CollectionUiState.Loading -> LibraryLoading()
-                    is CollectionUiState.Loaded -> if (current.items.isEmpty()) {
-                        EmptyState(
-                            icon = SonataIcons.FolderOff,
-                            title = stringResource(R.string.library_genres_empty_title),
-                            body = stringResource(R.string.library_genres_empty_body),
-                            actionLabel = stringResource(R.string.library_rescan_action),
-                            onAction = onRescan,
-                            actionEnabled = !isRescanning,
-                        )
-                    } else {
-                        GenresList(genres = current.items, onGenreClick = onGenreClick, listState = genresListState)
+                LibraryTab.GENRES -> {
+                    val genres by genresState.collectAsStateWithLifecycle()
+                    when (val current = genres) {
+                        is CollectionUiState.Loading -> LibraryLoading()
+                        is CollectionUiState.Loaded -> if (current.items.isEmpty()) {
+                            EmptyState(
+                                icon = SonataIcons.FolderOff,
+                                title = stringResource(R.string.library_genres_empty_title),
+                                body = stringResource(R.string.library_genres_empty_body),
+                                actionLabel = stringResource(R.string.library_rescan_action),
+                                onAction = onRescan,
+                                actionEnabled = !isRescanning,
+                            )
+                        } else {
+                            GenresList(genres = current.items, onGenreClick = onGenreClick, listState = genresListState)
+                        }
                     }
                 }
-            }
-            LibraryTab.FOLDERS -> {
-                val folders by foldersState.collectAsStateWithLifecycle()
-                when (val current = folders) {
-                    is CollectionUiState.Loading -> LibraryLoading()
-                    is CollectionUiState.Loaded -> if (current.items.isEmpty()) {
-                        EmptyState(
-                            icon = SonataIcons.FolderOff,
-                            title = stringResource(R.string.library_folders_empty_title),
-                            body = stringResource(R.string.library_folders_empty_body),
-                            actionLabel = stringResource(R.string.library_rescan_action),
-                            onAction = onRescan,
-                            actionEnabled = !isRescanning,
-                        )
-                    } else {
-                        FoldersList(folders = current.items, onFolderClick = onFolderClick, listState = foldersListState)
+                LibraryTab.FOLDERS -> {
+                    val folders by foldersState.collectAsStateWithLifecycle()
+                    when (val current = folders) {
+                        is CollectionUiState.Loading -> LibraryLoading()
+                        is CollectionUiState.Loaded -> if (current.items.isEmpty()) {
+                            EmptyState(
+                                icon = SonataIcons.FolderOff,
+                                title = stringResource(R.string.library_folders_empty_title),
+                                body = stringResource(R.string.library_folders_empty_body),
+                                actionLabel = stringResource(R.string.library_rescan_action),
+                                onAction = onRescan,
+                                actionEnabled = !isRescanning,
+                            )
+                        } else {
+                            FoldersList(folders = current.items, onFolderClick = onFolderClick, listState = foldersListState)
+                        }
                     }
                 }
             }

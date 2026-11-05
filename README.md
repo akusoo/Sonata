@@ -37,7 +37,7 @@ Built and ticked in [`docs/ROADMAP.md`](docs/ROADMAP.md):
 - Listening history, with a newspaper-style "edition" stats page (week, month, year, all time) and an "On this day" strip on Tracks.
 - ReplayGain volume normalization (off, track or album).
 - Auto-play when headphones connect (an opt-in setting; see its note in Settings for the limit).
-- Settings screen, in sections: Audio (volume normalization, smart shuffle, headset auto-play, a link to Android's system equalizer), Library (minimum track length, excluded folders, listening history, rescan library), Data (backup and restore to one `.json` file) and About (app version and build, track count, "Salin info perangkat", offline open-source licenses). A rescan button also appears on the empty Library states and in the Sort & Filter sheet.
+- Settings screen: Audio (volume normalization, smart shuffle, headset auto-play, a link to Android's system equalizer), Library (minimum track length, excluded folders, listening history, rescan library), Data (backup and restore to one `.json` file), About (app version and build, track count, "Salin info perangkat"), and offline open-source licenses. A rescan button also appears on the empty Library states and in the Sort & Filter sheet.
 - A local crash report shown once on the next start, with copy; nothing is sent anywhere.
 - Most-played ordering, and the last-played state restored on cold start.
 - Album art loading with in-memory and disk caching (Coil).

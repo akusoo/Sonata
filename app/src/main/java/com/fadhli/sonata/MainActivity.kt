@@ -645,6 +645,8 @@ class MainActivity : ComponentActivity() {
                                             onRepeatClick = nowPlayingViewModel::onRepeatClick,
                                             onToggleFavoriteClick = nowPlayingViewModel::onToggleFavoriteClick,
                                             header = { NavControllerHeader(ROUTE_NOW_PLAYING, navController) },
+                                            // Swipe down = the "< back" link.
+                                            onDismiss = { navController.popBackStack() },
                                             // Interim: 3c-6 replaces this with the queue / save / more row.
                                             onQueueClick = {
                                                 navController.navigate(ROUTE_QUEUE) { launchSingleTop = true }

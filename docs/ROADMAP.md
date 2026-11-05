@@ -102,6 +102,7 @@ Order and parallelism are by file overlap: slices that touch `MainActivity`, `Li
 
 ### Autonomous changes
 
+- [x] i107 Swipe down on Now Playing goes back (issue #107): the screen follows the finger and `popBackStack()`s on release past a quarter of the screen height (min 120dp) or a fast fling; leftover downward scroll only (nested scroll), so scroll, skip and scrub are untouched.
 - [x] i106 Library sub-tabs swipe (issue #106): `LibraryScreen` uses a `HorizontalPager`; swiping moves between Tracks/Albums/Artists/Genres/Folders, tab taps animate the pager, underline follows `currentPage`.
 One line per GitHub issue, added inside its PR by the worker session: `- [x] #<n> <summary> (merged <date>)`.
 

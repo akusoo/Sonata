@@ -64,6 +64,7 @@ small enough to actually finish.
 - Settings screen (added 2026-10-18, issue #15): About (app name, version name and code as installed), Library (track count, rescan), Audio (system equalizer, once it exists), open-source licenses shown offline. Room for Backup (export/import) and Crash log later. Local crash report (added 2026-11-02, issue #97): an uncaught crash leaves one report on the phone (time, Sonata version, phone model, Android version, database version, stack trace without exception messages, so no song titles, playlist names or file paths); the next app start shows it once in a small dialog with a copy button so it can be pasted into a chat by hand. Never sent anywhere by the app (not telemetry), no crash-reporting library. Fadli may hand test builds to a few friends; the app is still built for him alone, with no multi-user features. No theme toggle and no toggles for behaviour that is always on. Library filters (added 2026-10-23, issue #50): hide tracks shorter than a minimum length (default 30 s) and tracks in excluded folders, so voice notes and recordings stay out of the library.
 - Listening history (added 2026-10-23, issue #52, revised the same day): every play is recorded on the device as raw data (track, start date and time, milliseconds actually listened, track duration, and source: own tap, queue/auto-advance, or smart shuffle). "Listened" (at least 30 seconds or half the track, whichever is shorter) and "skipped" are derived from those numbers, never stored, so the threshold can change without a migration. Foundation for later automatic collections, statistics, recommendations and skip signals. Kept forever, never leaves the phone (this is not analytics/telemetry). The tap-only play counts behind the "most played" strip stay a separate, unchanged signal. When Backup (export/import) is built, its versioned file must include the listening history (all raw fields) and play counts as well as favorites and playlists.
 - Auto collections (added 2026-10-23, issue #53): "recently added" (MediaStore date added), "never played" (from the listening history of issue #52) and "most played" as full pages, opened from the Lists screen. Derived from existing data, no extra table.
+- Online sources (added 2026-11-08, issues #116 and #117, the only network feature): a Settings switch "Online sources", default off, with a one-time explainer of what is sent (artist name, album name and the IP address through an ordinary HTTP request) and to whom (MusicBrainz and the Cover Art Archive); the songs themselves are never sent. "Wi-Fi only" default on, "Clear online data". Fills album covers (500 px, matched per album with a confidence threshold, never overriding embedded art, kept in the app cache and halftoned like other art, change/remove per album) and genres for tracks whose tag is empty (mapped to the smart-shuffle families, unknown genres left empty, never overriding a file tag). Official APIs only, MusicBrainz at most 1 request per second, User-Agent `Sonata/<version> ( https://github.com/akusoo )`. Off means the app behaves exactly as before; every network failure is silent and the app works fully offline.
 
 ## Phase 2+ (post-MVP, roughly in priority order)
 
@@ -86,8 +87,9 @@ small enough to actually finish.
 ## Explicitly out of scope
 
 - Streaming service integration (Spotify/YouTube Music/etc.) — local files only.
-- Online metadata/album-art fetching, unless explicitly revisited later as an
-  opt-in.
+- Online metadata/album-art fetching, except the opt-in "Online sources"
+  feature below (revisited by Fadli on 2026-11-08, issues #116 and #117).
+  No other online source, no scraping, no streaming.
 - Accounts, sign-in, multi-user profiles.
 - Ads, in-app purchases, analytics/telemetry.
 - iOS or any non-Android platform.

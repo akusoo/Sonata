@@ -62,8 +62,10 @@ Read these before touching code, in this order:
   check `docs/PRD.md` first.
 - Background playback goes through a `MediaSessionService` (Media3), not a
   plain foreground `Service`. See `docs/ARCHITECTURE.md`.
-- No network calls unless a task explicitly asks for one (this app reads the
-  local library only, by design — see PRD non-goals).
+- No network calls, except the opt-in "Online sources" feature (issues #116 and
+  #117: MusicBrainz and Cover Art Archive only, switch off by default, see
+  `docs/PRD.md` and the "Online sources" section of `docs/ARCHITECTURE.md`).
+  Everything else reads the local library only, by design.
 - Don't add a dependency that isn't already in `gradle/libs.versions.toml`
   without flagging the version choice in your summary — versions in this repo
   were pinned against what's proven to build on this machine's Android Studio

@@ -23,6 +23,18 @@ import com.fadhli.sonata.data.library.TrackDetailsReader
 import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.m3u.M3uExporter
 import com.fadhli.sonata.data.m3u.M3uImporter
+import com.fadhli.sonata.data.online.AndroidOnlineNetworkMonitor
+import com.fadhli.sonata.data.online.EmbeddedArtProbe
+import com.fadhli.sonata.data.online.HttpOnlineArtApi
+import com.fadhli.sonata.data.online.LocalAlbumForMatch
+import com.fadhli.sonata.data.online.MusicBrainzRateLimiter
+import com.fadhli.sonata.data.online.OnlineArtQueue
+import com.fadhli.sonata.data.online.OnlineArtRepository
+import com.fadhli.sonata.data.online.OnlineQueueAlbum
+import com.fadhli.sonata.data.online.OnlineSourcesCoordinator
+import com.fadhli.sonata.data.online.OnlineSweepAlbum
+import com.fadhli.sonata.data.online.onlineAlbumKey
+import com.fadhli.sonata.data.online.onlineUserAgent
 import com.fadhli.sonata.data.onthisday.OnThisDayRepository
 import com.fadhli.sonata.data.playcount.PlayCountRepository
 import com.fadhli.sonata.data.playlist.PlaylistRepository
@@ -47,6 +59,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -194,6 +207,61 @@ class SonataApplication : Application() {
     /** 1 to 5 star track ratings (i66-a), keyed by MediaStore track ID; separate from favorites. */
     val ratingRepository: RatingRepository by lazy { RatingRepository(database.ratingDao()) }
 
+    /** The one MusicBrainz limiter for the process (one request per second); i117-a shares it. */
+    val musicBrainzRateLimiter: MusicBrainzRateLimiter by lazy { MusicBrainzRateLimiter() }
+
+    /** Online sources (i116-a): match + download + cache. Built only when the switch is first ON. */
+    val onlineArtRepository: OnlineArtRepository by lazy {
+        OnlineArtRepository(
+            dao = database.onlineAlbumArtDao(),
+            api = HttpOnlineArtApi(
+                userAgent = onlineUserAgent(PackageVersionProvider(this).appVersion().versionName),
+                limiter = musicBrainzRateLimiter,
+                allowed = onlineSourcesCoordinator::requestsAllowed,
+            ),
+            artDir = File(cacheDir, "online-art"),
+            onCleared = { onlineArtQueue.onCleared() },
+        )
+    }
+
+    /** The background queue for Online sources; started by [onlineSourcesCoordinator] only while the switch is ON. */
+    val onlineArtQueue: OnlineArtQueue by lazy {
+        val probe = EmbeddedArtProbe(applicationContext)
+        OnlineArtQueue(
+            backend = onlineArtRepository,
+            gate = onlineSourcesCoordinator::requestsAllowed,
+            sweepSource = {
+                if (!mediaPermissionGranted.value) {
+                    emptyList()
+                } else {
+                    mediaLibraryRepository.albums().first().mapNotNull { album ->
+                        val key = onlineAlbumKey(album.title, album.artist) ?: return@mapNotNull null
+                        OnlineSweepAlbum(
+                            album = OnlineQueueAlbum(key, LocalAlbumForMatch(album.title, album.artist, album.trackCount)),
+                            hasEmbeddedArt = { probe.hasEmbeddedArt(album.representativeTrackUri) },
+                        )
+                    }
+                }
+            },
+            scope = applicationScope,
+            dispatcher = Dispatchers.Default,
+        )
+    }
+
+    /**
+     * Watches the "Online sources" switch (i116-a). While it is OFF, the default, this only reads that one flag: no
+     * network monitor, no queue, no database, no request.
+     */
+    val onlineSourcesCoordinator: OnlineSourcesCoordinator by lazy {
+        OnlineSourcesCoordinator(
+            enabled = preferencesRepository.onlineSourcesEnabled,
+            wifiOnly = preferencesRepository.onlineWifiOnly,
+            network = { AndroidOnlineNetworkMonitor(applicationContext) },
+            worker = { onlineArtQueue },
+            scope = applicationScope,
+        )
+    }
+
     private val _mediaPermissionGranted by lazy {
         MutableStateFlow(
             ContextCompat.checkSelfPermission(applicationContext, libraryAudioPermission()) == PackageManager.PERMISSION_GRANTED,
@@ -242,6 +310,23 @@ class SonataApplication : Application() {
     /** Process-wide scope for work that must outlive any screen or the playback service (e.g. listen writes). */
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /**
+     * Best-effort background warm-up. A failure here is not fatal (the lazy retries on its next real access, and a
+     * real error then surfaces where it is used), and it must never reach the uncaught handler: under Robolectric the
+     * Application is torn down while this still runs, and the leaked error would fail whichever test starts next.
+     */
+    private fun launchWarmUp(block: suspend () -> Unit) {
+        applicationScope.launch {
+            try {
+                block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Intentionally ignored, see above.
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         // First, before anything else is built, so a crash during the rest of startup is captured too.
@@ -254,9 +339,12 @@ class SonataApplication : Application() {
 
         // Starts the smart-shuffle signals collection without making cold start wait for it: the lazy builds the
         // repositories (and so the database object) on a background thread; nothing here or later blocks on it.
-        applicationScope.launch { smartShuffleSignalsSource }
+        launchWarmUp { smartShuffleSignalsSource }
         // Same for the "how similar" preference: the lazy starts its collection, off the main thread.
-        applicationScope.launch { smartShuffleSimilarityState }
+        launchWarmUp { smartShuffleSimilarityState }
+
+        // Online sources (i116-a): one collector on the switch, off the main thread. Switch OFF (default) = nothing else runs.
+        launchWarmUp { onlineSourcesCoordinator.start() }
 
         // Registers AlbumArtFetcher/AlbumArtKeyer on the singleton ImageLoader
         // that coil-compose's AsyncImage uses by default (see ui/common/AlbumArt.kt).

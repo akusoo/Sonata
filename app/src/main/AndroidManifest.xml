@@ -13,6 +13,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Online sources (i116, opt-in, off by default): MusicBrainz + Cover Art Archive only. ACCESS_NETWORK_STATE tells Wi-Fi from mobile data. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- Lets PackageManager see the system equalizer panel on Android 11+ (i16) -->
     <queries>
         <intent>

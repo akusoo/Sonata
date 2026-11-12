@@ -1,0 +1,822 @@
+{
+ "39898f04-c6a6-45c7-a785-31b4143dd7e1": {
+  "asin": null,
+  "barcode": "",
+  "country": "GB",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": false,
+   "count": 1,
+   "darkened": false,
+   "front": true
+  },
+  "date": "1982-11-30",
+  "disambiguation": "",
+  "id": "39898f04-c6a6-45c7-a785-31b4143dd7e1",
+  "packaging": "Gatefold Cover",
+  "packaging-id": "e724a489-a7e8-30a1-a17c-30dfd6831202",
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "8a754a16-0027-3a29-b6d7-2b40ea0481ed",
+     "iso-3166-1-codes": [
+      "GB"
+     ],
+     "name": "United Kingdom",
+     "sort-name": "United Kingdom",
+     "type": null,
+     "type-id": null
+    },
+    "date": "1982-11-30"
+   }
+  ],
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Thriller"
+ },
+ "3c2cfb3b-063e-4742-bb88-6699ef674589": {
+  "asin": null,
+  "barcode": "094638246817",
+  "country": "XE",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": false,
+   "count": 1,
+   "darkened": false,
+   "front": true
+  },
+  "date": "2012-11-12",
+  "disambiguation": "",
+  "id": "3c2cfb3b-063e-4742-bb88-6699ef674589",
+  "packaging": "Cardboard/Paper Sleeve",
+  "packaging-id": "f7101ce3-0384-39ce-9fde-fbbd0044d35f",
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "89a675c2-3e37-3518-b83c-418bad59a85a",
+     "iso-3166-1-codes": [
+      "XE"
+     ],
+     "name": "Europe",
+     "sort-name": "Europe",
+     "type": null,
+     "type-id": null
+    },
+    "date": "2012-11-12"
+   }
+  ],
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Abbey Road"
+ },
+ "56e11eb9-a1a2-46e1-8919-dea0dadd21f9": {
+  "asin": null,
+  "barcode": "",
+  "country": "GB",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": false,
+   "count": 8,
+   "darkened": false,
+   "front": true
+  },
+  "date": "1982-11",
+  "disambiguation": "",
+  "id": "56e11eb9-a1a2-46e1-8919-dea0dadd21f9",
+  "packaging": null,
+  "packaging-id": null,
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "8a754a16-0027-3a29-b6d7-2b40ea0481ed",
+     "iso-3166-1-codes": [
+      "GB"
+     ],
+     "name": "United Kingdom",
+     "sort-name": "United Kingdom",
+     "type": null,
+     "type-id": null
+    },
+    "date": "1982-11"
+   }
+  ],
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Thriller"
+ },
+ "630bce3e-cb1d-4e0c-bfd4-ba164cd2847a": {
+  "asin": "B000002UB3",
+  "barcode": "077774644624",
+  "country": "FR",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": true,
+   "count": 8,
+   "darkened": false,
+   "front": true
+  },
+  "date": "1987-10",
+  "disambiguation": "digitally re‐mastered, BIEM/MCPS, made in UK, no Apple logo",
+  "id": "630bce3e-cb1d-4e0c-bfd4-ba164cd2847a",
+  "packaging": "Jewel Case",
+  "packaging-id": "ec27701a-4a22-37f4-bfac-6616e0f9750a",
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "08310658-51eb-3801-80de-5a0739207115",
+     "iso-3166-1-codes": [
+      "FR"
+     ],
+     "name": "France",
+     "sort-name": "France",
+     "type": null,
+     "type-id": null
+    },
+    "date": "1987-10"
+   },
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "8a754a16-0027-3a29-b6d7-2b40ea0481ed",
+     "iso-3166-1-codes": [
+      "GB"
+     ],
+     "name": "United Kingdom",
+     "sort-name": "United Kingdom",
+     "type": null,
+     "type-id": null
+    },
+    "date": "1987-10"
+   }
+  ],
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Abbey Road"
+ },
+ "982b992e-c783-43e3-a999-dae2123bd862": {
+  "asin": null,
+  "barcode": "077774644624",
+  "country": "XE",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": true,
+   "count": 5,
+   "darkened": false,
+   "front": true
+  },
+  "date": "1992",
+  "disambiguation": "Europe reissue, made in Holland",
+  "id": "982b992e-c783-43e3-a999-dae2123bd862",
+  "packaging": "Jewel Case",
+  "packaging-id": "ec27701a-4a22-37f4-bfac-6616e0f9750a",
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "89a675c2-3e37-3518-b83c-418bad59a85a",
+     "iso-3166-1-codes": [
+      "XE"
+     ],
+     "name": "Europe",
+     "sort-name": "Europe",
+     "type": null,
+     "type-id": null
+    },
+    "date": "1992"
+   }
+  ],
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Abbey Road"
+ },
+ "a4ed857b-bc79-40a9-aa4f-bf55648770b3": {
+  "asin": null,
+  "barcode": "111110066807",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": false,
+   "count": 1,
+   "darkened": false,
+   "front": true
+  },
+  "disambiguation": "music video",
+  "id": "a4ed857b-bc79-40a9-aa4f-bf55648770b3",
+  "packaging": "None",
+  "packaging-id": "119eba76-b343-3e02-a292-f0f00644bb9b",
+  "quality": "normal",
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Thriller"
+ },
+ "b9328760-43e3-4d6c-87d3-0d36439230e8": {
+  "asin": null,
+  "barcode": "888751437319",
+  "country": "XE",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": true,
+   "count": 6,
+   "darkened": false,
+   "front": false
+  },
+  "date": "2016",
+  "disambiguation": "",
+  "id": "b9328760-43e3-4d6c-87d3-0d36439230e8",
+  "packaging": "Gatefold Cover",
+  "packaging-id": "e724a489-a7e8-30a1-a17c-30dfd6831202",
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "89a675c2-3e37-3518-b83c-418bad59a85a",
+     "iso-3166-1-codes": [
+      "XE"
+     ],
+     "name": "Europe",
+     "sort-name": "Europe",
+     "type": null,
+     "type-id": null
+    },
+    "date": "2016"
+   }
+  ],
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Thriller"
+ },
+ "ba72c286-9eb2-4d24-949e-39a50419383a": {
+  "asin": null,
+  "barcode": "",
+  "country": "XE",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": true,
+   "count": 8,
+   "darkened": false,
+   "front": true
+  },
+  "date": "1982",
+  "disambiguation": "sticker in cover",
+  "id": "ba72c286-9eb2-4d24-949e-39a50419383a",
+  "packaging": "Gatefold Cover",
+  "packaging-id": "e724a489-a7e8-30a1-a17c-30dfd6831202",
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "89a675c2-3e37-3518-b83c-418bad59a85a",
+     "iso-3166-1-codes": [
+      "XE"
+     ],
+     "name": "Europe",
+     "sort-name": "Europe",
+     "type": null,
+     "type-id": null
+    },
+    "date": "1982"
+   }
+  ],
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Thriller"
+ },
+ "bc1c76d5-1d82-49df-a6c3-139c44fae9d1": {
+  "asin": "B00VSHH9GC",
+  "barcode": "888750438621",
+  "country": "XE",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": true,
+   "count": 4,
+   "darkened": false,
+   "front": true
+  },
+  "date": "2014",
+  "disambiguation": "",
+  "id": "bc1c76d5-1d82-49df-a6c3-139c44fae9d1",
+  "packaging": "Jewel Case",
+  "packaging-id": "ec27701a-4a22-37f4-bfac-6616e0f9750a",
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "89a675c2-3e37-3518-b83c-418bad59a85a",
+     "iso-3166-1-codes": [
+      "XE"
+     ],
+     "name": "Europe",
+     "sort-name": "Europe",
+     "type": null,
+     "type-id": null
+    },
+    "date": "2014"
+   },
+   {
+    "area": null,
+    "date": "2015-09-04"
+   }
+  ],
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Thriller"
+ },
+ "c15a59e7-194c-437d-b8b0-c2eaebd806c2": {
+  "asin": null,
+  "barcode": "",
+  "country": "US",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": true,
+   "count": 4,
+   "darkened": false,
+   "front": true
+  },
+  "date": "1976",
+  "disambiguation": "",
+  "id": "c15a59e7-194c-437d-b8b0-c2eaebd806c2",
+  "packaging": "Cardboard/Paper Sleeve",
+  "packaging-id": "f7101ce3-0384-39ce-9fde-fbbd0044d35f",
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "489ce91b-6658-3307-9877-795b68554c98",
+     "iso-3166-1-codes": [
+      "US"
+     ],
+     "name": "United States",
+     "sort-name": "United States",
+     "type": null,
+     "type-id": null
+    },
+    "date": "1976"
+   }
+  ],
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Abbey Road"
+ },
+ "cf754b8b-fc50-47b5-b460-a94c61b2fef3": {
+  "asin": null,
+  "barcode": "00602567713449",
+  "country": "XW",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": false,
+   "count": 1,
+   "darkened": false,
+   "front": true
+  },
+  "date": "2019-09-27",
+  "disambiguation": "remastered",
+  "id": "cf754b8b-fc50-47b5-b460-a94c61b2fef3",
+  "packaging": "None",
+  "packaging-id": "119eba76-b343-3e02-a292-f0f00644bb9b",
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "525d4e18-3d00-31b9-a58b-a146a916de8f",
+     "iso-3166-1-codes": [
+      "XW"
+     ],
+     "name": "[Worldwide]",
+     "sort-name": "[Worldwide]",
+     "type": null,
+     "type-id": null
+    },
+    "date": "2019-09-27"
+   }
+  ],
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Abbey Road"
+ },
+ "d22a8ade-c223-4550-9775-265e0788a4b2": {
+  "asin": null,
+  "barcode": "",
+  "country": "US",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": true,
+   "count": 3,
+   "darkened": false,
+   "front": true
+  },
+  "date": "1982-10",
+  "disambiguation": "",
+  "id": "d22a8ade-c223-4550-9775-265e0788a4b2",
+  "packaging": "Cardboard/Paper Sleeve",
+  "packaging-id": "f7101ce3-0384-39ce-9fde-fbbd0044d35f",
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "489ce91b-6658-3307-9877-795b68554c98",
+     "iso-3166-1-codes": [
+      "US"
+     ],
+     "name": "United States",
+     "sort-name": "United States",
+     "type": null,
+     "type-id": null
+    },
+    "date": "1982-10"
+   }
+  ],
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Abbey Road"
+ },
+ "d4fba576-d0bb-4390-a267-7f39efbb2429": {
+  "asin": null,
+  "barcode": "9787886801808",
+  "country": "CN",
+  "cover-art-archive": {
+   "artwork": false,
+   "back": false,
+   "count": 0,
+   "darkened": false,
+   "front": false
+  },
+  "date": "",
+  "disambiguation": "",
+  "id": "d4fba576-d0bb-4390-a267-7f39efbb2429",
+  "packaging": "Super Jewel Box",
+  "packaging-id": "dfb7da53-866f-4dfd-a016-80bafaeff3db",
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "7c81bb69-a99b-3487-b6d4-0f76d7a29ca0",
+     "iso-3166-1-codes": [
+      "CN"
+     ],
+     "name": "China",
+     "sort-name": "China",
+     "type": null,
+     "type-id": null
+    },
+    "date": ""
+   }
+  ],
+  "status": "Bootleg",
+  "status-id": "1156806e-d06a-38bd-83f0-cf2284a808b9",
+  "text-representation": {
+   "language": "mul",
+   "script": "Qaaa"
+  },
+  "title": "Abbey Road"
+ },
+ "d6010be3-98f8-422c-a6c9-787e2e491e58": {
+  "asin": null,
+  "barcode": "",
+  "country": "GB",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": false,
+   "count": 1,
+   "darkened": false,
+   "front": true
+  },
+  "date": "1969-09-26",
+  "disambiguation": "",
+  "id": "d6010be3-98f8-422c-a6c9-787e2e491e58",
+  "packaging": "Cardboard/Paper Sleeve",
+  "packaging-id": "f7101ce3-0384-39ce-9fde-fbbd0044d35f",
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "8a754a16-0027-3a29-b6d7-2b40ea0481ed",
+     "iso-3166-1-codes": [
+      "GB"
+     ],
+     "name": "United Kingdom",
+     "sort-name": "United Kingdom",
+     "type": null,
+     "type-id": null
+    },
+    "date": "1969-09-26"
+   }
+  ],
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Abbey Road"
+ },
+ "de9eb6be-f876-4acb-a3c2-d7042397c449": {
+  "asin": null,
+  "barcode": "074646607329",
+  "country": "CA",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": false,
+   "count": 1,
+   "darkened": false,
+   "front": true
+  },
+  "date": "2001",
+  "disambiguation": "special edition",
+  "id": "de9eb6be-f876-4acb-a3c2-d7042397c449",
+  "packaging": "Jewel Case",
+  "packaging-id": "ec27701a-4a22-37f4-bfac-6616e0f9750a",
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "71bbafaa-e825-3e15-8ca9-017dcad1748b",
+     "iso-3166-1-codes": [
+      "CA"
+     ],
+     "name": "Canada",
+     "sort-name": "Canada",
+     "type": null,
+     "type-id": null
+    },
+    "date": "2001"
+   }
+  ],
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Thriller"
+ },
+ "e3e99a28-628b-31a2-9579-36cd98d8bb64": {
+  "asin": null,
+  "barcode": null,
+  "country": "JP",
+  "cover-art-archive": {
+   "artwork": false,
+   "back": false,
+   "count": 0,
+   "darkened": false,
+   "front": false
+  },
+  "date": "2004-01-21",
+  "disambiguation": "",
+  "id": "e3e99a28-628b-31a2-9579-36cd98d8bb64",
+  "packaging": null,
+  "packaging-id": null,
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "2db42837-c832-3c27-b4a3-08198f75693c",
+     "iso-3166-1-codes": [
+      "JP"
+     ],
+     "name": "Japan",
+     "sort-name": "Japan",
+     "type": null,
+     "type-id": null
+    },
+    "date": "2004-01-21"
+   }
+  ],
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Abbey Road"
+ },
+ "e50d234a-3737-4f57-a363-0ce3b083d80f": {
+  "asin": null,
+  "barcode": "077774644624",
+  "country": "XE",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": true,
+   "count": 4,
+   "darkened": false,
+   "front": false
+  },
+  "date": "1992",
+  "disambiguation": "Europe reissue; Made in UK",
+  "id": "e50d234a-3737-4f57-a363-0ce3b083d80f",
+  "packaging": "Jewel Case",
+  "packaging-id": "ec27701a-4a22-37f4-bfac-6616e0f9750a",
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "89a675c2-3e37-3518-b83c-418bad59a85a",
+     "iso-3166-1-codes": [
+      "XE"
+     ],
+     "name": "Europe",
+     "sort-name": "Europe",
+     "type": null,
+     "type-id": null
+    },
+    "date": "1992"
+   }
+  ],
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Abbey Road"
+ },
+ "e9fd5395-94a3-4c0c-8c7e-edb8e131cdfa": {
+  "asin": "B00002663R",
+  "barcode": "5099708593025",
+  "country": "XE",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": true,
+   "count": 14,
+   "darkened": false,
+   "front": true
+  },
+  "date": "1991",
+  "disambiguation": "",
+  "id": "e9fd5395-94a3-4c0c-8c7e-edb8e131cdfa",
+  "packaging": "Jewel Case",
+  "packaging-id": "ec27701a-4a22-37f4-bfac-6616e0f9750a",
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "89a675c2-3e37-3518-b83c-418bad59a85a",
+     "iso-3166-1-codes": [
+      "XE"
+     ],
+     "name": "Europe",
+     "sort-name": "Europe",
+     "type": null,
+     "type-id": null
+    },
+    "date": "1991"
+   }
+  ],
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Thriller"
+ },
+ "f7dbf356-f83a-4643-942c-8c1682d31fa6": {
+  "asin": null,
+  "barcode": "6193005015927",
+  "country": "TN",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": true,
+   "count": 3,
+   "darkened": false,
+   "front": true
+  },
+  "date": "2008",
+  "disambiguation": "",
+  "id": "f7dbf356-f83a-4643-942c-8c1682d31fa6",
+  "packaging": "Jewel Case",
+  "packaging-id": "ec27701a-4a22-37f4-bfac-6616e0f9750a",
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "58955071-67c1-3491-8dec-48d28f824bda",
+     "iso-3166-1-codes": [
+      "TN"
+     ],
+     "name": "Tunisia",
+     "sort-name": "Tunisia",
+     "type": null,
+     "type-id": null
+    },
+    "date": "2008"
+   }
+  ],
+  "status": null,
+  "status-id": null,
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Thriller"
+ },
+ "fc7cc7d9-7173-4db7-8d46-2b20a8953429": {
+  "asin": null,
+  "barcode": "",
+  "country": "JP",
+  "cover-art-archive": {
+   "artwork": true,
+   "back": true,
+   "count": 17,
+   "darkened": false,
+   "front": true
+  },
+  "date": "1982",
+  "disambiguation": "repress",
+  "id": "fc7cc7d9-7173-4db7-8d46-2b20a8953429",
+  "packaging": "Gatefold Cover",
+  "packaging-id": "e724a489-a7e8-30a1-a17c-30dfd6831202",
+  "quality": "normal",
+  "release-events": [
+   {
+    "area": {
+     "disambiguation": "",
+     "id": "2db42837-c832-3c27-b4a3-08198f75693c",
+     "iso-3166-1-codes": [
+      "JP"
+     ],
+     "name": "Japan",
+     "sort-name": "Japan",
+     "type": null,
+     "type-id": null
+    },
+    "date": "1982"
+   }
+  ],
+  "status": "Official",
+  "status-id": "4e304316-386d-3409-af2e-78857eec5cfe",
+  "text-representation": {
+   "language": "eng",
+   "script": "Latn"
+  },
+  "title": "Thriller"
+ }
+}

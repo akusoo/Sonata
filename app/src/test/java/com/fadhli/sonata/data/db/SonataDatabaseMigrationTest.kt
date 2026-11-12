@@ -9,6 +9,7 @@ import com.fadhli.sonata.data.listen.ListenRules
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.junit.Test
@@ -407,6 +408,130 @@ class SonataDatabaseMigrationTest {
         } finally {
             database.close()
         }
+    }
+
+    /**
+     * 5 -> 6 adds the `online_album_art` table (i116-a): one row per album the Online sources feature has matched,
+     * ruled out or removed. Every playlist, playlist track, favorite, play count, listen and rating must survive
+     * exactly, and the new table must arrive empty. The image path is derived from the key, so it is not a column.
+     */
+    @Test
+    fun migrate5To6_preservesEveryRowAndAddsAnEmptyOnlineAlbumArtTable() {
+        helper.createDatabase(TEST_DB, 5).use { db -> seedVersion5(db) }
+
+        helper.runMigrationsAndValidate(TEST_DB, 6, true).use { db ->
+            assertThat(db.rows("SELECT id, name, createdAt, pinnedAt FROM playlists ORDER BY id"))
+                .containsExactly(
+                    listOf(1L, "Road trip", 1_000L, 5_000L),
+                    listOf(2L, "Gym", 2_000L, null),
+                    listOf(3L, "Sleep", 3_000L, null),
+                ).inOrder()
+            assertThat(db.rows("SELECT playlistId, trackId, position FROM playlist_tracks ORDER BY playlistId, position"))
+                .containsExactly(
+                    listOf(1L, 501L, 0L),
+                    listOf(1L, 502L, 1L),
+                    listOf(1L, 503L, 2L),
+                    listOf(2L, 502L, 0L),
+                    listOf(2L, 504L, 1L),
+                ).inOrder()
+            assertThat(db.rows("SELECT trackId, addedAt FROM favorites ORDER BY trackId"))
+                .containsExactly(
+                    listOf(501L, 9_001L),
+                    listOf(504L, 9_002L),
+                ).inOrder()
+            assertThat(db.rows("SELECT trackId, count, lastTappedAt FROM play_counts ORDER BY trackId"))
+                .containsExactly(
+                    listOf(501L, 4L, 10_000L),
+                    listOf(504L, 1L, 11_000L),
+                ).inOrder()
+            assertThat(db.rows("SELECT id, trackId, startedAt, listenedMs, durationMs, source FROM listens ORDER BY id"))
+                .containsExactly(
+                    listOf(1L, 501L, 20_000L, 30_000L, null, "QUEUE"),
+                    listOf(2L, 504L, 21_000L, 4_000L, 180_000L, "USER"),
+                ).inOrder()
+            assertThat(db.rows("SELECT trackId, rating, updatedAt FROM ratings ORDER BY trackId"))
+                .containsExactly(
+                    listOf(501L, 4L, 40_000L),
+                    listOf(504L, 1L, 41_000L),
+                ).inOrder()
+            // Selecting these columns throws if the table or a column is missing, so this also proves the shape.
+            assertThat(db.rows("SELECT albumKey, status, releaseId, releaseGroupId, candidateIds, fetchedAt FROM online_album_art"))
+                .isEmpty()
+        }
+    }
+
+    @Test
+    fun migrate5To6_acceptsOnlineAlbumArtRowsAfterMigration() {
+        helper.createDatabase(TEST_DB, 5).use { db -> seedVersion5(db) }
+
+        helper.runMigrationsAndValidate(TEST_DB, 6, true).use { db ->
+            db.execSQL(
+                "INSERT INTO online_album_art (albumKey, status, releaseId, releaseGroupId, candidateIds, fetchedAt) " +
+                    "VALUES ('key-found', 'FOUND', 'rel-1', 'rg-1', 'rel-1,rel-2', 50000)",
+            )
+            db.execSQL(
+                "INSERT INTO online_album_art (albumKey, status, releaseId, releaseGroupId, candidateIds, fetchedAt) " +
+                    "VALUES ('key-not-found', 'NOT_FOUND', NULL, NULL, NULL, 51000)",
+            )
+            db.execSQL(
+                "INSERT INTO online_album_art (albumKey, status, releaseId, releaseGroupId, candidateIds, fetchedAt) " +
+                    "VALUES ('key-removed', 'REMOVED', 'rel-3', NULL, NULL, 52000)",
+            )
+
+            assertThat(db.rows("SELECT albumKey, status, releaseId, releaseGroupId, candidateIds, fetchedAt FROM online_album_art ORDER BY albumKey"))
+                .containsExactly(
+                    listOf("key-found", "FOUND", "rel-1", "rg-1", "rel-1,rel-2", 50_000L),
+                    listOf("key-not-found", "NOT_FOUND", null, null, null, 51_000L),
+                    listOf("key-removed", "REMOVED", "rel-3", null, null, 52_000L),
+                ).inOrder()
+            // albumKey is the primary key: a second row for the same album is refused.
+            assertThrows(android.database.SQLException::class.java) {
+                db.execSQL(
+                    "INSERT INTO online_album_art (albumKey, status, releaseId, releaseGroupId, candidateIds, fetchedAt) " +
+                        "VALUES ('key-found', 'NOT_FOUND', NULL, NULL, NULL, 60000)",
+                )
+            }
+        }
+    }
+
+    /**
+     * 5 -> 6 opened through the production builder (no destructive fallback): the favorites, ratings, listens and
+     * playlists come back through their DAOs, and the online cache is empty and usable.
+     */
+    @Test
+    fun migrate5To6_productionBuilderOpensTheMigratedFileAndKeepsTheUserData() = runBlocking<Unit> {
+        helper.createDatabase(TEST_DB, 5).use { db -> seedVersion5(db) }
+        // Migrate explicitly first, so this test exercises the 5 -> 6 step and not just an open at the current version.
+        helper.runMigrationsAndValidate(TEST_DB, 6, true).close()
+
+        val database = SonataDatabase.build(ApplicationProvider.getApplicationContext(), TEST_DB)
+        try {
+            database.favoriteDao().favoriteTrackIds().test {
+                assertThat(awaitItem()).containsExactly(504L, 501L).inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+            database.ratingDao().all().test {
+                val rows = awaitItem()
+                assertThat(rows.map { it.trackId to it.rating }).containsExactly(501L to 4, 504L to 1).inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+            // Only the 30 s row counts as a listen: the 4 s row of a 3-minute track is under the 30 s cap.
+            database.listenDao().listenedCount(ListenRules.LISTENED_CAP_MS).test {
+                assertThat(awaitItem()).isEqualTo(1)
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertThat(database.playlistDao().playlists().first().map { it.name to it.pinnedAt })
+                .containsExactly("Road trip" to 5_000L, "Gym" to null, "Sleep" to null)
+        } finally {
+            database.close()
+        }
+    }
+
+    /** Version 5 seed: as [seedVersion4], plus two star ratings (the `ratings` table arrived in 4 -> 5). */
+    private fun seedVersion5(db: SupportSQLiteDatabase) {
+        seedVersion4(db)
+        db.execSQL("INSERT INTO ratings (trackId, rating, updatedAt) VALUES (501, 4, 40000)")
+        db.execSQL("INSERT INTO ratings (trackId, rating, updatedAt) VALUES (504, 1, 41000)")
     }
 
     /** Version 4 seed: as [seedVersion3], plus two listen rows (the `listens` table arrived in 3 -> 4). */

@@ -1,0 +1,141 @@
+package com.fadhli.sonata.data.online
+
+import com.fadhli.sonata.data.db.OnlineAlbumArtEntity
+import com.google.common.truth.Truth.assertThat
+import java.io.File
+import kotlinx.coroutines.test.runTest
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class OnlineArtRepositoryTest {
+
+    @get:Rule val temp = TemporaryFolder()
+
+    private val album = LocalAlbumForMatch("Abbey Road", "The Beatles", 17)
+    private val key = onlineAlbumKey("Abbey Road", "The Beatles")!!
+    private val dao = FakeOnlineAlbumArtDao()
+    private lateinit var artDir: File
+
+    private fun repository(api: FakeOnlineArtApi): OnlineArtRepository {
+        artDir = File(temp.root, "online-art")
+        return OnlineArtRepository(dao, api, artDir, now = { 1234L })
+    }
+
+    @Test
+    fun `the image file name is the sha1 of the key plus jpg`() {
+        // sha1("abc") = a9993e364706816aba3e25717850c26c9cd0d89d
+        assertThat(onlineArtFileName("abc")).isEqualTo("a9993e364706816aba3e25717850c26c9cd0d89d.jpg")
+    }
+
+    @Test
+    fun `a match downloads the image into the art folder and caches a FOUND row`() = runTest {
+        val api = FakeOnlineArtApi(search = OnlineFixtures.abbeyRoadSearch())
+        val repository = repository(api)
+
+        val outcome = repository.fetch(key, album) { true }
+
+        assertThat(outcome).isEqualTo(OnlineFetchOutcome.Done)
+        assertThat(repository.imageFile(key).exists()).isTrue()
+        assertThat(repository.imageFile(key).parentFile).isEqualTo(artDir)
+        val row = dao.get(key)!!
+        assertThat(row.status).isEqualTo("FOUND")
+        assertThat(row.releaseId).isEqualTo("d6010be3-98f8-422c-a6c9-787e2e491e58")
+        assertThat(row.releaseGroupId).isEqualTo("9162580e-5df4-32de-80cc-f45a8d8a9b1d")
+        assertThat(row.candidateIds!!.split(",").first()).isEqualTo(row.releaseId)
+        assertThat(row.fetchedAt).isEqualTo(1234L)
+    }
+
+    @Test
+    fun `no acceptable release caches NOT_FOUND and downloads nothing`() = runTest {
+        val api = FakeOnlineArtApi(search = OnlineFixtures.emptySearch())
+        val repository = repository(api)
+
+        assertThat(repository.fetch(key, album) { true }).isEqualTo(OnlineFetchOutcome.Done)
+
+        assertThat(dao.get(key)!!.status).isEqualTo("NOT_FOUND")
+        assertThat(api.downloads).isEmpty()
+        assertThat(repository.rowFor(key)).isEqualTo(OnlineArtRow(OnlineArtStatus.NOT_FOUND, 1234L))
+    }
+
+    @Test
+    fun `a failed search is a temporary failure and caches nothing`() = runTest {
+        val api = FakeOnlineArtApi(search = null)
+        val repository = repository(api)
+
+        assertThat(repository.fetch(key, album) { true }).isEqualTo(OnlineFetchOutcome.Failed)
+        assertThat(dao.get(key)).isNull()
+    }
+
+    @Test
+    fun `a failed download is temporary, not NOT_FOUND`() = runTest {
+        val api = FakeOnlineArtApi(search = OnlineFixtures.abbeyRoadSearch(), download = false)
+        val repository = repository(api)
+
+        assertThat(repository.fetch(key, album) { true }).isEqualTo(OnlineFetchOutcome.Failed)
+        assertThat(dao.get(key)).isNull()
+    }
+
+    @Test
+    fun `a closed gate makes no request at all`() = runTest {
+        val api = FakeOnlineArtApi(search = OnlineFixtures.abbeyRoadSearch())
+        val repository = repository(api)
+
+        assertThat(repository.fetch(key, album) { false }).isEqualTo(OnlineFetchOutcome.Blocked)
+        assertThat(api.requestCount).isEqualTo(0)
+    }
+
+    @Test
+    fun `the gate is checked before every request, so closing it mid-fetch stops the rest`() = runTest {
+        val api = FakeOnlineArtApi(search = OnlineFixtures.abbeyRoadSearch())
+        val repository = repository(api)
+        var open = true
+        api.front = { open = false; true }
+
+        val outcome = repository.fetch(key, album) { open }
+
+        assertThat(outcome).isEqualTo(OnlineFetchOutcome.Blocked)
+        assertThat(api.downloads).isEmpty()
+        assertThat(dao.get(key)).isNull()
+    }
+
+    @Test
+    fun `clearing deletes every row, REMOVED included, and the whole art folder`() = runTest {
+        val api = FakeOnlineArtApi(search = OnlineFixtures.abbeyRoadSearch())
+        val repository = repository(api)
+        repository.fetch(key, album) { true }
+        dao.upsert(OnlineAlbumArtEntity("other", "REMOVED", "r", null, null, 1L))
+        File(artDir, "stray.jpg").writeBytes(byteArrayOf(9))
+
+        repository.clearOnlineData()
+
+        assertThat(dao.allOnce()).isEmpty()
+        assertThat(artDir.exists()).isFalse()
+    }
+
+    @Test
+    fun `clearing on a fresh install is a no-op`() = runTest {
+        val repository = repository(FakeOnlineArtApi())
+
+        repository.clearOnlineData()
+
+        assertThat(dao.allOnce()).isEmpty()
+    }
+
+    @Test
+    fun `a clear while a download is in flight leaves no file and no row behind`() = runTest {
+        val api = FakeOnlineArtApi(search = OnlineFixtures.abbeyRoadSearch())
+        val repository = repository(api)
+        api.onDownload = { kotlinx.coroutines.runBlocking { repository.clearOnlineData() } }
+
+        repository.fetch(key, album) { true }
+
+        assertThat(dao.allOnce()).isEmpty()
+        assertThat(repository.imageFile(key).exists()).isFalse()
+    }
+}

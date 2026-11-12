@@ -83,6 +83,7 @@ class OnlineArtRepository(
                 }
             }
             is OnlineAlbumMatch.Found -> {
+                if (!allowed()) return OnlineFetchOutcome.Blocked
                 val file = imageFile(albumKey)
                 if (!api.downloadFront500(match.releaseId, file)) return failure()
                 mutex.withLock {

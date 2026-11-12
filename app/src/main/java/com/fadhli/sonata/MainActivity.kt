@@ -83,6 +83,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.fadhli.sonata.diagnostics.AndroidDeviceInfoProvider
+import com.fadhli.sonata.ui.common.LocalOnlineArtTiles
 import com.fadhli.sonata.ui.common.rememberSystemEqualizerAvailable
 import com.fadhli.sonata.ui.crash.CrashReportDialog
 import com.fadhli.sonata.ui.crash.CrashReportViewModel
@@ -263,6 +264,7 @@ class MainActivity : ComponentActivity() {
         val app = application as SonataApplication
 
         setContent {
+            CompositionLocalProvider(LocalOnlineArtTiles provides app.onlineArtTiles) {
             SonataTheme {
                 val viewModel: LibraryPermissionViewModel = viewModel(
                     factory = LibraryPermissionViewModel.Factory(
@@ -686,6 +688,7 @@ class MainActivity : ComponentActivity() {
                                                 app.preferencesRepository,
                                                 equalizerAvailable,
                                                 AndroidDeviceInfoProvider(PackageVersionProvider(app)),
+                                                app.onlineArtRepository,
                                             ),
                                         )
                                         val settingsScope = rememberCoroutineScope()
@@ -1305,6 +1308,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+            }
             }
         }
     }

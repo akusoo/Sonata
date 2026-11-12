@@ -5,6 +5,14 @@ import com.fadhli.sonata.data.db.OnlineAlbumArtEntity
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -55,6 +63,27 @@ class OnlineArtRepository(
     private var generation = 0
 
     fun imageFile(albumKey: String): File = File(artDir, onlineArtFileName(albumKey))
+
+    private val _cacheEpoch = MutableStateFlow(0)
+
+    /** Bumped by every [clearOnlineData]; part of the memory-cache key of online art (see [onlineArtCacheKey]). */
+    val cacheEpoch: StateFlow<Int> = _cacheEpoch.asStateFlow()
+
+    /**
+     * The albums whose online image may be shown right now ([shouldShowOnlineArt] without the switch): FOUND row AND
+     * the cached file exists, with that file. Re-emits when a row is written or cleared; the file checks run on IO.
+     */
+    fun foundArt(): Flow<Map<String, File>> =
+        dao.all()
+            .map { rows ->
+                rows.mapNotNull { row ->
+                    val file = imageFile(row.albumKey)
+                    val status = runCatching { OnlineArtStatus.valueOf(row.status) }.getOrNull()
+                    if (shouldShowOnlineArt(switchOn = true, status = status, fileExists = file.exists())) row.albumKey to file else null
+                }.toMap()
+            }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.IO)
 
     override suspend fun rowFor(albumKey: String): OnlineArtRow? =
         dao.get(albumKey)?.let { row ->
@@ -119,6 +148,7 @@ class OnlineArtRepository(
             dao.deleteAll()
             withContext(Dispatchers.IO) { artDir.deleteRecursively() }
         }
+        _cacheEpoch.update { it + 1 }
         onCleared()
     }
 }

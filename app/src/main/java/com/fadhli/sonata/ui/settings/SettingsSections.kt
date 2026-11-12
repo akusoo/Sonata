@@ -69,18 +69,15 @@ sealed interface SettingsRow {
     data class ExcludedFolders(val count: Int) : SettingsRow
 
     /**
-     * Toggle row (i116-b, CONTRACT STUB): "Online sources", on or off ([enabled]). Turning it on the first time opens
-     * the explainer first (see SettingsViewModel).
+     * Toggle row (i116-b): "Online sources", on or off ([enabled]). Turning it on the first time opens the explainer
+     * first (see SettingsViewModel).
      */
     data class OnlineSources(val enabled: Boolean) : SettingsRow
 
-    /**
-     * Toggle row (i116-b, CONTRACT STUB): "Wi-Fi only", [wifiOnly]. [rowEnabled] is false (greyed out) while Online
-     * sources is off.
-     */
+    /** Toggle row (i116-b): "Wi-Fi only", [wifiOnly]. [rowEnabled] is false (greyed out) while Online sources is off. */
     data class OnlineWifiOnly(val wifiOnly: Boolean, val rowEnabled: Boolean) : SettingsRow
 
-    /** Action row (i116-b, CONTRACT STUB): "Clear online data", always enabled (confirmation dialog first). */
+    /** Action row (i116-b): "Clear online data", always enabled (confirmation dialog first). */
     data object ClearOnlineData : SettingsRow
 }
 
@@ -88,8 +85,8 @@ sealed interface SettingsRow {
 data class SettingsSection(val title: SettingsSectionTitle, val rows: List<SettingsRow>)
 
 /**
- * What the Settings screen draws. [onlineExplainerShowing] (i116-b, CONTRACT STUB) is true while the one-time
- * Online sources explainer is open; the switch stays off until its "Turn on".
+ * What the Settings screen draws. [onlineExplainerShowing] (i116-b) is true while the one-time Online sources
+ * explainer is open; the switch stays off until its "Turn on".
  */
 data class SettingsUiState(
     val sections: List<SettingsSection>,
@@ -123,9 +120,9 @@ fun buildSettingsSections(
     headsetAutoPlay: Boolean = false,
     /** The saved smart shuffle similarity (i67-b); BALANCED until the preference answers. */
     smartShuffleSimilarity: SmartShuffleSimilarity = SmartShuffleSimilarity.BALANCED,
-    /** CONTRACT STUB (i116-b): the saved Online sources switch; off until the preference answers. */
+    /** The saved Online sources switch (i116-b); off until the preference answers. */
     onlineSourcesEnabled: Boolean = false,
-    /** CONTRACT STUB (i116-b): the saved Wi-Fi only switch; on until the preference answers. */
+    /** The saved Wi-Fi only switch (i116-b); on until the preference answers. */
     onlineWifiOnly: Boolean = true,
 ): List<SettingsSection> = listOf(
     SettingsSection(
@@ -151,6 +148,16 @@ fun buildSettingsSections(
     SettingsSection(
         title = SettingsSectionTitle.DATA,
         rows = listOf(SettingsRow.CreateBackup, SettingsRow.RestoreBackup),
+    ),
+    // i116-b: the Online section, after Data and before Audio. Always there; the switch is off until its preference
+    // answers, and Wi-Fi only is greyed out while the switch is off.
+    SettingsSection(
+        title = SettingsSectionTitle.ONLINE,
+        rows = listOf(
+            SettingsRow.OnlineSources(onlineSourcesEnabled),
+            SettingsRow.OnlineWifiOnly(wifiOnly = onlineWifiOnly, rowEnabled = onlineSourcesEnabled),
+            SettingsRow.ClearOnlineData,
+        ),
     ),
     SettingsSection(
         title = SettingsSectionTitle.AUDIO,

@@ -21,6 +21,7 @@ class OnlineArtQueueTest {
         var maxInFlight = 0
         var outcome: (String) -> OnlineFetchOutcome = { OnlineFetchOutcome.Done }
         var work: suspend () -> Unit = {}
+        var throwFor: (String) -> Throwable? = { null }
 
         override suspend fun rowFor(albumKey: String) = rows[albumKey]
 
@@ -28,6 +29,7 @@ class OnlineArtQueueTest {
             inFlight++
             maxInFlight = maxOf(maxInFlight, inFlight)
             fetched += albumKey
+            throwFor(albumKey)?.let { inFlight--; throw it }
             work()
             inFlight--
             val result = outcome(albumKey)
@@ -44,13 +46,14 @@ class OnlineArtQueueTest {
         backend: FakeBackend,
         sweep: List<OnlineSweepAlbum> = emptyList(),
         var allowed: Boolean = true,
+        var sweepFailure: Throwable? = null,
     ) {
         val scope = TestScope()
         var sweepLoads = 0
         val queue = OnlineArtQueue(
             backend = backend,
             gate = { allowed },
-            sweepSource = { sweepLoads++; sweep },
+            sweepSource = { sweepLoads++; sweepFailure?.let { throw it }; sweep },
             scope = scope,
             dispatcher = StandardTestDispatcher(scope.testScheduler),
             clock = { scope.currentTime },
@@ -260,6 +263,101 @@ class OnlineArtQueueTest {
 
         assertThat(backend.fetched).containsExactly("a")
         assertThat(backend.maxInFlight).isEqualTo(1)
+        h.queue.stop()
+    }
+
+    @Test
+    fun `a backend that throws is a failed attempt, the loop survives and later albums are processed`() {
+        val backend = FakeBackend().apply {
+            throwFor = { if (it == "bad") android.database.sqlite.SQLiteException("disk") else null }
+        }
+        val h = Harness(backend)
+        h.queue.start()
+        h.queue.requestVisible(album("good"))
+        h.queue.requestVisible(album("bad"))
+
+        h.scope.advanceTimeBy(10 * 60_000)
+        h.scope.runCurrent()
+        h.queue.requestVisible(album("later"))
+        h.scope.runCurrent()
+
+        assertThat(backend.fetched.count { it == "bad" }).isEqualTo(3)
+        assertThat(backend.fetched).containsAtLeast("good", "later")
+        h.queue.stop()
+    }
+
+    @Test
+    fun `a backend that throws RuntimeException does not stop the next visible album`() {
+        val backend = FakeBackend().apply { throwFor = { if (it == "bad") RuntimeException("boom") else null } }
+        val h = Harness(backend)
+        h.queue.start()
+        h.queue.requestVisible(album("a"))
+        h.queue.requestVisible(album("bad"))
+
+        h.scope.advanceTimeBy(1_000)
+        h.scope.runCurrent()
+
+        assertThat(backend.fetched).containsExactly("bad", "a").inOrder()
+        h.queue.stop()
+    }
+
+    @Test
+    fun `a sweep source that throws does not kill the loop`() {
+        val backend = FakeBackend()
+        val h = Harness(backend, listOf(sweepAlbum("s")), sweepFailure = IllegalStateException("cursor"))
+        h.queue.start()
+
+        h.scope.advanceTimeBy(10_000)
+        h.scope.runCurrent()
+        h.queue.requestVisible(album("v"))
+        h.scope.runCurrent()
+
+        assertThat(backend.fetched).containsExactly("v")
+        h.queue.stop()
+    }
+
+    @Test
+    fun `onCleared lets already handled albums be queried again and the sweep walk again`() {
+        val backend = FakeBackend()
+        val h = Harness(backend, listOf(sweepAlbum("s")))
+        h.queue.start()
+        h.queue.requestVisible(album("a"))
+        h.scope.advanceTimeBy(10_000)
+        h.scope.runCurrent()
+        assertThat(backend.fetched).containsExactly("a", "s").inOrder()
+        assertThat(h.sweepLoads).isEqualTo(1)
+
+        h.queue.requestVisible(album("a"))
+        h.scope.runCurrent()
+        assertThat(backend.fetched).containsExactly("a", "s").inOrder()
+
+        backend.rows.clear()
+        h.queue.onCleared()
+        h.queue.requestVisible(album("a"))
+        h.scope.runCurrent()
+
+        assertThat(backend.fetched).containsExactly("a", "s", "a", "s").inOrder()
+        assertThat(h.sweepLoads).isEqualTo(2)
+        h.queue.stop()
+    }
+
+    @Test
+    fun `a visible request for an album in retry backoff is ignored until the backoff passes`() {
+        val backend = FakeBackend().apply { outcome = { OnlineFetchOutcome.Failed } }
+        val h = Harness(backend)
+        h.queue.start()
+        h.queue.requestVisible(album("a"))
+        h.scope.runCurrent()
+        assertThat(backend.fetched).containsExactly("a")
+
+        h.queue.requestVisible(album("a"))
+        h.scope.advanceTimeBy(29_000)
+        h.scope.runCurrent()
+        assertThat(backend.fetched).containsExactly("a")
+
+        h.scope.advanceTimeBy(1_000)
+        h.scope.runCurrent()
+        assertThat(backend.fetched).containsExactly("a", "a").inOrder()
         h.queue.stop()
     }
 }

@@ -1,6 +1,7 @@
 package com.fadhli.sonata.data.online
 
 import java.util.ArrayDeque
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -58,6 +59,7 @@ class OnlineArtQueue(
 
     @Volatile private var job: Job? = null
     @Volatile private var sweepReady = false
+    @Volatile private var sweepEpoch = 0
     private var consecutiveFailures = 0
 
     /**
@@ -67,8 +69,24 @@ class OnlineArtQueue(
     fun requestVisible(album: OnlineQueueAlbum) {
         synchronized(lock) {
             if (album.key in handled) return
+            // In retry backoff: the backoff decides when it is tried again, not the tile being on screen.
+            if (retries[album.key]?.let { it.notBefore > clock() } == true) return
             visible.removeAll { it.key == album.key }
             visible.addFirst(album)
+        }
+        wake()
+    }
+
+    /**
+     * "Clear online data" ran: forget what was handled, pending retries and queued requests, and walk the library again,
+     * so albums that were looked up before can be queried again.
+     */
+    fun onCleared() {
+        synchronized(lock) {
+            handled.clear()
+            retries.clear()
+            visible.clear()
+            sweepEpoch++
         }
         wake()
     }
@@ -101,8 +119,13 @@ class OnlineArtQueue(
 
     private suspend fun runLoop() {
         var sweep: Iterator<OnlineSweepAlbum>? = null
+        var seenEpoch = sweepEpoch
         while (true) {
             currentCoroutineContext().ensureActive()
+            if (seenEpoch != sweepEpoch) {
+                seenEpoch = sweepEpoch
+                sweep = null
+            }
             if (!gate()) {
                 signal.receive()
                 continue
@@ -118,12 +141,20 @@ class OnlineArtQueue(
                 continue
             }
             if (sweepReady) {
-                if (sweep == null) {
-                    val albums = sweepSource()
-                    // An empty library (no permission yet) is looked at again on the next wake.
-                    sweep = albums.iterator().takeIf { albums.isNotEmpty() }
+                var found: OnlineQueueAlbum? = null
+                try {
+                    if (sweep == null) {
+                        val albums = sweepSource()
+                        // An empty library (no permission yet) is looked at again on the next wake.
+                        sweep = albums.iterator().takeIf { albums.isNotEmpty() }
+                    }
+                    found = sweep?.let { nextFromSweep(it) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // A broken library read or cache lookup never takes the app down; try the sweep again on the next wake.
+                    sweep = null
                 }
-                val found = sweep?.let { nextFromSweep(it) }
                 if (found != null) {
                     process(found)
                     continue
@@ -156,15 +187,33 @@ class OnlineArtQueue(
     }
 
     private suspend fun process(album: OnlineQueueAlbum) {
+        val outcome = try {
+            attempt(album)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Anything unexpected (database, I/O, parsing) is just a failed attempt: backoff, then give up. Silent.
+            OnlineFetchOutcome.Failed
+        } ?: return
+        record(album, outcome)
+    }
+
+    /** Runs one album; null when the cache already answers it (nothing to fetch). */
+    private suspend fun attempt(album: OnlineQueueAlbum): OnlineFetchOutcome? {
         val key = album.key
         if (!wantsQuery(key)) {
             synchronized(lock) {
                 handled += key
                 retries.remove(key)
             }
-            return
+            return null
         }
-        when (backend.fetch(key, album.local, gate)) {
+        return backend.fetch(key, album.local, gate)
+    }
+
+    private fun record(album: OnlineQueueAlbum, outcome: OnlineFetchOutcome) {
+        val key = album.key
+        when (outcome) {
             OnlineFetchOutcome.Done -> synchronized(lock) {
                 consecutiveFailures = 0
                 handled += key

@@ -47,6 +47,7 @@ class OnlineArtRepository(
     private val api: OnlineArtApi,
     private val artDir: File,
     private val now: () -> Long = System::currentTimeMillis,
+    private val onCleared: () -> Unit = {},
 ) : OnlineArtBackend {
 
     /** Guards the cache write against [clearOnlineData]; [generation] changes on every clear. */
@@ -118,5 +119,6 @@ class OnlineArtRepository(
             dao.deleteAll()
             withContext(Dispatchers.IO) { artDir.deleteRecursively() }
         }
+        onCleared()
     }
 }

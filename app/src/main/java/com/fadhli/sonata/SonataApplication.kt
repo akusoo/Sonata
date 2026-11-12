@@ -220,6 +220,7 @@ class SonataApplication : Application() {
                 allowed = onlineSourcesCoordinator::requestsAllowed,
             ),
             artDir = File(cacheDir, "online-art"),
+            onCleared = { onlineArtQueue.onCleared() },
         )
     }
 

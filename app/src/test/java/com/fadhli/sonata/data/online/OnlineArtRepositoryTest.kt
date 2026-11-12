@@ -22,9 +22,11 @@ class OnlineArtRepositoryTest {
     private val dao = FakeOnlineAlbumArtDao()
     private lateinit var artDir: File
 
+    private var clears = 0
+
     private fun repository(api: FakeOnlineArtApi): OnlineArtRepository {
         artDir = File(temp.root, "online-art")
-        return OnlineArtRepository(dao, api, artDir, now = { 1234L })
+        return OnlineArtRepository(dao, api, artDir, now = { 1234L }, onCleared = { clears++ })
     }
 
     @Test
@@ -116,6 +118,15 @@ class OnlineArtRepositoryTest {
 
         assertThat(dao.allOnce()).isEmpty()
         assertThat(artDir.exists()).isFalse()
+    }
+
+    @Test
+    fun `clearing tells the queue so handled albums can be queried again`() = runTest {
+        val repository = repository(FakeOnlineArtApi())
+
+        repository.clearOnlineData()
+
+        assertThat(clears).isEqualTo(1)
     }
 
     @Test

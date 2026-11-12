@@ -10,7 +10,7 @@ import com.fadhli.sonata.playback.SmartShuffleSimilarity
  */
 
 /** Section titles; the composable maps each to a string resource. */
-enum class SettingsSectionTitle { ABOUT, LIBRARY, DATA, AUDIO, LICENSES }
+enum class SettingsSectionTitle { ABOUT, LIBRARY, DATA, ONLINE, AUDIO, LICENSES }
 
 /** Labels of the read-only About rows; the composable maps each to a string resource. */
 enum class SettingsLabel { APP_NAME, VERSION_NAME, VERSION_CODE }
@@ -67,13 +67,34 @@ sealed interface SettingsRow {
 
     /** Navigation row (i50-b): opens Excluded folders. [count] = saved excluded folders (0 = none). */
     data class ExcludedFolders(val count: Int) : SettingsRow
+
+    /**
+     * Toggle row (i116-b, CONTRACT STUB): "Online sources", on or off ([enabled]). Turning it on the first time opens
+     * the explainer first (see SettingsViewModel).
+     */
+    data class OnlineSources(val enabled: Boolean) : SettingsRow
+
+    /**
+     * Toggle row (i116-b, CONTRACT STUB): "Wi-Fi only", [wifiOnly]. [rowEnabled] is false (greyed out) while Online
+     * sources is off.
+     */
+    data class OnlineWifiOnly(val wifiOnly: Boolean, val rowEnabled: Boolean) : SettingsRow
+
+    /** Action row (i116-b, CONTRACT STUB): "Clear online data", always enabled (confirmation dialog first). */
+    data object ClearOnlineData : SettingsRow
 }
 
 /** An ordered section of the Settings screen. */
 data class SettingsSection(val title: SettingsSectionTitle, val rows: List<SettingsRow>)
 
-/** What the Settings screen draws. */
-data class SettingsUiState(val sections: List<SettingsSection>)
+/**
+ * What the Settings screen draws. [onlineExplainerShowing] (i116-b, CONTRACT STUB) is true while the one-time
+ * Online sources explainer is open; the switch stays off until its "Turn on".
+ */
+data class SettingsUiState(
+    val sections: List<SettingsSection>,
+    val onlineExplainerShowing: Boolean = false,
+)
 
 /**
  * Builds the ordered Settings sections from the inputs. Pure. The Data section (i99) sits after Library and is always
@@ -102,6 +123,10 @@ fun buildSettingsSections(
     headsetAutoPlay: Boolean = false,
     /** The saved smart shuffle similarity (i67-b); BALANCED until the preference answers. */
     smartShuffleSimilarity: SmartShuffleSimilarity = SmartShuffleSimilarity.BALANCED,
+    /** CONTRACT STUB (i116-b): the saved Online sources switch; off until the preference answers. */
+    onlineSourcesEnabled: Boolean = false,
+    /** CONTRACT STUB (i116-b): the saved Wi-Fi only switch; on until the preference answers. */
+    onlineWifiOnly: Boolean = true,
 ): List<SettingsSection> = listOf(
     SettingsSection(
         title = SettingsSectionTitle.ABOUT,

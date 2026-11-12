@@ -201,12 +201,22 @@ class SettingsViewModelTest {
         replayGain: MutableStateFlow<ReplayGainMode> = MutableStateFlow(ReplayGainMode.TRACK),
         autoPlay: MutableStateFlow<Boolean> = MutableStateFlow(false),
         similarity: MutableStateFlow<SmartShuffleSimilarity> = MutableStateFlow(SmartShuffleSimilarity.BALANCED),
+        // i116-b: the Online sources preferences (switch off, Wi-Fi only on, explainer not shown), written through.
+        onlineSources: MutableStateFlow<Boolean> = MutableStateFlow(false),
+        onlineWifi: MutableStateFlow<Boolean> = MutableStateFlow(true),
+        onlineExplainer: MutableStateFlow<Boolean> = MutableStateFlow(false),
     ): PreferencesRepository = mockk {
         every { minDurationSeconds } returns minDuration
         every { excludedFolders } returns excluded
         every { replayGainMode } returns replayGain
         every { autoPlayOnHeadset } returns autoPlay
         every { smartShuffleSimilarity } returns similarity
+        every { onlineSourcesEnabled } returns onlineSources
+        every { onlineWifiOnly } returns onlineWifi
+        every { onlineExplainerShown } returns onlineExplainer
+        coEvery { setOnlineSourcesEnabled(any()) } answers { onlineSources.value = firstArg() }
+        coEvery { setOnlineWifiOnly(any()) } answers { onlineWifi.value = firstArg() }
+        coEvery { setOnlineExplainerShown(any()) } answers { onlineExplainer.value = firstArg() }
         coEvery { setMinDurationSeconds(any()) } answers { minDuration.value = firstArg() }
         coEvery { setReplayGainMode(any()) } answers { replayGain.value = firstArg() }
         coEvery { setAutoPlayOnHeadset(any()) } answers { autoPlay.value = firstArg() }

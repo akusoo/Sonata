@@ -166,6 +166,8 @@ private fun SettingsRowItem(
 ) {
     val valueStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     when (row) {
+        // CONTRACT STUB (i116-b): rendering not written yet.
+        is SettingsRow.OnlineSources, is SettingsRow.OnlineWifiOnly, SettingsRow.ClearOnlineData -> Unit
         is SettingsRow.Info -> LedgerRow(
             title = stringResource(row.label.stringRes()),
             onClick = null,
@@ -358,12 +360,16 @@ private fun SettingsRow.stableKey(): String = when (this) {
     is SettingsRow.SmartShuffle -> "smart-shuffle"
     is SettingsRow.MinimumLength -> "minimum-length"
     is SettingsRow.ExcludedFolders -> "excluded-folders"
+    is SettingsRow.OnlineSources -> "online-sources"
+    is SettingsRow.OnlineWifiOnly -> "online-wifi-only"
+    SettingsRow.ClearOnlineData -> "clear-online-data"
 }
 
 private fun SettingsSectionTitle.stringRes(): Int = when (this) {
     SettingsSectionTitle.ABOUT -> R.string.settings_section_about
     SettingsSectionTitle.LIBRARY -> R.string.settings_section_library
     SettingsSectionTitle.DATA -> R.string.settings_section_data
+    SettingsSectionTitle.ONLINE -> TODO("i116-b: Online section title string (contract stub)")
     SettingsSectionTitle.AUDIO -> R.string.settings_section_audio
     SettingsSectionTitle.LICENSES -> R.string.settings_section_licenses
 }

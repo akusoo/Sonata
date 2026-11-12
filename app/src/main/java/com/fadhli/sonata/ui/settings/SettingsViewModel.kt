@@ -10,6 +10,7 @@ import com.fadhli.sonata.diagnostics.SettingsSnapshot
 import com.fadhli.sonata.diagnostics.formatDeviceInfoReport
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.listen.ListenRepository
+import com.fadhli.sonata.data.online.OnlineArtRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.fadhli.sonata.playback.ReplayGainMode
 import com.fadhli.sonata.playback.SmartShuffleSimilarity
@@ -51,9 +52,28 @@ class SettingsViewModel(
     private val preferencesRepository: PreferencesRepository,
     equalizerAvailable: Boolean = false,
     private val deviceInfoProvider: DeviceInfoProvider = DeviceInfoProvider { error("no device info provider") },
+    /** CONTRACT STUB (i116-b): needed for "Clear online data". Nullable only until the contract is settled. */
+    private val onlineArtRepository: OnlineArtRepository? = null,
 ) : ViewModel() {
 
     private val version: AppVersion = versionProvider.appVersion()
+
+    // --- CONTRACT STUBS (i116-b): signatures only, bodies not written yet. ---
+
+    /** Switch tap: on -> explainer first if not shown yet; off -> off at once. */
+    fun onOnlineSourcesToggled(): Unit = TODO("i116-b")
+
+    /** The explainer's "Turn on". Sets the explainer-shown flag and the switch on. */
+    fun onOnlineExplainerConfirmed(): Unit = TODO("i116-b")
+
+    /** The explainer's "Cancel". The switch stays off. */
+    fun onOnlineExplainerDismissed(): Unit = TODO("i116-b")
+
+    /** Wi-Fi only tap; ignored while Online sources is off (the row is disabled). */
+    fun onOnlineWifiOnlyToggled(): Unit = TODO("i116-b")
+
+    /** The "Clear online data" confirmation's confirm: calls [OnlineArtRepository.clearOnlineData]. */
+    fun onClearOnlineDataConfirmed(): Unit = TODO("i116-b")
 
     /**
      * The "Salin info perangkat" text (i98): device block plus the settings currently shown. Built from the latest

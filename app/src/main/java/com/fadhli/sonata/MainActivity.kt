@@ -723,6 +723,15 @@ class MainActivity : ComponentActivity() {
                                                 snackbarHostState.showSnackbar(message.text(resources))
                                             }
                                         }
+                                        // "Clear online data" (i116-b): the snackbar comes once the clear has finished.
+                                        LaunchedEffect(settingsViewModel) {
+                                            settingsViewModel.onlineDataCleared.collect {
+                                                snackbarHostState.currentSnackbarData?.dismiss()
+                                                snackbarHostState.showSnackbar(
+                                                    resources.getString(R.string.settings_online_data_cleared),
+                                                )
+                                            }
+                                        }
                                         val rescanInProgress by app.libraryRescanCoordinator.isRescanning
                                             .collectAsStateWithLifecycle()
                                         SettingsScreen(
@@ -757,6 +766,11 @@ class MainActivity : ComponentActivity() {
                                             },
                                             onCreateBackupClick = backupViewModel::onCreateBackupClicked,
                                             onRestoreBackupClick = { restoreBackupPicker.launch(BACKUP_RESTORE_MIME_TYPES) },
+                                            onOnlineSourcesToggled = settingsViewModel::onOnlineSourcesToggled,
+                                            onOnlineExplainerConfirmed = settingsViewModel::onOnlineExplainerConfirmed,
+                                            onOnlineExplainerDismissed = settingsViewModel::onOnlineExplainerDismissed,
+                                            onOnlineWifiOnlyToggled = settingsViewModel::onOnlineWifiOnlyToggled,
+                                            onClearOnlineDataConfirmed = settingsViewModel::onClearOnlineDataConfirmed,
                                             header = { NavControllerHeader(ROUTE_SETTINGS, navController) },
                                         )
                                         BackupDialogHost(backupViewModel)

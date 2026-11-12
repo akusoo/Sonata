@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -26,6 +27,7 @@ import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.SectionHeader
 import com.fadhli.sonata.ui.common.rememberOpenSystemEqualizer
 import com.fadhli.sonata.ui.common.showsDividerAfter
+import com.fadhli.sonata.ui.sheets.BracketToggle
 import com.fadhli.sonata.ui.sheets.MinimumLengthSheet
 import com.fadhli.sonata.ui.sheets.SmartShuffleSheet
 import com.fadhli.sonata.ui.sheets.VolumeNormalizationSheet
@@ -53,6 +55,12 @@ import com.fadhli.sonata.ui.theme.SonataTheme
  * [onSmartShuffleSimilarityChosen]. The "copy device info" row (i98) calls [onCopyDeviceInfo]; the caller owns the
  * clipboard and the snackbar. The Data section's two rows (i99) call [onCreateBackupClick] and [onRestoreBackupClick];
  * the caller owns the file pickers and the restore dialogs.
+ *
+ * The Online section (i116-b): the Online sources row calls [onOnlineSourcesToggled]; while [SettingsUiState.onlineExplainerShowing]
+ * is true the explainer is drawn over the screen, with "Turn on" -> [onOnlineExplainerConfirmed] and "Cancel" ->
+ * [onOnlineExplainerDismissed]. The Wi-Fi only row calls [onOnlineWifiOnlyToggled] and is inert (greyed out) while
+ * Online sources is off. "Clear online data" opens a destructive confirmation (screen-local, like the sheets); its
+ * confirm calls [onClearOnlineDataConfirmed]. The caller shows the snackbar once the clear has finished.
  */
 @Composable
 fun SettingsScreen(
@@ -69,6 +77,11 @@ fun SettingsScreen(
     onCopyDeviceInfo: () -> Unit = {},
     onCreateBackupClick: () -> Unit = {},
     onRestoreBackupClick: () -> Unit = {},
+    onOnlineSourcesToggled: () -> Unit = {},
+    onOnlineExplainerConfirmed: () -> Unit = {},
+    onOnlineExplainerDismissed: () -> Unit = {},
+    onOnlineWifiOnlyToggled: () -> Unit = {},
+    onClearOnlineDataConfirmed: () -> Unit = {},
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -77,6 +90,7 @@ fun SettingsScreen(
     var minimumLengthSheetOpen by rememberSaveable { mutableStateOf(false) }
     var volumeNormalizationSheetOpen by rememberSaveable { mutableStateOf(false) }
     var smartShuffleSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var clearOnlineDataDialogOpen by rememberSaveable { mutableStateOf(false) }
     val minimumLengthSeconds = state.sections.asSequence()
         .flatMap { it.rows.asSequence() }
         .filterIsInstance<SettingsRow.MinimumLength>()
@@ -118,10 +132,25 @@ fun SettingsScreen(
                         onCopyDeviceInfo = onCopyDeviceInfo,
                         onCreateBackup = onCreateBackupClick,
                         onRestoreBackup = onRestoreBackupClick,
+                        onOnlineSources = onOnlineSourcesToggled,
+                        onOnlineWifiOnly = onOnlineWifiOnlyToggled,
+                        onClearOnlineData = { clearOnlineDataDialogOpen = true },
                     )
                 }
             }
         }
+    }
+    if (state.onlineExplainerShowing) {
+        OnlineExplainerDialog(onTurnOn = onOnlineExplainerConfirmed, onCancel = onOnlineExplainerDismissed)
+    }
+    if (clearOnlineDataDialogOpen) {
+        ClearOnlineDataDialog(
+            onConfirm = {
+                clearOnlineDataDialogOpen = false
+                onClearOnlineDataConfirmed()
+            },
+            onCancel = { clearOnlineDataDialogOpen = false },
+        )
     }
     if (minimumLengthSheetOpen) {
         MinimumLengthSheet(
@@ -163,11 +192,68 @@ private fun SettingsRowItem(
     onCopyDeviceInfo: () -> Unit,
     onCreateBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
+    onOnlineSources: () -> Unit,
+    onOnlineWifiOnly: () -> Unit,
+    onClearOnlineData: () -> Unit,
 ) {
     val valueStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     when (row) {
-        // CONTRACT STUB (i116-b): rendering not written yet.
-        is SettingsRow.OnlineSources, is SettingsRow.OnlineWifiOnly, SettingsRow.ClearOnlineData -> Unit
+        is SettingsRow.OnlineSources -> {
+            val value = stringResource(if (row.enabled) R.string.settings_value_on else R.string.settings_value_off)
+            LedgerRow(
+                title = stringResource(R.string.settings_label_online_sources),
+                onClick = onOnlineSources,
+                showDivider = showDivider,
+                secondaryContent = {
+                    Text(
+                        text = stringResource(R.string.settings_online_sources_secondary),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                // TalkBack reads "Online sources, off, double tap to turn on". The bracket glyph is hidden from it.
+                description = stringResource(R.string.settings_online_sources_description, value),
+                onClickLabel = stringResource(
+                    if (row.enabled) {
+                        R.string.settings_online_sources_action_off
+                    } else {
+                        R.string.settings_online_sources_action_on
+                    },
+                ),
+                trailing = { BracketToggle(checked = row.enabled) },
+            )
+        }
+        is SettingsRow.OnlineWifiOnly -> {
+            val value = stringResource(if (row.wifiOnly) R.string.settings_value_on else R.string.settings_value_off)
+            LedgerRow(
+                title = stringResource(R.string.settings_label_online_wifi_only),
+                // Inert (no click, no press stamp) and greyed out while Online sources is off.
+                onClick = if (row.rowEnabled) onOnlineWifiOnly else null,
+                showDivider = showDivider,
+                modifier = if (row.rowEnabled) Modifier else Modifier.alpha(DISABLED_ROW_ALPHA),
+                secondaryContent = {
+                    Text(
+                        text = stringResource(R.string.settings_online_wifi_only_secondary),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                description = if (row.rowEnabled) {
+                    stringResource(R.string.settings_online_wifi_only_description, value)
+                } else {
+                    stringResource(R.string.settings_online_wifi_only_description_disabled, value)
+                },
+                onClickLabel = stringResource(
+                    if (row.wifiOnly) R.string.settings_online_sources_action_off else R.string.settings_online_sources_action_on,
+                ),
+                trailing = { BracketToggle(checked = row.wifiOnly) },
+            )
+        }
+        SettingsRow.ClearOnlineData -> LedgerRow(
+            title = stringResource(R.string.settings_label_clear_online_data),
+            onClick = onClearOnlineData,
+            showDivider = showDivider,
+        )
         is SettingsRow.Info -> LedgerRow(
             title = stringResource(row.label.stringRes()),
             onClick = null,
@@ -369,10 +455,13 @@ private fun SettingsSectionTitle.stringRes(): Int = when (this) {
     SettingsSectionTitle.ABOUT -> R.string.settings_section_about
     SettingsSectionTitle.LIBRARY -> R.string.settings_section_library
     SettingsSectionTitle.DATA -> R.string.settings_section_data
-    SettingsSectionTitle.ONLINE -> TODO("i116-b: Online section title string (contract stub)")
+    SettingsSectionTitle.ONLINE -> R.string.settings_section_online
     SettingsSectionTitle.AUDIO -> R.string.settings_section_audio
     SettingsSectionTitle.LICENSES -> R.string.settings_section_licenses
 }
+
+/** The alpha of a greyed-out row: the same dimming as the unexcludable folder rows. */
+private const val DISABLED_ROW_ALPHA = 0.5f
 
 private fun SettingsLabel.stringRes(): Int = when (this) {
     SettingsLabel.APP_NAME -> R.string.settings_label_app_name

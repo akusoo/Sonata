@@ -157,6 +157,27 @@ class PreferencesRepository(
         dataStore.edit { preferences -> preferences[KEY_AUTO_PLAY_ON_HEADSET] = enabled }
     }
 
+    /** Online sources (i116-a): the master switch, OFF until the user turns it on. */
+    val onlineSourcesEnabled: Flow<Boolean> = dataStore.data.map { it[KEY_ONLINE_SOURCES_ENABLED] ?: false }
+
+    suspend fun setOnlineSourcesEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_ONLINE_SOURCES_ENABLED] = enabled }
+    }
+
+    /** Online requests only on an unmetered network, ON by default. */
+    val onlineWifiOnly: Flow<Boolean> = dataStore.data.map { it[KEY_ONLINE_WIFI_ONLY] ?: true }
+
+    suspend fun setOnlineWifiOnly(enabled: Boolean) {
+        dataStore.edit { it[KEY_ONLINE_WIFI_ONLY] = enabled }
+    }
+
+    /** Whether the one-time explainer for Online sources was shown (used by the Settings UI, i116-b). */
+    val onlineExplainerShown: Flow<Boolean> = dataStore.data.map { it[KEY_ONLINE_EXPLAINER_SHOWN] ?: false }
+
+    suspend fun setOnlineExplainerShown(shown: Boolean) {
+        dataStore.edit { it[KEY_ONLINE_EXPLAINER_SHOWN] = shown }
+    }
+
     /** The user-chosen settings a backup carries (i99); queue and last position are deliberately not included. */
     override suspend fun snapshot(): BackupSettings {
         val preferences = dataStore.data.first()
@@ -276,6 +297,9 @@ private val KEY_REPLAY_GAIN_MODE = stringPreferencesKey("replay_gain_mode")
 private val KEY_SMART_SHUFFLE_SIMILARITY = stringPreferencesKey("smart_shuffle_similarity")
 // i51-a: resume the queue when a headset connects, absent means off.
 private val KEY_AUTO_PLAY_ON_HEADSET = booleanPreferencesKey("auto_play_on_headset")
+private val KEY_ONLINE_SOURCES_ENABLED = booleanPreferencesKey("online_sources_enabled")
+private val KEY_ONLINE_WIFI_ONLY = booleanPreferencesKey("online_wifi_only")
+private val KEY_ONLINE_EXPLAINER_SHOWN = booleanPreferencesKey("online_explainer_shown")
 private val KEY_FAVORITES_ONLY = booleanPreferencesKey("favorites_only")
 // i66-b: minimum-rating filter, absent means off. Values outside 1..5 read as off.
 private val KEY_MIN_RATING = intPreferencesKey("min_rating")

@@ -310,6 +310,23 @@ class SonataApplication : Application() {
     /** Process-wide scope for work that must outlive any screen or the playback service (e.g. listen writes). */
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /**
+     * Best-effort background warm-up. A failure here is not fatal (the lazy retries on its next real access, and a
+     * real error then surfaces where it is used), and it must never reach the uncaught handler: under Robolectric the
+     * Application is torn down while this still runs, and the leaked error would fail whichever test starts next.
+     */
+    private fun launchWarmUp(block: suspend () -> Unit) {
+        applicationScope.launch {
+            try {
+                block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Intentionally ignored, see above.
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         // First, before anything else is built, so a crash during the rest of startup is captured too.
@@ -322,12 +339,12 @@ class SonataApplication : Application() {
 
         // Starts the smart-shuffle signals collection without making cold start wait for it: the lazy builds the
         // repositories (and so the database object) on a background thread; nothing here or later blocks on it.
-        applicationScope.launch { smartShuffleSignalsSource }
+        launchWarmUp { smartShuffleSignalsSource }
         // Same for the "how similar" preference: the lazy starts its collection, off the main thread.
-        applicationScope.launch { smartShuffleSimilarityState }
+        launchWarmUp { smartShuffleSimilarityState }
 
         // Online sources (i116-a): one collector on the switch, off the main thread. Switch OFF (default) = nothing else runs.
-        applicationScope.launch { onlineSourcesCoordinator.start() }
+        launchWarmUp { onlineSourcesCoordinator.start() }
 
         // Registers AlbumArtFetcher/AlbumArtKeyer on the singleton ImageLoader
         // that coil-compose's AsyncImage uses by default (see ui/common/AlbumArt.kt).

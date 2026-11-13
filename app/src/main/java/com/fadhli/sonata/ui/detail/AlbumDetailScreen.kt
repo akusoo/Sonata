@@ -20,7 +20,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -44,6 +47,8 @@ import com.fadhli.sonata.ui.common.cellSizeForTile
 import com.fadhli.sonata.ui.common.formatMinutesSeconds
 import com.fadhli.sonata.ui.common.showsDividerAfter
 import com.fadhli.sonata.ui.nowplaying.formatDuration
+import com.fadhli.sonata.ui.sheets.AlbumOverflowSheet
+import com.fadhli.sonata.ui.sheets.ChangeCoverSheet
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataShock
 import com.fadhli.sonata.ui.theme.SonataTheme
@@ -61,7 +66,8 @@ private val IndexStyle = TextStyle(
  * artist, `N tracks · Mm Ss`), `play all` / `shuffle`, and the tracks as
  * ledger rows with the track's position number in place of per-row art (the
  * album art is the header). [onNotFound] is called once if the album is gone
- * so the caller can navigate back.
+ * so the caller can navigate back. The cover actions (i116-c) show a `more` link
+ * when the state offers them; its sheet and the change-cover sheet are hosted here.
  */
 @Composable
 fun AlbumDetailScreen(
@@ -71,8 +77,14 @@ fun AlbumDetailScreen(
     onTrackClick: (index: Int) -> Unit,
     onNotFound: () -> Unit,
     header: @Composable () -> Unit = {},
+    onChangeCover: () -> Unit = {},
+    onRemoveCover: () -> Unit = {},
+    onCoverPicked: (releaseId: String) -> Unit = {},
+    onCoverPickerDismissed: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    // Which sheet the `more` link opened: local and ephemeral, like the playlist overflow.
+    var moreOpen by remember { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxSize()) {
         header()
         when (state) {
@@ -95,6 +107,7 @@ fun AlbumDetailScreen(
                         onPlayAll = onPlayAll,
                         onShuffle = onShuffle,
                         modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+                        onMoreClick = if (state.coverActions) ({ moreOpen = true }) else null,
                     )
                 }
                 itemsIndexed(items = state.tracks, key = { _, track -> track.id }) { index, track ->
@@ -128,6 +141,24 @@ fun AlbumDetailScreen(
                         },
                     )
                 }
+            }
+        }
+        // Sheets are window-level, so they sit after the list, not inside it.
+        if (state is AlbumDetailUiState.Loaded) {
+            if (state.coverActions && moreOpen) {
+                AlbumOverflowSheet(
+                    album = state.album,
+                    onChangeCover = onChangeCover,
+                    onRemoveCover = onRemoveCover,
+                    onDismiss = { moreOpen = false },
+                )
+            }
+            state.coverPicker?.let { picker ->
+                ChangeCoverSheet(
+                    picker = picker,
+                    onPick = onCoverPicked,
+                    onDismiss = onCoverPickerDismissed,
+                )
             }
         }
     }

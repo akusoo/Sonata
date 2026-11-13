@@ -45,15 +45,16 @@ internal val DetailMetaStyle = TextStyle(
 
 /**
  * `play all` (solid underline) and `shuffle` (dashed, the design's "Dashed" =
- * this codebase's Muted style). No favorite heart and no overflow: favoriting
- * is per track in the data model, and album/artist overflow sheets are not in
- * the screen plan.
+ * this codebase's Muted style). No favorite heart. [onMoreClick], when given,
+ * adds a `more` link after them (the album's cover actions, i116-c); the
+ * artist and genre screens pass nothing and get no overflow.
  */
 @Composable
 internal fun DetailActions(
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
     modifier: Modifier = Modifier,
+    onMoreClick: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -73,5 +74,13 @@ internal fun DetailActions(
             onClick = onShuffle,
             style = UnderlineButtonStyle.Muted,
         )
+        if (onMoreClick != null) {
+            UnderlineButton(
+                text = stringResource(R.string.album_detail_more_link),
+                onClick = onMoreClick,
+                style = UnderlineButtonStyle.Muted,
+                contentDescription = stringResource(R.string.album_detail_more_content_description),
+            )
+        }
     }
 }

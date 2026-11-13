@@ -554,9 +554,21 @@
     <string name="settings_online_dialog_cancel">Cancel</string>
     <!-- Clear online data confirmation, then a snackbar. -->
     <string name="settings_clear_online_data_title">Clear online data</string>
-    <string name="settings_clear_online_data_body">Deletes the art downloaded from online sources and the record of what was looked up. Your music files are not changed. Albums are looked up again while Online sources is on.</string>
+    <string name="settings_clear_online_data_body">Deletes the art downloaded from online sources and the record of what was looked up. Your removed covers stay removed. Your music files are not changed. Albums that are not removed are looked up again while Online sources is on.</string>
     <string name="settings_clear_online_data_confirm">Clear</string>
     <string name="settings_online_data_cleared">Online data cleared</string>
+    <!-- Album detail cover actions (i116-c): offered only while Online sources is on and the album has no art of its own. -->
+    <string name="album_detail_more_link">more</string>
+    <string name="album_detail_more_content_description">More actions for this album</string>
+    <string name="sheet_album_change_cover">change cover</string>
+    <string name="sheet_album_remove_online_cover">remove online cover</string>
+    <string name="sheet_cover_title">change cover</string>
+    <!-- Shown under the candidates while their thumbnails are still loading. -->
+    <string name="sheet_cover_looking">looking for other covers…</string>
+    <!-- The one line when there is nothing to offer: no other candidates, or the network is not available. -->
+    <string name="sheet_cover_none">No other covers found, or you are offline.</string>
+    <string name="sheet_cover_pick_failed">That cover could not be downloaded. Try another, or the same one again.</string>
+    <string name="sheet_cover_candidate_content_description">Use cover %1$d of %2$d</string>
     <!-- Restore preview dialog: one line per kind, 1$ = matched, 2$ = not found. -->
     <string name="backup_dialog_title">pulihkan cadangan</string>
     <string name="backup_preview_favorites">Favorit: %1$d cocok, %2$d tidak ditemukan</string>

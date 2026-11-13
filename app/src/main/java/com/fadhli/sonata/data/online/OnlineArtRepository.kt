@@ -5,6 +5,7 @@ import com.fadhli.sonata.data.db.OnlineAlbumArtEntity
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
@@ -58,6 +59,8 @@ class OnlineArtRepository(
     private val artDir: File,
     private val now: () -> Long = System::currentTimeMillis,
     private val onCleared: () -> Unit = {},
+    // File work (downloads, renames, deletes) runs here; injectable so tests keep it on their own scheduler.
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : OnlineArtBackend {
 
     /** Guards the cache write against [clearOnlineData]; [generation] changes on every clear. */
@@ -147,6 +150,10 @@ class OnlineArtRepository(
     suspend fun candidateIdsFor(albumKey: String): List<String> =
         dao.get(albumKey)?.candidateIds?.split(",")?.filter { it.isNotBlank() }.orEmpty()
 
+    /** The release id whose cover the album shows now (a FOUND row), so the sheet can leave it out; null otherwise. */
+    suspend fun currentReleaseIdFor(albumKey: String): String? =
+        dao.get(albumKey)?.takeIf { it.status == OnlineArtStatus.FOUND.name }?.releaseId
+
     /**
      * One candidate's front-500 image bytes for the "change cover" sheet, fetched on demand through the same client,
      * gate and limiter as [chooseCover] and never stored: no row is written and the album's cached file is not
@@ -156,11 +163,11 @@ class OnlineArtRepository(
         if (!allowed()) return null
         val temp = File(artDir, "thumb-$releaseId.tmp")
         return try {
-            if (!api.downloadFront500(releaseId, temp)) null else withContext(Dispatchers.IO) { temp.readBytes() }
+            if (!api.downloadFront500(releaseId, temp)) null else withContext(io) { temp.readBytes() }
         } catch (_: java.io.IOException) {
             null
         } finally {
-            withContext(NonCancellable + Dispatchers.IO) { temp.delete() }
+            withContext(NonCancellable + io) { temp.delete() }
         }
     }
 
@@ -192,7 +199,7 @@ class OnlineArtRepository(
                 return OnlineFetchOutcome.Done
             }
             val target = imageFile(albumKey)
-            val moved = withContext(Dispatchers.IO) {
+            val moved = withContext(io) {
                 target.delete()
                 staging.renameTo(target)
             }
@@ -211,6 +218,8 @@ class OnlineArtRepository(
                     fetchedAt = now(),
                 ),
             )
+            // Same album key, new file: the memory cache must not hand back the old bitmap.
+            _cacheEpoch.update { it + 1 }
         }
         return OnlineFetchOutcome.Done
     }
@@ -221,7 +230,7 @@ class OnlineArtRepository(
      */
     suspend fun removeCover(albumKey: String) {
         mutex.withLock {
-            withContext(Dispatchers.IO) { imageFile(albumKey).delete() }
+            withContext(io) { imageFile(albumKey).delete() }
             dao.upsert(
                 OnlineAlbumArtEntity(
                     albumKey = albumKey,
@@ -233,6 +242,8 @@ class OnlineArtRepository(
                 ),
             )
         }
+        // The album's image went away: a later choice for the same key must not show the removed bitmap.
+        _cacheEpoch.update { it + 1 }
     }
 
     /**
@@ -243,7 +254,7 @@ class OnlineArtRepository(
         mutex.withLock {
             generation++
             dao.deleteFetched()
-            withContext(Dispatchers.IO) { artDir.deleteRecursively() }
+            withContext(io) { artDir.deleteRecursively() }
         }
         _cacheEpoch.update { it + 1 }
         onCleared()

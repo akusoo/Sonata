@@ -1,6 +1,6 @@
 # Sonata
 
-Pemutar musik lokal untuk Android, khusus pemakaian pribadi: cepat, tanpa iklan, tanpa akun, tanpa internet.
+Pemutar musik lokal untuk Android, khusus pemakaian pribadi: cepat, tanpa iklan, tanpa akun. Tanpa internet kecuali fitur opsional **Online sources** dinyalakan di Settings (mati secara default; lihat [Privacy](#privacy-and-non-goals)).
 
 Sonata is a local music/MP3 player for Android, built for one person's own library. It is judged on two things: it is **fast** (cold start, scrolling, playback response) and it is **considered** (one deliberate visual identity, deliberate motion). Single user, no accounts, no cloud, no monetization.
 
@@ -37,7 +37,8 @@ Built and ticked in [`docs/ROADMAP.md`](docs/ROADMAP.md):
 - Listening history, with a newspaper-style "edition" stats page (week, month, year, all time) and an "On this day" strip on Tracks.
 - ReplayGain volume normalization (off, track or album).
 - Auto-play when headphones connect (an opt-in setting; see its note in Settings for the limit).
-- Settings screen: Audio (volume normalization, smart shuffle, headset auto-play, a link to Android's system equalizer), Library (minimum track length, excluded folders, listening history, rescan library), Data (backup and restore to one `.json` file), About (app version and build, track count, "Salin info perangkat"), and offline open-source licenses. A rescan button also appears on the empty Library states and in the Sort & Filter sheet.
+- Online sources (opt-in, Settings → Online, off by default, Wi-Fi only by default): album art for albums that have no art of their own, from MusicBrainz and the Cover Art Archive. On an album's `more` menu you can change its cover (pick one of the other matches, shown as halftone thumbnails) or remove the online cover; removed covers stay removed. "Clear online data" deletes the downloaded art and the lookup records. See [Privacy](#privacy-and-non-goals).
+- Settings screen: Audio (volume normalization, smart shuffle, headset auto-play, a link to Android's system equalizer), Library (minimum track length, excluded folders, listening history, rescan library), Data (backup and restore to one `.json` file), Online (Online sources, Wi-Fi only, clear online data), About (app version and build, track count, "Salin info perangkat"), and offline open-source licenses. A rescan button also appears on the empty Library states and in the Sort & Filter sheet.
 - A local crash report shown once on the next start, with copy; nothing is sent anywhere.
 - Most-played ordering, and the last-played state restored on cold start.
 - Album art loading with in-memory and disk caching (Coil).
@@ -110,4 +111,15 @@ To stop everything, create `docs/PAUSE` on master or label any open issue `pause
 
 ## Privacy and non-goals
 
-Sonata reads the local library only. It makes no network calls, and has no ads, accounts, analytics or telemetry. Out of scope by design: streaming services, online metadata or art fetching, multi-user profiles, and any non-Android platform (see "Explicitly out of scope" in [`docs/PRD.md`](docs/PRD.md)).
+Sonata has no ads, accounts, analytics or telemetry, and it reads the local library only. **It makes no network calls unless you switch on "Online sources"** in Settings → Online. That switch is **off by default**, and "Wi-Fi only" is on by default. Nothing is fetched until you turn it on, and turning it off stops all requests (it deletes nothing; "Clear online data" does that).
+
+When Online sources is on, Sonata looks up albums that have no cover art of their own, by album title and artist name only:
+
+- **MusicBrainz** (`musicbrainz.org`): a search for the album title and artist name, then a lookup of the matched release to see whether it has a front cover.
+- **Cover Art Archive** (`coverartarchive.org`): the front image of the matched release. The archive may send the download on to its image host (archive.org).
+
+Each request carries the album title and artist name, plus your phone's IP address and a User-Agent that names Sonata, its version and its project page. Songs, file names and paths, playlists, favorites, ratings and listening history are never sent. Downloaded covers stay in the app's cache on your phone, are shown only next to albums you already own, and are never written into your music files.
+
+Backups do not include downloaded covers or lookup records. They do include the list of albums whose online cover you removed, so a restore keeps those decisions.
+
+Out of scope by design: streaming services, any online source other than MusicBrainz and the Cover Art Archive, multi-user profiles, and any non-Android platform (see "Explicitly out of scope" in [`docs/PRD.md`](docs/PRD.md)).

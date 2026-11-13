@@ -994,6 +994,7 @@ class MainActivity : ComponentActivity() {
                                                     app.mediaLibraryRepository,
                                                     app.favoriteRepository,
                                                     app.playbackController,
+                                                    app.onlineCovers,
                                                 ),
                                             )
                                             val albumDetailState by albumDetailViewModel.uiState
@@ -1015,6 +1016,10 @@ class MainActivity : ComponentActivity() {
                                                 header = {
                                                     NavControllerHeader(albumDetailRoute(albumId), navController)
                                                 },
+                                                onChangeCover = albumDetailViewModel::onChangeCoverOpened,
+                                                onRemoveCover = albumDetailViewModel::onRemoveCover,
+                                                onCoverPicked = albumDetailViewModel::onCoverPicked,
+                                                onCoverPickerDismissed = albumDetailViewModel::onCoverPickerDismissed,
                                             )
                                         } else {
                                             // Only albumDetailRoute() builds this route and it always supplies a Long.

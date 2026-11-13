@@ -222,4 +222,51 @@ class OnlineArtCoverChoiceTest {
         assertThat(ids.size).isAtMost(8)
         assertThat(ids).containsNoDuplicates()
     }
+
+    // --- the memory-cache epoch and the current release (i116-c) -------------------------------------
+
+    @Test
+    fun `change cover bumps the cache epoch, so the album's new image is not served from the old bitmap`() = runTest {
+        setUp()
+        seedFound(releaseId = "r1", candidates = "r1,r2")
+        val before = repository.cacheEpoch.value
+
+        repository.chooseCover(key, "r2") { true }
+
+        assertThat(repository.cacheEpoch.value).isGreaterThan(before)
+    }
+
+    @Test
+    fun `a change cover that fails does not bump the cache epoch`() = runTest {
+        setUp(download = false)
+        seedFound(releaseId = "r1", candidates = "r1,r2")
+        val before = repository.cacheEpoch.value
+
+        repository.chooseCover(key, "r2") { true }
+
+        assertThat(repository.cacheEpoch.value).isEqualTo(before)
+    }
+
+    @Test
+    fun `remove cover bumps the cache epoch, so a later choice cannot show the removed image`() = runTest {
+        setUp()
+        seedFound(releaseId = "r1", candidates = "r1")
+        val before = repository.cacheEpoch.value
+
+        repository.removeCover(key)
+
+        assertThat(repository.cacheEpoch.value).isGreaterThan(before)
+    }
+
+    @Test
+    fun `the current release is the row's release id, and null without a row or once removed`() = runTest {
+        setUp()
+        assertThat(repository.currentReleaseIdFor(key)).isNull()
+
+        seedFound(releaseId = "r2", candidates = "r1,r2")
+        assertThat(repository.currentReleaseIdFor(key)).isEqualTo("r2")
+
+        repository.removeCover(key)
+        assertThat(repository.currentReleaseIdFor(key)).isNull()
+    }
 }

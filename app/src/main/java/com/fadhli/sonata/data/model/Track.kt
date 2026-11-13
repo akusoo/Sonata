@@ -63,7 +63,7 @@ data class Track(
     val genre: String? = null,
     val fileName: String = "",
     val dataPath: String = "",
-    // CONTRACT STUB (i117-a): where [genre] came from when it was filled online; null for a file tag or no genre.
+    // Where [genre] came from when it was filled online; null for a file tag or no genre.
     val genreSource: GenreSource? = null,
 )
 

@@ -117,6 +117,7 @@ When Online sources is on, Sonata looks up albums that have no cover art of thei
 
 - **MusicBrainz** (`musicbrainz.org`): a search for the album title and artist name, then a lookup of the matched release to see whether it has a front cover.
 - **Cover Art Archive** (`coverartarchive.org`): the front image of the matched release. The archive may send the download on to its image host (archive.org).
+- **Genres for untagged albums** are fetched from MusicBrainz too (the matched album's, or its artist's when the match is unique), by the same album title and artist name; they only fill songs that have no genre tag and are never written into your files.
 
 Each request carries the album title and artist name, plus your phone's IP address and a User-Agent that names Sonata, its version and its project page. Songs, file names and paths, playlists, favorites, ratings and listening history are never sent. Downloaded covers stay in the app's cache on your phone, are shown only next to albums you already own, and are never written into your music files.
 

@@ -1,0 +1,7 @@
+Genres that Sonata fills in for untagged albums (only when "Online sources" is switched on) come from MusicBrainz (https://musicbrainz.org).
+
+MusicBrainz publishes its supplementary data, which includes tags and genre associations, under the Creative Commons Attribution-NonCommercial-ShareAlike 3.0 license (CC BY-NC-SA 3.0), as stated at https://musicbrainz.org/doc/About/Data_License and https://musicbrainz.org/doc/MusicBrainz_Database.
+
+In short, that license allows non-commercial use of the data as long as MusicBrainz is credited and derivative works are shared under the same license. Sonata is a personal, non-commercial app. The genres are kept only in the app's database on this phone, are never written into your music files, and are not part of the APK.
+
+This is a plain-text notice, not the legal text. The full license is at https://creativecommons.org/licenses/by-nc-sa/3.0/legalcode

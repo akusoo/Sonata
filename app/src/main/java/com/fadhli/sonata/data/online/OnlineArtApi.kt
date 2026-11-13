@@ -18,6 +18,15 @@ interface OnlineArtApi {
 
     /** Cover Art Archive `front-500` image of [releaseId] saved to [target] (temp file + rename); false on failure. */
     suspend fun downloadFront500(releaseId: String, target: File): Boolean
+
+    /** MusicBrainz artist search for the genre fallback (i117-a); null on failure. Default: not supported (failure). */
+    suspend fun searchArtists(artistName: String): List<MusicBrainzArtist>? = null
+
+    /** Genres of a release group (`inc=genres`); null on failure, an empty list is a successful empty result. */
+    suspend fun releaseGroupGenres(releaseGroupId: String): List<MusicBrainzGenre>? = null
+
+    /** Genres of an artist (`inc=genres`); null on failure. */
+    suspend fun artistGenres(artistId: String): List<MusicBrainzGenre>? = null
 }
 
 /**
@@ -58,6 +67,30 @@ class HttpOnlineArtApi internal constructor(
             client.downloadTo("https://coverartarchive.org/release/$releaseId/front-500", target)
         }
     }
+
+    override suspend fun searchArtists(artistName: String): List<MusicBrainzArtist>? =
+        musicBrainzGet(musicBrainzArtistSearchUrl(artistName))?.let { body ->
+            try {
+                parseMusicBrainzArtists(body)
+            } catch (_: JSONException) {
+                null
+            }
+        }
+
+    override suspend fun releaseGroupGenres(releaseGroupId: String): List<MusicBrainzGenre>? =
+        genresFrom(musicBrainzReleaseGroupGenresUrl(releaseGroupId))
+
+    override suspend fun artistGenres(artistId: String): List<MusicBrainzGenre>? =
+        genresFrom(musicBrainzArtistGenresUrl(artistId))
+
+    private suspend fun genresFrom(url: String): List<MusicBrainzGenre>? =
+        musicBrainzGet(url)?.let { body ->
+            try {
+                parseMusicBrainzGenres(body)
+            } catch (_: JSONException) {
+                null
+            }
+        }
 
     private suspend fun musicBrainzGet(url: String): String? {
         if (!allowed()) return null

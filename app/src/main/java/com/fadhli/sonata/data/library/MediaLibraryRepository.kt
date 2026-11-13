@@ -17,6 +17,7 @@ import com.fadhli.sonata.data.model.Folder
 import com.fadhli.sonata.data.model.Genre
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.online.OnlineGenreOverlay
+import com.fadhli.sonata.data.online.applyOnlineGenres
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +26,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -33,6 +35,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Reads the device's local music library from [MediaStore].
@@ -77,9 +81,9 @@ class MediaLibraryRepository(
     // The user's library filter (a DataStore-backed flow in production), combined with the track list in
     // [tracks]. Defaults to "no filter" so tests and simple callers need not supply one.
     private val libraryFilter: Flow<LibraryFilter> = flowOf(LibraryFilter.NONE),
-    // CONTRACT STUB (i117-a): the online genre overlay (Online sources switch + cached genres). Not applied yet; the
-    // default is the no-overlay value, so nothing changes until the playback-engineer wires it into sharedTracks.
-    onlineGenres: Flow<OnlineGenreOverlay> = flowOf(OnlineGenreOverlay.OFF),
+    // The online genre overlay (i117-a): the Online sources switch + the cached genres. The default, and the switch
+    // OFF, leave the track list exactly as MediaStore reported it.
+    private val onlineGenres: Flow<OnlineGenreOverlay> = flowOf(OnlineGenreOverlay.OFF),
 ) {
 
     /**
@@ -125,7 +129,7 @@ class MediaLibraryRepository(
     }
 
     private val sharedTracks: Flow<List<Track>> by lazy {
-        observeTracks()
+        withOnlineGenres(observeTracks())
             // The sharing scope has no collector to hand a failure to, so an uncaught one would kill the process.
             // Log it and end the flow; a later subscriber after the grace period starts a fresh attempt.
             .catch { error -> Log.w("MediaLibraryRepository", "Track query failed", error) }
@@ -135,6 +139,36 @@ class MediaLibraryRepository(
             replay = 1,
         )
     }
+
+    /**
+     * Applies [applyOnlineGenres] to the MediaStore list (i117-a). The plain list is emitted as soon as it is read, even
+     * while the overlay (a database read) has not loaded; the fill follows as a later emission. A switch change or a new
+     * cached genre re-applies the overlay to the list already read, with no MediaStore query. With the switch OFF the
+     * overlay is the same as none and the list passes through untouched.
+     */
+    private fun withOnlineGenres(source: Flow<List<Track>>): Flow<List<Track>> = channelFlow {
+        val mutex = Mutex()
+        var latest: List<Track>? = null
+        var overlay = OnlineGenreOverlay.OFF
+        launch {
+            onlineGenres
+                .map { if (it.enabled) it else OnlineGenreOverlay.OFF }
+                .catch { error -> Log.w("MediaLibraryRepository", "Online genre overlay unreadable, ignoring it", error) }
+                .collect { next ->
+                    mutex.withLock {
+                        if (next == overlay) return@withLock
+                        overlay = next
+                        latest?.let { send(applyOnlineGenres(it, next)) }
+                    }
+                }
+        }
+        source.collect { tracks ->
+            mutex.withLock {
+                latest = tracks
+                send(applyOnlineGenres(tracks, overlay))
+            }
+        }
+    }.flowOn(ioDispatcher)
 
     private fun observeTracks(): Flow<List<Track>> = callbackFlow {
         val resolver = context.contentResolver

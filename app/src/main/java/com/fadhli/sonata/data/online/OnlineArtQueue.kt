@@ -15,8 +15,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** An album to look up: its [key] (`onlineAlbumKey`, never null here) and what the matcher needs. */
 data class OnlineQueueAlbum(val key: String, val local: LocalAlbumForMatch)
 
-/** One library album for the low-priority sweep; [hasEmbeddedArt] probes the file's own art (small size, off main). */
-class OnlineSweepAlbum(val album: OnlineQueueAlbum, val hasEmbeddedArt: suspend () -> Boolean)
+/**
+ * One library album for the low-priority sweeps; [hasEmbeddedArt] probes the file's own art (small size, off main).
+ * [hasEmptyGenre] (i117-a) is true when at least one of its tracks has no genre; only those get a genre lookup.
+ */
+class OnlineSweepAlbum(
+    val album: OnlineQueueAlbum,
+    val hasEmptyGenre: Boolean = false,
+    val hasEmbeddedArt: suspend () -> Boolean,
+)
 
 /** What [OnlineSourcesCoordinator] drives; an interface so its test runs without a real queue. */
 interface OnlineWorker {
@@ -30,7 +37,9 @@ interface OnlineWorker {
  *  1. visible requests ([requestVisible]), newest first;
  *  2. albums whose earlier attempt failed temporarily and whose backoff has passed;
  *  3. the sweep over the rest of the library (albums with no embedded art and no cache row), which starts
- *     [sweepDelayMs] (10 s) after [start], so cold start is untouched.
+ *     [sweepDelayMs] (10 s) after [start], so cold start is untouched;
+ *  4. genre lookups (i117-a), once the cover sweep has gone through the whole library: one album at a time, only for
+ *     albums with at least one track with no genre. Same gate, same limiter, same retry rules as the covers.
  *
  * It does nothing until [start] and does nothing while [gate] says no; [gate] is checked before every request. With the
  * gate closed the worker just waits for [wake] (network came back, a setting changed, a new request): never a poll.
@@ -49,7 +58,13 @@ class OnlineArtQueue(
     private val clock: () -> Long = System::currentTimeMillis,
 ) : OnlineWorker {
 
-    private class Retry(val album: OnlineQueueAlbum, val attempts: Int, val notBefore: Long)
+    /** One unit of work: an album's cover lookup, or (i117-a) its genre lookup. */
+    private class Work(val album: OnlineQueueAlbum, val genre: Boolean) {
+        /** Key in [handled] / [retries]: genre work shares the maps with the covers without colliding. */
+        val id: String get() = if (genre) GENRE_PREFIX + album.key else album.key
+    }
+
+    private class Retry(val work: Work, val attempts: Int, val notBefore: Long)
 
     private val lock = Any()
     private val visible = ArrayDeque<OnlineQueueAlbum>()
@@ -60,6 +75,7 @@ class OnlineArtQueue(
     @Volatile private var job: Job? = null
     @Volatile private var sweepReady = false
     @Volatile private var sweepEpoch = 0
+    @Volatile private var genreRewind = 0
     private var consecutiveFailures = 0
 
     /**
@@ -119,12 +135,20 @@ class OnlineArtQueue(
 
     private suspend fun runLoop() {
         var sweep: Iterator<OnlineSweepAlbum>? = null
+        var sweepAlbums: List<OnlineSweepAlbum> = emptyList()
+        var genreSweep: Iterator<OnlineSweepAlbum>? = null
         var seenEpoch = sweepEpoch
+        var seenRewind = genreRewind
         while (true) {
             currentCoroutineContext().ensureActive()
             if (seenEpoch != sweepEpoch) {
                 seenEpoch = sweepEpoch
                 sweep = null
+                genreSweep = null
+            }
+            if (seenRewind != genreRewind) {
+                seenRewind = genreRewind
+                genreSweep = null
             }
             if (!gate()) {
                 signal.receive()
@@ -135,25 +159,34 @@ class OnlineArtQueue(
                 consecutiveFailures = MAX_CONSECUTIVE_FAILURES - 1
                 continue
             }
-            val next = takeVisible() ?: takeDueRetry()
+            val next = takeVisible()?.let { Work(it, genre = false) } ?: takeDueRetry()
             if (next != null) {
                 process(next)
                 continue
             }
             if (sweepReady) {
-                var found: OnlineQueueAlbum? = null
+                var found: Work? = null
                 try {
                     if (sweep == null) {
                         val albums = sweepSource()
                         // An empty library (no permission yet) is looked at again on the next wake.
+                        sweepAlbums = albums
                         sweep = albums.iterator().takeIf { albums.isNotEmpty() }
+                        genreSweep = null
                     }
-                    found = sweep?.let { nextFromSweep(it) }
+                    val cover = sweep
+                    found = cover?.let { nextFromSweep(it) }?.let { Work(it, genre = false) }
+                    if (found == null && cover != null && !cover.hasNext()) {
+                        // The cover sweep is done: genres come last.
+                        val genres = genreSweep ?: sweepAlbums.iterator().also { genreSweep = it }
+                        found = nextGenreFromSweep(genres)?.let { Work(it, genre = true) }
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     // A broken library read or cache lookup never takes the app down; try the sweep again on the next wake.
                     sweep = null
+                    genreSweep = null
                 }
                 if (found != null) {
                     process(found)
@@ -181,58 +214,78 @@ class OnlineArtQueue(
         return null
     }
 
+    private suspend fun nextGenreFromSweep(iterator: Iterator<OnlineSweepAlbum>): OnlineQueueAlbum? {
+        while (iterator.hasNext()) {
+            currentCoroutineContext().ensureActive()
+            if (!gate()) return null
+            val candidate = iterator.next()
+            if (!candidate.hasEmptyGenre) continue
+            val id = GENRE_PREFIX + candidate.album.key
+            val isHandled = synchronized(lock) { id in handled || id in retries }
+            if (isHandled) continue
+            if (!backend.wantsGenre(candidate.album.key)) continue
+            return candidate.album
+        }
+        return null
+    }
+
     private suspend fun wantsQuery(key: String): Boolean {
         val row = backend.rowFor(key)
         return shouldQueryOnlineAlbum(row?.status, row?.fetchedAt, clock())
     }
 
-    private suspend fun process(album: OnlineQueueAlbum) {
+    private suspend fun process(work: Work) {
         val outcome = try {
-            attempt(album)
+            attempt(work)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             // Anything unexpected (database, I/O, parsing) is just a failed attempt: backoff, then give up. Silent.
             OnlineFetchOutcome.Failed
         } ?: return
-        record(album, outcome)
+        record(work, outcome)
     }
 
     /** Runs one album; null when the cache already answers it (nothing to fetch). */
-    private suspend fun attempt(album: OnlineQueueAlbum): OnlineFetchOutcome? {
-        val key = album.key
-        if (!wantsQuery(key)) {
+    private suspend fun attempt(work: Work): OnlineFetchOutcome? {
+        val key = work.album.key
+        val wanted = if (work.genre) backend.wantsGenre(key) else wantsQuery(key)
+        if (!wanted) {
             synchronized(lock) {
-                handled += key
-                retries.remove(key)
+                handled += work.id
+                retries.remove(work.id)
             }
             return null
         }
-        return backend.fetch(key, album.local, gate)
+        return if (work.genre) backend.fetchGenre(key, work.album.local, gate) else backend.fetch(key, work.album.local, gate)
     }
 
-    private fun record(album: OnlineQueueAlbum, outcome: OnlineFetchOutcome) {
-        val key = album.key
+    private fun record(work: Work, outcome: OnlineFetchOutcome) {
+        val id = work.id
         when (outcome) {
             OnlineFetchOutcome.Done -> synchronized(lock) {
                 consecutiveFailures = 0
-                handled += key
-                retries.remove(key)
+                handled += id
+                retries.remove(id)
             }
             OnlineFetchOutcome.Blocked -> synchronized(lock) {
                 // Not a failure: first in line again once the gate reopens.
-                visible.removeAll { it.key == key }
-                visible.addFirst(album)
+                if (work.genre) {
+                    genreRewind++
+                } else {
+                    visible.removeAll { it.key == work.album.key }
+                    visible.addFirst(work.album)
+                }
             }
             OnlineFetchOutcome.Failed -> synchronized(lock) {
                 consecutiveFailures++
-                val attempts = (retries[key]?.attempts ?: 0) + 1
+                val attempts = (retries[id]?.attempts ?: 0) + 1
                 if (attempts >= MAX_ATTEMPTS) {
-                    retries.remove(key)
-                    handled += key
+                    retries.remove(id)
+                    handled += id
                 } else {
                     val backoff = RETRY_BACKOFF_MS shl (attempts - 1)
-                    retries[key] = Retry(album, attempts, clock() + backoff)
+                    retries[id] = Retry(work, attempts, clock() + backoff)
                 }
             }
         }
@@ -243,9 +296,8 @@ class OnlineArtQueue(
         visible.pollFirst()
     }
 
-    private fun takeDueRetry(): OnlineQueueAlbum? = synchronized(lock) {
-        val due = retries.values.firstOrNull { it.notBefore <= clock() } ?: return null
-        due.album
+    private fun takeDueRetry(): Work? = synchronized(lock) {
+        retries.values.firstOrNull { it.notBefore <= clock() }?.work
     }
 
     private fun nextRetryDelay(): Long? = synchronized(lock) {
@@ -256,6 +308,7 @@ class OnlineArtQueue(
     companion object {
         /** The sweep starts this long after the queue starts (the app start): cold start is untouched. */
         const val SWEEP_DELAY_MS = 10_000L
+        private const val GENRE_PREFIX = "genre:"
         const val MAX_ATTEMPTS = 3
         const val RETRY_BACKOFF_MS = 30_000L
         const val MAX_CONSECUTIVE_FAILURES = 3

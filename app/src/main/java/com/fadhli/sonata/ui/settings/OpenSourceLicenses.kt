@@ -23,6 +23,7 @@ data class LicenseEntry(
 
 private const val APACHE_2_0 = "Apache License 2.0"
 private const val OFL_1_1 = "SIL Open Font License 1.1"
+private const val CC_BY_NC_SA_3_0 = "CC BY-NC-SA 3.0"
 
 /**
  * Hand-maintained, checked-in license data for the Licenses screen (i15-b). No network, no new dependency.
@@ -111,12 +112,20 @@ object OpenSourceLicenses {
             licenseName = OFL_1_1,
             licenseKey = "ofl_1_1",
         ),
+        // Data, not a dependency (i117-a): genre tags fetched from MusicBrainz when Online sources is on.
+        LicenseEntry(
+            name = "MusicBrainz genre data",
+            covers = emptyList(),
+            licenseName = CC_BY_NC_SA_3_0,
+            licenseKey = "cc_by_nc_sa_3_0",
+        ),
     )
 
     /** Resource id of the full license text for [licenseKey], or null when none is bundled. */
     fun licenseTextResId(licenseKey: String): Int? = when (licenseKey) {
         "apache_2_0" -> R.raw.apache_2_0
         "ofl_1_1" -> R.raw.ofl_1_1
+        "cc_by_nc_sa_3_0" -> R.raw.cc_by_nc_sa_3_0
         else -> null
     }
 }

@@ -17,7 +17,7 @@ import androidx.room.RoomDatabase
  * `playbackController` there) — no DI framework, per `docs/CONVENTIONS.md`.
  */
 @Database(
-    entities = [PlaylistEntity::class, PlaylistTrackEntity::class, FavoriteEntity::class, PlayCountEntity::class, ListenEntity::class, RatingEntity::class, OnlineAlbumArtEntity::class],
+    entities = [PlaylistEntity::class, PlaylistTrackEntity::class, FavoriteEntity::class, PlayCountEntity::class, ListenEntity::class, RatingEntity::class, OnlineAlbumArtEntity::class, OnlineGenreEntity::class],
     version = SonataDatabase.VERSION,
     // 1 -> 2: PlaylistEntity.pinnedAt (nullable, additive). Schema history
     // lives in app/schemas/ (1.json is the shipped v1 baseline, never edit
@@ -28,12 +28,14 @@ import androidx.room.RoomDatabase
     // 3 -> 4: new listens table (additive, raw play history; listened/skipped is derived in code).
     // 4 -> 5: new ratings table (additive, 1 to 5 star track ratings keyed by MediaStore track ID).
     // 5 -> 6: new online_album_art table (additive, i116-a Online sources cache keyed by album key).
+    // 6 -> 7: new online_genre table (additive, i117-a genres for untagged albums, keyed by album key).
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7),
     ],
     exportSchema = true,
 )
@@ -51,9 +53,11 @@ abstract class SonataDatabase : RoomDatabase() {
 
     abstract fun onlineAlbumArtDao(): OnlineAlbumArtDao
 
+    abstract fun onlineGenreDao(): OnlineGenreDao
+
     companion object {
         /** The schema version: shared by the `@Database` annotation, the device-info report (i98) and the crash report (i97) so they cannot drift. */
-        const val VERSION = 6
+        const val VERSION = 7
 
         private const val DATABASE_NAME = "sonata.db"
 

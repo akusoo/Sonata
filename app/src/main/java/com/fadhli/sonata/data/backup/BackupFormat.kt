@@ -77,6 +77,11 @@ data class BackupData(
     val playCounts: List<BackupPlayCount>,
     val listens: List<BackupListen>,
     val settings: BackupSettings,
+    /**
+     * CONTRACT (i116-c): album keys (`onlineAlbumKey`) whose online cover the user removed (REMOVED rows). Optional
+     * in the file: a v1 file without the field reads as empty. FOUND and NOT_FOUND cache rows are never backed up.
+     */
+    val removedOnlineCovers: List<String> = emptyList(),
 )
 
 enum class BackupReadError { MALFORMED, NOT_A_BACKUP, NEWER_VERSION }

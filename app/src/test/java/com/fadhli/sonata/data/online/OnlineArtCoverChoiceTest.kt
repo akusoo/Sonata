@@ -1,0 +1,179 @@
+package com.fadhli.sonata.data.online
+
+import com.fadhli.sonata.data.db.OnlineAlbumArtEntity
+import com.google.common.truth.Truth.assertThat
+import java.io.File
+import kotlinx.coroutines.test.runTest
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * "Change cover" and "remove online cover" (i116-c, decisions 2 and 3) on [OnlineArtRepository]: the state
+ * transitions of `online_album_art` and the cached file. The sheet and the menu are the UI's job; this is what they
+ * call.
+ *
+ * CONTRACT (stubs in data/online/OnlineArtRepository.kt): candidateIdsFor, chooseCover, removeCover. Existing
+ * pieces used as they are: OnlineFetchOutcome, shouldQueryOnlineAlbum, OnlineArtTestFakes.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class OnlineArtCoverChoiceTest {
+
+    @get:Rule val temp = TemporaryFolder()
+
+    private val key = onlineAlbumKey("Abbey Road", "The Beatles")!!
+    private val dao = FakeOnlineAlbumArtDao()
+    private lateinit var artDir: File
+    private lateinit var api: FakeOnlineArtApi
+    private lateinit var repository: OnlineArtRepository
+
+    private fun setUp(download: Boolean = true) {
+        artDir = File(temp.root, "online-art")
+        api = FakeOnlineArtApi(download = download)
+        repository = OnlineArtRepository(dao, api, artDir, now = { 5_000L })
+    }
+
+    /** A cached file with bytes [9], so a replacement is visible by its content. */
+    private fun writeStaleCover() {
+        repository.imageFile(key).also { it.parentFile?.mkdirs() }.writeBytes(byteArrayOf(9))
+    }
+
+    private suspend fun seedFound(releaseId: String = "r1", candidates: String? = "r1,r2,r3") {
+        dao.upsert(OnlineAlbumArtEntity(key, "FOUND", releaseId, "g1", candidates, 1L))
+    }
+
+    private suspend fun seedRemoved(candidates: String? = "r1,r2") {
+        dao.upsert(OnlineAlbumArtEntity(key, "REMOVED", null, null, candidates, 1L))
+    }
+
+    // --- candidates ---------------------------------------------------------------------------------
+
+    @Test
+    fun `there are no candidates without a row`() = runTest {
+        setUp()
+
+        assertThat(repository.candidateIdsFor(key)).isEmpty()
+    }
+
+    @Test
+    fun `the candidates of a FOUND album are the release ids its row remembers, best first`() = runTest {
+        setUp()
+        seedFound(candidates = "r1,r2,r3")
+
+        assertThat(repository.candidateIdsFor(key)).containsExactly("r1", "r2", "r3").inOrder()
+    }
+
+    // --- change cover -------------------------------------------------------------------------------
+
+    @Test
+    fun `change cover stores FOUND with the chosen release and replaces the cached file`() = runTest {
+        setUp()
+        seedFound(releaseId = "r1", candidates = "r1,r2,r3")
+        writeStaleCover()
+
+        val outcome = repository.chooseCover(key, "r2") { true }
+
+        assertThat(outcome).isEqualTo(OnlineFetchOutcome.Done)
+        val row = dao.get(key)!!
+        assertThat(row.status).isEqualTo("FOUND")
+        assertThat(row.releaseId).isEqualTo("r2")
+        assertThat(row.candidateIds).isEqualTo("r1,r2,r3")
+        assertThat(api.downloads).containsExactly("r2")
+        assertThat(api.searches).isEmpty()
+        assertThat(repository.imageFile(key).readBytes()).isEqualTo(byteArrayOf(1, 2, 3))
+    }
+
+    @Test
+    fun `change cover whose download fails keeps the old cover and the old row`() = runTest {
+        setUp(download = false)
+        seedFound(releaseId = "r1", candidates = "r1,r2,r3")
+        writeStaleCover()
+
+        val outcome = repository.chooseCover(key, "r2") { true }
+
+        assertThat(outcome).isEqualTo(OnlineFetchOutcome.Failed)
+        assertThat(dao.get(key)!!.releaseId).isEqualTo("r1")
+        assertThat(repository.imageFile(key).readBytes()).isEqualTo(byteArrayOf(9))
+    }
+
+    @Test
+    fun `change cover with the gate closed makes no request and changes nothing`() = runTest {
+        setUp()
+        seedFound(releaseId = "r1", candidates = "r1,r2,r3")
+        writeStaleCover()
+
+        val outcome = repository.chooseCover(key, "r2") { false }
+
+        assertThat(outcome).isEqualTo(OnlineFetchOutcome.Blocked)
+        assertThat(api.requestCount).isEqualTo(0)
+        assertThat(dao.get(key)!!.releaseId).isEqualTo("r1")
+        assertThat(repository.imageFile(key).readBytes()).isEqualTo(byteArrayOf(9))
+    }
+
+    @Test
+    fun `change cover on a REMOVED album brings it back as FOUND with the chosen release`() = runTest {
+        setUp()
+        seedRemoved(candidates = "r1,r2")
+
+        val outcome = repository.chooseCover(key, "r2") { true }
+
+        assertThat(outcome).isEqualTo(OnlineFetchOutcome.Done)
+        val row = dao.get(key)!!
+        assertThat(row.status).isEqualTo("FOUND")
+        assertThat(row.releaseId).isEqualTo("r2")
+        assertThat(row.candidateIds).isEqualTo("r1,r2")
+        assertThat(repository.imageFile(key).exists()).isTrue()
+    }
+
+    // --- remove cover -------------------------------------------------------------------------------
+
+    @Test
+    fun `remove cover deletes the cached file and stores REMOVED`() = runTest {
+        setUp()
+        seedFound(releaseId = "r1", candidates = "r1,r2,r3")
+        writeStaleCover()
+
+        repository.removeCover(key)
+
+        assertThat(repository.imageFile(key).exists()).isFalse()
+        assertThat(repository.rowFor(key)).isEqualTo(OnlineArtRow(OnlineArtStatus.REMOVED, 5_000L))
+        assertThat(dao.get(key)!!.releaseId).isNull()
+    }
+
+    @Test
+    fun `remove cover keeps the candidate ids, so a removed album can still be given a cover`() = runTest {
+        setUp()
+        seedFound(releaseId = "r1", candidates = "r1,r2,r3")
+        writeStaleCover()
+
+        repository.removeCover(key)
+
+        assertThat(repository.candidateIdsFor(key)).containsExactly("r1", "r2", "r3").inOrder()
+    }
+
+    @Test
+    fun `remove cover on an album with no cached file still stores REMOVED`() = runTest {
+        setUp()
+        seedFound(releaseId = "r1", candidates = "r1")
+
+        repository.removeCover(key)
+
+        assertThat(repository.rowFor(key)?.status).isEqualTo(OnlineArtStatus.REMOVED)
+    }
+
+    @Test
+    fun `a removed album is never queried again automatically, however long after`() = runTest {
+        setUp()
+        seedFound(releaseId = "r1", candidates = "r1")
+        repository.removeCover(key)
+
+        val row = repository.rowFor(key)!!
+
+        assertThat(shouldQueryOnlineAlbum(row.status, row.fetchedAt, now = row.fetchedAt + 400L * 24 * 60 * 60 * 1000))
+            .isFalse()
+    }
+}

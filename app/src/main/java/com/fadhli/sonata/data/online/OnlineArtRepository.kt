@@ -139,6 +139,27 @@ class OnlineArtRepository(
     }
 
     /**
+     * CONTRACT STUB (i116-c). The release ids the album's row remembers (best first), for the "change cover" sheet.
+     * Empty when there is no row. Kept through REMOVED, so a removed album can still be given a cover.
+     */
+    suspend fun candidateIdsFor(albumKey: String): List<String> = TODO("i116-c: not implemented yet")
+
+    /**
+     * CONTRACT STUB (i116-c). "Change cover": downloads the front-500 image of [releaseId] over the cached file and
+     * stores a FOUND row with that release id (the candidate ids are kept). A REMOVED album comes back this way.
+     * Returns [OnlineFetchOutcome.Failed] (old cover and row untouched) when the download fails, and
+     * [OnlineFetchOutcome.Blocked] when [allowed] says no before the download.
+     */
+    suspend fun chooseCover(albumKey: String, releaseId: String, allowed: () -> Boolean): OnlineFetchOutcome =
+        TODO("i116-c: not implemented yet")
+
+    /**
+     * CONTRACT STUB (i116-c). "Remove online cover": deletes the cached file and stores a REMOVED row (candidate ids
+     * kept, release id cleared). A REMOVED album is never queried again automatically.
+     */
+    suspend fun removeCover(albumKey: String): Unit = TODO("i116-c: not implemented yet")
+
+    /**
      * "Clear online data": deletes every `online_album_art` row (REMOVED included) and the whole `online-art` folder.
      * i117-a extends this same function. A fetch in flight at that moment writes nothing.
      */

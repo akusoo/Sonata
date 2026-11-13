@@ -107,18 +107,25 @@ class OnlineArtRepositoryTest {
         assertThat(dao.get(key)).isNull()
     }
 
+    /**
+     * i116-c decision 4: "Clear online data" deletes FOUND and NOT_FOUND rows and every cached file, but KEEPS REMOVED
+     * rows (the user's own "remove cover" decisions, not fetched data) together with their candidate ids.
+     * This replaces the i116-a expectation that REMOVED rows were deleted too.
+     */
     @Test
-    fun `clearing deletes every row, REMOVED included, and the whole art folder`() = runTest {
+    fun `clearing deletes the FOUND and NOT_FOUND rows and every file, but keeps REMOVED rows`() = runTest {
         val api = FakeOnlineArtApi(search = OnlineFixtures.abbeyRoadSearch())
         val repository = repository(api)
         repository.fetch(key, album) { true }
-        dao.upsert(OnlineAlbumArtEntity("other", "REMOVED", "r", null, null, 1L))
+        dao.upsert(OnlineAlbumArtEntity("notfound", "NOT_FOUND", null, null, null, 1L))
+        dao.upsert(OnlineAlbumArtEntity("removed", "REMOVED", null, null, "r1,r2", 1L))
         File(artDir, "stray.jpg").writeBytes(byteArrayOf(9))
 
         repository.clearOnlineData()
 
-        assertThat(dao.allOnce()).isEmpty()
-        assertThat(artDir.exists()).isFalse()
+        assertThat(dao.allOnce()).containsExactly(OnlineAlbumArtEntity("removed", "REMOVED", null, null, "r1,r2", 1L))
+        assertThat(repository.imageFile(key).exists()).isFalse()
+        assertThat(File(artDir, "stray.jpg").exists()).isFalse()
     }
 
     @Test

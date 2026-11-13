@@ -8,6 +8,7 @@ import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.data.online.FakeOnlineAlbumArtDao
+import com.fadhli.sonata.data.online.FakeOnlineGenreDao
 import com.fadhli.sonata.data.online.MusicBrainzRelease
 import com.fadhli.sonata.data.online.OnlineArtApi
 import com.fadhli.sonata.data.online.OnlineArtRepository
@@ -55,7 +56,14 @@ class AlbumDetailCoverActionsTest {
     private val api = ScriptedArtApi()
     private val repository by lazy {
         // File work on the test scheduler too, so advanceUntilIdle() waits for it.
-        OnlineArtRepository(dao, api, File(temp.root, "online-art"), now = { 5_000L }, io = mainDispatcherRule.dispatcher)
+        OnlineArtRepository(
+            dao,
+            api,
+            File(temp.root, "online-art"),
+            now = { 5_000L },
+            io = mainDispatcherRule.dispatcher,
+            genreDao = FakeOnlineGenreDao(),
+        )
     }
 
     private fun album(title: String = "Abbey Road", artist: String = "The Beatles") = Album(

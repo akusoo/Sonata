@@ -30,6 +30,8 @@ import com.fadhli.sonata.data.online.LocalAlbumForMatch
 import com.fadhli.sonata.data.online.MusicBrainzRateLimiter
 import com.fadhli.sonata.data.online.OnlineArtQueue
 import com.fadhli.sonata.data.online.OnlineArtRepository
+import com.fadhli.sonata.data.online.OnlineGenreOverlay
+import com.fadhli.sonata.data.library.deriveAlbums
 import com.fadhli.sonata.data.online.OnlineQueueAlbum
 import com.fadhli.sonata.data.online.OnlineSourcesCoordinator
 import com.fadhli.sonata.data.online.OnlineSweepAlbum
@@ -59,9 +61,11 @@ import com.fadhli.sonata.ui.common.OnlineArtTiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -109,7 +113,30 @@ class SonataApplication : Application() {
     val crashReportStore: CrashReportStore by lazy { CrashReportStore(File(noBackupFilesDir, "crash")) }
 
     val mediaLibraryRepository: MediaLibraryRepository by lazy {
-        MediaLibraryRepository(applicationContext, libraryFilter = preferencesRepository.libraryFilter)
+        MediaLibraryRepository(
+            applicationContext,
+            libraryFilter = preferencesRepository.libraryFilter,
+            onlineGenres = onlineGenreOverlay,
+        )
+    }
+
+    /**
+     * The online genre overlay (i117-a): the "Online sources" switch and the cached genres. While the switch is OFF this
+     * is just that one flag, the database is not read, and the overlay is [OnlineGenreOverlay.OFF].
+     */
+    private val onlineGenreOverlay: Flow<OnlineGenreOverlay> by lazy {
+        preferencesRepository.onlineSourcesEnabled
+            .distinctUntilChanged()
+            .flatMapLatest { enabled ->
+                if (!enabled) {
+                    flowOf(OnlineGenreOverlay.OFF)
+                } else {
+                    database.onlineGenreDao().all().map { rows ->
+                        OnlineGenreOverlay(true, rows.mapNotNull { row -> row.genre?.let { row.key to it } }.toMap())
+                    }
+                }
+            }
+            .flowOn(Dispatchers.Default)
     }
 
     /** Manual library rescan (i14): asks the system scanner to index the public Music folder. */
@@ -228,6 +255,7 @@ class SonataApplication : Application() {
             ),
             artDir = File(cacheDir, "online-art"),
             onCleared = { onlineArtQueue.onCleared() },
+            genreDao = database.onlineGenreDao(),
         )
     }
 
@@ -257,10 +285,14 @@ class SonataApplication : Application() {
                 if (!mediaPermissionGranted.value) {
                     emptyList()
                 } else {
-                    mediaLibraryRepository.albums().first().mapNotNull { album ->
+                    val tracks = mediaLibraryRepository.tracks().first()
+                    // Albums with at least one track with no genre (after any online fill): the genre lookups' candidates.
+                    val albumsWithEmptyGenre = tracks.filter { it.genre == null }.mapTo(HashSet()) { it.albumId }
+                    deriveAlbums(tracks).mapNotNull { album ->
                         val key = onlineAlbumKey(album.title, album.artist) ?: return@mapNotNull null
                         OnlineSweepAlbum(
                             album = OnlineQueueAlbum(key, LocalAlbumForMatch(album.title, album.artist, album.trackCount)),
+                            hasEmptyGenre = album.id in albumsWithEmptyGenre,
                             hasEmbeddedArt = { probe.hasEmbeddedArt(album.representativeTrackUri) },
                         )
                     }

@@ -527,6 +527,101 @@ class SonataDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migrate6To7_preservesEveryRowAndAddsAnEmptyOnlineGenreTable() {
+        helper.createDatabase(TEST_DB, 6).use { db -> seedVersion6(db) }
+
+        helper.runMigrationsAndValidate(TEST_DB, 7, true).use { db ->
+            assertThat(db.rows("SELECT id, name, createdAt, pinnedAt FROM playlists ORDER BY id"))
+                .containsExactly(
+                    listOf(1L, "Road trip", 1_000L, 5_000L),
+                    listOf(2L, "Gym", 2_000L, null),
+                    listOf(3L, "Sleep", 3_000L, null),
+                ).inOrder()
+            assertThat(db.rows("SELECT trackId, count, lastTappedAt FROM play_counts ORDER BY trackId"))
+                .containsExactly(
+                    listOf(501L, 4L, 10_000L),
+                    listOf(504L, 1L, 11_000L),
+                ).inOrder()
+            assertThat(db.rows("SELECT trackId, rating, updatedAt FROM ratings ORDER BY trackId"))
+                .containsExactly(
+                    listOf(501L, 4L, 40_000L),
+                    listOf(504L, 1L, 41_000L),
+                ).inOrder()
+            // The i116 cache is user-visible state too (the REMOVED row is a decision): every row must survive.
+            assertThat(db.rows("SELECT albumKey, status, releaseId, releaseGroupId, candidateIds, fetchedAt FROM online_album_art ORDER BY albumKey"))
+                .containsExactly(
+                    listOf("key-found", "FOUND", "rel-1", "rg-1", "rel-1,rel-2", 50_000L),
+                    listOf("key-not-found", "NOT_FOUND", null, null, null, 51_000L),
+                    listOf("key-removed", "REMOVED", "rel-3", null, null, 52_000L),
+                ).inOrder()
+            // Selecting these columns throws if the table or a column is missing, so this also proves the shape.
+            assertThat(db.rows("SELECT \"key\", genre, source, mbid, fetchedAt FROM online_genre")).isEmpty()
+        }
+    }
+
+    @Test
+    fun migrate6To7_acceptsOnlineGenreRowsAfterMigration() {
+        helper.createDatabase(TEST_DB, 6).use { db -> seedVersion6(db) }
+
+        helper.runMigrationsAndValidate(TEST_DB, 7, true).use { db ->
+            // A genre from the release group, a NOT_FOUND-style row (no genre, no id) and an artist-matched genre.
+            db.execSQL("INSERT INTO online_genre (\"key\", genre, source, mbid, fetchedAt) VALUES ('album-a', 'indie rock', 'RELEASE_GROUP', 'rg-1', 60000)")
+            db.execSQL("INSERT INTO online_genre (\"key\", genre, source, mbid, fetchedAt) VALUES ('album-b', NULL, 'ARTIST', NULL, 61000)")
+            db.execSQL("INSERT INTO online_genre (\"key\", genre, source, mbid, fetchedAt) VALUES ('album-c', 'Jazz', 'ARTIST', 'artist-1', 62000)")
+
+            assertThat(db.rows("SELECT \"key\", genre, source, mbid, fetchedAt FROM online_genre ORDER BY \"key\""))
+                .containsExactly(
+                    listOf("album-a", "indie rock", "RELEASE_GROUP", "rg-1", 60_000L),
+                    listOf("album-b", null, "ARTIST", null, 61_000L),
+                    listOf("album-c", "Jazz", "ARTIST", "artist-1", 62_000L),
+                ).inOrder()
+            // "key" is the primary key: a second row for the same album is refused.
+            assertThrows(android.database.SQLException::class.java) {
+                db.execSQL("INSERT INTO online_genre (\"key\", genre, source, mbid, fetchedAt) VALUES ('album-a', 'Rock', 'ARTIST', NULL, 70000)")
+            }
+        }
+    }
+
+    /**
+     * 6 -> 7 opened through the production builder: every user row and the i116 cache come back through their DAOs,
+     * and the new genre cache is empty and usable.
+     */
+    @Test
+    fun migrate6To7_productionBuilderOpensTheMigratedFileAndKeepsTheUserData() = runBlocking<Unit> {
+        helper.createDatabase(TEST_DB, 6).use { db -> seedVersion6(db) }
+        helper.runMigrationsAndValidate(TEST_DB, 7, true).close()
+
+        val database = SonataDatabase.build(ApplicationProvider.getApplicationContext(), TEST_DB)
+        try {
+            database.favoriteDao().favoriteTrackIds().test {
+                assertThat(awaitItem()).containsExactly(504L, 501L).inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+            database.ratingDao().all().test {
+                val rows = awaitItem()
+                assertThat(rows.map { it.trackId to it.rating }).containsExactly(501L to 4, 504L to 1).inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertThat(database.playlistDao().playlists().first().map { it.name to it.pinnedAt })
+                .containsExactly("Road trip" to 5_000L, "Gym" to null, "Sleep" to null)
+            assertThat(database.onlineAlbumArtDao().allOnce().map { it.albumKey to it.status })
+                .containsExactly("key-found" to "FOUND", "key-not-found" to "NOT_FOUND", "key-removed" to "REMOVED")
+            // Raw SQL, so this does not depend on the DAO accessor: the table exists with its key column and is empty.
+            assertThat(database.openHelper.readableDatabase.rows("SELECT \"key\" FROM online_genre")).isEmpty()
+        } finally {
+            database.close()
+        }
+    }
+
+    /** Version 6 seed: as [seedVersion5], plus three online album art rows (the `online_album_art` table arrived in 5 -> 6). */
+    private fun seedVersion6(db: SupportSQLiteDatabase) {
+        seedVersion5(db)
+        db.execSQL("INSERT INTO online_album_art (albumKey, status, releaseId, releaseGroupId, candidateIds, fetchedAt) VALUES ('key-found', 'FOUND', 'rel-1', 'rg-1', 'rel-1,rel-2', 50000)")
+        db.execSQL("INSERT INTO online_album_art (albumKey, status, releaseId, releaseGroupId, candidateIds, fetchedAt) VALUES ('key-not-found', 'NOT_FOUND', NULL, NULL, NULL, 51000)")
+        db.execSQL("INSERT INTO online_album_art (albumKey, status, releaseId, releaseGroupId, candidateIds, fetchedAt) VALUES ('key-removed', 'REMOVED', 'rel-3', NULL, NULL, 52000)")
+    }
+
     /** Version 5 seed: as [seedVersion4], plus two star ratings (the `ratings` table arrived in 4 -> 5). */
     private fun seedVersion5(db: SupportSQLiteDatabase) {
         seedVersion4(db)

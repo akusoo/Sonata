@@ -2,6 +2,8 @@ package com.fadhli.sonata.data.online
 
 import com.fadhli.sonata.data.db.OnlineAlbumArtDao
 import com.fadhli.sonata.data.db.OnlineAlbumArtEntity
+import com.fadhli.sonata.data.db.OnlineGenreDao
+import com.fadhli.sonata.data.db.OnlineGenreEntity
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
@@ -40,6 +42,13 @@ interface OnlineArtBackend {
 
     /** Matches and downloads one album. [allowed] is the network gate, checked before every request. */
     suspend fun fetch(albumKey: String, album: LocalAlbumForMatch, allowed: () -> Boolean): OnlineFetchOutcome
+
+    /** i117-a: true when the album's online genre should be looked up now (no row, or a null-genre row older than 90 days). */
+    suspend fun wantsGenre(albumKey: String): Boolean = false
+
+    /** i117-a: looks up and stores the online genre of one album. */
+    suspend fun fetchGenre(albumKey: String, album: LocalAlbumForMatch, allowed: () -> Boolean): OnlineFetchOutcome =
+        OnlineFetchOutcome.Done
 }
 
 /** `<sha1(albumKey) as hex>.jpg`: the image file name for an album; the path is derived, never stored. */
@@ -61,6 +70,8 @@ class OnlineArtRepository(
     private val onCleared: () -> Unit = {},
     // File work (downloads, renames, deletes) runs here; injectable so tests keep it on their own scheduler.
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    // The online genre cache (i117-a), emptied by clearOnlineData.
+    private val genreDao: OnlineGenreDao,
 ) : OnlineArtBackend {
 
     /** Guards the cache write against [clearOnlineData]; [generation] changes on every clear. */
@@ -163,6 +174,69 @@ class OnlineArtRepository(
                         )
                     }
                 }
+            }
+        }
+        return OnlineFetchOutcome.Done
+    }
+
+    override suspend fun wantsGenre(albumKey: String): Boolean {
+        val row = genreDao.get(albumKey) ?: return true
+        if (row.genre != null) return false
+        return now() - row.fetchedAt >= ONLINE_NOT_FOUND_RETRY_AGE_MS
+    }
+
+    /**
+     * i117-a: the online genre of one album. The release group is preferred: the one i116-a stored (any status, as long
+     * as the id is still there), else the album match is run here (nothing is stored for the art, no image is
+     * downloaded). Without a usable release group genre, the album's primary artist is searched and accepted only by
+     * [OnlineArtistMatcher]. Nothing usable stores a null-genre row (retried after 90 days).
+     */
+    override suspend fun fetchGenre(albumKey: String, album: LocalAlbumForMatch, allowed: () -> Boolean): OnlineFetchOutcome {
+        val startGeneration = mutex.withLock { generation }
+        fun failure() = if (allowed()) OnlineFetchOutcome.Failed else OnlineFetchOutcome.Blocked
+        if (!allowed()) return OnlineFetchOutcome.Blocked
+
+        val artRow = dao.get(albumKey)
+        var releaseGroupId = artRow?.releaseGroupId
+        if (artRow == null) {
+            // Never queried by the cover flow: run the same album match so release group genres are preferred.
+            val results = api.searchReleases(album.title, album.artist) ?: return failure()
+            val resolution = resolveFrontArt(album, results, lookupFront = { id ->
+                if (allowed()) api.frontArtFlag(id) else null
+            }, includeUnverifiedCandidates = true)
+            when (resolution) {
+                FrontArtResolution.Failed -> return failure()
+                is FrontArtResolution.Resolved -> (resolution.match as? OnlineAlbumMatch.Found)?.let { releaseGroupId = it.releaseGroupId }
+            }
+        }
+
+        var chosen: String? = null
+        var source = OnlineGenreSource.RELEASE_GROUP
+        var mbid: String? = null
+        val lookup = genreLookupFor(releaseGroupId)
+        if (lookup is GenreLookup.ReleaseGroup) {
+            if (!allowed()) return OnlineFetchOutcome.Blocked
+            val genres = api.releaseGroupGenres(lookup.releaseGroupId) ?: return failure()
+            chosen = chooseOnlineGenre(genres)
+            if (chosen != null) mbid = lookup.releaseGroupId
+        }
+        if (chosen == null) {
+            source = OnlineGenreSource.ARTIST
+            if (!allowed()) return OnlineFetchOutcome.Blocked
+            val artists = api.searchArtists(album.artist) ?: return failure()
+            val artistId = OnlineArtistMatcher.match(album.artist, artists)
+            if (artistId != null) {
+                if (!allowed()) return OnlineFetchOutcome.Blocked
+                val genres = api.artistGenres(artistId) ?: return failure()
+                chosen = chooseOnlineGenre(genres)
+                if (chosen != null) mbid = artistId
+            }
+        }
+
+        mutex.withLock {
+            // "Clear online data" ran while the lookups were in flight: nothing is stored.
+            if (generation == startGeneration) {
+                genreDao.upsert(OnlineGenreEntity(albumKey, chosen, source.name, mbid, now()))
             }
         }
         return OnlineFetchOutcome.Done
@@ -273,12 +347,13 @@ class OnlineArtRepository(
 
     /**
      * "Clear online data": deletes the FOUND and NOT_FOUND rows and the whole `online-art` folder, but keeps the
-     * REMOVED rows (the user's own decisions, not fetched data). i117-a extends this same function. A fetch in flight at that moment writes nothing.
+     * REMOVED rows (the user's own decisions, not fetched data), and every online genre row (i117-a). A fetch in flight at that moment writes nothing.
      */
     suspend fun clearOnlineData() {
         mutex.withLock {
             generation++
             dao.deleteFetched()
+            genreDao.deleteAll()
             withContext(io) { artDir.deleteRecursively() }
         }
         _cacheEpoch.update { it + 1 }

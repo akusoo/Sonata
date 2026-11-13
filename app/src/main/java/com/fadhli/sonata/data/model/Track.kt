@@ -63,4 +63,9 @@ data class Track(
     val genre: String? = null,
     val fileName: String = "",
     val dataPath: String = "",
+    // Where [genre] came from when it was filled online; null for a file tag or no genre.
+    val genreSource: GenreSource? = null,
 )
+
+/** Where a track's genre came from (i117-a). [FILE] is the file's own tag; [ONLINE] is filled from MusicBrainz. */
+enum class GenreSource { FILE, ONLINE }

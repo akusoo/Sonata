@@ -7,7 +7,7 @@ const val MUSICBRAINZ_SEARCH_LIMIT = 10
 
 private const val LUCENE_SPECIALS = "+-!(){}[]^\"~*?:\\/"
 
-private fun escapeLucene(raw: String): String = buildString {
+internal fun escapeLucene(raw: String): String = buildString {
     for (c in raw.trim()) {
         if (c in LUCENE_SPECIALS) append('\\')
         append(c)

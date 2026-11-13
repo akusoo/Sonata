@@ -1,6 +1,7 @@
 package com.fadhli.sonata.data.online
 
 import com.fadhli.sonata.data.db.OnlineAlbumArtEntity
+import com.fadhli.sonata.data.db.OnlineGenreEntity
 import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import java.io.File
@@ -21,13 +22,14 @@ class OnlineArtRepositoryTest {
     private val album = LocalAlbumForMatch("Abbey Road", "The Beatles", 17)
     private val key = onlineAlbumKey("Abbey Road", "The Beatles")!!
     private val dao = FakeOnlineAlbumArtDao()
+    private val genres = FakeOnlineGenreDao()
     private lateinit var artDir: File
 
     private var clears = 0
 
     private fun repository(api: FakeOnlineArtApi): OnlineArtRepository {
         artDir = File(temp.root, "online-art")
-        return OnlineArtRepository(dao, api, artDir, now = { 1234L }, onCleared = { clears++ })
+        return OnlineArtRepository(dao, api, artDir, now = { 1234L }, onCleared = { clears++ }, genreDao = genres)
     }
 
     @Test
@@ -126,6 +128,29 @@ class OnlineArtRepositoryTest {
         assertThat(dao.allOnce()).containsExactly(OnlineAlbumArtEntity("removed", "REMOVED", null, null, "r1,r2", 1L))
         assertThat(repository.imageFile(key).exists()).isFalse()
         assertThat(File(artDir, "stray.jpg").exists()).isFalse()
+    }
+
+    @Test
+    fun `clear online data deletes every online_genre row, fetched genres and NOT_FOUND genre rows alike`() = runTest {
+        val repository = repository(FakeOnlineArtApi())
+        genres.upsert(OnlineGenreEntity("album-a", "indie rock", "RELEASE_GROUP", "rg-1", 1L))
+        genres.upsert(OnlineGenreEntity("album-b", null, "ARTIST", null, 2L))
+
+        repository.clearOnlineData()
+
+        assertThat(genres.allOnce()).isEmpty()
+    }
+
+    @Test
+    fun `clear online data leaves the art REMOVED decisions alone and still clears the genre rows`() = runTest {
+        val repository = repository(FakeOnlineArtApi())
+        dao.upsert(OnlineAlbumArtEntity("removed", "REMOVED", "r1", "rg-1", null, 1L))
+        genres.upsert(OnlineGenreEntity("removed", "rock", "RELEASE_GROUP", "rg-1", 1L))
+
+        repository.clearOnlineData()
+
+        assertThat(dao.allOnce().map { it.albumKey }).containsExactly("removed")
+        assertThat(genres.allOnce()).isEmpty()
     }
 
     @Test

@@ -158,6 +158,53 @@ class OnlineArtRepositoryTest {
         assertThat(repository.imageFile(key).exists()).isFalse()
     }
 
+    // --- an in-flight fetch must not overwrite the user's remove / change decisions ---
+
+    @Test
+    fun `a remove while a download is in flight keeps the row REMOVED and caches no file`() = runTest {
+        val api = FakeOnlineArtApi(search = OnlineFixtures.abbeyRoadSearch())
+        val repository = repository(api)
+        api.onDownload = { api.onDownload = {}; kotlinx.coroutines.runBlocking { repository.removeCover(key) } }
+
+        repository.fetch(key, album) { true }
+
+        assertThat(dao.get(key)!!.status).isEqualTo("REMOVED")
+        assertThat(dao.get(key)!!.releaseId).isNull()
+        assertThat(repository.imageFile(key).exists()).isFalse()
+        assertThat(artDir.listFiles().orEmpty().toList()).isEmpty()
+    }
+
+    @Test
+    fun `a change cover while a download is in flight keeps the chosen release and its file`() = runTest {
+        val api = FakeOnlineArtApi(search = OnlineFixtures.abbeyRoadSearch())
+        val repository = repository(api)
+        api.onDownload = {
+            // The user's choice downloads different bytes ([7]) than the fetch ([1, 2, 3]).
+            api.onDownload = { file -> file.writeBytes(byteArrayOf(7)) }
+            kotlinx.coroutines.runBlocking { repository.chooseCover(key, "chosen") { true } }
+        }
+
+        repository.fetch(key, album) { true }
+
+        assertThat(dao.get(key)!!.status).isEqualTo("FOUND")
+        assertThat(dao.get(key)!!.releaseId).isEqualTo("chosen")
+        assertThat(repository.imageFile(key).readBytes()).isEqualTo(byteArrayOf(7))
+        assertThat(artDir.listFiles().orEmpty().toList()).containsExactly(repository.imageFile(key))
+    }
+
+    @Test
+    fun `change cover whose download is overtaken by a clear stores nothing and reports Failed`() = runTest {
+        val api = FakeOnlineArtApi()
+        val repository = repository(api)
+        api.onDownload = { kotlinx.coroutines.runBlocking { repository.clearOnlineData() } }
+
+        val outcome = repository.chooseCover(key, "r2") { true }
+
+        assertThat(outcome).isEqualTo(OnlineFetchOutcome.Failed)
+        assertThat(dao.get(key)).isNull()
+        assertThat(repository.imageFile(key).exists()).isFalse()
+    }
+
     // --- foundArt(): the albums whose online image may be shown ---
 
     @Test

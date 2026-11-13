@@ -16,6 +16,7 @@ import com.fadhli.sonata.data.model.Artist
 import com.fadhli.sonata.data.model.Folder
 import com.fadhli.sonata.data.model.Genre
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.data.online.OnlineGenreOverlay
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -76,6 +77,9 @@ class MediaLibraryRepository(
     // The user's library filter (a DataStore-backed flow in production), combined with the track list in
     // [tracks]. Defaults to "no filter" so tests and simple callers need not supply one.
     private val libraryFilter: Flow<LibraryFilter> = flowOf(LibraryFilter.NONE),
+    // CONTRACT STUB (i117-a): the online genre overlay (Online sources switch + cached genres). Not applied yet; the
+    // default is the no-overlay value, so nothing changes until the playback-engineer wires it into sharedTracks.
+    onlineGenres: Flow<OnlineGenreOverlay> = flowOf(OnlineGenreOverlay.OFF),
 ) {
 
     /**

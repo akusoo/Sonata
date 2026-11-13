@@ -2,6 +2,7 @@ package com.fadhli.sonata.data.online
 
 import com.fadhli.sonata.data.db.OnlineAlbumArtDao
 import com.fadhli.sonata.data.db.OnlineAlbumArtEntity
+import com.fadhli.sonata.data.db.OnlineGenreDao
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
@@ -61,6 +62,9 @@ class OnlineArtRepository(
     private val onCleared: () -> Unit = {},
     // File work (downloads, renames, deletes) runs here; injectable so tests keep it on their own scheduler.
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    // CONTRACT STUB (i117-a): the online genre cache, emptied by clearOnlineData. SonataApplication must pass
+    // SonataDatabase.onlineGenreDao() once the DAO is registered; the TODO default only fails if it is left out.
+    private val genreDao: OnlineGenreDao = TODO("i117-a contract stub: pass the online_genre DAO"),
 ) : OnlineArtBackend {
 
     /** Guards the cache write against [clearOnlineData]; [generation] changes on every clear. */

@@ -34,7 +34,7 @@ class OnlineArtCoverChoiceTest {
     private fun setUp(download: Boolean = true) {
         artDir = File(temp.root, "online-art")
         api = FakeOnlineArtApi(download = download)
-        repository = OnlineArtRepository(dao, api, artDir, now = { 5_000L })
+        repository = OnlineArtRepository(dao, api, artDir, now = { 5_000L }, genreDao = FakeOnlineGenreDao())
     }
 
     /** A cached file with bytes [9], so a replacement is visible by its content. */

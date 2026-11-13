@@ -2,6 +2,8 @@ package com.fadhli.sonata.data.online
 
 import com.fadhli.sonata.data.db.OnlineAlbumArtDao
 import com.fadhli.sonata.data.db.OnlineAlbumArtEntity
+import com.fadhli.sonata.data.db.OnlineGenreDao
+import com.fadhli.sonata.data.db.OnlineGenreEntity
 import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +18,16 @@ internal class FakeOnlineAlbumArtDao : OnlineAlbumArtDao {
     override suspend fun deleteAll() { rows.value = emptyMap() }
     override suspend fun deleteFetched() { rows.value = rows.value.filterValues { it.status == "REMOVED" } }
     override suspend fun deleteRemoved() { rows.value = rows.value.filterValues { it.status != "REMOVED" } }
+}
+
+/** In-memory [OnlineGenreDao] (i117-a). Keyed by the row's `key`, like the real primary key. */
+internal class FakeOnlineGenreDao : OnlineGenreDao {
+    private val rows = MutableStateFlow<Map<String, OnlineGenreEntity>>(emptyMap())
+    override suspend fun upsert(row: OnlineGenreEntity) { rows.value = rows.value + (row.key to row) }
+    override suspend fun get(key: String) = rows.value[key]
+    override suspend fun allOnce() = rows.value.values.toList()
+    override fun all(): Flow<List<OnlineGenreEntity>> = rows.map { it.values.toList() }
+    override suspend fun deleteAll() { rows.value = emptyMap() }
 }
 
 /** Scripted [OnlineArtApi]: records every call, never touches the network. */

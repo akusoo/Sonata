@@ -535,6 +535,28 @@
     <string name="settings_section_data">Data</string>
     <string name="settings_label_create_backup">Buat cadangan</string>
     <string name="settings_label_restore_backup">Pulihkan</string>
+    <!-- Online sources (i116-b): the Settings section, its rows, the explainer and the clear confirmation. -->
+    <string name="settings_section_online">Online</string>
+    <string name="settings_label_online_sources">Online sources</string>
+    <string name="settings_online_sources_secondary">album art from MusicBrainz and the Cover Art Archive</string>
+    <string name="settings_online_sources_description">Online sources, %1$s</string>
+    <string name="settings_online_sources_action_on">turn on</string>
+    <string name="settings_online_sources_action_off">turn off</string>
+    <string name="settings_label_online_wifi_only">Wi-Fi only</string>
+    <string name="settings_online_wifi_only_secondary">only on an unmetered network</string>
+    <string name="settings_online_wifi_only_description">Wi-Fi only, %1$s</string>
+    <string name="settings_online_wifi_only_description_disabled">Wi-Fi only, %1$s, unavailable while online sources is off</string>
+    <string name="settings_label_clear_online_data">Clear online data</string>
+    <!-- Explainer, shown once, before the first turn-on. -->
+    <string name="settings_online_explainer_title">Online sources</string>
+    <string name="settings_online_explainer_body">Online sources asks MusicBrainz and the Cover Art Archive for album art. Each request sends the artist name and the album name, plus your phone\'s IP address, as an ordinary HTTP request. Songs are never sent. Art is only added to albums that have no art of their own, and it is never written into your music files.</string>
+    <string name="settings_online_explainer_turn_on">Turn on</string>
+    <string name="settings_online_dialog_cancel">Cancel</string>
+    <!-- Clear online data confirmation, then a snackbar. -->
+    <string name="settings_clear_online_data_title">Clear online data</string>
+    <string name="settings_clear_online_data_body">Deletes the art downloaded from online sources and the record of what was looked up. Your music files are not changed. Albums are looked up again while Online sources is on.</string>
+    <string name="settings_clear_online_data_confirm">Clear</string>
+    <string name="settings_online_data_cleared">Online data cleared</string>
     <!-- Restore preview dialog: one line per kind, 1$ = matched, 2$ = not found. -->
     <string name="backup_dialog_title">pulihkan cadangan</string>
     <string name="backup_preview_favorites">Favorit: %1$d cocok, %2$d tidak ditemukan</string>

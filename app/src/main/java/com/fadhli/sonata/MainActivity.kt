@@ -83,6 +83,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.fadhli.sonata.diagnostics.AndroidDeviceInfoProvider
+import com.fadhli.sonata.ui.common.LocalOnlineArtTiles
 import com.fadhli.sonata.ui.common.rememberSystemEqualizerAvailable
 import com.fadhli.sonata.ui.crash.CrashReportDialog
 import com.fadhli.sonata.ui.crash.CrashReportViewModel
@@ -263,6 +264,7 @@ class MainActivity : ComponentActivity() {
         val app = application as SonataApplication
 
         setContent {
+            CompositionLocalProvider(LocalOnlineArtTiles provides app.onlineArtTiles) {
             SonataTheme {
                 val viewModel: LibraryPermissionViewModel = viewModel(
                     factory = LibraryPermissionViewModel.Factory(
@@ -686,6 +688,7 @@ class MainActivity : ComponentActivity() {
                                                 app.preferencesRepository,
                                                 equalizerAvailable,
                                                 AndroidDeviceInfoProvider(PackageVersionProvider(app)),
+                                                app.onlineArtRepository,
                                             ),
                                         )
                                         val settingsScope = rememberCoroutineScope()
@@ -718,6 +721,15 @@ class MainActivity : ComponentActivity() {
                                             backupViewModel.messages.collect { message ->
                                                 snackbarHostState.currentSnackbarData?.dismiss()
                                                 snackbarHostState.showSnackbar(message.text(resources))
+                                            }
+                                        }
+                                        // "Clear online data" (i116-b): the snackbar comes once the clear has finished.
+                                        LaunchedEffect(settingsViewModel) {
+                                            settingsViewModel.onlineDataCleared.collect {
+                                                snackbarHostState.currentSnackbarData?.dismiss()
+                                                snackbarHostState.showSnackbar(
+                                                    resources.getString(R.string.settings_online_data_cleared),
+                                                )
                                             }
                                         }
                                         val rescanInProgress by app.libraryRescanCoordinator.isRescanning
@@ -754,6 +766,11 @@ class MainActivity : ComponentActivity() {
                                             },
                                             onCreateBackupClick = backupViewModel::onCreateBackupClicked,
                                             onRestoreBackupClick = { restoreBackupPicker.launch(BACKUP_RESTORE_MIME_TYPES) },
+                                            onOnlineSourcesToggled = settingsViewModel::onOnlineSourcesToggled,
+                                            onOnlineExplainerConfirmed = settingsViewModel::onOnlineExplainerConfirmed,
+                                            onOnlineExplainerDismissed = settingsViewModel::onOnlineExplainerDismissed,
+                                            onOnlineWifiOnlyToggled = settingsViewModel::onOnlineWifiOnlyToggled,
+                                            onClearOnlineDataConfirmed = settingsViewModel::onClearOnlineDataConfirmed,
                                             header = { NavControllerHeader(ROUTE_SETTINGS, navController) },
                                         )
                                         BackupDialogHost(backupViewModel)
@@ -1305,6 +1322,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+            }
             }
         }
     }

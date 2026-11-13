@@ -1,6 +1,7 @@
 package com.fadhli.sonata.data.online
 
 import com.fadhli.sonata.data.db.OnlineAlbumArtEntity
+import app.cash.turbine.test
 import com.google.common.truth.Truth.assertThat
 import java.io.File
 import kotlinx.coroutines.test.runTest
@@ -148,5 +149,91 @@ class OnlineArtRepositoryTest {
 
         assertThat(dao.allOnce()).isEmpty()
         assertThat(repository.imageFile(key).exists()).isFalse()
+    }
+
+    // --- foundArt(): the albums whose online image may be shown ---
+
+    @Test
+    fun foundArt_isEmptyOnAFreshInstall() = runTest {
+        val repository = repository(FakeOnlineArtApi())
+
+        repository.foundArt().test {
+            assertThat(awaitItem()).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun foundArt_listsOnlyFoundRowsWhoseImageFileExists() = runTest {
+        val repository = repository(FakeOnlineArtApi())
+        val withFile = "blue train|john coltrane"
+        val foundNoFile = "kind of blue|miles davis"
+        val notFoundWithFile = "thriller|michael jackson"
+        val removedWithFile = "abbey road|the beatles"
+        dao.upsert(OnlineAlbumArtEntity(withFile, "FOUND", "r1", null, null, 1L))
+        dao.upsert(OnlineAlbumArtEntity(foundNoFile, "FOUND", "r2", null, null, 1L))
+        dao.upsert(OnlineAlbumArtEntity(notFoundWithFile, "NOT_FOUND", null, null, null, 1L))
+        dao.upsert(OnlineAlbumArtEntity(removedWithFile, "REMOVED", "r3", null, null, 1L))
+        writeImage(repository, withFile)
+        writeImage(repository, notFoundWithFile)
+        writeImage(repository, removedWithFile)
+
+        repository.foundArt().test {
+            assertThat(awaitItem()).isEqualTo(mapOf(withFile to repository.imageFile(withFile)))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun foundArt_reEmitsWhenAFoundRowIsWrittenAndWhenTheDataIsCleared() = runTest {
+        val repository = repository(FakeOnlineArtApi())
+
+        repository.foundArt().test {
+            assertThat(awaitItem()).isEmpty()
+
+            writeImage(repository, key)
+            dao.upsert(OnlineAlbumArtEntity(key, "FOUND", "r1", null, null, 1L))
+            assertThat(awaitItem()).isEqualTo(mapOf(key to repository.imageFile(key)))
+
+            repository.clearOnlineData()
+            assertThat(awaitItem()).isEmpty()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun foundArt_reEmitsWhenAFetchCachesAFoundAlbum() = runTest {
+        val api = FakeOnlineArtApi(search = OnlineFixtures.abbeyRoadSearch())
+        val repository = repository(api)
+
+        repository.foundArt().test {
+            assertThat(awaitItem()).isEmpty()
+
+            repository.fetch(key, album) { true }
+            assertThat(awaitItem()).isEqualTo(mapOf(key to repository.imageFile(key)))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    // --- cacheEpoch: bumped by every clear, part of the online memory-cache key ---
+
+    @Test
+    fun cacheEpochStartsAtZeroAndIsBumpedByEveryClear() = runTest {
+        val repository = repository(FakeOnlineArtApi())
+
+        repository.cacheEpoch.test {
+            assertThat(awaitItem()).isEqualTo(0)
+
+            repository.clearOnlineData()
+            assertThat(awaitItem()).isEqualTo(1)
+
+            repository.clearOnlineData()
+            assertThat(awaitItem()).isEqualTo(2)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private fun writeImage(repository: OnlineArtRepository, albumKey: String) {
+        repository.imageFile(albumKey).also { it.parentFile?.mkdirs() }.writeBytes(byteArrayOf(1, 2, 3))
     }
 }

@@ -31,6 +31,7 @@ class SettingsSectionsTest {
                 SettingsSectionTitle.ABOUT,
                 SettingsSectionTitle.LIBRARY,
                 SettingsSectionTitle.DATA,
+                SettingsSectionTitle.ONLINE,
                 SettingsSectionTitle.AUDIO,
                 SettingsSectionTitle.LICENSES,
             )
@@ -154,6 +155,7 @@ class SettingsSectionsTest {
                     SettingsSectionTitle.ABOUT,
                     SettingsSectionTitle.LIBRARY,
                     SettingsSectionTitle.DATA,
+                    SettingsSectionTitle.ONLINE,
                     SettingsSectionTitle.AUDIO,
                     SettingsSectionTitle.LICENSES,
                 )
@@ -302,6 +304,7 @@ class SettingsSectionsTest {
                 SettingsSectionTitle.ABOUT,
                 SettingsSectionTitle.LIBRARY,
                 SettingsSectionTitle.DATA,
+                SettingsSectionTitle.ONLINE,
                 SettingsSectionTitle.AUDIO,
                 SettingsSectionTitle.LICENSES,
             )

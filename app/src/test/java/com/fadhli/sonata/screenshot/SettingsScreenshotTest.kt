@@ -31,11 +31,12 @@ import org.robolectric.annotation.GraphicsMode
  * least room beside its title and secondary line, and at font scale 1.3 where the title and the trailing "off" are
  * widest. The 390dp baselines in [ScreenshotTest] do not cover either case. Same capture rules as
  * [ScreenshotTest]: paused clock, one settled frame, same threshold. The height is tall enough that the Audio section
- * (the last section that matters here) is inside the captured viewport at 1.3x.
+ * (the last section that matters here) is inside the captured viewport at 1.3x. It is taller than 1000dp since i116-b:
+ * the Online section now sits between Data and Audio and pushed the Audio rows below the old 1000dp viewport.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h1000dp-xhdpi", application = android.app.Application::class)
+@Config(sdk = [34], qualifiers = "w360dp-h1600dp-xhdpi", application = android.app.Application::class)
 class SettingsScreenshotTest {
 
     @get:Rule
@@ -92,6 +93,8 @@ class SettingsScreenshotTest {
     }
 
     @Test
+    // i49-b: Audio section with the volume normalization row at 1.3x. Supersedes the old 390dp case, which the
+    // Online section (i116-b) pushed below its viewport; 360dp is the narrower, worse case.
     fun settings_screen_audio_360_fontScale1_3() = shoot("settings_screen_audio_360_font1_3", fontScale = 1.3f) {
         // Off, the wider of the two trailing values ("off" is longer than "on"), so this is the tight case.
         settingsAudio(headsetAutoPlay = false)()

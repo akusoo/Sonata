@@ -10,16 +10,20 @@ import com.fadhli.sonata.diagnostics.SettingsSnapshot
 import com.fadhli.sonata.diagnostics.formatDeviceInfoReport
 import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.listen.ListenRepository
+import com.fadhli.sonata.data.online.OnlineArtRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
 import com.fadhli.sonata.playback.ReplayGainMode
 import com.fadhli.sonata.playback.SmartShuffleSimilarity
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -43,6 +47,11 @@ import kotlinx.coroutines.sync.withLock
  *
  * The Audio section's "smart shuffle" row (i67-b) follows [PreferencesRepository.smartShuffleSimilarity] the same
  * way: balanced (the default) until the store answers. [onSmartShuffleSimilarityChosen] saves the sheet's choice.
+ *
+ * The Online section (i116-b) follows the Online sources switch and Wi-Fi only. The first turn-on opens the explainer
+ * ([SettingsUiState.onlineExplainerShowing]); its "Turn on" saves the one-time flag and the switch, its "Cancel" saves
+ * nothing. Turning off is at once and deletes nothing. "Clear online data" calls [OnlineArtRepository.clearOnlineData]
+ * and then emits [onlineDataCleared] once, for the snackbar.
  */
 class SettingsViewModel(
     mediaLibraryRepository: MediaLibraryRepository,
@@ -51,9 +60,79 @@ class SettingsViewModel(
     private val preferencesRepository: PreferencesRepository,
     equalizerAvailable: Boolean = false,
     private val deviceInfoProvider: DeviceInfoProvider = DeviceInfoProvider { error("no device info provider") },
+    private val onlineArtRepository: OnlineArtRepository,
 ) : ViewModel() {
 
     private val version: AppVersion = versionProvider.appVersion()
+
+    /** The explainer's open flag: screen state, not a preference. The one-time "shown" flag is saved separately. */
+    private val onlineExplainerOpen = MutableStateFlow(false)
+
+    /**
+     * Serializes the Online sources taps, as the headset toggle does: a second tap reads what the first one saved,
+     * so a double tap cannot write the same value twice or skip the explainer.
+     */
+    private val onlineToggleLock = Mutex()
+
+    private val _onlineDataCleared = Channel<Unit>(Channel.BUFFERED)
+
+    /** One-shot: emitted once "Clear online data" has finished, so the snackbar never reports a clear still running. */
+    val onlineDataCleared: Flow<Unit> = _onlineDataCleared.receiveAsFlow()
+
+    /**
+     * Switch tap (i116-b). Reads the stored values at tap time. On -> off at once. Off -> on at once when the explainer
+     * was shown before; otherwise the explainer opens first and nothing is saved yet.
+     */
+    fun onOnlineSourcesToggled() {
+        viewModelScope.launch {
+            onlineToggleLock.withLock {
+                when {
+                    preferencesRepository.onlineSourcesEnabled.first() ->
+                        preferencesRepository.setOnlineSourcesEnabled(false)
+                    preferencesRepository.onlineExplainerShown.first() ->
+                        preferencesRepository.setOnlineSourcesEnabled(true)
+                    else -> onlineExplainerOpen.value = true
+                }
+            }
+        }
+    }
+
+    /** The explainer's "Turn on" (i116-b): the one-time flag and the switch are saved; the explainer closes. */
+    fun onOnlineExplainerConfirmed() {
+        onlineExplainerOpen.value = false
+        viewModelScope.launch {
+            onlineToggleLock.withLock {
+                preferencesRepository.setOnlineExplainerShown(true)
+                preferencesRepository.setOnlineSourcesEnabled(true)
+            }
+        }
+    }
+
+    /** The explainer's "Cancel" (i116-b): the switch stays off, nothing is saved. */
+    fun onOnlineExplainerDismissed() {
+        onlineExplainerOpen.value = false
+    }
+
+    /**
+     * Wi-Fi only tap (i116-b). Ignored while Online sources is off (the row is disabled); otherwise flips the stored
+     * value.
+     */
+    fun onOnlineWifiOnlyToggled() {
+        viewModelScope.launch {
+            onlineToggleLock.withLock {
+                if (!preferencesRepository.onlineSourcesEnabled.first()) return@withLock
+                preferencesRepository.setOnlineWifiOnly(!preferencesRepository.onlineWifiOnly.first())
+            }
+        }
+    }
+
+    /** The "Clear online data" confirmation's confirm (i116-b): clears, then emits [onlineDataCleared] once. */
+    fun onClearOnlineDataConfirmed() {
+        viewModelScope.launch {
+            onlineArtRepository.clearOnlineData()
+            _onlineDataCleared.send(Unit)
+        }
+    }
 
     /**
      * The "Salin info perangkat" text (i98): device block plus the settings currently shown. Built from the latest
@@ -122,7 +201,7 @@ class SettingsViewModel(
         .map<_, Int?> { count -> count }
         .onStart { emit(null) }
 
-    // Seven inputs: past the typed 5-flow combine overloads, so the vararg overload (values in an array), as in
+    // Ten inputs: past the typed 5-flow combine overloads, so the vararg overload (values in an array), as in
     // LibraryViewModel.
     val uiState: StateFlow<SettingsUiState> = combine(
         trackCount,
@@ -132,6 +211,9 @@ class SettingsViewModel(
         preferencesRepository.replayGainMode,
         preferencesRepository.autoPlayOnHeadset,
         preferencesRepository.smartShuffleSimilarity,
+        preferencesRepository.onlineSourcesEnabled,
+        preferencesRepository.onlineWifiOnly,
+        onlineExplainerOpen,
     ) { values ->
         val tracks = values[0] as Int?
         val listened = values[1] as Int?
@@ -141,6 +223,9 @@ class SettingsViewModel(
         val replayGain = values[4] as ReplayGainMode
         val autoPlay = values[5] as Boolean
         val similarity = values[6] as SmartShuffleSimilarity
+        val onlineOn = values[7] as Boolean
+        val onlineWifi = values[8] as Boolean
+        val explainerOpen = values[9] as Boolean
         SettingsUiState(
             sections = buildSettingsSections(
                 version = version,
@@ -152,7 +237,10 @@ class SettingsViewModel(
                 replayGainMode = replayGain,
                 headsetAutoPlay = autoPlay,
                 smartShuffleSimilarity = similarity,
+                onlineSourcesEnabled = onlineOn,
+                onlineWifiOnly = onlineWifi,
             ),
+            onlineExplainerShowing = explainerOpen,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -179,6 +267,7 @@ class SettingsViewModel(
         private val preferencesRepository: PreferencesRepository,
         private val equalizerAvailable: Boolean = false,
         private val deviceInfoProvider: DeviceInfoProvider = DeviceInfoProvider { error("no device info provider") },
+        private val onlineArtRepository: OnlineArtRepository,
     ) : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
@@ -189,6 +278,7 @@ class SettingsViewModel(
                 preferencesRepository,
                 equalizerAvailable,
                 deviceInfoProvider,
+                onlineArtRepository,
             ) as T
         }
     }

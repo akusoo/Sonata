@@ -16,6 +16,11 @@ import coil3.fetch.ImageFetchResult
 import coil3.key.Keyer
 import coil3.request.Options
 import coil3.size.pxOrElse
+import com.fadhli.sonata.data.online.OnlineArtQueue
+import com.fadhli.sonata.data.online.requestOnlineArtIfNoEmbedded
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Coil model for an album art request. Deliberately not a plain [Uri] — Coil
@@ -25,15 +30,23 @@ import coil3.size.pxOrElse
  * dedicated type keys [AlbumArtFetcher] in without touching how any other
  * `content://` image load in the app resolves.
  */
-data class AlbumArtModel(val contentUri: Uri)
+data class AlbumArtModel(val contentUri: Uri, val online: OnlineArtTarget? = null)
 
 /**
  * Coil [Keyer] for [AlbumArtModel] — a custom data type needs one of these to
  * be memory-cacheable at all (see Coil's "Extending the image pipeline"
  * docs). The content URI is already a stable per-track cache key.
+ *
+ * Online art (i116-b) gets its own key: while the album's online image is available the key also carries
+ * `onlineArtCacheKey` (album key plus the clear-data epoch), so a bitmap decoded from the online file is never stored
+ * under the plain embedded-art key. With the switch off, or after a clear, the model has no online part, the key is the
+ * plain one again and the online bitmap is simply unreachable (that is how a stale bitmap is avoided).
  */
 class AlbumArtKeyer : Keyer<AlbumArtModel> {
-    override fun key(data: AlbumArtModel, options: Options): String = data.contentUri.toString()
+    override fun key(data: AlbumArtModel, options: Options): String {
+        val onlineKey = data.online?.cacheKey ?: return data.contentUri.toString()
+        return data.contentUri.toString() + "|" + onlineKey
+    }
 }
 
 /**
@@ -49,18 +62,23 @@ class AlbumArtKeyer : Keyer<AlbumArtModel> {
  * 2. [MediaMetadataRetriever.getEmbeddedPicture] — works on any API level
  *    (the only option below API 29), downsampled to the requested size since
  *    it hands back full-resolution art.
- * 3. Neither produced anything: return null so Coil falls through to
+ * 3. Online sources (i116-b), only when the model carries an [OnlineArtTarget] (switch on): the album's cached online
+ *    image file, when FOUND. If the album has no cached image yet, ask the queue for it first
+ *    ([requestOnlineArtIfNoEmbedded]) and return null; the tile is rebuilt with the file once it arrives.
+ * 4. Nothing produced anything: return null so Coil falls through to
  *    whatever `error`/placeholder the call site set up.
  */
 class AlbumArtFetcher(
     private val model: AlbumArtModel,
     private val options: Options,
     private val context: Context,
+    private val onlineQueue: (() -> OnlineArtQueue)? = null,
 ) : Fetcher {
 
     override suspend fun fetch(): FetchResult? {
         val targetSize = options.targetPixelSize()
-        val bitmap = loadThumbnailOrNull(targetSize) ?: embeddedPictureOrNull(targetSize)
+        val embedded = loadThumbnailOrNull(targetSize) ?: embeddedPictureOrNull(targetSize)
+        val bitmap = embedded ?: onlineBitmapOrRequest(targetSize)
         return bitmap?.let {
             ImageFetchResult(
                 image = it.asImage(),
@@ -68,6 +86,19 @@ class AlbumArtFetcher(
                 dataSource = DataSource.DISK,
             )
         }
+    }
+
+    private suspend fun onlineBitmapOrRequest(targetSize: AndroidSize): Bitmap? {
+        val target = model.online ?: return null
+        val file = target.file
+        if (file == null) {
+            // No embedded art, switch on, nothing cached yet: this album is on screen, so look it up first.
+            onlineQueue?.let { queue ->
+                requestOnlineArtIfNoEmbedded(switchOn = true, hasEmbeddedArt = false, album = target.album, queue = queue())
+            }
+            return null
+        }
+        return withContext(Dispatchers.IO) { decodeSampledFile(file, targetSize.width, targetSize.height) }
     }
 
     private fun loadThumbnailOrNull(targetSize: AndroidSize): Bitmap? {
@@ -92,9 +123,10 @@ class AlbumArtFetcher(
         }
     }
 
-    class Factory : Fetcher.Factory<AlbumArtModel> {
+    /** [onlineQueue] is only invoked for a model with an online target, i.e. while the switch is on. */
+    class Factory(private val onlineQueue: (() -> OnlineArtQueue)? = null) : Fetcher.Factory<AlbumArtModel> {
         override fun create(data: AlbumArtModel, options: Options, imageLoader: ImageLoader): Fetcher =
-            AlbumArtFetcher(data, options, options.context)
+            AlbumArtFetcher(data, options, options.context, onlineQueue)
     }
 }
 
@@ -118,6 +150,17 @@ private fun decodeSampledBitmap(bytes: ByteArray, reqWidth: Int, reqHeight: Int)
         inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, reqWidth, reqHeight)
     }
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOptions)
+}
+
+private fun decodeSampledFile(file: File, reqWidth: Int, reqHeight: Int): Bitmap? = try {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.path, bounds)
+    val decodeOptions = BitmapFactory.Options().apply {
+        inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, reqWidth, reqHeight)
+    }
+    BitmapFactory.decodeFile(file.path, decodeOptions)
+} catch (_: Exception) {
+    null
 }
 
 /** Internal (not private) so a unit test can call this pure function directly. */

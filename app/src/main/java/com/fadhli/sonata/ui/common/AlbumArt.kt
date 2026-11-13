@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,6 +61,11 @@ import com.fadhli.sonata.playback.QueueItem
  * Library list on the emulator (relative to baseline). Because nothing clips, a `graphicsLayer` rotation a
  * caller puts in [modifier] (Now Playing's wobble) simply rotates the tile.
  *
+ * Online sources (i116-b): when the switch is on and the track has no embedded art, the fetcher falls back to the
+ * album's cached online image (same [HalftoneTransformation], same torn shape) and asks the queue for it if it is not
+ * cached yet. The tile learns of an arriving image through [OnlineArtTiles] (one background-updated snapshot), never
+ * per frame; the online bitmap has its own memory-cache key (see [AlbumArtKeyer]).
+ *
  * Sizing comes from [modifier] — pass an explicit `.size(...)` on the tile
  * itself (put any gap to a neighbour *outside* it, as `padding` before
  * `size`, so the tile stays square). Coil infers the target decode size from
@@ -79,9 +86,15 @@ fun AlbumArt(
     val context = LocalPlatformContext.current
     // Remembered so a recomposing list row doesn't rebuild the request (and its
     // Transformation) every time; keyed on everything that changes the result.
-    val request = remember(context, contentUri, cellPx, paper, shapeKey) {
+    // Online art (i116-b): derivedStateOf, so a tile recomposes only when ITS model changes (its album's image arrived,
+    // the switch flipped, a clear), not on every change elsewhere. No app-wide instance (previews, tests): embedded only.
+    val tiles = LocalOnlineArtTiles.current
+    val model by remember(tiles, contentUri) {
+        derivedStateOf { tiles?.modelFor(contentUri) ?: AlbumArtModel(contentUri) }
+    }
+    val request = remember(context, model, cellPx, paper, shapeKey) {
         ImageRequest.Builder(context)
-            .data(AlbumArtModel(contentUri))
+            .data(model)
             .transformations(HalftoneTransformation(cellPx, paper, tornShapeIndex(shapeKey)))
             .build()
     }

@@ -75,7 +75,7 @@ class SettingsViewModelTest {
         val repository = mockk<MediaLibraryRepository> {
             every { tracks() } returns flowOf(emptyList())
         }
-        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository(), preferencesFake())
+        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository(), preferencesFake(), onlineArtRepository = mockk(relaxed = true))
 
         viewModel.uiState.test {
             // About comes from the synchronous version provider, so it is there on the first state, before the library answers.
@@ -98,7 +98,7 @@ class SettingsViewModelTest {
         val repository = mockk<MediaLibraryRepository> {
             every { tracks() } returns MutableSharedFlow()
         }
-        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository(), preferencesFake())
+        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository(), preferencesFake(), onlineArtRepository = mockk(relaxed = true))
 
         viewModel.uiState.test {
             assertThat(libraryRowOf(awaitItem())).isEqualTo(SettingsRow.TrackCount(null))
@@ -111,7 +111,7 @@ class SettingsViewModelTest {
         val repository = mockk<MediaLibraryRepository> {
             every { tracks() } returns flowOf(emptyList())
         }
-        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository(), preferencesFake())
+        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository(), preferencesFake(), onlineArtRepository = mockk(relaxed = true))
 
         viewModel.uiState.test {
             assertThat(libraryRowOf(awaitItem())).isEqualTo(SettingsRow.TrackCount(null))
@@ -126,7 +126,7 @@ class SettingsViewModelTest {
         val repository = mockk<MediaLibraryRepository> {
             every { tracks() } returns tracks
         }
-        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository(), preferencesFake())
+        val viewModel = SettingsViewModel(repository, versionProvider, listenRepository(), preferencesFake(), onlineArtRepository = mockk(relaxed = true))
 
         viewModel.uiState.test {
             assertThat(libraryRowOf(awaitItem())).isEqualTo(SettingsRow.TrackCount(null))
@@ -156,7 +156,7 @@ class SettingsViewModelTest {
         val listens = mockk<ListenRepository> {
             every { listenedCount() } returns MutableSharedFlow()
         }
-        val viewModel = SettingsViewModel(repository, versionProvider, listens, preferencesFake())
+        val viewModel = SettingsViewModel(repository, versionProvider, listens, preferencesFake(), onlineArtRepository = mockk(relaxed = true))
 
         viewModel.uiState.test {
             assertThat(listenedRowOf(awaitItem())).isEqualTo(SettingsRow.ListenedPlays(null))
@@ -173,7 +173,7 @@ class SettingsViewModelTest {
         val listens = mockk<ListenRepository> {
             every { listenedCount() } returns count
         }
-        val viewModel = SettingsViewModel(repository, versionProvider, listens, preferencesFake())
+        val viewModel = SettingsViewModel(repository, versionProvider, listens, preferencesFake(), onlineArtRepository = mockk(relaxed = true))
 
         viewModel.uiState.test {
             // The combine of two flows can emit intermediate states; skip until the row carries the value.
@@ -201,12 +201,22 @@ class SettingsViewModelTest {
         replayGain: MutableStateFlow<ReplayGainMode> = MutableStateFlow(ReplayGainMode.TRACK),
         autoPlay: MutableStateFlow<Boolean> = MutableStateFlow(false),
         similarity: MutableStateFlow<SmartShuffleSimilarity> = MutableStateFlow(SmartShuffleSimilarity.BALANCED),
+        // i116-b: the Online sources preferences (switch off, Wi-Fi only on, explainer not shown), written through.
+        onlineSources: MutableStateFlow<Boolean> = MutableStateFlow(false),
+        onlineWifi: MutableStateFlow<Boolean> = MutableStateFlow(true),
+        onlineExplainer: MutableStateFlow<Boolean> = MutableStateFlow(false),
     ): PreferencesRepository = mockk {
         every { minDurationSeconds } returns minDuration
         every { excludedFolders } returns excluded
         every { replayGainMode } returns replayGain
         every { autoPlayOnHeadset } returns autoPlay
         every { smartShuffleSimilarity } returns similarity
+        every { onlineSourcesEnabled } returns onlineSources
+        every { onlineWifiOnly } returns onlineWifi
+        every { onlineExplainerShown } returns onlineExplainer
+        coEvery { setOnlineSourcesEnabled(any()) } answers { onlineSources.value = firstArg() }
+        coEvery { setOnlineWifiOnly(any()) } answers { onlineWifi.value = firstArg() }
+        coEvery { setOnlineExplainerShown(any()) } answers { onlineExplainer.value = firstArg() }
         coEvery { setMinDurationSeconds(any()) } answers { minDuration.value = firstArg() }
         coEvery { setReplayGainMode(any()) } answers { replayGain.value = firstArg() }
         coEvery { setAutoPlayOnHeadset(any()) } answers { autoPlay.value = firstArg() }
@@ -229,6 +239,7 @@ class SettingsViewModelTest {
             versionProvider,
             listenRepository(),
             preferencesFake(minDuration = MutableStateFlow(15)),
+            onlineArtRepository = mockk(relaxed = true),
         )
 
         viewModel.uiState.test {
@@ -246,6 +257,7 @@ class SettingsViewModelTest {
             versionProvider,
             listenRepository(),
             preferencesFake(minDuration = minDuration),
+            onlineArtRepository = mockk(relaxed = true),
         )
 
         viewModel.uiState.test {
@@ -267,7 +279,7 @@ class SettingsViewModelTest {
     @Test
     fun choosingALength_savesThatExactValue_foreachOfTheFiveChoices() = runTest(mainDispatcherRule.dispatcher) {
         val preferences = preferencesFake()
-        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences, onlineArtRepository = mockk(relaxed = true))
 
         // off, 15 s, 30 s, 1 min, 2 min.
         listOf(0, 15, 30, 60, 120).forEach { seconds ->
@@ -284,6 +296,7 @@ class SettingsViewModelTest {
             versionProvider,
             listenRepository(),
             preferencesFake(minDuration = MutableStateFlow(30)),
+            onlineArtRepository = mockk(relaxed = true),
         )
 
         viewModel.uiState.test {
@@ -306,6 +319,7 @@ class SettingsViewModelTest {
             versionProvider,
             listenRepository(),
             preferencesFake(excluded = excluded),
+            onlineArtRepository = mockk(relaxed = true),
         )
 
         viewModel.uiState.test {
@@ -344,8 +358,11 @@ class SettingsViewModelTest {
             every { replayGainMode } returns MutableSharedFlow()
             every { autoPlayOnHeadset } returns MutableStateFlow(false)
             every { smartShuffleSimilarity } returns MutableStateFlow(SmartShuffleSimilarity.BALANCED)
+            every { onlineSourcesEnabled } returns MutableStateFlow(false)
+            every { onlineWifiOnly } returns MutableStateFlow(true)
+            every { onlineExplainerShown } returns MutableStateFlow(false)
         }
-        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences, onlineArtRepository = mockk(relaxed = true))
 
         viewModel.uiState.test {
             assertThat(volumeNormalizationRowOf(awaitItem()))
@@ -361,6 +378,7 @@ class SettingsViewModelTest {
             versionProvider,
             listenRepository(),
             preferencesFake(replayGain = MutableStateFlow(ReplayGainMode.ALBUM)),
+            onlineArtRepository = mockk(relaxed = true),
         )
 
         viewModel.uiState.test {
@@ -378,6 +396,7 @@ class SettingsViewModelTest {
             versionProvider,
             listenRepository(),
             preferencesFake(replayGain = MutableStateFlow(ReplayGainMode.OFF)),
+            onlineArtRepository = mockk(relaxed = true),
         )
 
         viewModel.uiState.test {
@@ -396,6 +415,7 @@ class SettingsViewModelTest {
             versionProvider,
             listenRepository(),
             preferencesFake(replayGain = replayGain),
+            onlineArtRepository = mockk(relaxed = true),
         )
 
         viewModel.uiState.test {
@@ -420,7 +440,7 @@ class SettingsViewModelTest {
     @Test
     fun choosingAMode_savesThatExactMode_forEachOfTheThreeChoices() = runTest(mainDispatcherRule.dispatcher) {
         val preferences = preferencesFake()
-        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences, onlineArtRepository = mockk(relaxed = true))
 
         ReplayGainMode.values().forEach { mode ->
             viewModel.onVolumeNormalizationSelected(mode)
@@ -436,6 +456,7 @@ class SettingsViewModelTest {
             versionProvider,
             listenRepository(),
             preferencesFake(replayGain = MutableStateFlow(ReplayGainMode.TRACK)),
+            onlineArtRepository = mockk(relaxed = true),
         )
 
         viewModel.uiState.test {
@@ -461,6 +482,7 @@ class SettingsViewModelTest {
                 listenRepository(),
                 preferencesFake(replayGain = MutableStateFlow(ReplayGainMode.ALBUM)),
                 equalizerAvailable = true,
+                onlineArtRepository = mockk(relaxed = true),
             )
 
             viewModel.uiState.test {
@@ -489,8 +511,11 @@ class SettingsViewModelTest {
             every { replayGainMode } returns MutableStateFlow(ReplayGainMode.TRACK)
             every { autoPlayOnHeadset } returns MutableSharedFlow()
             every { smartShuffleSimilarity } returns MutableStateFlow(SmartShuffleSimilarity.BALANCED)
+            every { onlineSourcesEnabled } returns MutableStateFlow(false)
+            every { onlineWifiOnly } returns MutableStateFlow(true)
+            every { onlineExplainerShown } returns MutableStateFlow(false)
         }
-        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences, onlineArtRepository = mockk(relaxed = true))
 
         viewModel.uiState.test {
             assertThat(headsetRowOf(awaitItem())).isEqualTo(SettingsRow.HeadsetAutoPlay(false))
@@ -505,6 +530,7 @@ class SettingsViewModelTest {
             versionProvider,
             listenRepository(),
             preferencesFake(autoPlay = MutableStateFlow(true)),
+            onlineArtRepository = mockk(relaxed = true),
         )
 
         viewModel.uiState.test {
@@ -522,6 +548,7 @@ class SettingsViewModelTest {
             versionProvider,
             listenRepository(),
             preferencesFake(autoPlay = autoPlay),
+            onlineArtRepository = mockk(relaxed = true),
         )
 
         viewModel.uiState.test {
@@ -543,7 +570,7 @@ class SettingsViewModelTest {
     @Test
     fun toggle_fromOff_writesOn_andOnlyTheHeadsetPreference() = runTest(mainDispatcherRule.dispatcher) {
         val preferences = preferencesFake(autoPlay = MutableStateFlow(false))
-        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences, onlineArtRepository = mockk(relaxed = true))
 
         viewModel.onHeadsetAutoPlayToggled()
         advanceUntilIdle()
@@ -559,7 +586,7 @@ class SettingsViewModelTest {
         // Nobody is collecting uiState here, so a toggle that read the screen's state would see the default (off)
         // and wrongly write on. The write must come from the stored value.
         val preferences = preferencesFake(autoPlay = MutableStateFlow(true))
-        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences, onlineArtRepository = mockk(relaxed = true))
 
         viewModel.onHeadsetAutoPlayToggled()
         advanceUntilIdle()
@@ -571,7 +598,7 @@ class SettingsViewModelTest {
     @Test
     fun toggle_isShownThroughThePreferenceFlow_offThenOnThenOff() = runTest(mainDispatcherRule.dispatcher) {
         val preferences = preferencesFake(autoPlay = MutableStateFlow(false))
-        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences, onlineArtRepository = mockk(relaxed = true))
 
         viewModel.uiState.test {
             advanceUntilIdle()
@@ -607,8 +634,11 @@ class SettingsViewModelTest {
             every { replayGainMode } returns MutableStateFlow(ReplayGainMode.TRACK)
             every { autoPlayOnHeadset } returns MutableStateFlow(false)
             every { smartShuffleSimilarity } returns MutableSharedFlow()
+            every { onlineSourcesEnabled } returns MutableStateFlow(false)
+            every { onlineWifiOnly } returns MutableStateFlow(true)
+            every { onlineExplainerShown } returns MutableStateFlow(false)
         }
-        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences, onlineArtRepository = mockk(relaxed = true))
 
         viewModel.uiState.test {
             assertThat(smartShuffleRowOf(awaitItem()))
@@ -625,6 +655,7 @@ class SettingsViewModelTest {
                 versionProvider,
                 listenRepository(),
                 preferencesFake(similarity = MutableStateFlow(level)),
+                onlineArtRepository = mockk(relaxed = true),
             )
 
             viewModel.uiState.test {
@@ -645,6 +676,7 @@ class SettingsViewModelTest {
             versionProvider,
             listenRepository(),
             preferencesFake(similarity = similarity),
+            onlineArtRepository = mockk(relaxed = true),
         )
 
         viewModel.uiState.test {
@@ -664,7 +696,7 @@ class SettingsViewModelTest {
     @Test
     fun choosingALevel_savesThatExactLevel_forEachOfTheThreeChoices() = runTest(mainDispatcherRule.dispatcher) {
         val preferences = preferencesFake()
-        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences)
+        val viewModel = SettingsViewModel(emptyLibrary(), versionProvider, listenRepository(), preferences, onlineArtRepository = mockk(relaxed = true))
 
         SmartShuffleSimilarity.values().forEach { level ->
             viewModel.onSmartShuffleSimilarityChosen(level)
@@ -680,6 +712,7 @@ class SettingsViewModelTest {
             versionProvider,
             listenRepository(),
             preferencesFake(similarity = MutableStateFlow(SmartShuffleSimilarity.BALANCED)),
+            onlineArtRepository = mockk(relaxed = true),
         )
 
         viewModel.uiState.test {
@@ -722,6 +755,7 @@ class SettingsViewModelTest {
                 similarity = MutableStateFlow(SmartShuffleSimilarity.FREE),
             ),
             deviceInfoProvider = com.fadhli.sonata.diagnostics.DeviceInfoProvider { fakeDevice },
+            onlineArtRepository = mockk(relaxed = true),
         )
 
         viewModel.uiState.test {
@@ -755,6 +789,7 @@ class SettingsViewModelTest {
             listenRepository(),
             preferencesFake(),
             deviceInfoProvider = com.fadhli.sonata.diagnostics.DeviceInfoProvider { fakeDevice },
+            onlineArtRepository = mockk(relaxed = true),
         )
         viewModel.uiState.test {
             advanceUntilIdle()

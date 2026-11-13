@@ -33,6 +33,7 @@ import com.fadhli.sonata.data.online.OnlineArtRepository
 import com.fadhli.sonata.data.online.OnlineQueueAlbum
 import com.fadhli.sonata.data.online.OnlineSourcesCoordinator
 import com.fadhli.sonata.data.online.OnlineSweepAlbum
+import com.fadhli.sonata.data.online.buildOnlineTrackIndex
 import com.fadhli.sonata.data.online.onlineAlbumKey
 import com.fadhli.sonata.data.online.onlineUserAgent
 import com.fadhli.sonata.data.onthisday.OnThisDayRepository
@@ -53,6 +54,7 @@ import com.fadhli.sonata.ui.settings.PackageVersionProvider
 import com.fadhli.sonata.ui.permission.libraryAudioPermission
 import com.fadhli.sonata.ui.common.AlbumArtFetcher
 import com.fadhli.sonata.ui.common.AlbumArtKeyer
+import com.fadhli.sonata.ui.common.OnlineArtTiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -60,6 +62,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -262,6 +268,24 @@ class SonataApplication : Application() {
         )
     }
 
+    /**
+     * What album tiles read to show online art (i116-b). Built eagerly but cheap: while the switch is off it only
+     * collects that one flag; the library, the database and the repository are touched only after it turns on.
+     */
+    val onlineArtTiles: OnlineArtTiles by lazy {
+        OnlineArtTiles(
+            scope = applicationScope,
+            switchOn = preferencesRepository.onlineSourcesEnabled,
+            albumIndex = {
+                mediaPermissionGranted.flatMapLatest { granted ->
+                    if (granted) mediaLibraryRepository.tracks().map(::buildOnlineTrackIndex).flowOn(Dispatchers.Default) else flowOf(emptyMap())
+                }
+            },
+            found = { onlineArtRepository.foundArt() },
+            epoch = { onlineArtRepository.cacheEpoch },
+        )
+    }
+
     private val _mediaPermissionGranted by lazy {
         MutableStateFlow(
             ContextCompat.checkSelfPermission(applicationContext, libraryAudioPermission()) == PackageManager.PERMISSION_GRANTED,
@@ -345,13 +369,15 @@ class SonataApplication : Application() {
 
         // Online sources (i116-a): one collector on the switch, off the main thread. Switch OFF (default) = nothing else runs.
         launchWarmUp { onlineSourcesCoordinator.start() }
+        // Online art tiles (i116-b): the same single switch collector; nothing else until the switch is on.
+        launchWarmUp { onlineArtTiles }
 
         // Registers AlbumArtFetcher/AlbumArtKeyer on the singleton ImageLoader
         // that coil-compose's AsyncImage uses by default (see ui/common/AlbumArt.kt).
         SingletonImageLoader.setSafe { context ->
             ImageLoader.Builder(context)
                 .components {
-                    add(AlbumArtFetcher.Factory())
+                    add(AlbumArtFetcher.Factory(onlineQueue = { onlineArtQueue }))
                     add(AlbumArtKeyer())
                 }
                 .build()

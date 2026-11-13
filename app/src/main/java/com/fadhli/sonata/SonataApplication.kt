@@ -33,6 +33,7 @@ import com.fadhli.sonata.data.online.OnlineArtRepository
 import com.fadhli.sonata.data.online.OnlineQueueAlbum
 import com.fadhli.sonata.data.online.OnlineSourcesCoordinator
 import com.fadhli.sonata.data.online.OnlineSweepAlbum
+import com.fadhli.sonata.ui.detail.OnlineCovers
 import com.fadhli.sonata.data.online.buildOnlineTrackIndex
 import com.fadhli.sonata.data.online.onlineAlbumKey
 import com.fadhli.sonata.data.online.onlineUserAgent
@@ -230,9 +231,25 @@ class SonataApplication : Application() {
         )
     }
 
+    /** Whether an album's files carry their own art (the queue's sweep and the album detail's cover actions). */
+    val embeddedArtProbe: EmbeddedArtProbe by lazy { EmbeddedArtProbe(applicationContext) }
+
+    /**
+     * The album detail's cover actions (i116-c). Only the switch is read until it is ON: the repository, the gate and
+     * the probe are reached through these lambdas, and only when the screen offers an action.
+     */
+    val onlineCovers: OnlineCovers by lazy {
+        OnlineCovers(
+            switchOn = preferencesRepository.onlineSourcesEnabled,
+            repository = { onlineArtRepository },
+            gateOpen = { onlineSourcesCoordinator.requestsAllowed() },
+            hasEmbeddedArt = { uri -> embeddedArtProbe.hasEmbeddedArt(uri) },
+        )
+    }
+
     /** The background queue for Online sources; started by [onlineSourcesCoordinator] only while the switch is ON. */
     val onlineArtQueue: OnlineArtQueue by lazy {
-        val probe = EmbeddedArtProbe(applicationContext)
+        val probe = embeddedArtProbe
         OnlineArtQueue(
             backend = onlineArtRepository,
             gate = onlineSourcesCoordinator::requestsAllowed,

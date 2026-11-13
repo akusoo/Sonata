@@ -60,6 +60,21 @@ class OnlineArtQueueTest {
         )
     }
 
+    /** i116-c: a REMOVED album is never looked up again, even when the user is looking at it. */
+    @Test
+    fun `a REMOVED album is never requested, not even when it is visible`() {
+        val backend = FakeBackend()
+        backend.rows["removed"] = OnlineArtRow(OnlineArtStatus.REMOVED, 0L)
+        val h = Harness(backend)
+        h.queue.start()
+        h.queue.requestVisible(album("removed"))
+
+        h.scope.advanceTimeBy(60_000)
+        h.scope.runCurrent()
+
+        assertThat(backend.fetched).isEmpty()
+    }
+
     @Test
     fun `nothing is requested before the queue is started, whatever is queued`() {
         val backend = FakeBackend()

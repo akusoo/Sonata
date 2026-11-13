@@ -22,6 +22,7 @@ suspend fun resolveFrontArt(
     searchResults: List<MusicBrainzRelease>,
     lookupFront: suspend (releaseId: String) -> Boolean?,
     maxLookups: Int = MAX_FRONT_ART_LOOKUPS,
+    includeUnverifiedCandidates: Boolean = false,
 ): FrontArtResolution {
     val ranked = OnlineAlbumMatcher.candidatesIgnoringFrontArt(album, searchResults)
     if (ranked.isEmpty()) return FrontArtResolution.Resolved(OnlineAlbumMatch.NotFound)
@@ -29,15 +30,26 @@ suspend fun resolveFrontArt(
     val withArt = ArrayList<MusicBrainzRelease>()
     var winner: MusicBrainzRelease? = null
     var lookups = 0
+    val looked = HashSet<String>()
     for (release in ranked) {
         if (lookups >= maxLookups) break
         if (winner != null && !OnlineAlbumMatcher.sameRank(album, winner, release)) break
         val front = lookupFront(release.id) ?: return FrontArtResolution.Failed
         lookups++
+        looked += release.id
         if (front) {
             withArt += release.copy(hasFrontArt = true)
             if (winner == null) winner = release
         }
     }
-    return FrontArtResolution.Resolved(OnlineAlbumMatcher.pick(album, withArt))
+    val picked = OnlineAlbumMatcher.pick(album, withArt)
+    if (!includeUnverifiedCandidates || picked !is OnlineAlbumMatch.Found) return FrontArtResolution.Resolved(picked)
+    // i116-c: the "change cover" sheet wants up to MAX_CANDIDATE_IDS alternatives, not only the (at most 3) looked up.
+    // The rest of the ranked list follows, front art unverified: a candidate whose image fails to load is simply left
+    // out of the sheet. Ids already looked up and found without front art are not offered.
+    val noArt = looked - withArt.mapTo(HashSet()) { it.id }
+    val extras = ranked.map { it.id }.filter { it !in noArt }
+    return FrontArtResolution.Resolved(
+        picked.copy(candidateIds = (picked.candidateIds + extras).distinct().take(OnlineAlbumMatcher.MAX_CANDIDATE_IDS)),
+    )
 }

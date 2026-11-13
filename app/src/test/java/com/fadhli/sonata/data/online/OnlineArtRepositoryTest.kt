@@ -107,18 +107,25 @@ class OnlineArtRepositoryTest {
         assertThat(dao.get(key)).isNull()
     }
 
+    /**
+     * i116-c decision 4: "Clear online data" deletes FOUND and NOT_FOUND rows and every cached file, but KEEPS REMOVED
+     * rows (the user's own "remove cover" decisions, not fetched data) together with their candidate ids.
+     * This replaces the i116-a expectation that REMOVED rows were deleted too.
+     */
     @Test
-    fun `clearing deletes every row, REMOVED included, and the whole art folder`() = runTest {
+    fun `clearing deletes the FOUND and NOT_FOUND rows and every file, but keeps REMOVED rows`() = runTest {
         val api = FakeOnlineArtApi(search = OnlineFixtures.abbeyRoadSearch())
         val repository = repository(api)
         repository.fetch(key, album) { true }
-        dao.upsert(OnlineAlbumArtEntity("other", "REMOVED", "r", null, null, 1L))
+        dao.upsert(OnlineAlbumArtEntity("notfound", "NOT_FOUND", null, null, null, 1L))
+        dao.upsert(OnlineAlbumArtEntity("removed", "REMOVED", null, null, "r1,r2", 1L))
         File(artDir, "stray.jpg").writeBytes(byteArrayOf(9))
 
         repository.clearOnlineData()
 
-        assertThat(dao.allOnce()).isEmpty()
-        assertThat(artDir.exists()).isFalse()
+        assertThat(dao.allOnce()).containsExactly(OnlineAlbumArtEntity("removed", "REMOVED", null, null, "r1,r2", 1L))
+        assertThat(repository.imageFile(key).exists()).isFalse()
+        assertThat(File(artDir, "stray.jpg").exists()).isFalse()
     }
 
     @Test
@@ -148,6 +155,53 @@ class OnlineArtRepositoryTest {
         repository.fetch(key, album) { true }
 
         assertThat(dao.allOnce()).isEmpty()
+        assertThat(repository.imageFile(key).exists()).isFalse()
+    }
+
+    // --- an in-flight fetch must not overwrite the user's remove / change decisions ---
+
+    @Test
+    fun `a remove while a download is in flight keeps the row REMOVED and caches no file`() = runTest {
+        val api = FakeOnlineArtApi(search = OnlineFixtures.abbeyRoadSearch())
+        val repository = repository(api)
+        api.onDownload = { api.onDownload = {}; kotlinx.coroutines.runBlocking { repository.removeCover(key) } }
+
+        repository.fetch(key, album) { true }
+
+        assertThat(dao.get(key)!!.status).isEqualTo("REMOVED")
+        assertThat(dao.get(key)!!.releaseId).isNull()
+        assertThat(repository.imageFile(key).exists()).isFalse()
+        assertThat(artDir.listFiles().orEmpty().toList()).isEmpty()
+    }
+
+    @Test
+    fun `a change cover while a download is in flight keeps the chosen release and its file`() = runTest {
+        val api = FakeOnlineArtApi(search = OnlineFixtures.abbeyRoadSearch())
+        val repository = repository(api)
+        api.onDownload = {
+            // The user's choice downloads different bytes ([7]) than the fetch ([1, 2, 3]).
+            api.onDownload = { file -> file.writeBytes(byteArrayOf(7)) }
+            kotlinx.coroutines.runBlocking { repository.chooseCover(key, "chosen") { true } }
+        }
+
+        repository.fetch(key, album) { true }
+
+        assertThat(dao.get(key)!!.status).isEqualTo("FOUND")
+        assertThat(dao.get(key)!!.releaseId).isEqualTo("chosen")
+        assertThat(repository.imageFile(key).readBytes()).isEqualTo(byteArrayOf(7))
+        assertThat(artDir.listFiles().orEmpty().toList()).containsExactly(repository.imageFile(key))
+    }
+
+    @Test
+    fun `change cover whose download is overtaken by a clear stores nothing and reports Failed`() = runTest {
+        val api = FakeOnlineArtApi()
+        val repository = repository(api)
+        api.onDownload = { kotlinx.coroutines.runBlocking { repository.clearOnlineData() } }
+
+        val outcome = repository.chooseCover(key, "r2") { true }
+
+        assertThat(outcome).isEqualTo(OnlineFetchOutcome.Failed)
+        assertThat(dao.get(key)).isNull()
         assertThat(repository.imageFile(key).exists()).isFalse()
     }
 

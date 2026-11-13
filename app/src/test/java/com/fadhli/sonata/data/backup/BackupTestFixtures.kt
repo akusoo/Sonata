@@ -90,6 +90,7 @@ internal fun backupData(
     playCounts: List<BackupPlayCount> = emptyList(),
     listens: List<BackupListen> = emptyList(),
     settings: BackupSettings = noSettings(),
+    removedOnlineCovers: List<String> = emptyList(),
 ): BackupData = BackupData(
     createdAt = createdAt,
     appVersionCode = appVersionCode,
@@ -100,6 +101,7 @@ internal fun backupData(
     playCounts = playCounts,
     listens = listens,
     settings = settings,
+    removedOnlineCovers = removedOnlineCovers,
 )
 
 /** A backup with at least one item of every kind, including a non-ASCII title and a pinned playlist. */

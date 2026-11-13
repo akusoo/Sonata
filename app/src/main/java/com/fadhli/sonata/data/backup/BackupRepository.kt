@@ -3,12 +3,14 @@ package com.fadhli.sonata.data.backup
 import androidx.room.withTransaction
 import com.fadhli.sonata.data.db.FavoriteEntity
 import com.fadhli.sonata.data.db.ListenEntity
+import com.fadhli.sonata.data.db.OnlineAlbumArtEntity
 import com.fadhli.sonata.data.db.PlayCountEntity
 import com.fadhli.sonata.data.db.PlaylistEntity
 import com.fadhli.sonata.data.db.PlaylistTrackEntity
 import com.fadhli.sonata.data.db.RatingEntity
 import com.fadhli.sonata.data.db.SonataDatabase
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.data.online.OnlineArtStatus
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -98,6 +100,8 @@ class BackupRepository(
                 refOf(l.trackId)?.let { BackupListen(it, l.startedAt, l.listenedMs, l.durationMs, l.source) }
             },
             settings = preferences.snapshot(),
+            removedOnlineCovers = database.onlineAlbumArtDao().allOnce()
+                .filter { it.status == OnlineArtStatus.REMOVED.name }.map { it.albumKey }.sorted(),
         )
         BackupJson.write(
             data.copy(
@@ -132,6 +136,7 @@ class BackupRepository(
                 restoreRatings(preview)
                 restorePlayCounts(preview, merge = mode == BackupRestoreMode.MERGE)
                 restoreListens(preview, merge = mode == BackupRestoreMode.MERGE)
+                restoreRemovedCovers(preview)
                 preferences.restore(preview.data.settings)
             }
         }
@@ -159,6 +164,23 @@ class BackupRepository(
         database.ratingDao().deleteAll()
         database.playCountDao().deleteAll()
         database.listenDao().deleteAll()
+        database.onlineAlbumArtDao().deleteRemoved()
+    }
+
+    /**
+     * The file's REMOVED album keys become REMOVED rows (a FOUND or NOT_FOUND row for the key turns REMOVED, its
+     * candidate ids kept; the cached image file is left to the next "clear online data", it is never shown for a
+     * non-FOUND row). Already-REMOVED rows are untouched, so merging the same file twice changes nothing. "Ganti"
+     * has already dropped the device's REMOVED rows in [clearAll].
+     */
+    private suspend fun restoreRemovedCovers(preview: BackupPreview) {
+        val dao = database.onlineAlbumArtDao()
+        val now = System.currentTimeMillis()
+        for (key in preview.data.removedOnlineCovers.distinct()) {
+            val existing = dao.get(key)
+            if (existing?.status == OnlineArtStatus.REMOVED.name) continue
+            dao.upsert(OnlineAlbumArtEntity(key, OnlineArtStatus.REMOVED.name, null, null, existing?.candidateIds, now))
+        }
     }
 
     private suspend fun restoreFavorites(preview: BackupPreview) {

@@ -176,4 +176,50 @@ class OnlineArtCoverChoiceTest {
         assertThat(shouldQueryOnlineAlbum(row.status, row.fetchedAt, now = row.fetchedAt + 400L * 24 * 60 * 60 * 1000))
             .isFalse()
     }
+
+    // --- candidate thumbnail (on demand, never stored) ----------------------------------------------
+
+    @Test
+    fun `a candidate thumbnail is the downloaded bytes and writes no row and no file`() = runTest {
+        setUp()
+        seedFound(releaseId = "r1", candidates = "r1,r2")
+        writeStaleCover()
+
+        val bytes = repository.candidateThumbnail("r2") { true }
+
+        assertThat(bytes).isEqualTo(byteArrayOf(1, 2, 3))
+        assertThat(api.downloads).containsExactly("r2")
+        assertThat(dao.get(key)!!.releaseId).isEqualTo("r1")
+        assertThat(repository.imageFile(key).readBytes()).isEqualTo(byteArrayOf(9))
+        assertThat(artDir.listFiles()!!.map { it.name }).containsExactly(repository.imageFile(key).name)
+    }
+
+    @Test
+    fun `a candidate thumbnail with the gate closed makes no request`() = runTest {
+        setUp()
+
+        assertThat(repository.candidateThumbnail("r2") { false }).isNull()
+        assertThat(api.requestCount).isEqualTo(0)
+    }
+
+    @Test
+    fun `a candidate thumbnail whose download fails is null`() = runTest {
+        setUp(download = false)
+
+        assertThat(repository.candidateThumbnail("r2") { true }).isNull()
+    }
+
+    @Test
+    fun `a candidate list from a search holds up to eight ranked ids, not only the verified ones`() = runTest {
+        setUp()
+        api.search = OnlineFixtures.abbeyRoadSearch()
+        val album = LocalAlbumForMatch("Abbey Road", "The Beatles", 17)
+
+        repository.fetch(key, album) { true }
+
+        val ids = repository.candidateIdsFor(key)
+        assertThat(ids.first()).isEqualTo(dao.get(key)!!.releaseId)
+        assertThat(ids.size).isAtMost(8)
+        assertThat(ids).containsNoDuplicates()
+    }
 }

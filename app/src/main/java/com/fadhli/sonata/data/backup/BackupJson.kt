@@ -39,6 +39,7 @@ object BackupJson {
                     .put("durationMs", it.durationMs ?: JSONObject.NULL).put("source", it.source)
             })
             .put("settings", data.settings.toJson())
+            .put("removedOnlineCovers", array(data.removedOnlineCovers) { it })
         return root.toString().toByteArray(Charsets.UTF_8)
     }
 
@@ -109,6 +110,7 @@ object BackupJson {
             )
         },
         settings = root.optJSONObject("settings")?.toSettings() ?: EMPTY_SETTINGS,
+        removedOnlineCovers = root.strings("removedOnlineCovers"),
     )
 
     private val EMPTY_SETTINGS = BackupSettings(null, null, null, null, null, null, null, null, emptyList())

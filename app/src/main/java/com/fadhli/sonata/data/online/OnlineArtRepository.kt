@@ -4,7 +4,9 @@ import com.fadhli.sonata.data.db.OnlineAlbumArtDao
 import com.fadhli.sonata.data.db.OnlineAlbumArtEntity
 import java.io.File
 import java.security.MessageDigest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -100,7 +102,7 @@ class OnlineArtRepository(
 
         val resolution = resolveFrontArt(album, results, lookupFront = { id ->
             if (allowed()) api.frontArtFlag(id) else null
-        })
+        }, includeUnverifiedCandidates = true)
         val match = when (resolution) {
             FrontArtResolution.Failed -> return failure()
             is FrontArtResolution.Resolved -> resolution.match
@@ -139,34 +141,108 @@ class OnlineArtRepository(
     }
 
     /**
-     * CONTRACT STUB (i116-c). The release ids the album's row remembers (best first), for the "change cover" sheet.
-     * Empty when there is no row. Kept through REMOVED, so a removed album can still be given a cover.
+     * The release ids the album's row remembers (best first), for the "change cover" sheet. Empty when there is no
+     * row. Kept through REMOVED, so a removed album can still be given a cover.
      */
-    suspend fun candidateIdsFor(albumKey: String): List<String> = TODO("i116-c: not implemented yet")
+    suspend fun candidateIdsFor(albumKey: String): List<String> =
+        dao.get(albumKey)?.candidateIds?.split(",")?.filter { it.isNotBlank() }.orEmpty()
 
     /**
-     * CONTRACT STUB (i116-c). "Change cover": downloads the front-500 image of [releaseId] over the cached file and
-     * stores a FOUND row with that release id (the candidate ids are kept). A REMOVED album comes back this way.
-     * Returns [OnlineFetchOutcome.Failed] (old cover and row untouched) when the download fails, and
+     * One candidate's front-500 image bytes for the "change cover" sheet, fetched on demand through the same client,
+     * gate and limiter as [chooseCover] and never stored: no row is written and the album's cached file is not
+     * touched. Null when the gate is closed ([allowed]) or the download fails (the sheet leaves that candidate out).
+     */
+    suspend fun candidateThumbnail(releaseId: String, allowed: () -> Boolean): ByteArray? {
+        if (!allowed()) return null
+        val temp = File(artDir, "thumb-$releaseId.tmp")
+        return try {
+            if (!api.downloadFront500(releaseId, temp)) null else withContext(Dispatchers.IO) { temp.readBytes() }
+        } catch (_: java.io.IOException) {
+            null
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) { temp.delete() }
+        }
+    }
+
+    /**
+     * "Change cover": downloads the front-500 image of [releaseId] over the cached file and stores a FOUND row with
+     * that release id (the candidate ids are kept). A REMOVED album comes back this way. Returns
+     * [OnlineFetchOutcome.Failed] (old cover and row untouched) when the download fails, and
      * [OnlineFetchOutcome.Blocked] when [allowed] says no before the download.
      */
-    suspend fun chooseCover(albumKey: String, releaseId: String, allowed: () -> Boolean): OnlineFetchOutcome =
-        TODO("i116-c: not implemented yet")
+    suspend fun chooseCover(albumKey: String, releaseId: String, allowed: () -> Boolean): OnlineFetchOutcome {
+        if (!allowed()) return OnlineFetchOutcome.Blocked
+        val startGeneration = mutex.withLock { generation }
+        // Download beside the cached file first, so a failed or cancelled download leaves the old cover alone.
+        val staging = File(artDir, "${onlineArtFileName(albumKey)}.choose")
+        val ok = try {
+            api.downloadFront500(releaseId, staging)
+        } catch (e: CancellationException) {
+            staging.delete()
+            throw e
+        }
+        if (!ok) {
+            staging.delete()
+            return if (allowed()) OnlineFetchOutcome.Failed else OnlineFetchOutcome.Blocked
+        }
+        mutex.withLock {
+            if (generation != startGeneration) {
+                // "Clear online data" ran while the download was in flight: write nothing.
+                staging.delete()
+                return OnlineFetchOutcome.Done
+            }
+            val target = imageFile(albumKey)
+            val moved = withContext(Dispatchers.IO) {
+                target.delete()
+                staging.renameTo(target)
+            }
+            if (!moved) {
+                staging.delete()
+                return OnlineFetchOutcome.Failed
+            }
+            val existing = dao.get(albumKey)
+            dao.upsert(
+                OnlineAlbumArtEntity(
+                    albumKey = albumKey,
+                    status = OnlineArtStatus.FOUND.name,
+                    releaseId = releaseId,
+                    releaseGroupId = existing?.releaseGroupId,
+                    candidateIds = existing?.candidateIds,
+                    fetchedAt = now(),
+                ),
+            )
+        }
+        return OnlineFetchOutcome.Done
+    }
 
     /**
-     * CONTRACT STUB (i116-c). "Remove online cover": deletes the cached file and stores a REMOVED row (candidate ids
-     * kept, release id cleared). A REMOVED album is never queried again automatically.
+     * "Remove online cover": deletes the cached file and stores a REMOVED row (candidate ids kept, release id
+     * cleared). A REMOVED album is never queried again automatically.
      */
-    suspend fun removeCover(albumKey: String): Unit = TODO("i116-c: not implemented yet")
+    suspend fun removeCover(albumKey: String) {
+        mutex.withLock {
+            withContext(Dispatchers.IO) { imageFile(albumKey).delete() }
+            dao.upsert(
+                OnlineAlbumArtEntity(
+                    albumKey = albumKey,
+                    status = OnlineArtStatus.REMOVED.name,
+                    releaseId = null,
+                    releaseGroupId = null,
+                    candidateIds = dao.get(albumKey)?.candidateIds,
+                    fetchedAt = now(),
+                ),
+            )
+        }
+    }
 
     /**
-     * "Clear online data": deletes every `online_album_art` row (REMOVED included) and the whole `online-art` folder.
-     * i117-a extends this same function. A fetch in flight at that moment writes nothing.
+     * "Clear online data": deletes the FOUND and NOT_FOUND rows and the whole `online-art` folder, but keeps the
+     * REMOVED rows (the user's own decisions, not fetched data). i117-a extends this same function. A fetch in flight at that moment writes nothing.
      */
     suspend fun clearOnlineData() {
         mutex.withLock {
             generation++
-            dao.deleteAll()
+            dao.deleteFetched()
             withContext(Dispatchers.IO) { artDir.deleteRecursively() }
         }
         _cacheEpoch.update { it + 1 }

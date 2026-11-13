@@ -14,6 +14,8 @@ internal class FakeOnlineAlbumArtDao : OnlineAlbumArtDao {
     override suspend fun allOnce() = rows.value.values.toList()
     override fun all(): Flow<List<OnlineAlbumArtEntity>> = rows.map { it.values.toList() }
     override suspend fun deleteAll() { rows.value = emptyMap() }
+    override suspend fun deleteFetched() { rows.value = rows.value.filterValues { it.status == "REMOVED" } }
+    override suspend fun deleteRemoved() { rows.value = rows.value.filterValues { it.status != "REMOVED" } }
 }
 
 /** Scripted [OnlineArtApi]: records every call, never touches the network. */

@@ -93,6 +93,8 @@ class SettingsScreenshotTest {
     }
 
     @Test
+    // i49-b: Audio section with the volume normalization row at 1.3x. Supersedes the old 390dp case, which the
+    // Online section (i116-b) pushed below its viewport; 360dp is the narrower, worse case.
     fun settings_screen_audio_360_fontScale1_3() = shoot("settings_screen_audio_360_font1_3", fontScale = 1.3f) {
         // Off, the wider of the two trailing values ("off" is longer than "on"), so this is the tight case.
         settingsAudio(headsetAutoPlay = false)()

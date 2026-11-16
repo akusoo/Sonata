@@ -14,10 +14,10 @@ sealed interface BackupUiState {
     /** A picked file is being read and matched. */
     data object Reading : BackupUiState
 
-    /** The preview: what the file would restore, with "Gabung", "Ganti" and "Batal". Nothing is written yet. */
+    /** The preview: what the file would restore, with "Merge", "Replace" and "Cancel". Nothing is written yet. */
     data class Preview(val preview: BackupPreview) : BackupUiState
 
-    /** "Ganti" was pressed: the confirmation that names what will be deleted. Nothing is written yet. */
+    /** "Replace" was pressed: the confirmation that names what will be deleted. Nothing is written yet. */
     data class ConfirmReplace(val preview: BackupPreview) : BackupUiState
 
     /** The restore is being written. Not dismissable; the dialog closes when it finishes. */

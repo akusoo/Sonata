@@ -30,7 +30,7 @@ interface OnlineAlbumArtDao {
     @Query("DELETE FROM online_album_art WHERE status != 'REMOVED'")
     suspend fun deleteFetched()
 
-    /** Backup restore "Ganti" (i116-c): drops only the REMOVED rows. */
+    /** Backup restore "Replace" (i116-c): drops only the REMOVED rows. */
     @Query("DELETE FROM online_album_art WHERE status = 'REMOVED'")
     suspend fun deleteRemoved()
 }

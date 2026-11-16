@@ -170,7 +170,7 @@ class BackupRepository(
     /**
      * The file's REMOVED album keys become REMOVED rows (a FOUND or NOT_FOUND row for the key turns REMOVED, its
      * candidate ids kept; the cached image file is left to the next "clear online data", it is never shown for a
-     * non-FOUND row). Already-REMOVED rows are untouched, so merging the same file twice changes nothing. "Ganti"
+     * non-FOUND row). Already-REMOVED rows are untouched, so merging the same file twice changes nothing. "Replace"
      * has already dropped the device's REMOVED rows in [clearAll].
      */
     private suspend fun restoreRemovedCovers(preview: BackupPreview) {

@@ -86,7 +86,7 @@ class BackupViewModelTest {
             testScheduler.advanceUntilIdle()
 
             viewModel.createRequests.test {
-                assertThat(awaitItem()).isEqualTo("sonata-cadangan-2026-11-02.json")
+                assertThat(awaitItem()).isEqualTo("sonata-backup-2026-11-02.json")
                 cancelAndIgnoreRemainingEvents()
             }
             coVerify(exactly = 0) { actions.export() }
@@ -100,7 +100,7 @@ class BackupViewModelTest {
         testScheduler.advanceUntilIdle()
 
         viewModel.createRequests.test {
-            assertThat(awaitItem()).isEqualTo("sonata-cadangan-2027-01-05.json")
+            assertThat(awaitItem()).isEqualTo("sonata-backup-2027-01-05.json")
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -178,7 +178,7 @@ class BackupViewModelTest {
     fun `a file that is not a readable backup emits PreviewFailed with its error and stays Idle`() =
         runTest(mainDispatcherRule.dispatcher) {
             coEvery { actions.preview(any()) } returns
-                BackupPreviewResult.Failed(BackupReadError.NOT_A_BACKUP, "bukan cadangan Sonata")
+                BackupPreviewResult.Failed(BackupReadError.NOT_A_BACKUP, "not a Sonata backup")
             val viewModel = newViewModel()
 
             viewModel.onRestoreFilePicked { ByteArray(0) }
@@ -224,10 +224,10 @@ class BackupViewModelTest {
             coVerify(exactly = 0) { actions.preview(any()) }
         }
 
-    // --- restore: Gabung (merge) and Ganti (replace) ---
+    // --- restore: Merge (merge) and Replace (replace) ---
 
     @Test
-    fun `Gabung applies the backup in merge mode at once, with no second step`() = runTest(mainDispatcherRule.dispatcher) {
+    fun `Merge applies the backup in merge mode at once, with no second step`() = runTest(mainDispatcherRule.dispatcher) {
         val previewResult = preview()
         coEvery { actions.preview(any()) } returns BackupPreviewResult.Ready(previewResult)
         coEvery { actions.apply(any(), any()) } just Runs
@@ -248,7 +248,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `Ganti asks for confirmation first and applies nothing yet`() = runTest(mainDispatcherRule.dispatcher) {
+    fun `Replace asks for confirmation first and applies nothing yet`() = runTest(mainDispatcherRule.dispatcher) {
         val previewResult = preview()
         coEvery { actions.preview(any()) } returns BackupPreviewResult.Ready(previewResult)
         val viewModel = newViewModel()
@@ -263,7 +263,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `confirming Ganti applies the backup in replace mode, and only that`() = runTest(mainDispatcherRule.dispatcher) {
+    fun `confirming Replace applies the backup in replace mode, and only that`() = runTest(mainDispatcherRule.dispatcher) {
         val previewResult = preview()
         coEvery { actions.preview(any()) } returns BackupPreviewResult.Ready(previewResult)
         coEvery { actions.apply(any(), any()) } just Runs
@@ -285,7 +285,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun `confirm from the preview does nothing, so replacing always goes through Ganti first`() =
+    fun `confirm from the preview does nothing, so replacing always goes through Replace first`() =
         runTest(mainDispatcherRule.dispatcher) {
             val previewResult = preview()
             coEvery { actions.preview(any()) } returns BackupPreviewResult.Ready(previewResult)
@@ -301,7 +301,7 @@ class BackupViewModelTest {
         }
 
     @Test
-    fun `Gabung and Ganti do nothing when no preview is open`() = runTest(mainDispatcherRule.dispatcher) {
+    fun `Merge and Replace do nothing when no preview is open`() = runTest(mainDispatcherRule.dispatcher) {
         val viewModel = newViewModel()
 
         viewModel.onMergeClick()

@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /**
- * Owns the Settings backup flows (i99): "Buat cadangan" (create) and "Pulihkan" (restore). The system pickers are
+ * Owns the Settings backup flows (i99): "Create backup" (create) and "Restore backup" (restore). The system pickers are
  * driven from the UI, which passes the reads and writes in as lambdas; they run on [ioDispatcher]. The data layer
  * is behind [BackupActions], so this class holds no Android types and runs on the JVM.
  *
@@ -52,7 +52,7 @@ class BackupViewModel(
     /** The running read or write, so a second tap while it runs does nothing. */
     private var job: Job? = null
 
-    /** "Buat cadangan" was pressed: asks for a place, suggesting today's file name. Builds nothing yet. */
+    /** "Create backup" was pressed: asks for a place, suggesting today's file name. Builds nothing yet. */
     fun onCreateBackupClicked() {
         _createRequests.trySend(backupFileName(nowProvider()))
     }
@@ -76,7 +76,7 @@ class BackupViewModel(
     }
 
     /**
-     * "Pulihkan" picked a file. [readBytes] runs on [ioDispatcher]; the file is then previewed and the state moves to
+     * "Restore backup" picked a file. [readBytes] runs on [ioDispatcher]; the file is then previewed and the state moves to
      * [BackupUiState.Preview]. A file that is not a readable backup emits [BackupMessage.PreviewFailed] with its
      * error; a file that cannot be read emits [BackupMessage.RestoreFailed]. Both return to Idle. Nothing is written.
      */
@@ -101,25 +101,25 @@ class BackupViewModel(
         }
     }
 
-    /** "Gabung" in the preview: applies the backup in merge mode at once. Does nothing without a preview. */
+    /** "Merge" in the preview: applies the backup in merge mode at once. Does nothing without a preview. */
     fun onMergeClick() {
         val preview = (_uiState.value as? BackupUiState.Preview)?.preview ?: return
         apply(preview, BackupRestoreMode.MERGE)
     }
 
-    /** "Ganti" in the preview: asks for the confirmation first. Nothing is written by this press. */
+    /** "Replace" in the preview: asks for the confirmation first. Nothing is written by this press. */
     fun onReplaceClick() {
         val preview = (_uiState.value as? BackupUiState.Preview)?.preview ?: return
         _uiState.value = BackupUiState.ConfirmReplace(preview)
     }
 
-    /** The confirmation of "Ganti": applies the backup in replace mode. Only valid from [BackupUiState.ConfirmReplace]. */
+    /** The confirmation of "Replace": applies the backup in replace mode. Only valid from [BackupUiState.ConfirmReplace]. */
     fun onReplaceConfirm() {
         val preview = (_uiState.value as? BackupUiState.ConfirmReplace)?.preview ?: return
         apply(preview, BackupRestoreMode.REPLACE)
     }
 
-    /** "Batal" in the preview or the replace confirmation. Writes nothing; returns to Idle. */
+    /** "Cancel" in the preview or the replace confirmation. Writes nothing; returns to Idle. */
     fun onRestoreCancel() {
         when (_uiState.value) {
             is BackupUiState.Preview, is BackupUiState.ConfirmReplace -> _uiState.value = BackupUiState.Idle

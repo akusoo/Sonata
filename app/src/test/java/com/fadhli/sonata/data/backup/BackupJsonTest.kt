@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
  *
  * Runs under Robolectric because the implementation uses Android's built-in `org.json`, which is a stub on
  * the plain JVM. Failure kinds are asserted as [BackupReadError]; the newer-version message is asserted to
- * contain "lebih baru" (the user-facing wording from `docs/ROADMAP.md`'s i99 plan).
+ * contain "newer version" (the user-facing wording from `docs/ROADMAP.md`'s i99 plan).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -113,7 +113,7 @@ class BackupJsonTest {
         val failure = failureOf(read(newer))
 
         assertThat(failure.error).isEqualTo(BackupReadError.NEWER_VERSION)
-        assertThat(failure.message).contains("lebih baru")
+        assertThat(failure.message).contains("newer version")
     }
 
     @Test

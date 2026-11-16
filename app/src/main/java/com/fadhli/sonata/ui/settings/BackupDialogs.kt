@@ -49,7 +49,7 @@ fun BackupDialogHost(viewModel: BackupViewModel) {
     }
 }
 
-/** The preview: what the file would restore, with "Batal", "Ganti" (the destructive choice) and "Gabung". */
+/** The preview: what the file would restore, with "Cancel", "Replace" (the destructive choice) and "Merge". */
 @Composable
 fun BackupPreviewDialog(
     preview: BackupPreview,
@@ -79,7 +79,7 @@ internal fun BackupPreviewSurface(
         confirmLabel = stringResource(R.string.backup_preview_merge),
         onDismissRequest = onCancel,
         onConfirm = onMerge,
-        // No song matched (empty or unscanned library): "Ganti" would wipe the data and restore nothing, so hide it.
+        // No song matched (empty or unscanned library): "Replace" would wipe the data and restore nothing, so hide it.
         secondaryLabel = if (preview.tracks.matched == 0 && preview.tracks.notFound > 0) null
         else stringResource(R.string.backup_preview_replace),
         secondaryStyle = UnderlineButtonStyle.Destructive,
@@ -150,8 +150,8 @@ private fun BackupPreviewContent(preview: BackupPreview) {
 }
 
 /**
- * "Ganti" asked a second time: names what the replace deletes (favorites, playlists, ratings, play counts and
- * listening history), in the accent, then what refills them. "Ganti" is the destructive button; "Batal" backs out.
+ * "Replace" asked a second time: names what the replace deletes (favorites, playlists, ratings, play counts and
+ * listening history), in the accent, then what refills them. "Replace" is the destructive button; "Cancel" backs out.
  */
 @Composable
 fun BackupReplaceDialog(

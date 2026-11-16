@@ -729,7 +729,7 @@ class SettingsViewModelTest {
         }
     }
 
-    // --- i98: "Salin info perangkat" text from the saved settings ---
+    // --- i98: "Copy device info" text from the saved settings ---
 
     private val fakeDevice = com.fadhli.sonata.diagnostics.DeviceInfo(
         versionName = "0.2.31",

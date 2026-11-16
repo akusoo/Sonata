@@ -206,7 +206,7 @@ class SettingsSectionsTest {
         }
     }
 
-    // --- i99: the Data section, directly after Library: "Buat cadangan" and "Pulihkan" ---
+    // --- i99: the Data section, directly after Library: "Create backup" and "Restore backup" ---
 
     /** The Data section's rows; a missing section fails as an assertion via [section]. */
     private fun dataRows(sections: List<SettingsSection>): List<SettingsRow> =

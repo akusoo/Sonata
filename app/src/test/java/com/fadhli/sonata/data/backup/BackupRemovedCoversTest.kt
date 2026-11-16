@@ -24,13 +24,13 @@ import org.robolectric.annotation.Config
  *
  * - [BackupJson]: the field round-trips, a v1 file without it still reads (as an empty list), and the format stays
  *   version 1 (older app versions ignore the unknown field, as they do today).
- * - [BackupRepository] on a real in-memory Room database: export writes only REMOVED keys; Gabung (MERGE) adds
- *   them and keeps the device's own; Ganti (REPLACE) makes the REMOVED set equal the file's; a failed apply rolls
+ * - [BackupRepository] on a real in-memory Room database: export writes only REMOVED keys; Merge (MERGE) adds
+ *   them and keeps the device's own; Replace (REPLACE) makes the REMOVED set equal the file's; a failed apply rolls
  *   the online rows back with the rest.
  *
  * CONTRACT: BackupData.removedOnlineCovers (data/backup/BackupFormat.kt, default empty). The album keys come from
  * `onlineAlbumKey`. Decision not in the handoff, recorded here: a FOUND row on the device whose key the file lists as
- * REMOVED becomes REMOVED (the file's removal wins); an old file without the field under Ganti clears the REMOVED
+ * REMOVED becomes REMOVED (the file's removal wins); an old file without the field under Replace clears the REMOVED
  * rows, the same way it clears the other data.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -156,7 +156,7 @@ class BackupRemovedCoversTest {
         assertThat(data.removedOnlineCovers).isEmpty()
     }
 
-    // --- Gabung (MERGE) ----------------------------------------------------------------------------
+    // --- Merge (MERGE) ----------------------------------------------------------------------------
 
     @Test
     fun `merge adds the file's removed covers and keeps the ones only the device has`() = runBlocking<Unit> {
@@ -208,7 +208,7 @@ class BackupRemovedCoversTest {
         assertThat(removedKeysOnDevice()).containsExactly(deviceRemoved)
     }
 
-    // --- Ganti (REPLACE) ---------------------------------------------------------------------------
+    // --- Replace (REPLACE) ---------------------------------------------------------------------------
 
     @Test
     fun `replace makes the removed covers exactly the file's, and leaves the cache alone`() = runBlocking<Unit> {

@@ -135,7 +135,7 @@ class SettingsViewModel(
     }
 
     /**
-     * The "Salin info perangkat" text (i98): device block plus the settings currently shown. Built from the latest
+     * The "Copy device info" text (i98): device block plus the settings currently shown. Built from the latest
      * [uiState] (the screen collects it), so it matches what the rows show. Counts only; no paths or titles.
      */
     fun deviceInfoReport(): String {

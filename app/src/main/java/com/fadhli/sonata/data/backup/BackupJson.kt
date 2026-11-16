@@ -50,13 +50,13 @@ object BackupJson {
             return malformed()
         }
         if (root.optString("format", "") != BACKUP_FORMAT) {
-            return BackupReadResult.Failure(BackupReadError.NOT_A_BACKUP, "Ini bukan file cadangan Sonata.")
+            return BackupReadResult.Failure(BackupReadError.NOT_A_BACKUP, "This is not a Sonata backup file.")
         }
         val version = root.optInt("version", 0)
         if (version > BACKUP_VERSION) {
             return BackupReadResult.Failure(
                 BackupReadError.NEWER_VERSION,
-                "File ini dibuat oleh versi Sonata yang lebih baru. Perbarui app untuk memulihkannya.",
+                "This file was made by a newer version of Sonata. Update the app to restore it.",
             )
         }
         if (version < 1) return malformed()
@@ -69,7 +69,7 @@ object BackupJson {
 
     private fun malformed() = BackupReadResult.Failure(
         BackupReadError.MALFORMED,
-        "File cadangan rusak atau tidak lengkap, jadi tidak bisa dibaca.",
+        "The backup file is damaged or incomplete and can't be read.",
     )
 
     private fun parse(root: JSONObject): BackupData = BackupData(

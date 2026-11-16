@@ -18,20 +18,24 @@ small enough to actually finish.
 - **Fast**: cold start should feel instant, scrolling a large library must
   stay smooth (no jank on a few thousand tracks), tapping play should respond
   immediately even before art/metadata finishes loading.
-- **Aesthetic**: one deliberate, single-mode visual identity — **Concept C
+- **Aesthetic**: one deliberate visual identity (light, plus a dark theme with the same roles since 2026-11-16, see below) — **Concept C
   ("Deconstructed")**: warm off-white newsprint ground (`#E9E6DF` /
   `#DEDAD0`) with near-black ink (`#111111`) for type and art, a single
   shock-pink accent (`#FF2F6B`) spent only as a line, underline, or "tape" —
-  never a fill. Archivo Black for display type, JetBrains Mono for
-  everything else (UI chrome, body text, data/timestamps) — mono-first, not
-  a grotesque/serif pairing. Halftone-dot artwork with torn/cut clip-path
-  edges, oversized low-opacity "ghost type" layered behind headers, print
+  never a fill. Archivo Black for display type. Updated 2026-11-16 (issue #125, Fadli,
+  same as Sonata Desktop): Archivo for names, labels, buttons and body text,
+  JetBrains Mono only for data (times, counts, dates, sizes, paths). Design:
+  `docs/design/identity-2026-11/README.md`. (Before: JetBrains Mono for all
+  UI text, mono-first.) Halftone-dot artwork with torn/cut clip-path
+  edges, print
   registration marks in the corners, text-underline navigation instead of
   boxed buttons or cards, no offset drop-shadows — reference:
   https://claude.ai/artifact/6SKsunGKuqYY31bPp5tM4r. This is a light theme
   and supersedes the earlier "always dark" direction (Concept A) — decided
-  2026-09-17 after comparing three concepts side by side; no light/dark
-  toggle, this is the one fixed identity. Comfortable, spacious layout over
+  2026-09-17 after comparing three concepts side by side; 2026-11-16
+  update (issue #125): a dark theme with the same tokens as desktop is
+  added, with Theme = Light / Dark / System in Settings (default Light);
+  this replaces the earlier "no light/dark toggle" line. Comfortable, spacious layout over
   dense lists. Motion is expressive and springy, not a linear fade — most
   visible in the mini-player → Now Playing expansion; exactly how that
   reads against paper/ink/torn-edge visuals (spring/bounce vs. a more
@@ -59,9 +63,9 @@ small enough to actually finish.
 - Playlists: create, rename, delete, add/remove tracks, reorder.
 - Favorites/liked songs.
 - Pinned playlists (added 2026-09-20): pin a playlist to surface it as a tile at the top of the Playlists screen; unpin from the tile or the list. Not in the original scope — added at the owner's decision during the Concept C component pass (see `docs/ROADMAP.md`, Phase 3b).
-- Concept C ("Deconstructed") theming — one fixed light visual identity (no light/dark toggle, no Material You dynamic color): newsprint ground, ink type, shock-pink accent used only as a line/underline. See Design principles above.
+- Concept C ("Deconstructed") theming — light identity plus, since 2026-11-16 (issue #125), a dark theme with the same roles and a Theme choice Light / Dark / System in Settings (no Material You dynamic color): newsprint ground, ink type, shock-pink accent used only as a line/underline. See Design principles above.
 - Album art loading with in-memory + disk caching (no jank on scroll).
-- Settings screen (added 2026-10-18, issue #15): About (app name, version name and code as installed), Library (track count, rescan), Audio (system equalizer, once it exists), open-source licenses shown offline. Room for Backup (export/import) and Crash log later. Local crash report (added 2026-11-02, issue #97): an uncaught crash leaves one report on the phone (time, Sonata version, phone model, Android version, database version, stack trace without exception messages, so no song titles, playlist names or file paths); the next app start shows it once in a small dialog with a copy button so it can be pasted into a chat by hand. Never sent anywhere by the app (not telemetry), no crash-reporting library. Fadli may hand test builds to a few friends; the app is still built for him alone, with no multi-user features. No theme toggle and no toggles for behaviour that is always on. Library filters (added 2026-10-23, issue #50): hide tracks shorter than a minimum length (default 30 s) and tracks in excluded folders, so voice notes and recordings stay out of the library.
+- Settings screen (added 2026-10-18, issue #15): About (app name, version name and code as installed), Library (track count, rescan), Audio (system equalizer, once it exists), open-source licenses shown offline. Room for Backup (export/import) and Crash log later. Local crash report (added 2026-11-02, issue #97): an uncaught crash leaves one report on the phone (time, Sonata version, phone model, Android version, database version, stack trace without exception messages, so no song titles, playlist names or file paths); the next app start shows it once in a small dialog with a copy button so it can be pasted into a chat by hand. Never sent anywhere by the app (not telemetry), no crash-reporting library. Fadli may hand test builds to a few friends; the app is still built for him alone, with no multi-user features. A Theme choice (Light / Dark / System, issue #125) is the one appearance setting; no toggles for behaviour that is always on. Library filters (added 2026-10-23, issue #50): hide tracks shorter than a minimum length (default 30 s) and tracks in excluded folders, so voice notes and recordings stay out of the library.
 - Listening history (added 2026-10-23, issue #52, revised the same day): every play is recorded on the device as raw data (track, start date and time, milliseconds actually listened, track duration, and source: own tap, queue/auto-advance, or smart shuffle). "Listened" (at least 30 seconds or half the track, whichever is shorter) and "skipped" are derived from those numbers, never stored, so the threshold can change without a migration. Foundation for later automatic collections, statistics, recommendations and skip signals. Kept forever, never leaves the phone (this is not analytics/telemetry). The tap-only play counts behind the "most played" strip stay a separate, unchanged signal. When Backup (export/import) is built, its versioned file must include the listening history (all raw fields) and play counts as well as favorites and playlists.
 - Auto collections (added 2026-10-23, issue #53): "recently added" (MediaStore date added), "never played" (from the listening history of issue #52) and "most played" as full pages, opened from the Lists screen. Derived from existing data, no extra table.
 - Online sources (added 2026-11-08, issues #116 and #117, the only network feature): a Settings switch "Online sources", default off, with a one-time explainer of what is sent (artist name, album name and the IP address through an ordinary HTTP request) and to whom (MusicBrainz and the Cover Art Archive); the songs themselves are never sent. "Wi-Fi only" default on, "Clear online data". Fills album covers (500 px, matched per album with a confidence threshold, never overriding embedded art, kept in the app cache and halftoned like other art, change/remove per album) and genres for tracks whose tag is empty (mapped to the smart-shuffle families, unknown genres left empty, never overriding a file tag). Official APIs only, MusicBrainz at most 1 request per second, User-Agent `Sonata/<version> ( https://github.com/akusoo )`. Off means the app behaves exactly as before; every network failure is silent and the app works fully offline.

@@ -1,0 +1,589 @@
+{
+ "name": "Sonata",
+ "version": 1,
+ "color": {
+  "themes": [
+   {
+    "id": "light",
+    "name": "Light — paper"
+   },
+   {
+    "id": "dark",
+    "name": "Dark — night paper"
+   }
+  ],
+  "tokens": [
+   {
+    "name": "paper",
+    "value": {
+     "light": "#E9E6DF",
+     "dark": "#141311"
+    },
+    "usage": "Page ground — the 60%. Every screen, the list column and the player panel."
+   },
+   {
+    "name": "paper-2",
+    "value": {
+     "light": "#DEDAD0",
+     "dark": "#24221E"
+    },
+    "usage": "Pressed and selected rows, the search field, skeleton tiles. Text on it: ink or ink-soft."
+   },
+   {
+    "name": "raised",
+    "value": {
+     "light": "#E9E6DF",
+     "dark": "#24221E"
+    },
+    "usage": "Dialogs, side panels and sheets that sit over the scrim. Same as paper in light; one step up in dark so they separate without a shadow."
+   },
+   {
+    "name": "ink",
+    "value": {
+     "light": "#111111",
+     "dark": "#ECE8DF"
+    },
+    "usage": "Text, icons, rules and the inverse surfaces (menus, player bar, primary button) — the 30%. 15:1 on paper in both themes."
+   },
+   {
+    "name": "ink-soft",
+    "value": {
+     "light": "#5E5950",
+     "dark": "#A39D92"
+    },
+    "usage": "Secondary text: artist under title, times, counts, labels, inactive tabs. 5.6:1 on paper, 5.0:1 on paper-2 (dark 6.9 / 5.9)."
+   },
+   {
+    "name": "ink-hover",
+    "value": {
+     "light": "#2B2B2B",
+     "dark": "#D6D1C6"
+    },
+    "usage": "Primary button hover."
+   },
+   {
+    "name": "ink-press",
+    "value": {
+     "light": "#000000",
+     "dark": "#FFFFFF"
+    },
+    "usage": "Primary button pressed."
+   },
+   {
+    "name": "accent",
+    "value": {
+     "light": "#FF2F6B",
+     "dark": "#FF2F6B"
+    },
+    "usage": "The 10%: decoration only — active-tab underline, progress fill, rule under the cover, middle equalizer bar, tape, pause glyph. Never text on paper (2.9:1), never a button fill."
+   },
+   {
+    "name": "accent-strong",
+    "value": {
+     "light": "#BE0038",
+     "dark": "#FF5C85"
+    },
+    "usage": "Accent as TEXT or icon: favourites heart, Unpin, Remove, destructive buttons. 5.2:1 on paper, 4.6:1 on paper-2 (dark 6.3 / 5.4)."
+   },
+   {
+    "name": "rule",
+    "value": {
+     "light": "rgba(17,17,17,0.28)",
+     "dark": "rgba(236,232,223,0.24)"
+    },
+    "usage": "Dashed hairline between ledger rows, settings rows and key–value rows."
+   },
+   {
+    "name": "rule-soft",
+    "value": {
+     "light": "rgba(94,89,80,0.35)",
+     "dark": "rgba(163,157,146,0.35)"
+    },
+    "usage": "Scrubber and volume track, progress track, quiet dividers."
+   },
+   {
+    "name": "hover-dot",
+    "value": {
+     "light": "rgba(17,17,17,0.10)",
+     "dark": "rgba(236,232,223,0.12)"
+    },
+    "usage": "Dot colour of the halftone hover screen (3px cell) on rows and tiles."
+   },
+   {
+    "name": "skeleton",
+    "value": {
+     "light": "rgba(17,17,17,0.09)",
+     "dark": "rgba(236,232,223,0.10)"
+    },
+    "usage": "Loading placeholder bars and tiles (pulse 1.4s)."
+   },
+   {
+    "name": "selection",
+    "value": {
+     "light": "rgba(255,47,107,0.25)",
+     "dark": "rgba(255,47,107,0.35)"
+    },
+    "usage": "Selected text inside a field (rename dialog)."
+   },
+   {
+    "name": "danger-hover",
+    "value": {
+     "light": "rgba(190,0,56,0.04)",
+     "dark": "rgba(255,92,133,0.06)"
+    },
+    "usage": "Destructive button hover fill. Kept faint so accent-strong text stays at least 4.5:1 on it (4.9 light, 5.0 dark on raised)."
+   },
+   {
+    "name": "danger-press",
+    "value": {
+     "light": "rgba(190,0,56,0.07)",
+     "dark": "rgba(255,92,133,0.10)"
+    },
+    "usage": "Destructive button pressed fill (with the 1px push). accent-strong on it: 4.6 light, 4.7 dark."
+   },
+   {
+    "name": "play-disc",
+    "value": {
+     "light": "#111111",
+     "dark": "#FF2F6B"
+    },
+    "usage": "Fill of the round play/pause disc in the player panel. Ink in light; accent in dark (a light disc with a pink glyph would be 2.9:1)."
+   },
+   {
+    "name": "play-glyph",
+    "value": {
+     "light": "#FF2F6B",
+     "dark": "#141311"
+    },
+    "usage": "Glyph on play-disc: 5.3:1 light, 5.2:1 dark."
+   },
+   {
+    "name": "on-accent",
+    "value": {
+     "light": "#111111",
+     "dark": "#141311"
+    },
+    "usage": "Glyph or text on an accent fill (player-bar play button): 5.3 / 5.2:1."
+   },
+   {
+    "name": "inverse-hover",
+    "value": {
+     "light": "rgba(233,230,223,0.12)",
+     "dark": "rgba(20,19,17,0.10)"
+    },
+    "usage": "Hovered item inside an inverse surface (menu)."
+   },
+   {
+    "name": "inverse-rule",
+    "value": {
+     "light": "rgba(233,230,223,0.30)",
+     "dark": "rgba(20,19,17,0.30)"
+    },
+    "usage": "Dividers and tracks inside inverse surfaces (menu separators, player-bar scrubber track)."
+   },
+   {
+    "name": "scrim",
+    "value": {
+     "light": "rgba(17,17,17,0.45)",
+     "dark": "rgba(0,0,0,0.60)"
+    },
+    "usage": "Dims the app behind dialogs and side panels — the only depth cue besides torn and zigzag edges."
+   },
+   {
+    "name": "backdrop",
+    "value": {
+     "light": "#65625C",
+     "dark": "#0B0A09"
+    },
+    "usage": "Ground of specimen sheets that show dialogs on their own. Captions on it use on-backdrop (4.9:1 light, 6.0:1 dark)."
+   },
+   {
+    "name": "on-backdrop",
+    "value": {
+     "light": "#E9E6DF",
+     "dark": "#A39D92"
+    },
+    "usage": "Captions on backdrop."
+   }
+  ]
+ },
+ "type": {
+  "fonts": [],
+  "families": {
+   "display": "'Archivo Black', 'Arial Black', sans-serif",
+   "sans": "Archivo, 'Helvetica Neue', Arial, sans-serif",
+   "mono": "'JetBrains Mono', ui-monospace, monospace"
+  },
+  "groups": [
+   {
+    "name": "Display",
+    "family": "display",
+    "styles": [
+     {
+      "name": "display-xl",
+      "fontSize": "44px",
+      "lineHeight": 0.92,
+      "fontWeight": 400,
+      "sample": "LIBRARY.",
+      "usage": "Page titles and detail headers, uppercase, one per screen."
+     },
+     {
+      "name": "display-l",
+      "fontSize": "32px",
+      "lineHeight": 0.92,
+      "fontWeight": 400,
+      "sample": "NOCTURNE IN MOTION",
+      "usage": "Player title, panel titles (QUEUE.), first-run headline, compact-window titles."
+     },
+     {
+      "name": "display-m",
+      "fontSize": "24px",
+      "lineHeight": 1.05,
+      "fontWeight": 400,
+      "sample": "DELETE “LATE SHIFT”?",
+      "usage": "Dialog titles, empty-state headlines, side-panel titles."
+     },
+     {
+      "name": "display-s",
+      "fontSize": "20px",
+      "lineHeight": 1.1,
+      "fontWeight": 400,
+      "sample": "NOTHING UP NEXT",
+      "usage": "Small headline inside a panel."
+     }
+    ]
+   },
+   {
+    "name": "Text",
+    "family": "sans",
+    "styles": [
+     {
+      "name": "title",
+      "fontSize": "14px",
+      "lineHeight": "20px",
+      "fontWeight": 600,
+      "sample": "Paper Cranes",
+      "usage": "Song, album, artist and playlist names in rows and the player."
+     },
+     {
+      "name": "body",
+      "fontSize": "13px",
+      "lineHeight": "20px",
+      "fontWeight": 400,
+      "sample": "Choose a folder of audio files and Sonata lists every song here.",
+      "usage": "Secondary names, descriptions, empty-state copy. Never smaller than 13px."
+     },
+     {
+      "name": "label",
+      "fontSize": "13px",
+      "lineHeight": "20px",
+      "fontWeight": 700,
+      "sample": "Play all",
+      "usage": "Buttons, links, tabs, menu items."
+     }
+    ]
+   },
+   {
+    "name": "Mono",
+    "family": "mono",
+    "styles": [
+     {
+      "name": "data",
+      "fontSize": "13px",
+      "lineHeight": "20px",
+      "fontWeight": 400,
+      "sample": "01  4:21  1,284 songs",
+      "usage": "Numbers: index, times, counts, sizes, dates. Tabular figures."
+     },
+     {
+      "name": "meta",
+      "fontSize": "13px",
+      "lineHeight": "20px",
+      "fontWeight": 700,
+      "sample": "Most played   ⌘F   ~/Music",
+      "usage": "Section and column labels, shortcuts, paths, file info."
+     }
+    ]
+   }
+  ]
+ },
+ "spacing": {
+  "note": "8-point grid with a 4px half-step. Layout distances are multiples of 8; 4 and 12 only inside a component. 1–3px only for hairlines and type nudges.",
+  "tokens": [
+   {
+    "name": "space-1",
+    "value": "4px",
+    "usage": "Gap inside a molecule: title → artist line, icon → label in a menu item."
+   },
+   {
+    "name": "space-2",
+    "value": "8px",
+    "usage": "Tight group: caption under art, buttons in a cluster, label → field."
+   },
+   {
+    "name": "space-3",
+    "value": "12px",
+    "usage": "Half-step: chip and menu-item padding, artist line under a player title."
+   },
+   {
+    "name": "space-4",
+    "value": "16px",
+    "usage": "Default gap: cover art → title in a grid tile, transport buttons, form rows."
+   },
+   {
+    "name": "space-6",
+    "value": "24px",
+    "usage": "Between groups inside a panel: art → title → scrubber → transport."
+   },
+   {
+    "name": "space-8",
+    "value": "32px",
+    "usage": "Page gutter (left and right of every column), between sections."
+   },
+   {
+    "name": "space-10",
+    "value": "40px",
+    "usage": "Breathing room above empty-state copy, sheet padding."
+   },
+   {
+    "name": "space-12",
+    "value": "48px",
+    "usage": "Sheet and specimen padding."
+   },
+   {
+    "name": "space-16",
+    "value": "64px",
+    "usage": "Large vertical offsets (first-run block, player panel top)."
+   }
+  ]
+ },
+ "radius": {
+  "note": "Concept C is square. Round only where the object is round.",
+  "tokens": [
+   {
+    "name": "radius-none",
+    "value": "0",
+    "usage": "Everything: buttons, fields, tiles, menus, dialogs, panels."
+   },
+   {
+    "name": "radius-full",
+    "value": "9999px",
+    "usage": "Play/pause disc, artist portraits, window traffic lights. Nothing else."
+   }
+  ]
+ },
+ "shadow": {
+  "note": "No shadows, no blur. Depth = edge shape + scrim (see elevation).",
+  "tokens": [
+   {
+    "name": "shadow-none",
+    "value": "none",
+    "usage": "The only shadow. Raise with an edge (torn, zigzag) and the scrim instead."
+   }
+  ]
+ },
+ "size": {
+  "note": "Fitts: the primary action is the biggest target in its area.",
+  "tokens": [
+   {
+    "name": "size-target-min",
+    "value": "32px",
+    "usage": "Smallest hit area on desktop (icon buttons; text links get an invisible 32px hit box). Phone: 48dp."
+   },
+   {
+    "name": "size-button",
+    "value": "40px",
+    "usage": "Height of filled and outline buttons — the primary action is always this size."
+   },
+   {
+    "name": "size-row",
+    "value": "56px",
+    "usage": "Ledger row height (tracks, playlists, queue)."
+   },
+   {
+    "name": "size-play",
+    "value": "64px",
+    "usage": "Play/pause disc in the player panel; 40px in the player bar."
+   },
+   {
+    "name": "size-icon",
+    "value": "16px",
+    "usage": "Icons in rows, menus and fields."
+   },
+   {
+    "name": "size-icon-lg",
+    "value": "20px",
+    "usage": "Transport icons (shuffle, previous, next, repeat)."
+   },
+   {
+    "name": "size-art-row",
+    "value": "40px",
+    "usage": "Cover art in a ledger row."
+   },
+   {
+    "name": "size-art-tile",
+    "value": "112px",
+    "usage": "Most-played tiles."
+   },
+   {
+    "name": "size-art-detail",
+    "value": "200px",
+    "usage": "Album, artist and playlist header art; album grid tiles are fluid."
+   },
+   {
+    "name": "size-art-player",
+    "value": "320px",
+    "usage": "Cover art in the player panel (216px in the medium window)."
+   },
+   {
+    "name": "size-panel",
+    "value": "400px",
+    "usage": "Right player / queue panel width on wide windows."
+   },
+   {
+    "name": "size-column-min",
+    "value": "640px",
+    "usage": "Narrowest list column before the panel wraps underneath."
+   }
+  ]
+ },
+ "elevation": {
+  "note": "Levels are expressed by edges, never shadows. Value = stacking order.",
+  "tokens": [
+   {
+    "name": "elevation-0",
+    "value": "0",
+    "usage": "Flat: page, list, player panel (separated by a 1px ink rule)."
+   },
+   {
+    "name": "elevation-1",
+    "value": "10",
+    "usage": "Side panels (sort, track info): torn left edge, raised colour, scrim behind."
+   },
+   {
+    "name": "elevation-2",
+    "value": "20",
+    "usage": "Menus: inverse ink surface with zigzag top and bottom edges. No scrim."
+   },
+   {
+    "name": "elevation-3",
+    "value": "30",
+    "usage": "Dialogs: raised colour, square edges, scrim behind."
+   },
+   {
+    "name": "elevation-4",
+    "value": "40",
+    "usage": "Toasts: inverse ink strip, bottom-left, slides up 8px."
+   }
+  ]
+ },
+ "duration": {
+  "note": "All motion follows docs/design/motion.md. Under prefers-reduced-motion moves become short fades and loops stop.",
+  "tokens": [
+   {
+    "name": "duration-press",
+    "value": "80ms",
+    "usage": "Press: 1px push on buttons, 0.94 scale on the play disc."
+   },
+   {
+    "name": "duration-hover",
+    "value": "120ms",
+    "usage": "Row hover screen fade, button hover."
+   },
+   {
+    "name": "duration-pop",
+    "value": "280ms",
+    "usage": "Heart, rating and pin spring (M-12, M-53). Was 150ms."
+   },
+   {
+    "name": "duration-enter",
+    "value": "220ms",
+    "usage": "Toast slide-in, panel open."
+   },
+   {
+    "name": "duration-eq",
+    "value": "900ms",
+    "usage": "Equalizer bar cycle (alternate), only while playing."
+   },
+   {
+    "name": "duration-skeleton",
+    "value": "1400ms",
+    "usage": "Skeleton pulse."
+   },
+   {
+    "name": "duration-exit",
+    "value": "140ms",
+    "usage": "Every exit: menus, dialogs, toasts, panel content, row fade."
+   },
+   {
+    "name": "duration-swap",
+    "value": "160ms",
+    "usage": "Crossfade in place: tab content, search results, glyph swaps, theme."
+   },
+   {
+    "name": "duration-screen",
+    "value": "260ms",
+    "usage": "Push / pop between screens in the list column (M-39–M-41)."
+   },
+   {
+    "name": "duration-panel",
+    "value": "280ms",
+    "usage": "Side panels, Hide/Show player, full-screen queue (M-32, M-46)."
+   },
+   {
+    "name": "duration-track",
+    "value": "380ms",
+    "usage": "Track change in the player (M-28)."
+   },
+   {
+    "name": "duration-full",
+    "value": "440ms",
+    "usage": "Open the full-screen player, cover morph (M-43)."
+   },
+   {
+    "name": "duration-list",
+    "value": "200ms",
+    "usage": "Row insert / remove / reorder (M-15, M-16, M-49)."
+   },
+   {
+    "name": "stagger-row",
+    "value": "20ms",
+    "usage": "First-paint stagger between rows, first 8 only (M-17)."
+   },
+   {
+    "name": "duration-sway",
+    "value": "6000ms",
+    "usage": "Now Playing cover sway half-cycle (M-01)."
+   }
+  ]
+ },
+ "easing": {
+  "tokens": [
+   {
+    "name": "ease-out",
+    "value": "cubic-bezier(0.2, 0, 0, 1)",
+    "usage": "Hover, press, enter."
+   },
+   {
+    "name": "ease-pop",
+    "value": "cubic-bezier(0.3, 1.6, 0.5, 1)",
+    "usage": "Heart pop overshoot."
+   },
+   {
+    "name": "ease-in-out",
+    "value": "cubic-bezier(0.4, 0, 0.2, 1)",
+    "usage": "Equalizer bars, skeleton pulse."
+   },
+   {
+    "name": "ease-in",
+    "value": "cubic-bezier(0.4, 0, 1, 1)",
+    "usage": "Exits."
+   },
+   {
+    "name": "ease-spring",
+    "value": "linear(0, 0.089, 0.276, 0.479, 0.658, 0.797, 0.895, 0.958, 0.995, 1.013, 1.019, 1.019, 1.016, 1.012, 1.008, 1.005, 1.003, 1.001, 1, 1, 1, 1, 1, 1, 1)",
+    "usage": "Player only: track change, full screen, Hide/Show player. Fallback cubic-bezier(0.25, 1.15, 0.5, 1) where linear() is unsupported."
+   }
+  ]
+ }
+}

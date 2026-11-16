@@ -1,0 +1,105 @@
+/* Sonata tokens — generated from tokens.json. Light on :root, dark on [data-theme="dark"]. */
+:root, [data-theme="light"] {
+  --paper: #E9E6DF;
+  --paper-2: #DEDAD0;
+  --raised: #E9E6DF;
+  --ink: #111111;
+  --ink-soft: #5E5950;
+  --ink-hover: #2B2B2B;
+  --ink-press: #000000;
+  --accent: #FF2F6B;
+  --accent-strong: #BE0038;
+  --rule: rgba(17,17,17,0.28);
+  --rule-soft: rgba(94,89,80,0.35);
+  --hover-dot: rgba(17,17,17,0.10);
+  --skeleton: rgba(17,17,17,0.09);
+  --selection: rgba(255,47,107,0.25);
+  --danger-hover: rgba(190,0,56,0.04);
+  --danger-press: rgba(190,0,56,0.07);
+  --play-disc: #111111;
+  --play-glyph: #FF2F6B;
+  --on-accent: #111111;
+  --inverse-hover: rgba(233,230,223,0.12);
+  --inverse-rule: rgba(233,230,223,0.30);
+  --scrim: rgba(17,17,17,0.45);
+  --backdrop: #65625C;
+  --on-backdrop: #E9E6DF;
+}
+[data-theme="dark"] {
+  --paper: #141311;
+  --paper-2: #24221E;
+  --raised: #24221E;
+  --ink: #ECE8DF;
+  --ink-soft: #A39D92;
+  --ink-hover: #D6D1C6;
+  --ink-press: #FFFFFF;
+  --accent: #FF2F6B;
+  --accent-strong: #FF5C85;
+  --rule: rgba(236,232,223,0.24);
+  --rule-soft: rgba(163,157,146,0.35);
+  --hover-dot: rgba(236,232,223,0.12);
+  --skeleton: rgba(236,232,223,0.10);
+  --selection: rgba(255,47,107,0.35);
+  --danger-hover: rgba(255,92,133,0.06);
+  --danger-press: rgba(255,92,133,0.10);
+  --play-disc: #FF2F6B;
+  --play-glyph: #141311;
+  --on-accent: #141311;
+  --inverse-hover: rgba(20,19,17,0.10);
+  --inverse-rule: rgba(20,19,17,0.30);
+  --scrim: rgba(0,0,0,0.60);
+  --backdrop: #0B0A09;
+  --on-backdrop: #A39D92;
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --size-target-min: 32px;
+  --size-button: 40px;
+  --size-row: 56px;
+  --size-play: 64px;
+  --size-icon: 16px;
+  --size-icon-lg: 20px;
+  --size-art-row: 40px;
+  --size-art-tile: 112px;
+  --size-art-detail: 200px;
+  --size-art-player: 320px;
+  --size-panel: 400px;
+  --size-column-min: 640px;
+  --radius-none: 0;
+  --radius-full: 9999px;
+  /* motion — docs/design/motion.md */
+  --duration-press: 80ms;
+  --duration-hover: 120ms;
+  --duration-pop: 280ms;
+  --duration-enter: 220ms;
+  --duration-eq: 900ms;
+  --duration-skeleton: 1400ms;
+  --duration-exit: 140ms;
+  --duration-swap: 160ms;
+  --duration-screen: 260ms;
+  --duration-panel: 280ms;
+  --duration-track: 380ms;
+  --duration-full: 440ms;
+  --duration-list: 200ms;
+  --stagger-row: 20ms;
+  --duration-sway: 6000ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-pop: cubic-bezier(0.3, 1.6, 0.5, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: linear(0, 0.089, 0.276, 0.479, 0.658, 0.797, 0.895, 0.958, 0.995, 1.013, 1.019, 1.019, 1.016, 1.012, 1.008, 1.005, 1.003, 1.001, 1, 1, 1, 1, 1, 1, 1);
+  --font-display: 'Archivo Black', 'Arial Black', sans-serif;
+  --font-sans: Archivo, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+@supports not (transition-timing-function: linear(0, 1)) {
+  :root { --ease-spring: cubic-bezier(0.25, 1.15, 0.5, 1); }
+}

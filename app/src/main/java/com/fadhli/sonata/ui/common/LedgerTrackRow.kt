@@ -2,6 +2,7 @@ package com.fadhli.sonata.ui.common
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -19,10 +20,16 @@ import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.icons.SonataIcons
 import java.util.Locale
 
+/** The song row's height: 48dp art with 12dp above and below. */
+private val ROW_HEIGHT = 72.dp
+
 /**
- * The one track row of the app (Library's Tracks tab and Search's Songs): a [LedgerRow] with 48dp art, the title
- * and artist, then (for a favorite) the [FavoriteMark], the duration and the overflow button, which opens the
- * track overflow sheet (favoriting lives in that sheet).
+ * The one track row of the app (Library's Tracks tab and Search's Songs): a 72dp [LedgerRow] with 48dp art, the
+ * name (titleMedium) and artist (bodyMedium, ink-soft), then (for a favorite) the [FavoriteMark], the duration
+ * (SonataData) and the overflow button, which opens the track overflow sheet (favoriting lives in that sheet).
+ * The whole row plays; the overflow is a separate 48dp button.
+ *
+ * [isCurrent] marks the playing song: a live [EqualizerBars] after the name, animated while [isPlaying].
  */
 @Composable
 fun LedgerTrackRow(
@@ -31,12 +38,21 @@ fun LedgerTrackRow(
     onClick: () -> Unit,
     onOverflowClick: () -> Unit,
     isFavorite: Boolean = false,
+    isCurrent: Boolean = false,
+    isPlaying: Boolean = false,
 ) {
+    val equalizer: (@Composable () -> Unit)? = if (isCurrent) {
+        { EqualizerBars(isPlaying = isPlaying, height = 14.dp) }
+    } else {
+        null
+    }
     LedgerRow(
         title = track.title,
         secondary = track.artist,
         onClick = onClick,
         showDivider = showDivider,
+        modifier = Modifier.heightIn(min = ROW_HEIGHT),
+        titleSuffix = equalizer,
         leading = {
             AlbumArt(
                 contentUri = track.contentUri,

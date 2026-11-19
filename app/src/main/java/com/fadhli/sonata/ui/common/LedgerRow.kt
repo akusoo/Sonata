@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,12 +71,14 @@ fun LedgerRow(
     secondary: String? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
-    titleStyle: TextStyle = MaterialTheme.typography.bodyLarge,
-    secondaryStyle: TextStyle = MaterialTheme.typography.bodySmall,
+    titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
+    secondaryStyle: TextStyle = MaterialTheme.typography.bodyMedium,
     contentPadding: PaddingValues = PaddingValues(horizontal = SCREEN_SIDE_PADDING, vertical = 12.dp),
     stampAnimated: Boolean = rememberAnimationsEnabled(),
     /** A custom second line in place of [secondary] (the Folders rows: a start-ellipsized path and a count). */
     secondaryContent: (@Composable () -> Unit)? = null,
+    /** Drawn right of the title on the same line (the live equalizer on the playing song row). Decorative. */
+    titleSuffix: (@Composable () -> Unit)? = null,
     /** TalkBack's full label in place of the merged visible text (i49-b: "Volume normalization, track"). */
     description: String? = null,
     /** TalkBack's hint for a tappable row ("double tap to <onClickLabel>"). Only read when [onClick] is set. */
@@ -128,13 +132,28 @@ fun LedgerRow(
         ) {
             leading?.invoke()
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = titleStyle,
-                    color = colors.onBackground,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (titleSuffix == null) {
+                    Text(
+                        text = title,
+                        style = titleStyle,
+                        color = colors.onBackground,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = title,
+                            style = titleStyle,
+                            color = colors.onBackground,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        titleSuffix()
+                    }
+                }
                 if (secondaryContent != null) {
                     secondaryContent()
                 } else if (secondary != null) {

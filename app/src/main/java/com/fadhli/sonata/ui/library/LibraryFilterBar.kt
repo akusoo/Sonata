@@ -157,7 +157,7 @@ internal fun LibraryFilterLine(
             val label = stringResource(R.string.library_min_rating_line, minRating)
             val description = stringResource(R.string.library_min_rating_line_content_description, minRating)
             Text(
-                text = label.uppercase(),
+                text = label,
                 style = FavoritesOnlyStyle,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier
@@ -169,7 +169,7 @@ internal fun LibraryFilterLine(
         if (favoritesOnly) {
             val label = stringResource(R.string.library_favorites_only_line)
             Text(
-                text = label.uppercase(),
+                text = label,
                 style = FavoritesOnlyStyle,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier

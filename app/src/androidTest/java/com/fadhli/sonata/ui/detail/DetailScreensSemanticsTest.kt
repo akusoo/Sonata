@@ -64,14 +64,14 @@ class DetailScreensSemanticsTest {
         composeRule.setContent {
             SonataTheme {
                 AlbumDetailScreen(
-                    state = AlbumDetailUiState.Loaded(album, tracks),
+                    state = AlbumDetailUiState.Loaded(album, tracks, favoriteTrackIds = emptySet()),
                     onPlayAll = { playAll++ }, onShuffle = { shuffle++ }, onTrackClick = {}, onNotFound = {},
                 )
             }
         }
-        composeRule.onNode(hasRole(Role.Button) and androidx.compose.ui.test.hasText("play all"))
+        composeRule.onNode(hasRole(Role.Button) and androidx.compose.ui.test.hasText("Play all"))
             .assertHeightIsAtLeast(48.dp).performClick()
-        composeRule.onNode(hasRole(Role.Button) and androidx.compose.ui.test.hasText("shuffle")).performClick()
+        composeRule.onNode(hasRole(Role.Button) and androidx.compose.ui.test.hasText("Shuffle")).performClick()
         assertThat(playAll).isEqualTo(1)
         assertThat(shuffle).isEqualTo(1)
     }
@@ -82,7 +82,7 @@ class DetailScreensSemanticsTest {
         composeRule.setContent {
             SonataTheme {
                 AlbumDetailScreen(
-                    state = AlbumDetailUiState.Loaded(album, tracks),
+                    state = AlbumDetailUiState.Loaded(album, tracks, favoriteTrackIds = emptySet()),
                     onPlayAll = {}, onShuffle = {}, onTrackClick = { tapped = it }, onNotFound = {},
                 )
             }
@@ -112,7 +112,7 @@ class DetailScreensSemanticsTest {
         composeRule.setContent {
             SonataTheme {
                 ArtistDetailScreen(
-                    state = ArtistDetailUiState.Loaded(artist, listOf(album), tracks),
+                    state = ArtistDetailUiState.Loaded(artist, listOf(album), tracks, favoriteTrackIds = emptySet()),
                     onPlayAll = {}, onShuffle = {}, onTrackClick = {}, onAlbumClick = { opened = it }, onNotFound = {},
                 )
             }

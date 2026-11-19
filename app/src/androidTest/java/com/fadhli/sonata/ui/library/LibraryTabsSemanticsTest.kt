@@ -173,9 +173,9 @@ class LibraryTabsSemanticsTest {
         })
         composeRule.onNodeWithContentDescription("Sort library").performClick()
         composeRule.onNode(hasContentDescription("Sort & filter")).assertExists()
-        composeRule.onNodeWithText("artist").performClick()
-        composeRule.onNodeWithText("favorites only").performClick()
-        composeRule.onNode(hasText("apply") and hasRole(Role.Button)).performClick()
+        composeRule.onNodeWithText("Artist").performClick()
+        composeRule.onNodeWithText("Favorites only").performClick()
+        composeRule.onNode(hasText("Apply") and hasRole(Role.Button)).performClick()
         assertThat(applied).isEqualTo(Applied(SortOrder.ARTIST, SortDirection.DEFAULT, true, null))
     }
 
@@ -188,7 +188,7 @@ class LibraryTabsSemanticsTest {
         composeRule.onNodeWithContentDescription("Sort library").performClick()
         composeRule.onNodeWithText("Rating").performClick()
         composeRule.onNodeWithContentDescription("minimum rating 3 of 5").performClick()
-        composeRule.onNode(hasText("apply") and hasRole(Role.Button)).performClick()
+        composeRule.onNode(hasText("Apply") and hasRole(Role.Button)).performClick()
         assertThat(applied).isEqualTo(Applied(SortOrder.RATING, SortDirection.DEFAULT, false, 3))
     }
 
@@ -218,7 +218,7 @@ class LibraryTabsSemanticsTest {
             },
         )
         composeRule.onNodeWithText("No songs match this filter").assertExists()
-        composeRule.onNode(hasText("show all tracks") and hasRole(Role.Button)).performClick()
+        composeRule.onNode(hasText("Show all tracks") and hasRole(Role.Button)).performClick()
         assertThat(applied).isEqualTo(Applied(SortOrder.RATING, SortDirection.DEFAULT, false, null))
     }
 
@@ -237,9 +237,9 @@ class LibraryTabsSemanticsTest {
             },
         )
         composeRule.onNode(hasContentDescription("Sort by duration, longest first. Change sort")).performClick()
-        composeRule.onNode(hasText("reset") and hasRole(Role.Button)).performClick()
+        composeRule.onNode(hasText("Reset") and hasRole(Role.Button)).performClick()
         composeRule.onNode(hasContentDescription("Sort & filter")).assertExists()
-        composeRule.onNode(hasText("apply") and hasRole(Role.Button)).performClick()
+        composeRule.onNode(hasText("Apply") and hasRole(Role.Button)).performClick()
         assertThat(applied).isEqualTo(Applied(SortOrder.TITLE, SortDirection.DEFAULT, false, null))
     }
 
@@ -313,7 +313,7 @@ class LibraryTabsSemanticsTest {
             ),
             onFavoritesOnlyChange = { favoritesOnly = it },
         )
-        composeRule.onNode(hasContentDescription("favorites only")).assertExists()
+        composeRule.onNode(hasContentDescription("Favorites only")).assertExists()
         composeRule.onNode(hasContentDescription("Clear favorites filter") and hasRole(Role.Button)).performClick()
         assertThat(favoritesOnly).isFalse()
     }

@@ -63,6 +63,7 @@ import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.common.HalftonePlaceholder
 import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.LoadingIndicator
+import com.fadhli.sonata.ui.common.PrimaryButton
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.UnderlineButton
 import com.fadhli.sonata.ui.common.UnderlineButtonStyle
@@ -408,16 +409,16 @@ private fun PlaylistActions(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            // UnderlineButton pads its label by 8dp; pull back so the text sits on the 22dp margin.
-            .padding(horizontal = SCREEN_SIDE_PADDING - 8.dp),
+            // The filled Play all button's edge sits on the 22dp margin.
+            .padding(horizontal = SCREEN_SIDE_PADDING),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!editMode) {
-            UnderlineButton(
+            PrimaryButton(
                 text = stringResource(R.string.playlist_detail_play_all),
                 onClick = onPlayAll,
-                style = UnderlineButtonStyle.Neutral,
+                leadingIcon = SonataIcons.Play,
             )
             UnderlineButton(
                 text = stringResource(R.string.playlist_detail_shuffle),

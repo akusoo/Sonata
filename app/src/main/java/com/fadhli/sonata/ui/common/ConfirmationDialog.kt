@@ -122,7 +122,7 @@ internal fun ConfirmationDialogSurface(
                         .padding(24.dp),
                 ) {
                     Text(
-                        text = title.uppercase(),
+                        text = title,
                         style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp),
                         color = colors.onBackground,
                         modifier = Modifier.semantics { heading() },

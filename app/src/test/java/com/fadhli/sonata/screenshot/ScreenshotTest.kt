@@ -611,15 +611,15 @@ class ScreenshotTest {
         ConfirmationDialog(
             title = "Delete playlist?",
             body = "This cannot be undone.",
-            dismissLabel = "cancel",
-            confirmLabel = "delete",
+            dismissLabel = "Cancel",
+            confirmLabel = "Delete",
             onDismissRequest = {},
             onConfirm = {},
             destructive = true,
         )
     }
 
-    /** The stats ("edition") page (i59-b), under its own header (EDITION, back to Settings). */
+    /** The stats page (i59-b), under its own header (back to Settings). */
     private fun stats(
         state: StatsUiState,
         today: LocalDate = LocalDate.of(2026, 10, 26),

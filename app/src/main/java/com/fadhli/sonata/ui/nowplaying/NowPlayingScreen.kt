@@ -302,7 +302,7 @@ fun NowPlayingScreen(
 @Composable
 private fun Eyebrow() {
     Text(
-        text = stringResource(R.string.now_playing_eyebrow).uppercase(),
+        text = stringResource(R.string.now_playing_eyebrow),
         style = TextStyle(
             fontFamily = JetBrainsMono,
             fontWeight = FontWeight.Bold,
@@ -498,7 +498,7 @@ private fun TrackInfo(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = track.artist.uppercase(),
+                    text = track.artist,
                     style = ArtistStyle,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
@@ -881,6 +881,8 @@ private fun QueueSaveRow(
                 underlineColor = if (save.isSaved) colors.primary else colors.onSurfaceVariant,
                 dashed = !save.isSaved,
                 onClick = onToggleFavoriteClick,
+                leadingIcon = if (save.isSaved) SonataIcons.HeartFilled else SonataIcons.HeartOutline,
+                iconTint = if (save.isSaved) colors.primary else colors.onBackground,
             )
             // `more` opens the same track overflow sheet the Library and Search rows use; like `save`, it needs a track.
             TextLink(
@@ -910,6 +912,9 @@ private fun TextLink(
     dashed: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** A small glyph before the text (the heart on the save link). Decorative: TalkBack reads [description] only. */
+    leadingIcon: ImageVector? = null,
+    iconTint: Color = textColor,
 ) {
     Box(
         modifier = modifier
@@ -919,29 +924,42 @@ private fun TextLink(
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            style = LinkStyle,
-            color = textColor,
-            modifier = Modifier
-                .clearAndSetSemantics {}
-                .drawBehind {
-                    val stroke = 1.5.dp.toPx()
-                    val y = size.height - stroke / 2
-                    drawLine(
-                        color = underlineColor,
-                        start = Offset(0f, y),
-                        end = Offset(size.width, y),
-                        strokeWidth = stroke,
-                        pathEffect = if (dashed) {
-                            PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
-                        } else {
-                            null
-                        },
-                    )
-                }
-                .padding(bottom = 3.dp),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier
+                        .size(13.dp)
+                        .clearAndSetSemantics {},
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(
+                text = text,
+                style = LinkStyle,
+                color = textColor,
+                modifier = Modifier
+                    .clearAndSetSemantics {}
+                    .drawBehind {
+                        val stroke = 1.5.dp.toPx()
+                        val y = size.height - stroke / 2
+                        drawLine(
+                            color = underlineColor,
+                            start = Offset(0f, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = stroke,
+                            pathEffect = if (dashed) {
+                                PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                    .padding(bottom = 3.dp),
+            )
+        }
     }
 }
 

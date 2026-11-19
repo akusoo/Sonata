@@ -27,14 +27,7 @@ import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.StartEllipsisText
 import com.fadhli.sonata.ui.common.showsDividerAfter
 import com.fadhli.sonata.ui.icons.SonataIcons
-import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataData
-
-private val FolderNameStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 14.sp,
-)
 
 private val FolderPathStyle = SonataData
 
@@ -77,7 +70,6 @@ private fun FolderLedgerRow(
         title = title,
         onClick = onClick,
         showDivider = showDivider,
-        titleStyle = FolderNameStyle,
         leading = {
             Icon(
                 imageVector = SonataIcons.Folder,

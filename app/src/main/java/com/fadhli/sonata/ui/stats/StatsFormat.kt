@@ -11,9 +11,9 @@ import java.time.temporal.TemporalAdjusters
 private const val MS_PER_MINUTE = 60_000L
 private const val MS_PER_HOUR = 3_600_000L
 
-private val MONTH_ABBREVIATIONS = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+private val MONTH_ABBREVIATIONS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
-private val WEEKDAY_NAMES = listOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+private val WEEKDAY_NAMES = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
 private const val EN_DASH = "–"
 
@@ -35,7 +35,7 @@ internal fun formatListenTotal(totalMs: Long): String = when {
 }
 
 /**
- * The masthead line in mono: "edition · <period>".
+ * The masthead line in mono: the period alone ("10-16 Nov 2026"), as on the PStats board.
  *
  * [today] is the local date on the phone; the period always runs up to today (a week or a month that is still
  * going is not shown with days that have not happened yet):
@@ -43,7 +43,7 @@ internal fun formatListenTotal(totalMs: Long): String = when {
  * - [StatsRange.MONTH]: from the 1st of today's month.
  * - [StatsRange.YEAR]: from 1 January of today's year.
  * - [StatsRange.ALL_TIME]: "since <d mon yyyy>" of [firstListen], the local date of the first listen ever. With no
- *   listen at all ([firstListen] null) it reads "edition · all time".
+ *   listen at all ([firstListen] null) it reads "all time".
  *
  * Dates are "<day> <mon>" with the day unpadded and the month as its three-letter English abbreviation, and the
  * year once at the end:
@@ -59,7 +59,7 @@ internal fun mastheadText(range: StatsRange, today: LocalDate, firstListen: Loca
         StatsRange.YEAR -> periodText(today.withDayOfYear(1), today)
         StatsRange.ALL_TIME -> firstListen?.let { "since ${dayMonthYear(it)}" } ?: "all time"
     }
-    return "edition · $period"
+    return period
 }
 
 private fun dayMonthYear(date: LocalDate): String = "${date.dayOfMonth} ${monthAbbreviation(date)} ${date.year}"

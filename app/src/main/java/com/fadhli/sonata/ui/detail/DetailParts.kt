@@ -15,8 +15,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
+import com.fadhli.sonata.ui.common.PrimaryButton
 import com.fadhli.sonata.ui.common.UnderlineButton
+import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.common.UnderlineButtonStyle
+import com.fadhli.sonata.ui.theme.Archivo
 import com.fadhli.sonata.ui.theme.ArchivoBlack
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 
@@ -29,11 +32,11 @@ internal val DetailTitleStyle = TextStyle(
     textAlign = TextAlign.Start,
 )
 
-/** The line under a detail title (the album's artist). */
+/** The line under a detail title (the album's artist): Archivo SemiBold, a name, not data. */
 internal val DetailSubtitleStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 12.5.sp,
+    fontFamily = Archivo,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 17.sp,
 )
 
 /** The `N tracks · Mm Ss` style meta line. */
@@ -59,15 +62,15 @@ internal fun DetailActions(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            // UnderlineButton pads its label by 8dp; pull back so the text starts at the 22dp margin.
-            .padding(start = SCREEN_SIDE_PADDING - 8.dp),
+            // The filled Play all button's edge sits on the 22dp margin; Shuffle's link text follows it.
+            .padding(start = SCREEN_SIDE_PADDING),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        UnderlineButton(
+        PrimaryButton(
             text = stringResource(R.string.detail_play_all),
             onClick = onPlayAll,
-            style = UnderlineButtonStyle.Neutral,
+            leadingIcon = SonataIcons.Play,
         )
         UnderlineButton(
             text = stringResource(R.string.detail_shuffle),

@@ -47,7 +47,6 @@ fun RouteHeader(
         null -> Unit
         is ScreenHeader.Nav -> NavHeader(
             title = stringResource(header.title.stringRes()),
-            ghostWord = header.ghostWord,
             activeTab = header.activeTab,
             onTabClick = onTabClick,
             onSettingsClick = if (showsSettingsLink(route)) onSettingsClick else null,
@@ -85,7 +84,6 @@ fun RouteHeader(
                 },
             ),
             onBackClick = onBackClick,
-            ghostWord = header.ghostWord,
             title = header.title?.let { stringResource(it.stringRes()) },
             modifier = modifier,
         )

@@ -563,7 +563,7 @@ class MainActivity : ComponentActivity() {
                                 val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                                 val animateNav = rememberAnimationsEnabled()
                                 // The top inset is applied inside each screen (see `screen`), not around the NavHost,
-                                // so ghost words that poke above a header stay inside the faded layer (i108).
+                                // so a header's title that sits near the top edge stays inside the faded layer (i108).
                                 CompositionLocalProvider(LocalScreenTopPadding provides innerPadding.calculateTopPadding()) {
                                 NavHost(
                                     navController = navController,

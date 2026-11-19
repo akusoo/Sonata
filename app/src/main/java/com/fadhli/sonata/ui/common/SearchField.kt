@@ -1,8 +1,7 @@
 package com.fadhli.sonata.ui.common
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,8 +23,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
@@ -35,38 +36,39 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.navigation.searchFieldDisplay
-import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataTheme
 
-private val FIELD_WIDTH = 178.dp
-private val FIELD_VISIBLE_HEIGHT = 36.dp
+/** Width of the active field on the Search screen. */
+private val FIELD_WIDTH = 200.dp
+
+/** The 48dp touch square of the idle icon button and the height of the active field's row. */
 private val FIELD_TOUCH_HEIGHT = 48.dp
-private val ICON_SIZE = 16.dp
-private val ICON_INSET = 10.dp
 
-/** Where the text starts, from the field's left edge (10dp inset + 16dp icon + 8dp gap). */
-private val TEXT_START = 34.dp
+/** The 2dp ink rule under the active field (the board's PSearch field). */
+private val FIELD_RULE_HEIGHT = 2.dp
+private val IDLE_ICON_SIZE = 22.dp
+private val ICON_SIZE = 18.dp
+private val ICON_INSET = 4.dp
+private val CLEAR_ICON_SIZE = 16.dp
 
-private val FieldTextStyle = TextStyle(fontFamily = JetBrainsMono, fontSize = 12.sp)
+/** Where the typed text starts, from the field's left edge (the 18dp icon, its inset and an 8dp gap). */
+private val TEXT_START = 30.dp
 
 /**
- * The corner Search Field of the nav header. 178dp wide, 36dp visible (in a
- * 48dp touch area, bottom-aligned so it sits on the header rule), paper-2 fill,
- * no radius, no border.
+ * The Search control of the header.
  *
- * - Idle ([active] false, Library and Lists): the whole field is one button that
- *   calls [onClick]; no typing happens here.
- * - Active ([active] true, the Search screen): a real text field. [query] must be
- *   synchronous snapshot state (docs/CONVENTIONS.md), never sourced from a flow.
+ * - Idle ([active] false, Library and Lists): a 48dp magnifier icon button that calls [onClick]; no typing happens
+ *   here. It sits in the title row, beside the "Settings" link.
+ * - Active ([active] true, the Search screen): a [FIELD_WIDTH] wide text field with an ink rule under it (no fill,
+ *   no box), in the tab row. [query] must be synchronous snapshot state (docs/CONVENTIONS.md), never sourced from a
+ *   flow.
  *
  * Placeholder and clear-button visibility come from [searchFieldDisplay].
  */
@@ -80,7 +82,10 @@ fun SearchField(
 ) {
     val display = searchFieldDisplay(query, active)
     Box(
-        modifier = modifier.size(width = FIELD_WIDTH, height = FIELD_TOUCH_HEIGHT),
+        modifier = modifier.size(
+            width = if (active) FIELD_WIDTH else FIELD_TOUCH_HEIGHT,
+            height = FIELD_TOUCH_HEIGHT,
+        ),
         contentAlignment = Alignment.BottomCenter,
     ) {
         if (active) {
@@ -98,41 +103,23 @@ fun SearchField(
 
 @Composable
 private fun IdleField(onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
     val description = stringResource(R.string.nav_search_content_description)
     Box(
         modifier = Modifier
             .fillMaxSize()
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
-        contentAlignment = Alignment.BottomCenter,
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
+        // Decoration: the button's own label is the description above.
+        Icon(
+            imageVector = SonataIcons.Search,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier
-                .fillMaxWidth()
-                .height(FIELD_VISIBLE_HEIGHT)
-                .background(colors.surfaceVariant)
-                // One Button "Search library" for TalkBack; the icon and word are decoration.
+                .size(IDLE_ICON_SIZE)
                 .clearAndSetSemantics {},
-        ) {
-            Icon(
-                imageVector = SonataIcons.Search,
-                contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = ICON_INSET)
-                    .size(ICON_SIZE),
-            )
-            Text(
-                text = stringResource(R.string.search_field_placeholder),
-                style = FieldTextStyle,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = TEXT_START),
-            )
-        }
+        )
     }
 }
 
@@ -144,6 +131,7 @@ private fun ActiveField(
     showClearButton: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
+    val textStyle = MaterialTheme.typography.bodyLarge
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -163,15 +151,25 @@ private fun ActiveField(
         modifier = Modifier
             .fillMaxSize()
             // The whole 48dp area re-focuses the field (e.g. after the keyboard is dismissed), not just
-            // the 36dp band. pointerInput rather than clickable: no extra semantics node to merge.
+            // the rule band. pointerInput rather than clickable: no extra semantics node to merge.
             .pointerInput(Unit) { detectTapGestures { focusRequester.requestFocus() } },
         contentAlignment = Alignment.BottomCenter,
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(FIELD_VISIBLE_HEIGHT)
-                .background(colors.surfaceVariant),
+                .height(FIELD_TOUCH_HEIGHT)
+                .drawBehind {
+                    // The ink rule under the field, on the band's bottom edge.
+                    val stroke = FIELD_RULE_HEIGHT.toPx()
+                    val y = size.height - stroke / 2
+                    drawLine(
+                        color = colors.onBackground,
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = stroke,
+                    )
+                },
         ) {
             Icon(
                 imageVector = SonataIcons.Search,
@@ -180,13 +178,14 @@ private fun ActiveField(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = ICON_INSET)
-                    .size(ICON_SIZE),
+                    .size(ICON_SIZE)
+                    .clearAndSetSemantics {},
             )
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                textStyle = FieldTextStyle.copy(fontWeight = FontWeight.Bold, color = colors.onBackground),
+                textStyle = textStyle.copy(fontWeight = FontWeight.Bold, color = colors.onBackground),
                 cursorBrush = SolidColor(colors.onBackground),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(
@@ -200,7 +199,7 @@ private fun ActiveField(
                         if (showPlaceholder) {
                             Text(
                                 text = stringResource(R.string.search_field_placeholder),
-                                style = FieldTextStyle,
+                                style = textStyle,
                                 color = colors.onSurfaceVariant,
                             )
                         }
@@ -216,29 +215,23 @@ private fun ActiveField(
             )
         }
         if (showClearButton) {
-            // 48dp square target, the "X" itself inset 10dp from the field's right edge and
-            // centred in the 36dp visible band (the target extends up into the 12dp above it).
+            // 48dp square target at the field's right end; the glyph is centred in it.
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
+                    .align(Alignment.CenterEnd)
                     .size(FIELD_TOUCH_HEIGHT)
                     .clickable(role = Role.Button) { onQueryChange("") }
                     .semantics { contentDescription = clearDescription },
-                contentAlignment = Alignment.BottomEnd,
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
+                Icon(
+                    imageVector = SonataIcons.Clear,
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant,
                     modifier = Modifier
-                        .height(FIELD_VISIBLE_HEIGHT)
-                        .padding(end = ICON_INSET)
+                        .size(CLEAR_ICON_SIZE)
                         .clearAndSetSemantics {},
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    Text(
-                        text = "X",
-                        style = FieldTextStyle.copy(fontSize = 13.sp),
-                        color = colors.onSurfaceVariant,
-                    )
-                }
+                )
             }
         }
     }

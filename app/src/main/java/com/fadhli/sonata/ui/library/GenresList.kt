@@ -20,19 +20,8 @@ import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.ROW_ART_CELL
 import com.fadhli.sonata.ui.common.showsDividerAfter
-import com.fadhli.sonata.ui.theme.JetBrainsMono
+import com.fadhli.sonata.ui.theme.SonataData
 
-private val GenreNameStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 14.sp,
-)
-
-private val GenreCountStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Normal,
-    fontSize = 10.5.sp,
-)
 
 /**
  * The Genres tab: one ledger row per genre, square 48dp art from the genre's representative track (square
@@ -67,8 +56,8 @@ private fun GenreLedgerRow(
     LedgerRow(
         title = name,
         secondary = pluralStringResource(R.plurals.detail_track_count, genre.trackCount, genre.trackCount),
-        titleStyle = GenreNameStyle,
-        secondaryStyle = GenreCountStyle,
+        // The name is the row's titleMedium; the counts are data.
+        secondaryStyle = SonataData,
         onClick = onClick,
         showDivider = showDivider,
         leading = {

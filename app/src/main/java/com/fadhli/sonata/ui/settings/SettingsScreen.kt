@@ -11,7 +11,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -190,6 +192,9 @@ fun SettingsScreen(
     }
 }
 
+/** A settings row is at least 56dp tall (PSettings board). The LedgerRow draws its divider at its own bottom. */
+private val SettingsRowModifier = Modifier.heightIn(min = 56.dp)
+
 @Composable
 private fun SettingsRowItem(
     row: SettingsRow,
@@ -217,6 +222,8 @@ private fun SettingsRowItem(
         is SettingsRow.OnlineSources -> {
             val value = stringResource(if (row.enabled) R.string.settings_value_on else R.string.settings_value_off)
             LedgerRow(
+                titleStyle = MaterialTheme.typography.bodyLarge,
+                modifier = SettingsRowModifier,
                 title = stringResource(R.string.settings_label_online_sources),
                 onClick = onOnlineSources,
                 showDivider = showDivider,
@@ -242,11 +249,14 @@ private fun SettingsRowItem(
         is SettingsRow.OnlineWifiOnly -> {
             val value = stringResource(if (row.wifiOnly) R.string.settings_value_on else R.string.settings_value_off)
             LedgerRow(
+                titleStyle = MaterialTheme.typography.bodyLarge,
                 title = stringResource(R.string.settings_label_online_wifi_only),
                 // Inert (no click, no press stamp) and greyed out while Online sources is off.
                 onClick = if (row.rowEnabled) onOnlineWifiOnly else null,
                 showDivider = showDivider,
-                modifier = if (row.rowEnabled) Modifier else Modifier.alpha(DISABLED_ROW_ALPHA),
+                modifier = SettingsRowModifier.then(
+                    if (row.rowEnabled) Modifier else Modifier.alpha(DISABLED_ROW_ALPHA),
+                ),
                 secondaryContent = {
                     Text(
                         text = stringResource(R.string.settings_online_wifi_only_secondary),
@@ -266,11 +276,15 @@ private fun SettingsRowItem(
             )
         }
         SettingsRow.ClearOnlineData -> LedgerRow(
+            titleStyle = MaterialTheme.typography.bodyLarge,
+            modifier = SettingsRowModifier,
             title = stringResource(R.string.settings_label_clear_online_data),
             onClick = onClearOnlineData,
             showDivider = showDivider,
         )
         is SettingsRow.Info -> LedgerRow(
+            titleStyle = MaterialTheme.typography.bodyLarge,
+            modifier = SettingsRowModifier,
             title = stringResource(row.label.stringRes()),
             onClick = null,
             showDivider = showDivider,
@@ -283,6 +297,8 @@ private fun SettingsRowItem(
             },
         )
         is SettingsRow.TrackCount -> LedgerRow(
+            titleStyle = MaterialTheme.typography.bodyLarge,
+            modifier = SettingsRowModifier,
             title = stringResource(R.string.settings_label_track_count),
             onClick = null,
             showDivider = showDivider,
@@ -296,6 +312,8 @@ private fun SettingsRowItem(
             },
         )
         is SettingsRow.ListenedPlays -> LedgerRow(
+            titleStyle = MaterialTheme.typography.bodyLarge,
+            modifier = SettingsRowModifier,
             title = stringResource(R.string.settings_label_listened_plays),
             // Opens the stats page (i59-b); the value on the right is unchanged.
             onClick = onListeningHistory,
@@ -311,6 +329,8 @@ private fun SettingsRowItem(
             },
         )
         SettingsRow.Licenses -> LedgerRow(
+            titleStyle = MaterialTheme.typography.bodyLarge,
+            modifier = SettingsRowModifier,
             title = stringResource(R.string.settings_label_licenses),
             onClick = onLicenses,
             showDivider = showDivider,
@@ -318,6 +338,8 @@ private fun SettingsRowItem(
         is SettingsRow.SmartShuffle -> {
             val value = smartShuffleLabel(row.similarity)
             LedgerRow(
+                titleStyle = MaterialTheme.typography.bodyLarge,
+                modifier = SettingsRowModifier,
                 title = stringResource(R.string.settings_label_smart_shuffle),
                 onClick = onSmartShuffle,
                 showDivider = showDivider,
@@ -334,6 +356,8 @@ private fun SettingsRowItem(
             )
         }
         SettingsRow.Equalizer -> LedgerRow(
+            titleStyle = MaterialTheme.typography.bodyLarge,
+            modifier = SettingsRowModifier,
             title = stringResource(R.string.settings_label_equalizer),
             onClick = onEqualizer,
             showDivider = showDivider,
@@ -341,6 +365,8 @@ private fun SettingsRowItem(
         is SettingsRow.Theme -> {
             val value = themeValueLabel(row.mode)
             LedgerRow(
+                titleStyle = MaterialTheme.typography.bodyLarge,
+                modifier = SettingsRowModifier,
                 title = stringResource(R.string.settings_label_theme),
                 onClick = onTheme,
                 showDivider = showDivider,
@@ -366,6 +392,8 @@ private fun SettingsRowItem(
         is SettingsRow.VolumeNormalization -> {
             val value = volumeNormalizationValueLabel(row.mode)
             LedgerRow(
+                titleStyle = MaterialTheme.typography.bodyLarge,
+                modifier = SettingsRowModifier,
                 title = stringResource(R.string.settings_label_volume_normalization),
                 onClick = onVolumeNormalization,
                 showDivider = showDivider,
@@ -386,6 +414,8 @@ private fun SettingsRowItem(
                 if (row.enabled) R.string.settings_value_on else R.string.settings_value_off,
             )
             LedgerRow(
+                titleStyle = MaterialTheme.typography.bodyLarge,
+                modifier = SettingsRowModifier,
                 title = stringResource(R.string.settings_label_headset_auto_play),
                 onClick = onHeadsetAutoPlay,
                 showDivider = showDivider,
@@ -417,6 +447,8 @@ private fun SettingsRowItem(
             )
         }
         is SettingsRow.MinimumLength -> LedgerRow(
+            titleStyle = MaterialTheme.typography.bodyLarge,
+            modifier = SettingsRowModifier,
             title = stringResource(R.string.settings_label_minimum_length),
             onClick = onMinimumLength,
             showDivider = showDivider,
@@ -429,6 +461,8 @@ private fun SettingsRowItem(
             },
         )
         is SettingsRow.ExcludedFolders -> LedgerRow(
+            titleStyle = MaterialTheme.typography.bodyLarge,
+            modifier = SettingsRowModifier,
             title = stringResource(R.string.settings_label_excluded_folders),
             onClick = onExcludedFolders,
             showDivider = showDivider,
@@ -445,16 +479,22 @@ private fun SettingsRowItem(
             },
         )
         SettingsRow.CopyDeviceInfo -> LedgerRow(
+            titleStyle = MaterialTheme.typography.bodyLarge,
+            modifier = SettingsRowModifier,
             title = stringResource(R.string.settings_label_copy_device_info),
             onClick = onCopyDeviceInfo,
             showDivider = showDivider,
         )
         SettingsRow.CreateBackup -> LedgerRow(
+            titleStyle = MaterialTheme.typography.bodyLarge,
+            modifier = SettingsRowModifier,
             title = stringResource(R.string.settings_label_create_backup),
             onClick = onCreateBackup,
             showDivider = showDivider,
         )
         SettingsRow.RestoreBackup -> LedgerRow(
+            titleStyle = MaterialTheme.typography.bodyLarge,
+            modifier = SettingsRowModifier,
             title = stringResource(R.string.settings_label_restore_backup),
             onClick = onRestoreBackup,
             showDivider = showDivider,
@@ -462,6 +502,8 @@ private fun SettingsRowItem(
         SettingsRow.Rescan -> {
             // Same label column as the other rows (no leading icon). Inert while a scan runs; the secondary line says why.
             LedgerRow(
+                titleStyle = MaterialTheme.typography.bodyLarge,
+                modifier = SettingsRowModifier,
                 title = stringResource(R.string.settings_label_rescan),
                 onClick = if (isRescanning) null else onRescan,
                 showDivider = showDivider,

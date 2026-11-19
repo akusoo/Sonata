@@ -368,9 +368,9 @@ class PinnedPlaylistsTest {
 
     @Test
     fun theCopyIsWhatTheSpecSays() {
-        assertThat(context.getString(R.string.playlist_pinned_header)).isEqualTo("pinned")
-        assertThat(context.getString(R.string.playlist_pin)).isEqualTo("pin")
-        assertThat(context.getString(R.string.playlist_unpin)).isEqualTo("unpin")
+        assertThat(context.getString(R.string.playlist_pinned_header)).isEqualTo("Pinned")
+        assertThat(context.getString(R.string.playlist_pin)).isEqualTo("Pin")
+        assertThat(context.getString(R.string.playlist_unpin)).isEqualTo("Unpin")
         assertThat(pinLabel("Late Shift")).isEqualTo("Pin Late Shift")
         assertThat(unpinLabel("Late Shift")).isEqualTo("Unpin Late Shift")
     }

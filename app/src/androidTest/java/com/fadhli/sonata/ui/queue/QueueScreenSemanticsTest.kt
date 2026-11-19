@@ -126,7 +126,7 @@ class QueueScreenSemanticsTest {
         show(onClear = { cleared++ })
         composeRule.onNode(hasContentDescription("Clear queue") and hasRole(Role.Button)).performClick()
         composeRule.onNodeWithText("Clear queue?", ignoreCase = true).assertExists()
-        composeRule.onNode(hasText("clear") and hasRole(Role.Button)).performClick()
+        composeRule.onNode(hasText("Clear") and hasRole(Role.Button)).performClick()
         assertThat(cleared).isEqualTo(1)
     }
 
@@ -135,7 +135,7 @@ class QueueScreenSemanticsTest {
         var cleared = 0
         show(onClear = { cleared++ })
         composeRule.onNode(hasContentDescription("Clear queue") and hasRole(Role.Button)).performClick()
-        composeRule.onNode(hasText("cancel") and hasRole(Role.Button)).performClick()
+        composeRule.onNode(hasText("Cancel") and hasRole(Role.Button)).performClick()
         assertThat(cleared).isEqualTo(0)
     }
 

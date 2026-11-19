@@ -207,7 +207,7 @@ private fun BackupLoadingDialog(caption: String) {
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
                 Text(
-                    text = stringResource(R.string.backup_dialog_title).uppercase(),
+                    text = stringResource(R.string.backup_dialog_title),
                     style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp),
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.semantics { heading() },

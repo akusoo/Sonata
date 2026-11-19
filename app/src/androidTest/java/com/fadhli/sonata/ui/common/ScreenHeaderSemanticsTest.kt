@@ -16,7 +16,6 @@ import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.ui.navigation.NavTab
@@ -49,7 +48,6 @@ class ScreenHeaderSemanticsTest {
             SonataTheme {
                 NavHeader(
                     title = "Library",
-                    ghostWord = "STACK",
                     activeTab = NavTab.LIBRARY,
                     onTabClick = {},
                     searchField = {},
@@ -64,7 +62,7 @@ class ScreenHeaderSemanticsTest {
     fun navRow_onSearch_hasNoSelectedTab() {
         composeRule.setContent {
             SonataTheme {
-                NavHeader("Search", "FIND", activeTab = null, onTabClick = {}, searchField = {})
+                NavHeader("Search", activeTab = null, onTabClick = {}, searchField = {})
             }
         }
         // "Library" is also the natural-case title's description on the Library screen, but here the
@@ -78,7 +76,7 @@ class ScreenHeaderSemanticsTest {
         var clicked: NavTab? = null
         composeRule.setContent {
             SonataTheme {
-                NavHeader("Playlists", "LOOSE", NavTab.LISTS, onTabClick = { clicked = it }, searchField = {})
+                NavHeader("Playlists", NavTab.LISTS, onTabClick = { clicked = it }, searchField = {})
             }
         }
         tab("Library")
@@ -129,10 +127,9 @@ class ScreenHeaderSemanticsTest {
         composeRule.setContent {
             SonataTheme {
                 BackHeader(
-                    label = "‹ lists",
+                    label = "‹ Lists",
                     contentDescription = "Back to Playlists",
                     onBackClick = { backs++ },
-                    ghostWord = "ORDER",
                     title = null,
                 )
             }
@@ -144,16 +141,4 @@ class ScreenHeaderSemanticsTest {
             .performClick()
         assertThat(backs).isEqualTo(1)
     }
-
-    @Test
-    fun ghostWord_isHiddenFromTalkBack() {
-        composeRule.setContent {
-            SonataTheme {
-                BackHeader("‹ lists", "Back to Playlists", onBackClick = {}, ghostWord = "ORDER", title = null)
-            }
-        }
-        // clearAndSetSemantics {} leaves neither a description nor text: not even the unmerged tree has it.
-        composeRule.onNodeWithText("ORDER", useUnmergedTree = true).assertDoesNotExist()
-    }
 }
-

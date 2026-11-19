@@ -35,7 +35,7 @@ class OnThisDayRowSemanticsTest {
         }
 
         composeRule.onNode(
-            SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit) and hasContentDescription("on this day"),
+            SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit) and hasContentDescription("On this day"),
         ).assertIsDisplayed()
     }
 

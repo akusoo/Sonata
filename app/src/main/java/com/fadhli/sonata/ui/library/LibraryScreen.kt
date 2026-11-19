@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
+import java.time.LocalDate
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -323,7 +324,8 @@ private fun TracksTab(
                     }
                     if (showsOnThisDayRow(onThisDay, state.favoritesOnly, state.minRating)) {
                         item(key = "on-this-day") {
-                            OnThisDayRow(tracks = onThisDay, onTrackClick = onOnThisDayClick)
+                            val dateLabel = remember { onThisDayDateLabel(LocalDate.now()) }
+                            OnThisDayRow(tracks = onThisDay, onTrackClick = onOnThisDayClick, dateLabel = dateLabel)
                         }
                     }
                     itemsIndexed(

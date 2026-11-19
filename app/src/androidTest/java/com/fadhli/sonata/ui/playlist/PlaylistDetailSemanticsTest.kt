@@ -71,7 +71,7 @@ class PlaylistDetailSemanticsTest {
         var played = -1
         show(onTrackClick = { played = it })
         assertThat(composeRule.onAllNodes(hasContentDescription("Reorder Second Song")).fetchSemanticsNodes()).isEmpty()
-        assertThat(composeRule.onAllNodes(hasText("remove")).fetchSemanticsNodes()).isEmpty()
+        assertThat(composeRule.onAllNodes(hasText("Remove")).fetchSemanticsNodes()).isEmpty()
         composeRule.onNodeWithText("Second Song").performClick()
         assertThat(played).isEqualTo(1)
     }

@@ -30,6 +30,7 @@ class SettingsSectionsOnlineTest {
     fun onlineSection_isDirectlyAfterData_andBeforeAudio() {
         val titles = buildSettingsSections(version, trackCount = 42).map { it.title }
         assertThat(titles).containsExactly(
+            SettingsSectionTitle.APPEARANCE,
             SettingsSectionTitle.ABOUT,
             SettingsSectionTitle.LIBRARY,
             SettingsSectionTitle.DATA,

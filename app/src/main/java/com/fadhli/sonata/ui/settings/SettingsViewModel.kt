@@ -12,6 +12,7 @@ import com.fadhli.sonata.data.library.MediaLibraryRepository
 import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.online.OnlineArtRepository
 import com.fadhli.sonata.data.prefs.PreferencesRepository
+import com.fadhli.sonata.data.prefs.ThemeMode
 import com.fadhli.sonata.playback.ReplayGainMode
 import com.fadhli.sonata.playback.SmartShuffleSimilarity
 import kotlinx.coroutines.channels.Channel
@@ -155,6 +156,11 @@ class SettingsViewModel(
         )
     }
 
+    /** Saves the Theme chosen in Settings > Appearance (i125-b); the live theme follows the stored value. */
+    fun onThemeModeSelected(mode: ThemeMode) {
+        viewModelScope.launch { preferencesRepository.setThemeMode(mode) }
+    }
+
     /** Saves the ReplayGain mode chosen in the volume normalization sheet (i49-b). */
     fun onVolumeNormalizationSelected(mode: ReplayGainMode) {
         viewModelScope.launch { preferencesRepository.setReplayGainMode(mode) }
@@ -201,7 +207,7 @@ class SettingsViewModel(
         .map<_, Int?> { count -> count }
         .onStart { emit(null) }
 
-    // Ten inputs: past the typed 5-flow combine overloads, so the vararg overload (values in an array), as in
+    // Eleven inputs: past the typed 5-flow combine overloads, so the vararg overload (values in an array), as in
     // LibraryViewModel.
     val uiState: StateFlow<SettingsUiState> = combine(
         trackCount,
@@ -214,6 +220,7 @@ class SettingsViewModel(
         preferencesRepository.onlineSourcesEnabled,
         preferencesRepository.onlineWifiOnly,
         onlineExplainerOpen,
+        preferencesRepository.themeMode,
     ) { values ->
         val tracks = values[0] as Int?
         val listened = values[1] as Int?
@@ -226,6 +233,7 @@ class SettingsViewModel(
         val onlineOn = values[7] as Boolean
         val onlineWifi = values[8] as Boolean
         val explainerOpen = values[9] as Boolean
+        val theme = values[10] as ThemeMode
         SettingsUiState(
             sections = buildSettingsSections(
                 version = version,
@@ -239,6 +247,7 @@ class SettingsViewModel(
                 smartShuffleSimilarity = similarity,
                 onlineSourcesEnabled = onlineOn,
                 onlineWifiOnly = onlineWifi,
+                themeMode = theme,
             ),
             onlineExplainerShowing = explainerOpen,
         )

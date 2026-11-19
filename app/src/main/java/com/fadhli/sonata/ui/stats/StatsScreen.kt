@@ -58,7 +58,7 @@ import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.theme.ArchivoBlack
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataData
-import com.fadhli.sonata.ui.theme.SonataShock
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 import com.fadhli.sonata.ui.theme.SonataTheme
 import java.time.LocalDate
 
@@ -316,6 +316,7 @@ private fun Lead(totalMs: Long, listenCount: Int) {
  */
 @Composable
 private fun AccentRule(modifier: Modifier = Modifier) {
+    val shock = LocalSonataExtraColors.current.shock
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -324,7 +325,7 @@ private fun AccentRule(modifier: Modifier = Modifier) {
             .drawBehind {
                 val y = size.height / 2
                 drawLine(
-                    color = SonataShock,
+                    color = shock,
                     start = Offset(0f, y),
                     end = Offset(size.width, y),
                     strokeWidth = size.height,

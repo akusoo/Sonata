@@ -40,7 +40,7 @@ import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.UnderlineButton
 import com.fadhli.sonata.ui.common.UnderlineButtonStyle
 import com.fadhli.sonata.ui.common.cellSizeForTile
-import com.fadhli.sonata.ui.theme.SonataShock
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 
 /** Test tag on the pinned tiles' row, so a test can tell a tile's controls from the list rows'. */
 internal const val PINNED_SECTION_TAG = "pinned-tiles"
@@ -77,7 +77,7 @@ internal val TAPE_TILT_HEADROOM = 3.dp
 /** Where the front tile's top edge sits in the stack: below the headroom and the tape's overhang. */
 internal val TILE_TOP = TAPE_TILT_HEADROOM + TAPE_OVERHANG
 
-/** Tape is the decorative accent (`SonataShock`), never text or an icon, at ~62%. */
+/** Tape is the decorative accent (the shock accent), never text or an icon, at ~62%. */
 internal const val TAPE_ALPHA = 0.62f
 
 /**
@@ -185,7 +185,7 @@ private fun PinnedPlaylistTile(
                         .offset(x = (PINNED_TILE_SIZE - TAPE_WIDTH) / 2, y = TAPE_TILT_HEADROOM)
                         .size(width = TAPE_WIDTH, height = TAPE_HEIGHT)
                         .graphicsLayer { rotationZ = TAPE_ROTATION_DEGREES }
-                        .background(SonataShock.copy(alpha = TAPE_ALPHA)),
+                        .background(LocalSonataExtraColors.current.shock.copy(alpha = TAPE_ALPHA)),
                 )
             }
             Text(

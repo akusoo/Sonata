@@ -3,6 +3,8 @@ package com.fadhli.sonata.screenshot
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -20,7 +22,6 @@ import com.fadhli.sonata.ui.navigation.RouteHeader
 import com.fadhli.sonata.ui.navigation.autoCollectionRoute
 import com.fadhli.sonata.ui.playlist.PlaylistsScreen
 import com.fadhli.sonata.ui.playlist.PlaylistsUiState
-import com.fadhli.sonata.ui.theme.SonataPaper
 import com.fadhli.sonata.ui.theme.SonataTheme
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -53,13 +54,25 @@ private val autoCounts = mapOf(
  * Captures [content] on the paper background with the clock paused, as [ScreenshotTest] does, so the screen sits on
  * one frame. Phone size 390x844dp unless the class says otherwise.
  */
-private fun ComposeContentTestRule.captureAuto(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
+private fun ComposeContentTestRule.captureAuto(
+    name: String,
+    fontScale: Float = 1f,
+    darkTheme: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     mainClock.autoAdvance = false
     setContent {
         val density = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-            SonataTheme {
-                Box(Modifier.fillMaxSize().background(SonataPaper)) { content() }
+            SonataTheme(darkTheme = darkTheme) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                // The app's Surface supplies the content color; mirror it for dark only so light baselines stay put.
+                if (darkTheme) {
+                    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) { content() }
+                } else {
+                    content()
+                }
+            }
             }
         }
     }
@@ -127,6 +140,14 @@ class AutoCollectionScreenshotTest {
     @Test
     fun lists_autoSection_withPlaylists() = composeRule.captureAuto(
         "lists_auto_section_with_playlists",
+        content = listsScreen(PlaylistsUiState.Loaded(autoSamplePlaylists)),
+    )
+
+    // i125-b: the Lists page in dark (the Lists board's dark variant).
+    @Test
+    fun lists_autoSection_withPlaylists_dark() = composeRule.captureAuto(
+        "lists_auto_section_with_playlists_dark",
+        darkTheme = true,
         content = listsScreen(PlaylistsUiState.Loaded(autoSamplePlaylists)),
     )
 

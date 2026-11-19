@@ -60,11 +60,16 @@ data class BackupSettings(
     val minRating: Int?,
     val minDurationSeconds: Int?,
     val excludedFolders: List<String>,
+    /**
+     * The Theme choice (i125-b), stored `ThemeMode` name. Optional in the file: a file without the field reads as
+     * null, which restores as untouched like every other null field.
+     */
+    val themeMode: String? = null,
 ) {
     /** True when the file carried no settings at all (nothing to restore). */
     fun isEmpty(): Boolean = sortOrder == null && sortDirection == null && replayGainMode == null &&
         smartShuffleSimilarity == null && autoPlayOnHeadset == null && favoritesOnly == null &&
-        minRating == null && minDurationSeconds == null && excludedFolders.isEmpty()
+        minRating == null && minDurationSeconds == null && excludedFolders.isEmpty() && themeMode == null
 }
 
 data class BackupData(

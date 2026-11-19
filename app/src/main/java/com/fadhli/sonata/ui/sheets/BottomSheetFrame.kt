@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.ui.common.tornBarPath
-import com.fadhli.sonata.ui.theme.SonataInk
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 
 /** Height of the sheet's torn top edge (peak to valley); the content starts below it. */
 private val TORN_EDGE_AMPLITUDE = 6.dp
@@ -50,7 +50,7 @@ fun BottomSheetFrame(
         containerColor = Color.Transparent,
         shape = RectangleShape,
         tonalElevation = 0.dp,
-        scrimColor = SonataInk.copy(alpha = SCRIM_ALPHA),
+        scrimColor = LocalSonataExtraColors.current.scrim,
         dragHandle = null,
         // No inset padding around the surface: the paper runs behind the navigation bar and the column
         // below pads its own content clear of it.
@@ -62,7 +62,8 @@ fun BottomSheetFrame(
 
 @Composable
 private fun TornSheetSurface(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val paper = MaterialTheme.colorScheme.background
+    // Sheets sit one step up from the ground: the raised tone (paper in light, paper-2 in dark).
+    val paper = LocalSonataExtraColors.current.raised
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -83,5 +84,3 @@ private fun TornSheetSurface(modifier: Modifier, content: @Composable ColumnScop
     )
 }
 
-/** The scrim: `ink` at 45% behind the sheet. */
-internal const val SCRIM_ALPHA = 0.45f

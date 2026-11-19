@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
+import com.fadhli.sonata.data.prefs.ThemeMode
 
 /**
  * [SettingsViewModel]: About from the version provider, Library track count live from the repository (i15-a), the
@@ -211,6 +212,7 @@ class SettingsViewModelTest {
         every { replayGainMode } returns replayGain
         every { autoPlayOnHeadset } returns autoPlay
         every { smartShuffleSimilarity } returns similarity
+        every { themeMode } returns MutableStateFlow(ThemeMode.LIGHT)
         every { onlineSourcesEnabled } returns onlineSources
         every { onlineWifiOnly } returns onlineWifi
         every { onlineExplainerShown } returns onlineExplainer
@@ -358,6 +360,7 @@ class SettingsViewModelTest {
             every { replayGainMode } returns MutableSharedFlow()
             every { autoPlayOnHeadset } returns MutableStateFlow(false)
             every { smartShuffleSimilarity } returns MutableStateFlow(SmartShuffleSimilarity.BALANCED)
+            every { themeMode } returns MutableStateFlow(ThemeMode.LIGHT)
             every { onlineSourcesEnabled } returns MutableStateFlow(false)
             every { onlineWifiOnly } returns MutableStateFlow(true)
             every { onlineExplainerShown } returns MutableStateFlow(false)
@@ -511,6 +514,7 @@ class SettingsViewModelTest {
             every { replayGainMode } returns MutableStateFlow(ReplayGainMode.TRACK)
             every { autoPlayOnHeadset } returns MutableSharedFlow()
             every { smartShuffleSimilarity } returns MutableStateFlow(SmartShuffleSimilarity.BALANCED)
+            every { themeMode } returns MutableStateFlow(ThemeMode.LIGHT)
             every { onlineSourcesEnabled } returns MutableStateFlow(false)
             every { onlineWifiOnly } returns MutableStateFlow(true)
             every { onlineExplainerShown } returns MutableStateFlow(false)
@@ -634,6 +638,7 @@ class SettingsViewModelTest {
             every { replayGainMode } returns MutableStateFlow(ReplayGainMode.TRACK)
             every { autoPlayOnHeadset } returns MutableStateFlow(false)
             every { smartShuffleSimilarity } returns MutableSharedFlow()
+            every { themeMode } returns MutableStateFlow(ThemeMode.LIGHT)
             every { onlineSourcesEnabled } returns MutableStateFlow(false)
             every { onlineWifiOnly } returns MutableStateFlow(true)
             every { onlineExplainerShown } returns MutableStateFlow(false)

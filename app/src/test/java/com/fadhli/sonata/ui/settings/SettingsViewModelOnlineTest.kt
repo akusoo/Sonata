@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
+import com.fadhli.sonata.data.prefs.ThemeMode
 
 /**
  * [SettingsViewModel]'s Online sources actions (i116-b): the one-time explainer before the first turn-on, the switch
@@ -59,6 +60,7 @@ class SettingsViewModelOnlineTest {
         every { replayGainMode } returns MutableStateFlow(ReplayGainMode.TRACK)
         every { autoPlayOnHeadset } returns MutableStateFlow(false)
         every { smartShuffleSimilarity } returns MutableStateFlow(SmartShuffleSimilarity.BALANCED)
+        every { themeMode } returns MutableStateFlow(ThemeMode.LIGHT)
         every { onlineSourcesEnabled } returns onlineSources
         every { onlineWifiOnly } returns onlineWifi
         every { onlineExplainerShown } returns onlineExplainer

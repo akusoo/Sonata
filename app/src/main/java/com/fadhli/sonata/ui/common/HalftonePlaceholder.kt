@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.roundToInt
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 
 /**
  * The one no-art placeholder for every art tile: constant-size ink dots
@@ -57,7 +58,7 @@ internal fun HalftonePlaceholder(
     modifier: Modifier = Modifier,
     dotColor: Color = Color.Unspecified,
 ) {
-    val paper = MaterialTheme.colorScheme.surfaceVariant
+    val paper = LocalSonataExtraColors.current.paper2
     val dots = if (dotColor.isSpecified) dotColor else MaterialTheme.colorScheme.onBackground
     Box(
         modifier = modifier.drawWithCache {

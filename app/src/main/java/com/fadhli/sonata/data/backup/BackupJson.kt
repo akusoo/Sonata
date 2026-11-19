@@ -125,6 +125,7 @@ object BackupJson {
         .put("minRating", minRating ?: JSONObject.NULL)
         .put("minDurationSeconds", minDurationSeconds ?: JSONObject.NULL)
         .put("excludedFolders", array(excludedFolders) { it })
+        .put("themeMode", themeMode ?: JSONObject.NULL)
 
     private fun JSONObject.toSettings() = BackupSettings(
         sortOrder = stringOrNull("sortOrder"),
@@ -136,6 +137,8 @@ object BackupJson {
         minRating = if (isNull("minRating")) null else getInt("minRating"),
         minDurationSeconds = if (isNull("minDurationSeconds")) null else getInt("minDurationSeconds"),
         excludedFolders = strings("excludedFolders"),
+        // Absent in backups written before i125-b: optString-style null keeps the setting untouched.
+        themeMode = if (has("themeMode")) stringOrNull("themeMode") else null,
     )
 
     private fun JSONObject.stringOrNull(key: String): String? = if (isNull(key)) null else getString(key)

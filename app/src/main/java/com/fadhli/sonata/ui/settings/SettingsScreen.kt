@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
+import com.fadhli.sonata.data.prefs.ThemeMode
 import com.fadhli.sonata.playback.ReplayGainMode
 import com.fadhli.sonata.playback.SmartShuffleSimilarity
 import com.fadhli.sonata.ui.common.LedgerRow
@@ -27,9 +28,11 @@ import com.fadhli.sonata.ui.common.showsDividerAfter
 import com.fadhli.sonata.ui.sheets.BracketToggle
 import com.fadhli.sonata.ui.sheets.MinimumLengthSheet
 import com.fadhli.sonata.ui.sheets.SmartShuffleSheet
+import com.fadhli.sonata.ui.sheets.ThemeSheet
 import com.fadhli.sonata.ui.sheets.VolumeNormalizationSheet
 import com.fadhli.sonata.ui.sheets.minimumLengthLabel
 import com.fadhli.sonata.ui.sheets.smartShuffleLabel
+import com.fadhli.sonata.ui.sheets.themeValueLabel
 import com.fadhli.sonata.ui.sheets.volumeNormalizationValueLabel
 import com.fadhli.sonata.ui.theme.SonataData
 import com.fadhli.sonata.ui.theme.SonataTheme
@@ -68,6 +71,7 @@ fun SettingsScreen(
     onMinDurationSelected: (Int) -> Unit = {},
     onExcludedFoldersClick: () -> Unit = {},
     onVolumeNormalizationSelected: (ReplayGainMode) -> Unit = {},
+    onThemeModeSelected: (ThemeMode) -> Unit = {},
     onListeningHistoryClick: () -> Unit = {},
     onHeadsetAutoPlayToggled: () -> Unit = {},
     onSmartShuffleSimilarityChosen: (SmartShuffleSimilarity) -> Unit = {},
@@ -87,6 +91,7 @@ fun SettingsScreen(
     var minimumLengthSheetOpen by rememberSaveable { mutableStateOf(false) }
     var volumeNormalizationSheetOpen by rememberSaveable { mutableStateOf(false) }
     var smartShuffleSheetOpen by rememberSaveable { mutableStateOf(false) }
+    var themeSheetOpen by rememberSaveable { mutableStateOf(false) }
     var clearOnlineDataDialogOpen by rememberSaveable { mutableStateOf(false) }
     val minimumLengthSeconds = state.sections.asSequence()
         .flatMap { it.rows.asSequence() }
@@ -97,6 +102,11 @@ fun SettingsScreen(
         .flatMap { it.rows.asSequence() }
         .filterIsInstance<SettingsRow.VolumeNormalization>()
         .firstOrNull()?.mode ?: ReplayGainMode.TRACK
+    // LIGHT until the preference answers, the same default the ViewModel starts from.
+    val themeMode = state.sections.asSequence()
+        .flatMap { it.rows.asSequence() }
+        .filterIsInstance<SettingsRow.Theme>()
+        .firstOrNull()?.mode ?: ThemeMode.LIGHT
     // BALANCED until the preference answers, the same default the ViewModel starts from.
     val smartShuffleSimilarity = state.sections.asSequence()
         .flatMap { it.rows.asSequence() }
@@ -123,6 +133,7 @@ fun SettingsScreen(
                         onMinimumLength = { minimumLengthSheetOpen = true },
                         onExcludedFolders = onExcludedFoldersClick,
                         onVolumeNormalization = { volumeNormalizationSheetOpen = true },
+                        onTheme = { themeSheetOpen = true },
                         onListeningHistory = onListeningHistoryClick,
                         onHeadsetAutoPlay = onHeadsetAutoPlayToggled,
                         onSmartShuffle = { smartShuffleSheetOpen = true },
@@ -163,6 +174,13 @@ fun SettingsScreen(
             onDismiss = { volumeNormalizationSheetOpen = false },
         )
     }
+    if (themeSheetOpen) {
+        ThemeSheet(
+            selectedMode = themeMode,
+            onSelect = onThemeModeSelected,
+            onDismiss = { themeSheetOpen = false },
+        )
+    }
     if (smartShuffleSheetOpen) {
         SmartShuffleSheet(
             selected = smartShuffleSimilarity,
@@ -183,6 +201,7 @@ private fun SettingsRowItem(
     onMinimumLength: () -> Unit,
     onExcludedFolders: () -> Unit,
     onVolumeNormalization: () -> Unit,
+    onTheme: () -> Unit,
     onListeningHistory: () -> Unit,
     onHeadsetAutoPlay: () -> Unit,
     onSmartShuffle: () -> Unit,
@@ -319,6 +338,31 @@ private fun SettingsRowItem(
             onClick = onEqualizer,
             showDivider = showDivider,
         )
+        is SettingsRow.Theme -> {
+            val value = themeValueLabel(row.mode)
+            LedgerRow(
+                title = stringResource(R.string.settings_label_theme),
+                onClick = onTheme,
+                showDivider = showDivider,
+                // The help line is the second line of the row; it is not part of TalkBack's label.
+                secondaryContent = {
+                    Text(
+                        text = stringResource(R.string.settings_theme_help),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                description = stringResource(R.string.settings_theme_description, value),
+                onClickLabel = stringResource(R.string.settings_theme_action),
+                trailing = {
+                    Text(
+                        text = value,
+                        style = valueStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+        }
         is SettingsRow.VolumeNormalization -> {
             val value = volumeNormalizationValueLabel(row.mode)
             LedgerRow(
@@ -438,6 +482,7 @@ private fun SettingsRow.stableKey(): String = when (this) {
     SettingsRow.RestoreBackup -> "restore-backup"
     SettingsRow.Licenses -> "licenses"
     SettingsRow.Equalizer -> "equalizer"
+    is SettingsRow.Theme -> "theme"
     is SettingsRow.VolumeNormalization -> "volume-normalization"
     is SettingsRow.HeadsetAutoPlay -> "headset-auto-play"
     is SettingsRow.SmartShuffle -> "smart-shuffle"
@@ -449,6 +494,7 @@ private fun SettingsRow.stableKey(): String = when (this) {
 }
 
 private fun SettingsSectionTitle.stringRes(): Int = when (this) {
+    SettingsSectionTitle.APPEARANCE -> R.string.settings_section_appearance
     SettingsSectionTitle.ABOUT -> R.string.settings_section_about
     SettingsSectionTitle.LIBRARY -> R.string.settings_section_library
     SettingsSectionTitle.DATA -> R.string.settings_section_data

@@ -12,8 +12,10 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,6 +49,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.rememberCoroutineScope
@@ -174,6 +177,7 @@ import com.fadhli.sonata.ui.library.SortFilterDraft
 import com.fadhli.sonata.data.library.TrackDetails
 import com.fadhli.sonata.data.library.primaryArtistId
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.data.prefs.ThemeMode
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.fadhli.sonata.ui.playlist.AddToPlaylistSheetContent
@@ -188,6 +192,7 @@ import com.fadhli.sonata.ui.search.SearchScreen
 import com.fadhli.sonata.ui.search.SearchUiState
 import com.fadhli.sonata.ui.search.SearchViewModel
 import com.fadhli.sonata.ui.theme.SonataTheme
+import com.fadhli.sonata.ui.theme.resolveDarkTheme
 
 /**
  * The Concept C header for [route] as a screen's `header` slot, wired to this
@@ -262,10 +267,24 @@ class MainActivity : ComponentActivity() {
         val permission = libraryAudioPermission()
         val requestTracker = SharedPrefsPermissionRequestTracker(applicationContext)
         val app = application as SonataApplication
+        // One small DataStore read before the first frame, so a Dark or System user never sees a light flash. The
+        // Application already warms DataStore's file; this blocks the main thread for a few ms at most.
+        val initialThemeMode = runBlocking { app.preferencesRepository.themeMode.first() }
 
         setContent {
             CompositionLocalProvider(LocalOnlineArtTiles provides app.onlineArtTiles) {
-            SonataTheme {
+            // The Theme setting (i125-b): the stored value is read before setContent (no first-frame flash), then
+            // the live theme follows changes at once.
+            val themeMode by app.preferencesRepository.themeMode
+                .collectAsStateWithLifecycle(initialValue = initialThemeMode)
+            val darkTheme = resolveDarkTheme(themeMode, systemDark = isSystemInDarkTheme())
+            // Re-applied whenever the theme changes, so the status and navigation icons stay readable (dark icons
+            // on light, light icons on dark). No activity recreate.
+            DisposableEffect(darkTheme) {
+                applySystemBarStyle(darkTheme)
+                onDispose {}
+            }
+            SonataTheme(darkTheme = darkTheme) {
                 val viewModel: LibraryPermissionViewModel = viewModel(
                     factory = LibraryPermissionViewModel.Factory(
                         requestTracker = requestTracker,
@@ -741,6 +760,7 @@ class MainActivity : ComponentActivity() {
                                             onLicensesClick = { navController.navigate(ROUTE_LICENSES) { launchSingleTop = true } },
                                             onMinDurationSelected = settingsViewModel::onMinDurationSelected,
                                             onVolumeNormalizationSelected = settingsViewModel::onVolumeNormalizationSelected,
+                                            onThemeModeSelected = settingsViewModel::onThemeModeSelected,
                                             onHeadsetAutoPlayToggled = settingsViewModel::onHeadsetAutoPlayToggled,
                                             onSmartShuffleSimilarityChosen = settingsViewModel::onSmartShuffleSimilarityChosen,
                                             onCopyDeviceInfo = {
@@ -1334,6 +1354,22 @@ class MainActivity : ComponentActivity() {
 
     private fun isPermissionGranted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Edge-to-edge with the system bar icons matching the app theme (i125-b): dark icons on the light theme, light
+     * icons on the dark theme. Calling it again is how the bars follow a theme change.
+     */
+    private fun applySystemBarStyle(darkTheme: Boolean) {
+        val style = if (darkTheme) {
+            SystemBarStyle.dark(scrim = android.graphics.Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(
+                scrim = android.graphics.Color.TRANSPARENT,
+                darkScrim = android.graphics.Color.TRANSPARENT,
+            )
+        }
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    }
 
     private fun openAppSettings() {
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {

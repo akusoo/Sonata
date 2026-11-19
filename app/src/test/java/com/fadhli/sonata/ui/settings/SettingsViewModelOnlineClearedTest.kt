@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
+import com.fadhli.sonata.data.prefs.ThemeMode
 
 /**
  * The one-shot that drives the "Clear online data" snackbar (i116-b): it is emitted once, and only after
@@ -44,6 +45,7 @@ class SettingsViewModelOnlineClearedTest {
         every { replayGainMode } returns MutableStateFlow(ReplayGainMode.TRACK)
         every { autoPlayOnHeadset } returns MutableStateFlow(false)
         every { smartShuffleSimilarity } returns MutableStateFlow(SmartShuffleSimilarity.BALANCED)
+        every { themeMode } returns MutableStateFlow(ThemeMode.LIGHT)
         every { onlineSourcesEnabled } returns MutableStateFlow(false)
         every { onlineWifiOnly } returns MutableStateFlow(true)
         every { onlineExplainerShown } returns MutableStateFlow(false)

@@ -74,7 +74,7 @@ import com.fadhli.sonata.ui.nowplaying.formatDuration
 import com.fadhli.sonata.ui.queue.dragTargetIndex
 import com.fadhli.sonata.ui.theme.ArchivoBlack
 import com.fadhli.sonata.ui.theme.JetBrainsMono
-import com.fadhli.sonata.ui.theme.SonataShock
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 private val TILE_SIZE = 120.dp
@@ -384,14 +384,14 @@ private fun CollageTile(first: Track?, pinned: Boolean) {
         )
         Print(Modifier.offset(x = COLLAGE_BACK_OFFSET_X, y = TILE_TOP))
         if (pinned) {
-            // Decorative accent (SonataShock is rules and fills only), the same strip as the pinned tiles.
+            // Decorative accent (the shock accent is rules and fills only), the same strip as the pinned tiles.
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .offset(x = COLLAGE_BACK_OFFSET_X + (TILE_SIZE - TAPE_WIDTH) / 2, y = TAPE_TILT_HEADROOM)
                     .size(width = TAPE_WIDTH, height = TAPE_HEIGHT)
                     .graphicsLayer { rotationZ = TAPE_ROTATION_DEGREES }
-                    .background(SonataShock.copy(alpha = TAPE_ALPHA)),
+                    .background(LocalSonataExtraColors.current.shock.copy(alpha = TAPE_ALPHA)),
             )
         }
     }

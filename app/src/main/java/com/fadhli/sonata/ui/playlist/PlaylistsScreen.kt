@@ -53,7 +53,7 @@ import com.fadhli.sonata.ui.common.UnderlineTextField
 import com.fadhli.sonata.ui.common.truncateWithEllipsis
 import com.fadhli.sonata.ui.collection.AutoCollection
 import com.fadhli.sonata.ui.collection.AutoCollectionRows
-import com.fadhli.sonata.ui.theme.SonataShock
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 /** Longest playlist name echoed in the delete dialog's body before it is cut with an ellipsis. */
@@ -137,12 +137,12 @@ fun PlaylistsScreen(
                     onNewPlaylistClick = { showCreateDialog = true },
                     onImportClick = onImportClick,
                 )
-                // Decorative accent rule (SonataShock is line/underline use only).
+                // Decorative accent rule (the shock accent is line/underline use only).
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .height(2.dp)
-                        .background(SonataShock),
+                        .background(LocalSonataExtraColors.current.shock),
                 )
                 if (state.playlists.isEmpty()) {
                     // The auto section stays above the empty state: the collections exist without playlists.

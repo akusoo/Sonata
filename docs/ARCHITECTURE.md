@@ -233,9 +233,22 @@ Genre (i54-a): normalized once in `toTrack` (`Track.genre`, via `normalizeGenre`
 
 The in-flight guard and result channel live in `ui/library/LibraryRescanCoordinator` (i15-a), built once in `SonataApplication` on the application scope. Library and Settings both call its `rescan()`, so a second tap from either screen is ignored, one snackbar stream reports the outcome, and a scan started from Settings outlives that screen. Any new rescan entry point should call the coordinator, not `LibraryRescanner` directly.
 
+### Theme and the Theme setting (i125-b, `ui/theme/`, `ui/settings/`)
+
+The app has two palettes, light (the default) and dark, with the same role mapping. `SonataTheme(darkTheme = false, content)` picks the scheme: `lightColorScheme` or `darkColorScheme` (`primary` = accent-strong, `surfaceContainer*` and `surfaceVariant` = paper-2, `inverseSurface` = ink, and so on). `SonataShock` (the accent) is in no Material role.
+
+Colors with no Material role go through `SonataExtraColors`, a data class of the active theme's decorative tones (`shock`, `paper2`, `raised`, `rule`, `ruleSoft`, `scrim`, `playDisc`, `playGlyph`, `onAccent`), provided by `SonataTheme` through `LocalSonataExtraColors`. Read it in a composable as `LocalSonataExtraColors.current.shock`; hoist the value out of `drawBehind`/`Canvas` lambdas, which are not composable. Do not import the light `Sonata*` constants in a composable: the dark theme would keep the light tone. The constants stay for the theme itself and for previews. Text never uses `shock`; text and icons use `colorScheme` roles (`primary`, `onSurface`, `onSurfaceVariant`).
+
+- Halftone covers are drawn on `LocalSonataExtraColors.current.paper2` (the active paper-2), so they do not vanish in dark. Album art itself is never themed.
+- Sheets and dialogs sit on `raised` (the ground in light, paper-2 in dark).
+- `MainActivity` collects `PreferencesRepository.themeMode` (`collectAsStateWithLifecycle`, seeded with a value read once before `setContent`, so there is no light first frame) and passes `resolveDarkTheme(mode, isSystemInDarkTheme())` to `SonataTheme`. Switching recomposes; there is no activity recreate. The activity declares `android:configChanges="uiMode"` so that SYSTEM following the phone's dark setting does not recreate it either. A `DisposableEffect` re-applies `enableEdgeToEdge` with a matching `SystemBarStyle` (dark icons on light, light icons on dark) whenever the resolved value changes.
+- Dynamic color (Material You wallpaper colors) stays off.
+
 ### Settings (i15-a, `ui/settings/`)
 
 Settings is a `ScreenHeader.Back` route (`ROUTE_SETTINGS`) reached from the "settings" link at the top-right of the Library and Lists headers (`NavHeader`'s `onSettingsClick`; Search has none). Its content is pure: `buildSettingsSections(version, trackCount)` returns an ordered `List<SettingsSection>`, and `SettingsScreen` draws whatever it is given. A new section (Equalizer, Backup, Crash log) is one more entry in that builder, with no screen change. `SettingsViewModel` takes a `VersionProvider` (production: `PackageVersionProvider`, which reads `PackageManager` at runtime) and `MediaLibraryRepository.tracks()`; the track count starts as the null loading placeholder, not 0.
+
+The Appearance section comes first (i125-b): one `SettingsRow.Theme(mode)` row (Light, Dark, System) with the help line "System follows the phone's dark theme. Album art never changes." under it. Tapping it opens `ui/sheets/ThemeSheet` (the same `OptionRow` choice as the normalization sheet), whose choice calls `SettingsViewModel.onThemeModeSelected`, which saves the mode; the row follows the store's flow.
 
 The Audio section is always present (i49-b): its first row is `SettingsRow.VolumeNormalization(mode)` (ReplayGain off / track / album from `PreferencesRepository.replayGainMode`, TRACK until the store answers), then the system equalizer row only when a panel exists. The row's value is the trailing short label; tapping it opens `ui/sheets/VolumeNormalizationSheet` (a `BottomSheetFrame` with `OptionRow` choices, the same pattern as the minimum-length sheet, no `DropdownMenu`). Choosing a mode calls `SettingsViewModel.onVolumeNormalizationSelected`, which writes the store; the row follows the store's flow, not the tap.
 
@@ -308,7 +321,7 @@ com.fadhli.sonata/
   MainActivity.kt
   diagnostics/      # device-info text (formatDeviceBlock shared with the crash report), Build.* provider
   ui/
-    theme/          # SonataTheme, color/type — fixed Concept C light theme, no dynamic color (dark palette constants exist, wired in i125-b). Type: Archivo for UI text, JetBrains Mono only for data via the top-level `SonataData` TextStyle (tabular figures); use it for times, counts, dates, sizes, paths, version
+    theme/          # SonataTheme(darkTheme), color/type — Concept C light and dark palettes (Theme setting), no dynamic color, decorative colors via SonataExtraColors. Type: Archivo for UI text, JetBrains Mono only for data via the top-level `SonataData` TextStyle (tabular figures); use it for times, counts, dates, sizes, paths, version
     permission/      # runtime READ_MEDIA_AUDIO/READ_EXTERNAL_STORAGE gate
     common/          # shared composables: screen headers, search field, art tiles, dialogs
     navigation/      # route constants, header/tab decisions (pure, tested), RouteHeader
@@ -383,10 +396,12 @@ need enterprise modularization.
   non-null column) needs its own review: it can take Room's table-rebuild
   path, where `ON DELETE CASCADE` on `playlist_tracks` is the danger.
 - **Preferences** (sort order, favorites-only filter, last-played queue/
-  position/shuffle/repeat state) live in Jetpack DataStore
-  (`androidx.datastore.preferences`). No theme toggle exists to persist —
-  Concept C is a fixed light theme (see `ui/theme/`'s module comment), so
-  there's nothing there for this layer to store.
+  position/shuffle/repeat state, and the Theme choice) live in Jetpack DataStore
+  (`androidx.datastore.preferences`). The Theme choice is `ThemeMode`
+  (LIGHT, DARK, SYSTEM) under `PreferencesRepository.themeMode`, stored by enum
+  name, default LIGHT; an unknown stored value reads as LIGHT (i125-b). It is
+  in the backup as an optional field (`BackupFormat.themeMode`), so a backup
+  from before the setting still imports, as LIGHT.
 
 - **M3U playlists** (`data/m3u/`): pure-Kotlin parser, writer and matcher (plus `M3uImporter` / `M3uExporter` use cases); entries are matched by path suffix, then `#EXTINF` artist + title, against `allTracks()` (unfiltered), never `tracks()`. Playlists keep only MediaStore track ids in Room, so no schema change.
 

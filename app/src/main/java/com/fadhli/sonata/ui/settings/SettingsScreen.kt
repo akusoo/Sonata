@@ -35,6 +35,7 @@ import com.fadhli.sonata.ui.sheets.minimumLengthLabel
 import com.fadhli.sonata.ui.sheets.smartShuffleLabel
 import com.fadhli.sonata.ui.sheets.volumeNormalizationValueLabel
 import com.fadhli.sonata.ui.theme.JetBrainsMono
+import com.fadhli.sonata.ui.theme.SonataData
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 /**
@@ -196,7 +197,7 @@ private fun SettingsRowItem(
     onOnlineWifiOnly: () -> Unit,
     onClearOnlineData: () -> Unit,
 ) {
-    val valueStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    val valueStyle = SonataData
     when (row) {
         is SettingsRow.OnlineSources -> {
             val value = stringResource(if (row.enabled) R.string.settings_value_on else R.string.settings_value_off)

@@ -36,6 +36,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
+import com.fadhli.sonata.ui.theme.SonataData
 import com.fadhli.sonata.data.model.Album
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.common.AlbumArt
@@ -134,7 +135,7 @@ fun AlbumDetailScreen(
                                 if (track.id in state.favoriteTrackIds) FavoriteMark()
                                 Text(
                                     text = formatDuration(track.durationMs),
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = SonataData,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }

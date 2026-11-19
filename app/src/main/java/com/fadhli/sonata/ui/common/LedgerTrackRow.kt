@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
+import com.fadhli.sonata.ui.theme.SonataData
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.icons.SonataIcons
 import java.util.Locale
@@ -58,7 +59,7 @@ fun LedgerTrackRow(
                 if (isFavorite) FavoriteMark()
                 Text(
                     text = formatDuration(track.durationMs),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = SonataData,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 TrackOverflowButton(title = track.title, onClick = onOverflowClick)

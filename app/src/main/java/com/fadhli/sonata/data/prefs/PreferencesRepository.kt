@@ -148,18 +148,6 @@ class PreferencesRepository(
         dataStore.edit { preferences -> preferences[KEY_SMART_SHUFFLE_SIMILARITY] = level.name }
     }
 
-    /**
-     * The Theme choice (i125-b); [ThemeMode.LIGHT] until changed, and for any unknown stored value.
-     *
-     * CONTRACT (test-writer stub, i125-b): a getter, not a property initializer, so the rest of the class still
-     * constructs and the other tests keep running. The implementer replaces it with the DataStore-backed flow.
-     */
-    val themeMode: Flow<ThemeMode>
-        get() = TODO("i125-b: themeMode is not implemented yet")
-
-    /** CONTRACT (test-writer stub, i125-b): saves the Theme choice. The implementer fills it in. */
-    suspend fun setThemeMode(mode: ThemeMode): Unit = TODO("i125-b: setThemeMode is not implemented yet")
-
     /** Whether a headset (wired, USB or Bluetooth) connecting resumes the queue (i51-a), false until set. */
     val autoPlayOnHeadset: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[KEY_AUTO_PLAY_ON_HEADSET] ?: false
@@ -190,6 +178,17 @@ class PreferencesRepository(
         dataStore.edit { it[KEY_ONLINE_EXPLAINER_SHOWN] = shown }
     }
 
+    /** The Theme choice (i125-b); [ThemeMode.LIGHT] until changed, and for any unknown stored value. */
+    val themeMode: Flow<ThemeMode> = dataStore.data.map { preferences ->
+        preferences[KEY_THEME_MODE]
+            ?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
+            ?: ThemeMode.LIGHT
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        dataStore.edit { it[KEY_THEME_MODE] = mode.name }
+    }
+
     /** The user-chosen settings a backup carries (i99); queue and last position are deliberately not included. */
     override suspend fun snapshot(): BackupSettings {
         val preferences = dataStore.data.first()
@@ -203,6 +202,7 @@ class PreferencesRepository(
             minRating = preferences[KEY_MIN_RATING]?.takeIf { it in 1..5 },
             minDurationSeconds = preferences[KEY_MIN_DURATION_SECONDS] ?: DEFAULT_MIN_DURATION_SECONDS,
             excludedFolders = (preferences[KEY_EXCLUDED_FOLDERS] ?: emptySet()).sorted(),
+            themeMode = themeMode.first().name,
         )
     }
 
@@ -233,6 +233,8 @@ class PreferencesRepository(
                 in 1..5 -> preferences[KEY_MIN_RATING] = minRating
             }
             settings.minDurationSeconds?.takeIf { it >= 0 }?.let { preferences[KEY_MIN_DURATION_SECONDS] = it }
+            settings.themeMode?.let { name -> runCatching { ThemeMode.valueOf(name) }.getOrNull() }
+                ?.let { preferences[KEY_THEME_MODE] = it.name }
             preferences[KEY_EXCLUDED_FOLDERS] = settings.excludedFolders.toSet()
         }
     }
@@ -304,6 +306,7 @@ data class LastPlayedState(
 private val KEY_SORT_ORDER = stringPreferencesKey("sort_order")
 // internal (not private) so PreferencesRepositoryTest can write an unknown raw value under it.
 internal val KEY_SORT_DIRECTION = stringPreferencesKey("sort_direction")
+private val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
 private val KEY_REPLAY_GAIN_MODE = stringPreferencesKey("replay_gain_mode")
 // i67-b: smart shuffle "how similar", stored as the enum name, absent means BALANCED.
 private val KEY_SMART_SHUFFLE_SIMILARITY = stringPreferencesKey("smart_shuffle_similarity")

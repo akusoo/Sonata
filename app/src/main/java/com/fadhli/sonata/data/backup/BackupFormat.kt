@@ -69,7 +69,7 @@ data class BackupSettings(
     /** True when the file carried no settings at all (nothing to restore). */
     fun isEmpty(): Boolean = sortOrder == null && sortDirection == null && replayGainMode == null &&
         smartShuffleSimilarity == null && autoPlayOnHeadset == null && favoritesOnly == null &&
-        minRating == null && minDurationSeconds == null && excludedFolders.isEmpty()
+        minRating == null && minDurationSeconds == null && excludedFolders.isEmpty() && themeMode == null
 }
 
 data class BackupData(

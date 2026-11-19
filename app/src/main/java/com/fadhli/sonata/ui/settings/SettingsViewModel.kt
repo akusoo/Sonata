@@ -156,6 +156,11 @@ class SettingsViewModel(
         )
     }
 
+    /** Saves the Theme chosen in Settings > Appearance (i125-b); the live theme follows the stored value. */
+    fun onThemeModeSelected(mode: ThemeMode) {
+        viewModelScope.launch { preferencesRepository.setThemeMode(mode) }
+    }
+
     /** Saves the ReplayGain mode chosen in the volume normalization sheet (i49-b). */
     fun onVolumeNormalizationSelected(mode: ReplayGainMode) {
         viewModelScope.launch { preferencesRepository.setReplayGainMode(mode) }
@@ -188,13 +193,6 @@ class SettingsViewModel(
     fun onSmartShuffleSimilarityChosen(level: SmartShuffleSimilarity) {
         viewModelScope.launch { preferencesRepository.setSmartShuffleSimilarity(level) }
     }
-
-    /**
-     * Saves the Theme choice (i125-b) from Settings > Appearance. The app's theme follows the stored value at once.
-     *
-     * CONTRACT (test-writer stub, i125-b): not implemented yet; the implementer fills it in.
-     */
-    fun onThemeModeSelected(mode: ThemeMode): Unit = TODO("i125-b: onThemeModeSelected is not implemented yet")
 
     /** Saves the minimum track length (seconds, 0 = off) chosen in the minimum-length sheet. */
     fun onMinDurationSelected(seconds: Int) {

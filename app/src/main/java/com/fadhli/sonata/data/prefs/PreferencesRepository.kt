@@ -148,6 +148,18 @@ class PreferencesRepository(
         dataStore.edit { preferences -> preferences[KEY_SMART_SHUFFLE_SIMILARITY] = level.name }
     }
 
+    /**
+     * The Theme choice (i125-b); [ThemeMode.LIGHT] until changed, and for any unknown stored value.
+     *
+     * CONTRACT (test-writer stub, i125-b): a getter, not a property initializer, so the rest of the class still
+     * constructs and the other tests keep running. The implementer replaces it with the DataStore-backed flow.
+     */
+    val themeMode: Flow<ThemeMode>
+        get() = TODO("i125-b: themeMode is not implemented yet")
+
+    /** CONTRACT (test-writer stub, i125-b): saves the Theme choice. The implementer fills it in. */
+    suspend fun setThemeMode(mode: ThemeMode): Unit = TODO("i125-b: setThemeMode is not implemented yet")
+
     /** Whether a headset (wired, USB or Bluetooth) connecting resumes the queue (i51-a), false until set. */
     val autoPlayOnHeadset: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[KEY_AUTO_PLAY_ON_HEADSET] ?: false

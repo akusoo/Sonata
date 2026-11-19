@@ -1069,6 +1069,7 @@ class PreferencesRepositoryTest {
         repository.setReplayGainMode(ReplayGainMode.ALBUM)
         repository.setSmartShuffleSimilarity(SmartShuffleSimilarity.FREE)
         repository.setAutoPlayOnHeadset(true)
+        repository.setThemeMode(ThemeMode.DARK)
         repository.setMinDurationSeconds(45)
         repository.addExcludedFolder("Podcasts/")
         repository.addExcludedFolder("Music/Recordings/")
@@ -1097,6 +1098,7 @@ class PreferencesRepositoryTest {
                 minRating = null,
                 minDurationSeconds = 30,
                 excludedFolders = emptyList(),
+                themeMode = "LIGHT",
             ),
         )
     }
@@ -1120,6 +1122,7 @@ class PreferencesRepositoryTest {
         assertThat(target.minRating.first()).isEqualTo(3)
         assertThat(target.minDurationSeconds.first()).isEqualTo(45)
         assertThat(target.excludedFolders.first()).containsExactly("Music/Recordings/", "Podcasts/")
+        assertThat(target.themeMode.first()).isEqualTo(ThemeMode.DARK)
     }
 
     @Test
@@ -1316,6 +1319,83 @@ class PreferencesRepositoryTest {
             ),
         )
         assertThat(repository.excludedFolders.first()).isEmpty()
+    }
+
+    // --- themeMode (i125-b): LIGHT (default), DARK or SYSTEM, stored by name ---
+
+    @Test
+    fun `themeMode emits LIGHT before anything is saved`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.themeMode.test {
+            assertThat(awaitItem()).isEqualTo(ThemeMode.LIGHT)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `themeMode round-trips DARK and SYSTEM and back to LIGHT`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+
+        repository.themeMode.test {
+            assertThat(awaitItem()).isEqualTo(ThemeMode.LIGHT)
+
+            repository.setThemeMode(ThemeMode.DARK)
+            assertThat(awaitItem()).isEqualTo(ThemeMode.DARK)
+
+            repository.setThemeMode(ThemeMode.SYSTEM)
+            assertThat(awaitItem()).isEqualTo(ThemeMode.SYSTEM)
+
+            repository.setThemeMode(ThemeMode.LIGHT)
+            assertThat(awaitItem()).isEqualTo(ThemeMode.LIGHT)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a chosen themeMode is still there for a new repository over the same store`() = runTest {
+        val dataStore = createTestDataStore()
+        PreferencesRepository(dataStore).setThemeMode(ThemeMode.SYSTEM)
+
+        PreferencesRepository(dataStore).themeMode.test {
+            assertThat(awaitItem()).isEqualTo(ThemeMode.SYSTEM)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `themeMode reads a value stored under the theme_mode key as its enum name`() = runTest {
+        val dataStore = createTestDataStore()
+        dataStore.edit { preferences ->
+            preferences[stringPreferencesKey("theme_mode")] = "DARK"
+        }
+
+        PreferencesRepository(dataStore).themeMode.test {
+            assertThat(awaitItem()).isEqualTo(ThemeMode.DARK)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `themeMode falls back to LIGHT for an unknown stored value`() = runTest {
+        val dataStore = createTestDataStore()
+        dataStore.edit { preferences ->
+            preferences[stringPreferencesKey("theme_mode")] = "MIDNIGHT_UNKNOWN"
+        }
+
+        PreferencesRepository(dataStore).themeMode.test {
+            assertThat(awaitItem()).isEqualTo(ThemeMode.LIGHT)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `snapshot carries the chosen theme by its enum name`() = runTest {
+        val repository = PreferencesRepository(createTestDataStore())
+        repository.setThemeMode(ThemeMode.DARK)
+
+        assertThat(repository.snapshot().themeMode).isEqualTo("DARK")
     }
 
     // --- Helper ---

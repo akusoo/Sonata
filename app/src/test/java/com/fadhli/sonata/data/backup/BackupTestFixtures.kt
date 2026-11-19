@@ -65,6 +65,7 @@ internal fun fullSettings(): BackupSettings = BackupSettings(
     minRating = 3,
     minDurationSeconds = 45,
     excludedFolders = listOf("Music/Recordings/", "Podcasts/"),
+    themeMode = "DARK",
 )
 
 /** A settings block with every field absent (what a fresh install snapshots to). */

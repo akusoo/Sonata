@@ -241,7 +241,7 @@ Colors with no Material role go through `SonataExtraColors`, a data class of the
 
 - Halftone covers are drawn on `LocalSonataExtraColors.current.paper2` (the active paper-2), so they do not vanish in dark. Album art itself is never themed.
 - Sheets and dialogs sit on `raised` (the ground in light, paper-2 in dark).
-- `MainActivity` collects `PreferencesRepository.themeMode` (`collectAsStateWithLifecycle`, initial LIGHT until the store answers) and passes `resolveDarkTheme(mode, isSystemInDarkTheme())` to `SonataTheme`. Switching recomposes; there is no activity recreate. The activity declares `android:configChanges="uiMode"` so that SYSTEM following the phone's dark setting does not recreate it either. A `DisposableEffect` re-applies `enableEdgeToEdge` with a matching `SystemBarStyle` (dark icons on light, light icons on dark) whenever the resolved value changes.
+- `MainActivity` collects `PreferencesRepository.themeMode` (`collectAsStateWithLifecycle`, seeded with a value read once before `setContent`, so there is no light first frame) and passes `resolveDarkTheme(mode, isSystemInDarkTheme())` to `SonataTheme`. Switching recomposes; there is no activity recreate. The activity declares `android:configChanges="uiMode"` so that SYSTEM following the phone's dark setting does not recreate it either. A `DisposableEffect` re-applies `enableEdgeToEdge` with a matching `SystemBarStyle` (dark icons on light, light icons on dark) whenever the resolved value changes.
 - Dynamic color (Material You wallpaper colors) stays off.
 
 ### Settings (i15-a, `ui/settings/`)

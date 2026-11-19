@@ -49,6 +49,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.rememberCoroutineScope
@@ -266,13 +267,16 @@ class MainActivity : ComponentActivity() {
         val permission = libraryAudioPermission()
         val requestTracker = SharedPrefsPermissionRequestTracker(applicationContext)
         val app = application as SonataApplication
+        // One small DataStore read before the first frame, so a Dark or System user never sees a light flash. The
+        // Application already warms DataStore's file; this blocks the main thread for a few ms at most.
+        val initialThemeMode = runBlocking { app.preferencesRepository.themeMode.first() }
 
         setContent {
             CompositionLocalProvider(LocalOnlineArtTiles provides app.onlineArtTiles) {
-            // The Theme setting (i125-b): LIGHT until the stored value arrives (a DataStore read, so the first frame
-            // can be light for an instant on a phone set to Dark or System), then the live theme follows it at once.
+            // The Theme setting (i125-b): the stored value is read before setContent (no first-frame flash), then
+            // the live theme follows changes at once.
             val themeMode by app.preferencesRepository.themeMode
-                .collectAsStateWithLifecycle(initialValue = ThemeMode.LIGHT)
+                .collectAsStateWithLifecycle(initialValue = initialThemeMode)
             val darkTheme = resolveDarkTheme(themeMode, systemDark = isSystemInDarkTheme())
             // Re-applied whenever the theme changes, so the status and navigation icons stay readable (dark icons
             // on light, light icons on dark). No activity recreate.

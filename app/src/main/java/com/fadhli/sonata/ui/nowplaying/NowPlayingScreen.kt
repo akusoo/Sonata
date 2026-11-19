@@ -91,6 +91,7 @@ import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
 import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.theme.ArchivoBlack
 import com.fadhli.sonata.ui.theme.JetBrainsMono
+import com.fadhli.sonata.ui.theme.SonataData
 import com.fadhli.sonata.ui.theme.SonataInk
 import com.fadhli.sonata.ui.theme.SonataInkSoft
 import com.fadhli.sonata.ui.theme.SonataPaper
@@ -635,11 +636,7 @@ private val LinkStyle = TextStyle(
     fontSize = 16.5.sp,
 )
 
-private val TimeLabelStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 13.sp,
-)
+private val TimeLabelStyle = SonataData
 
 /** Size of the play/pause circle; it is the whole touch target. */
 private val PLAY_PAUSE_SIZE = 62.dp

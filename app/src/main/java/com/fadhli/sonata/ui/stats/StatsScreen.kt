@@ -57,6 +57,7 @@ import com.fadhli.sonata.ui.common.showsDividerAfter
 import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.theme.ArchivoBlack
 import com.fadhli.sonata.ui.theme.JetBrainsMono
+import com.fadhli.sonata.ui.theme.SonataData
 import com.fadhli.sonata.ui.theme.SonataShock
 import com.fadhli.sonata.ui.theme.SonataTheme
 import java.time.LocalDate
@@ -89,11 +90,7 @@ private val ValueStyle = TextStyle(
     fontSize = 13.sp,
 )
 
-private val PlaysStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Normal,
-    fontSize = 13.sp,
-)
+private val PlaysStyle = SonataData
 
 /** The range links: the Library sub-tab style (mono bold, ink underline when selected). */
 private val RangeLinkStyle = TextStyle(

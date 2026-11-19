@@ -308,7 +308,7 @@ com.fadhli.sonata/
   MainActivity.kt
   diagnostics/      # device-info text (formatDeviceBlock shared with the crash report), Build.* provider
   ui/
-    theme/          # SonataTheme, color/type — fixed Concept C light theme, no dynamic color
+    theme/          # SonataTheme, color/type — fixed Concept C light theme, no dynamic color (dark palette constants exist, wired in i125-b). Type: Archivo for UI text, JetBrains Mono only for data via the top-level `SonataData` TextStyle (tabular figures); use it for times, counts, dates, sizes, paths, version
     permission/      # runtime READ_MEDIA_AUDIO/READ_EXTERNAL_STORAGE gate
     common/          # shared composables: screen headers, search field, art tiles, dialogs
     navigation/      # route constants, header/tab decisions (pure, tested), RouteHeader

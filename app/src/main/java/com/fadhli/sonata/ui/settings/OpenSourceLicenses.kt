@@ -107,6 +107,12 @@ object OpenSourceLicenses {
             licenseKey = "ofl_1_1",
         ),
         LicenseEntry(
+            name = "Archivo",
+            covers = emptyList(),
+            licenseName = OFL_1_1,
+            licenseKey = "ofl_1_1",
+        ),
+        LicenseEntry(
             name = "JetBrains Mono",
             covers = emptyList(),
             licenseName = OFL_1_1,

@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.fadhli.sonata.R
+import com.fadhli.sonata.ui.theme.SonataData
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.EmptyState
@@ -239,7 +240,7 @@ private fun TrackList(
                     trailing = {
                         Text(
                             text = formatDuration(track.durationMs),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = SonataData,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },

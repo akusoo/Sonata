@@ -37,6 +37,7 @@ import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.sheets.BracketToggle
 import com.fadhli.sonata.ui.sheets.dashedDividerBelow
 import com.fadhli.sonata.ui.theme.JetBrainsMono
+import com.fadhli.sonata.ui.theme.SonataData
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 /** The minimum touch target of a folder row (Concept C: 48dp). */
@@ -131,7 +132,7 @@ private fun ExcludedFolderRowItem(
             )
             Text(
                 text = count,
-                style = MaterialTheme.typography.bodySmall,
+                style = SonataData,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )

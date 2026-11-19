@@ -28,6 +28,7 @@ import com.fadhli.sonata.ui.common.StartEllipsisText
 import com.fadhli.sonata.ui.common.showsDividerAfter
 import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.theme.JetBrainsMono
+import com.fadhli.sonata.ui.theme.SonataData
 
 private val FolderNameStyle = TextStyle(
     fontFamily = JetBrainsMono,
@@ -35,11 +36,7 @@ private val FolderNameStyle = TextStyle(
     fontSize = 14.sp,
 )
 
-private val FolderPathStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Normal,
-    fontSize = 10.5.sp,
-)
+private val FolderPathStyle = SonataData
 
 /**
  * The Folders tab (i54-b): a flat list, one ledger row per folder that directly holds songs. The title is the

@@ -1,6 +1,7 @@
 package com.fadhli.sonata.ui.settings
 
 import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
+import com.fadhli.sonata.data.prefs.ThemeMode
 import com.fadhli.sonata.playback.ReplayGainMode
 import com.fadhli.sonata.playback.SmartShuffleSimilarity
 
@@ -10,7 +11,7 @@ import com.fadhli.sonata.playback.SmartShuffleSimilarity
  */
 
 /** Section titles; the composable maps each to a string resource. */
-enum class SettingsSectionTitle { ABOUT, LIBRARY, DATA, ONLINE, AUDIO, LICENSES }
+enum class SettingsSectionTitle { APPEARANCE, ABOUT, LIBRARY, DATA, ONLINE, AUDIO, LICENSES }
 
 /** Labels of the read-only About rows; the composable maps each to a string resource. */
 enum class SettingsLabel { APP_NAME, VERSION_NAME, VERSION_CODE }
@@ -28,6 +29,12 @@ sealed interface SettingsRow {
 
     /** Action row (i98): copies the device-info text (version, phone, Android, a few settings) to the clipboard. */
     data object CopyDeviceInfo : SettingsRow
+
+    /**
+     * Value row (i125-b): the Theme choice ([mode] = LIGHT, DARK or SYSTEM). Opens the Theme sheet. The first row of
+     * the Appearance section; its help line is drawn under it by the screen.
+     */
+    data class Theme(val mode: ThemeMode) : SettingsRow
 
     /** Action row: rescan the library (same action as the Library screen's rescan, i14). */
     data object Rescan : SettingsRow
@@ -124,7 +131,14 @@ fun buildSettingsSections(
     onlineSourcesEnabled: Boolean = false,
     /** The saved Wi-Fi only switch (i116-b); on until the preference answers. */
     onlineWifiOnly: Boolean = true,
+    /** The saved Theme choice (i125-b); LIGHT until the preference answers. */
+    themeMode: ThemeMode = ThemeMode.LIGHT,
 ): List<SettingsSection> = listOf(
+    // i125-b: Appearance is the first section, with the Theme row.
+    SettingsSection(
+        title = SettingsSectionTitle.APPEARANCE,
+        rows = listOf(SettingsRow.Theme(themeMode)),
+    ),
     SettingsSection(
         title = SettingsSectionTitle.ABOUT,
         rows = listOf(

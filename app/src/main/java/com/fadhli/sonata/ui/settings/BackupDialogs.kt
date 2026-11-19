@@ -23,6 +23,7 @@ import com.fadhli.sonata.ui.common.ConfirmationDialog
 import com.fadhli.sonata.ui.common.ConfirmationDialogSurface
 import com.fadhli.sonata.ui.common.LoadingIndicator
 import com.fadhli.sonata.ui.common.UnderlineButtonStyle
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 
 /**
  * The restore dialogs of the Settings screen (i99). Stateful only in that it reads [viewModel]: it shows the dialog
@@ -200,7 +201,7 @@ private fun BackupLoadingDialog(caption: String) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RectangleShape,
-            color = MaterialTheme.colorScheme.background,
+            color = LocalSonataExtraColors.current.raised,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
         ) {

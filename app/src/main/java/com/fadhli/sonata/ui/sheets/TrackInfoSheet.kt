@@ -31,7 +31,8 @@ import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.UnderlineButton
 import com.fadhli.sonata.ui.common.UnderlineButtonStyle
 import com.fadhli.sonata.ui.theme.JetBrainsMono
-import com.fadhli.sonata.ui.theme.SonataShock
+import androidx.compose.ui.graphics.Color
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 
 private val HeroStyle = TextStyle(
     fontFamily = JetBrainsMono,
@@ -119,6 +120,7 @@ fun TrackInfoSheet(
 
 @Composable
 private fun HeroLine(hero: String) {
+    val shock = LocalSonataExtraColors.current.shock
     Text(
         text = hero,
         style = HeroStyle,
@@ -128,7 +130,7 @@ private fun HeroLine(hero: String) {
             .drawBehind {
                 val stroke = 2.dp.toPx()
                 drawLine(
-                    color = SonataShock,
+                    color = shock,
                     start = Offset(0f, size.height - stroke / 2),
                     end = Offset(size.width, size.height - stroke / 2),
                     strokeWidth = stroke,

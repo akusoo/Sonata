@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -48,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -71,9 +73,8 @@ import com.fadhli.sonata.ui.common.EqualizerBars
 import com.fadhli.sonata.ui.common.contentUriForArt
 import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
 import com.fadhli.sonata.ui.theme.JetBrainsMono
-import com.fadhli.sonata.ui.theme.SonataInk
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 import com.fadhli.sonata.ui.theme.SonataPaper
-import com.fadhli.sonata.ui.theme.SonataShock
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 private val BAR_HEIGHT = 81.2.dp
@@ -176,8 +177,10 @@ fun MiniPlayer(
     // animations off): the pattern's scroll offset in px, advanced by wall-clock time, kept when playback stops.
     val scrollOffset = rememberTornEdgeScroll(playing = state.isPlaying)
 
-    // Ripple color follows LocalContentColor, which would be ink on the ink bar.
-    CompositionLocalProvider(LocalContentColor provides SonataPaper) {
+    // The bar is the inverse surface (light ink in dark); its content is the inverse-on color. Ripples follow
+    // LocalContentColor, which would otherwise be the ink on the ink bar.
+    val barText = MaterialTheme.colorScheme.inverseOnSurface
+    CompositionLocalProvider(LocalContentColor provides barText) {
         Row(
             modifier = modifier
                 // Clear of the 3-button navigation bar: the tappable-element inset is the bar's height on
@@ -186,7 +189,7 @@ fun MiniPlayer(
                 .windowInsetsPadding(WindowInsets.tappableElement.only(WindowInsetsSides.Bottom))
                 .fillMaxWidth()
                 .height(BAR_HEIGHT)
-                .tornBarBackground(scrollOffset),
+                .tornBarBackground(scrollOffset, MaterialTheme.colorScheme.inverseSurface),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Info area: spans the full bar height (the wave strip included) so the
@@ -256,7 +259,7 @@ fun MiniPlayer(
                 EqualizerBars(
                     isPlaying = state.isPlaying,
                     height = 19.6.dp,
-                    baseColor = SonataPaper,
+                    baseColor = barText,
                 )
                 Spacer(Modifier.width(5.6.dp))
             }
@@ -282,7 +285,7 @@ fun MiniPlayer(
  * Paints the ink bar, with its wave along the top, as one filled path built
  * once per size. No Modifier.clip: it would cost a clip layer on every frame.
  */
-private fun Modifier.tornBarBackground(scrollOffset: State<Float>): Modifier = drawWithCache {
+private fun Modifier.tornBarBackground(scrollOffset: State<Float>, barColor: Color): Modifier = drawWithCache {
     // A zero-width draw pass (transient during layout) must not reach the path builder's require.
     if (size.width <= 0f) return@drawWithCache onDrawBehind {}
     val amplitudePx = WAVE_AMPLITUDE.toPx()
@@ -297,7 +300,7 @@ private fun Modifier.tornBarBackground(scrollOffset: State<Float>): Modifier = d
             basePeriodPx = periodPx,
             offsetPx = scrollOffset.value,
         )
-        drawPath(path, SonataInk)
+        drawPath(path, barColor)
     }
 }
 
@@ -330,6 +333,7 @@ private fun rememberTornEdgeScroll(playing: Boolean): State<Float> {
 @Composable
 private fun TrackText(lines: List<String>, modifier: Modifier = Modifier) {
     // One line (artist empty) is centered vertically by the parent Row.
+    val barText = MaterialTheme.colorScheme.inverseOnSurface
     Column(modifier = modifier) {
         // A title that does not fit scrolls (12dp/s, 2s pause at each end); one that fits sits still. With system
         // animations off it falls back to the ellipsis.
@@ -337,7 +341,7 @@ private fun TrackText(lines: List<String>, modifier: Modifier = Modifier) {
         Text(
             text = lines[0],
             style = TitleStyle,
-            color = SonataPaper,
+            color = barText,
             maxLines = 1,
             softWrap = false,
             overflow = if (animate) TextOverflow.Clip else TextOverflow.Ellipsis,
@@ -356,7 +360,7 @@ private fun TrackText(lines: List<String>, modifier: Modifier = Modifier) {
             Text(
                 text = lines[1],
                 style = ArtistStyle,
-                color = SonataPaper.copy(alpha = ARTIST_ALPHA),
+                color = barText.copy(alpha = ARTIST_ALPHA),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -379,6 +383,7 @@ private fun PlayPauseButton(
     val description = stringResource(
         if (isPlaying) R.string.playback_pause_content_description else R.string.playback_play_content_description,
     )
+    val extra = LocalSonataExtraColors.current
     Box(
         modifier = modifier
             .size(TOUCH_TARGET)
@@ -388,7 +393,7 @@ private fun PlayPauseButton(
     ) {
         Canvas(Modifier.size(PLAY_CIRCLE_SIZE)) {
             val alpha = if (enabled) 1f else DISABLED_ALPHA
-            drawCircle(color = SonataShock, alpha = alpha)
+            drawCircle(color = extra.shock, alpha = alpha)
             val centerX = size.width / 2f
             val centerY = size.height / 2f
             if (isPlaying) {
@@ -398,8 +403,8 @@ private fun PlayPauseButton(
                 val gap = 7.dp.toPx()
                 val left = centerX - (barWidth * 2 + gap) / 2f
                 val top = centerY - barHeight / 2f
-                drawRect(SonataInk, Offset(left, top), Size(barWidth, barHeight), alpha = alpha)
-                drawRect(SonataInk, Offset(left + barWidth + gap, top), Size(barWidth, barHeight), alpha = alpha)
+                drawRect(extra.onAccent, Offset(left, top), Size(barWidth, barHeight), alpha = alpha)
+                drawRect(extra.onAccent, Offset(left + barWidth + gap, top), Size(barWidth, barHeight), alpha = alpha)
             } else {
                 // Triangle 12.6dp x 16.8dp, nudged 1.4dp right: a triangle's visual weight sits left of its box.
                 val triangleWidth = 12.6.dp.toPx()
@@ -412,7 +417,7 @@ private fun PlayPauseButton(
                     lineTo(left, top + triangleHeight)
                     close()
                 }
-                drawPath(triangle, SonataInk, alpha = alpha)
+                drawPath(triangle, extra.onAccent, alpha = alpha)
             }
         }
     }

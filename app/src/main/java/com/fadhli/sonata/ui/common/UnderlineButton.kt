@@ -58,7 +58,7 @@ fun UnderlineButton(
 ) {
     val colors = MaterialTheme.colorScheme
     val muted = colors.onSurfaceVariant
-    // `primary` is SonataAccentStrong: the contrast-safe accent, used here as
+    // `primary` is the accent-strong tone: the contrast-safe accent, used here as
     // real text color (a warning for Destructive, an "on" state for Active)
     // rather than decoration.
     val color = if (!enabled) {

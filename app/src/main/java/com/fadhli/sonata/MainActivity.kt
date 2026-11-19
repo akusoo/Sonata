@@ -12,8 +12,10 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -174,6 +176,7 @@ import com.fadhli.sonata.ui.library.SortFilterDraft
 import com.fadhli.sonata.data.library.TrackDetails
 import com.fadhli.sonata.data.library.primaryArtistId
 import com.fadhli.sonata.data.model.Track
+import com.fadhli.sonata.data.prefs.ThemeMode
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.fadhli.sonata.ui.playlist.AddToPlaylistSheetContent
@@ -188,6 +191,7 @@ import com.fadhli.sonata.ui.search.SearchScreen
 import com.fadhli.sonata.ui.search.SearchUiState
 import com.fadhli.sonata.ui.search.SearchViewModel
 import com.fadhli.sonata.ui.theme.SonataTheme
+import com.fadhli.sonata.ui.theme.resolveDarkTheme
 
 /**
  * The Concept C header for [route] as a screen's `header` slot, wired to this
@@ -265,7 +269,18 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             CompositionLocalProvider(LocalOnlineArtTiles provides app.onlineArtTiles) {
-            SonataTheme {
+            // The Theme setting (i125-b): LIGHT until the stored value arrives (a DataStore read, so the first frame
+            // can be light for an instant on a phone set to Dark or System), then the live theme follows it at once.
+            val themeMode by app.preferencesRepository.themeMode
+                .collectAsStateWithLifecycle(initialValue = ThemeMode.LIGHT)
+            val darkTheme = resolveDarkTheme(themeMode, systemDark = isSystemInDarkTheme())
+            // Re-applied whenever the theme changes, so the status and navigation icons stay readable (dark icons
+            // on light, light icons on dark). No activity recreate.
+            DisposableEffect(darkTheme) {
+                applySystemBarStyle(darkTheme)
+                onDispose {}
+            }
+            SonataTheme(darkTheme = darkTheme) {
                 val viewModel: LibraryPermissionViewModel = viewModel(
                     factory = LibraryPermissionViewModel.Factory(
                         requestTracker = requestTracker,
@@ -741,6 +756,7 @@ class MainActivity : ComponentActivity() {
                                             onLicensesClick = { navController.navigate(ROUTE_LICENSES) { launchSingleTop = true } },
                                             onMinDurationSelected = settingsViewModel::onMinDurationSelected,
                                             onVolumeNormalizationSelected = settingsViewModel::onVolumeNormalizationSelected,
+                                            onThemeModeSelected = settingsViewModel::onThemeModeSelected,
                                             onHeadsetAutoPlayToggled = settingsViewModel::onHeadsetAutoPlayToggled,
                                             onSmartShuffleSimilarityChosen = settingsViewModel::onSmartShuffleSimilarityChosen,
                                             onCopyDeviceInfo = {
@@ -1334,6 +1350,22 @@ class MainActivity : ComponentActivity() {
 
     private fun isPermissionGranted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Edge-to-edge with the system bar icons matching the app theme (i125-b): dark icons on the light theme, light
+     * icons on the dark theme. Calling it again is how the bars follow a theme change.
+     */
+    private fun applySystemBarStyle(darkTheme: Boolean) {
+        val style = if (darkTheme) {
+            SystemBarStyle.dark(scrim = android.graphics.Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(
+                scrim = android.graphics.Color.TRANSPARENT,
+                darkScrim = android.graphics.Color.TRANSPARENT,
+            )
+        }
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+    }
 
     private fun openAppSettings() {
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {

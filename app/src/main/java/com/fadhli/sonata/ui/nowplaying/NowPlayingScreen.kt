@@ -92,10 +92,7 @@ import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.theme.ArchivoBlack
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataData
-import com.fadhli.sonata.ui.theme.SonataInk
-import com.fadhli.sonata.ui.theme.SonataInkSoft
-import com.fadhli.sonata.ui.theme.SonataPaper
-import com.fadhli.sonata.ui.theme.SonataShock
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 import com.fadhli.sonata.ui.theme.SonataTheme
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -238,14 +235,14 @@ fun NowPlayingScreen(
                                     }
                                 }
                             }
-                            // Decorative accent rule under the art (SonataShock is fills and
+                            // Decorative accent rule under the art (the shock accent is fills and
                             // rules only). It does not wobble with the tile.
                             Spacer(Modifier.height(NOW_PLAYING_RULE_GAP))
                             Box(
                                 Modifier
                                     .width(artSize * NOW_PLAYING_RULE_WIDTH_FRACTION)
                                     .height(NOW_PLAYING_RULE_HEIGHT)
-                                    .background(SonataShock),
+                                    .background(LocalSonataExtraColors.current.shock),
                             )
                         }
                     },
@@ -522,7 +519,7 @@ private fun TrackInfo(
                     .widthIn(max = 190.dp)
                     .fillMaxWidth()
                     .height(2.dp)
-                    .background(SonataShock),
+                    .background(LocalSonataExtraColors.current.shock),
             )
         }
     }
@@ -782,6 +779,7 @@ private fun PlayPauseButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val extra = LocalSonataExtraColors.current
     val description = stringResource(
         if (isPlaying) R.string.playback_pause_content_description else R.string.playback_play_content_description,
     )
@@ -791,14 +789,14 @@ private fun PlayPauseButton(
             .size(PLAY_PAUSE_SIZE)
             .graphicsLayer { alpha = if (enabled) 1f else DISABLED_ALPHA }
             // The circle is behind the crossfade, so it never dips in opacity mid-fade.
-            .drawBehind { drawCircle(SonataInk) }
+            .drawBehind { drawCircle(extra.playDisc) }
             // Circular hit area: the square's corners outside the circle must not trigger. (A plain
             // circle, not a torn shape, so the clip costs nothing here.)
             .clip(CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                // A round ripple on the ink circle; paper so it shows on ink.
-                indication = ripple(bounded = false, radius = PLAY_PAUSE_SIZE / 2, color = SonataPaper),
+                // A round ripple on the disc; the background tone so it shows on the disc.
+                indication = ripple(bounded = false, radius = PLAY_PAUSE_SIZE / 2, color = MaterialTheme.colorScheme.background),
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick,
@@ -821,8 +819,8 @@ private fun PlayPauseButton(
                         val gap = 6.dp.toPx()
                         val left = centerX - (barWidth * 2 + gap) / 2f
                         val top = centerY - barHeight / 2f
-                        drawRect(SonataShock, Offset(left, top), Size(barWidth, barHeight))
-                        drawRect(SonataShock, Offset(left + barWidth + gap, top), Size(barWidth, barHeight))
+                        drawRect(extra.playGlyph, Offset(left, top), Size(barWidth, barHeight))
+                        drawRect(extra.playGlyph, Offset(left + barWidth + gap, top), Size(barWidth, barHeight))
                     }
                     PlayPauseGlyph.PlayTriangle -> {
                         val triangleWidth = 19.dp.toPx()
@@ -836,7 +834,7 @@ private fun PlayPauseButton(
                             lineTo(left, top + triangleHeight)
                             close()
                         }
-                        drawPath(triangle, SonataShock)
+                        drawPath(triangle, extra.playGlyph)
                     }
                 }
             }
@@ -870,7 +868,7 @@ private fun QueueSaveRow(
             text = queueLabel,
             description = queueLabel,
             textColor = colors.onBackground,
-            underlineColor = SonataInkSoft,
+            underlineColor = colors.onSurfaceVariant,
             dashed = true,
             onClick = onQueueClick,
         )
@@ -880,7 +878,7 @@ private fun QueueSaveRow(
                 description = stringResource(save.descriptionRes),
                 // accentStrong on paper is 4.53:1; the saved state stays on paper, never on paper-2.
                 textColor = if (save.isSaved) colors.primary else colors.onBackground,
-                underlineColor = if (save.isSaved) colors.primary else SonataInkSoft,
+                underlineColor = if (save.isSaved) colors.primary else colors.onSurfaceVariant,
                 dashed = !save.isSaved,
                 onClick = onToggleFavoriteClick,
             )
@@ -889,7 +887,7 @@ private fun QueueSaveRow(
                 text = stringResource(R.string.now_playing_more_link),
                 description = stringResource(R.string.now_playing_more_content_description),
                 textColor = colors.onBackground,
-                underlineColor = SonataInkSoft,
+                underlineColor = colors.onSurfaceVariant,
                 dashed = true,
                 onClick = onMoreClick,
             )

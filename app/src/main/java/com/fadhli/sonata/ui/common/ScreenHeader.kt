@@ -41,7 +41,7 @@ import com.fadhli.sonata.R
 import com.fadhli.sonata.ui.navigation.NavTab
 import com.fadhli.sonata.ui.theme.ArchivoBlack
 import com.fadhli.sonata.ui.theme.JetBrainsMono
-import com.fadhli.sonata.ui.theme.SonataShock
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 /** Minimum touch target on every interactive header element. */
@@ -112,6 +112,7 @@ fun NavLink(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val shock = LocalSonataExtraColors.current.shock
     Box(
         modifier = modifier
             .heightIn(min = TOUCH_TARGET)
@@ -133,12 +134,12 @@ fun NavLink(
                 .clearAndSetSemantics {}
                 // drawBehind before padding: draws against the padded box, so the
                 // underline lands on the box's bottom edge, just above the rule below.
-                // SonataShock is decorative-only, which an underline is.
+                // The shock accent is decorative-only, which an underline is.
                 .drawBehind {
                     if (selected) {
                         val stroke = 2.dp.toPx()
                         drawLine(
-                            color = SonataShock,
+                            color = shock,
                             start = Offset(0f, size.height - stroke / 2),
                             end = Offset(size.width, size.height - stroke / 2),
                             strokeWidth = stroke,

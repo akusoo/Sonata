@@ -2,7 +2,8 @@ package com.fadhli.sonata.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Concept C ("Deconstructed") — fixed light ink-on-newsprint palette.
+// Concept C ("Deconstructed") palettes: light ink-on-newsprint, and the dark set (identity 2026-11). Light is the default
+// (SonataTheme(darkTheme = false)); the dark set is used when darkTheme is true.
 // See docs/PRD.md's Aesthetic principle for the source tokens.
 val SonataPaper = Color(0xFFE9E6DF)
 val SonataPaper2 = Color(0xFFDEDAD0)
@@ -25,8 +26,8 @@ val SonataAccentStrong = Color(0xFFBE0038)
 // uses it yet.
 val SonataWire = Color(0xFF1F5EFF)
 
-// Dark palette (identity 2026-11, issue #125). NOT wired anywhere until
-// i125-b adds the dark theme: there is still no dark theme in the app.
+// Dark palette (identity 2026-11, issue #125). Wired by Theme.kt (SonataDarkColorScheme and
+// the extra colors); call sites read the active theme, not these constants.
 val SonataPaperDark = Color(0xFF141311)
 val SonataPaper2Dark = Color(0xFF24221E)
 val SonataInkDark = Color(0xFFECE8DF)

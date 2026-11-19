@@ -16,7 +16,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
-import com.fadhli.sonata.ui.theme.SonataShock
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 
 private const val CYCLE_MS = 900
 private const val LOW = 0.3f
@@ -26,7 +26,7 @@ private val BAR_START_OFFSETS_MS = listOf(0, 150, 300)
 /**
  * Three-bar "now playing" indicator. Each bar loops 30% -> 100% -> 45% -> 30%
  * of [height] over 0.9s with ease-in-out, staggered 0.15s apart. The middle
- * bar is the accent (a decorative fill, so [SonataShock] rather than the
+ * bar is the accent (a decorative fill, so the shock accent rather than the
  * contrast-safe `primary`); the outer two use [baseColor].
  *
  * The animation only exists while [isPlaying] (and system animations are on):
@@ -87,7 +87,7 @@ private fun Bars(
     baseColor: Color,
     fractionOf: (barIndex: Int) -> Float,
 ) {
-    val colors = listOf(baseColor, SonataShock, baseColor)
+    val colors = listOf(baseColor, LocalSonataExtraColors.current.shock, baseColor)
     // Width = 3 bars + 2 half-bar gaps = 4 bar-widths; a bar is height / 5.
     Canvas(
         modifier = modifier

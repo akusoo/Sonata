@@ -46,7 +46,8 @@ import com.fadhli.sonata.ui.library.SortFilterDraft
 import com.fadhli.sonata.ui.library.SortOrder
 import com.fadhli.sonata.ui.library.sortIndicatorSpec
 import com.fadhli.sonata.ui.theme.JetBrainsMono
-import com.fadhli.sonata.ui.theme.SonataShock
+import androidx.compose.ui.graphics.Color
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 
 private val OptionStyle = TextStyle(
     fontFamily = JetBrainsMono,
@@ -189,18 +190,18 @@ internal fun OptionRow(label: String, selected: Boolean, onSelect: () -> Unit) {
             text = label,
             style = OptionStyle,
             color = if (selected) colors.onBackground else colors.onSurfaceVariant,
-            modifier = Modifier.selectedOptionUnderline(selected),
+            modifier = Modifier.selectedOptionUnderline(selected, LocalSonataExtraColors.current.shock),
         )
     }
 }
 
 /** The accent underline under the active option's text (the selected state of [OptionRow] and [MinRatingRow]). */
-private fun Modifier.selectedOptionUnderline(selected: Boolean): Modifier = if (selected) {
+private fun Modifier.selectedOptionUnderline(selected: Boolean, shock: Color): Modifier = if (selected) {
     this
         .drawBehind {
             val stroke = 2.dp.toPx()
             drawLine(
-                color = SonataShock,
+                color = shock,
                 start = Offset(0f, size.height - stroke / 2),
                 end = Offset(size.width, size.height - stroke / 2),
                 strokeWidth = stroke,
@@ -262,7 +263,7 @@ private fun MinRatingRow(minRating: Int?, onSelect: (Int?) -> Unit) {
                         text = choice?.toString() ?: stringResource(R.string.sheet_min_rating_off),
                         style = OptionStyle,
                         color = if (selected) colors.onBackground else colors.onSurfaceVariant,
-                        modifier = Modifier.selectedOptionUnderline(selected),
+                        modifier = Modifier.selectedOptionUnderline(selected, LocalSonataExtraColors.current.shock),
                     )
                 }
             }

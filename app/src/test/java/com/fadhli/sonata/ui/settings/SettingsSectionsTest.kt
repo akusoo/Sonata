@@ -1,5 +1,6 @@
 package com.fadhli.sonata.ui.settings
 
+import com.fadhli.sonata.data.prefs.ThemeMode
 import com.fadhli.sonata.playback.ReplayGainMode
 import com.fadhli.sonata.playback.SmartShuffleSimilarity
 import com.google.common.truth.Truth.assertThat
@@ -22,12 +23,13 @@ class SettingsSectionsTest {
     }
 
     @Test
-    fun sections_areAboutLibraryDataAudioThenLicenses_inOrder() {
+    fun sections_areAppearanceAboutLibraryDataAudioThenLicenses_inOrder() {
         // The Audio section is there even without an equalizer panel (i49-b): it holds the normalization row.
         // The Data section (i99) sits directly after Library.
         val sections = buildSettingsSections(version, trackCount = 42)
         assertThat(sections.map { it.title })
             .containsExactly(
+                SettingsSectionTitle.APPEARANCE,
                 SettingsSectionTitle.ABOUT,
                 SettingsSectionTitle.LIBRARY,
                 SettingsSectionTitle.DATA,
@@ -152,6 +154,7 @@ class SettingsSectionsTest {
             assertWithMessage("section order, equalizerAvailable=$equalizer")
                 .that(sections.map { it.title })
                 .containsExactly(
+                    SettingsSectionTitle.APPEARANCE,
                     SettingsSectionTitle.ABOUT,
                     SettingsSectionTitle.LIBRARY,
                     SettingsSectionTitle.DATA,
@@ -301,6 +304,7 @@ class SettingsSectionsTest {
         val sections = buildSettingsSections(version, trackCount = 42, minDurationSeconds = 15, excludedFolderCount = 2)
         assertThat(sections.map { it.title })
             .containsExactly(
+                SettingsSectionTitle.APPEARANCE,
                 SettingsSectionTitle.ABOUT,
                 SettingsSectionTitle.LIBRARY,
                 SettingsSectionTitle.DATA,
@@ -486,5 +490,15 @@ class SettingsSectionsTest {
             SettingsRow.MinimumLength(30),
             SettingsRow.ExcludedFolders(0),
         ).inOrder()
+    }
+
+    @Test
+    fun appearance_isTheFirstSection_withTheThemeRow_carryingTheMode() {
+        // i125-b: the Theme row is the only row of the first section; LIGHT unless the preference says otherwise.
+        val sections = buildSettingsSections(version, trackCount = 42, themeMode = ThemeMode.SYSTEM)
+        assertThat(sections.first().title).isEqualTo(SettingsSectionTitle.APPEARANCE)
+        assertThat(sections.first().rows).containsExactly(SettingsRow.Theme(ThemeMode.SYSTEM))
+        assertThat(buildSettingsSections(version, trackCount = 42).first().rows)
+            .containsExactly(SettingsRow.Theme(ThemeMode.LIGHT))
     }
 }

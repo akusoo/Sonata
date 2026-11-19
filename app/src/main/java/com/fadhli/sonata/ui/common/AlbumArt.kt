@@ -5,7 +5,6 @@ import android.net.Uri
 import android.provider.MediaStore
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -22,6 +21,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.transformations
 import com.fadhli.sonata.playback.QueueItem
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 
 /**
  * Album art tile for a track: a coloured halftone of the cover — one dot per
@@ -82,7 +82,8 @@ fun AlbumArt(
     placeholderDotColor: Color = Color.Unspecified,
 ) {
     val cellPx = with(LocalDensity.current) { cellSize.toPx() }
-    val paper = MaterialTheme.colorScheme.surfaceVariant.toArgb()
+    // Halftone paper is the active theme's paper-2, so covers stay visible in dark (album art itself never changes).
+    val paper = LocalSonataExtraColors.current.paper2.toArgb()
     val context = LocalPlatformContext.current
     // Remembered so a recomposing list row doesn't rebuild the request (and its
     // Transformation) every time; keyed on everything that changes the result.

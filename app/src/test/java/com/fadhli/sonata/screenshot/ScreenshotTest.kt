@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,7 +85,6 @@ import com.fadhli.sonata.ui.sheets.SortFilterSheet
 import com.fadhli.sonata.ui.sheets.TrackInfoSheet
 import com.fadhli.sonata.ui.sheets.TrackOverflowSheet
 import com.fadhli.sonata.ui.sheets.VolumeNormalizationSheet
-import com.fadhli.sonata.ui.theme.SonataPaper
 import com.fadhli.sonata.ui.theme.SonataTheme
 import android.content.Context
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -118,13 +119,20 @@ class ScreenshotTest {
         compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0.01f),
     )
 
-    private fun shoot(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
+    private fun shoot(name: String, fontScale: Float = 1f, darkTheme: Boolean = false, content: @Composable () -> Unit) {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                SonataTheme {
-                    Box(Modifier.fillMaxSize().background(SonataPaper)) { content() }
+                SonataTheme(darkTheme = darkTheme) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        // The app's Surface supplies the content color; mirror it for dark only so light baselines stay put.
+                        if (darkTheme) {
+                            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) { content() }
+                        } else {
+                            content()
+                        }
+                    }
                 }
             }
         }
@@ -387,8 +395,7 @@ class ScreenshotTest {
     }
 
     /** The track info sheet with the file read and the track rated 4 of 5 (i66-a): the rating row under the hero line. */
-    @Test
-    fun sheet_trackInfo_rated() = shoot("sheet_track_info_rated") {
+    private fun trackInfoRated(): @Composable () -> Unit = {
         TrackInfoSheet(
             details = TrackDetails(
                 trackId = 1L,
@@ -404,6 +411,9 @@ class ScreenshotTest {
             onDismiss = {},
         )
     }
+
+    @Test
+    fun sheet_trackInfo_rated() = shoot("sheet_track_info_rated", content = trackInfoRated())
 
     @Test
     fun sheet_sortFilter_rescan() = shoot("sheet_sort_filter_rescan") {
@@ -451,8 +461,7 @@ class ScreenshotTest {
         )
     }
 
-    @Test
-    fun settings_screen() = shoot("settings_screen") {
+    private fun settingsHome(): @Composable () -> Unit = {
         SettingsScreen(
             state = SettingsUiState(
                 sections = buildSettingsSections(
@@ -474,6 +483,9 @@ class ScreenshotTest {
             },
         )
     }
+
+    @Test
+    fun settings_screen() = shoot("settings_screen", content = settingsHome())
 
     @Test
     fun settings_screen_libraryFilter() = shoot("settings_screen_library_filter") {
@@ -651,4 +663,25 @@ class ScreenshotTest {
         fontScale = 1.3f,
         content = stats(StatsUiState.Loaded(StatsRange.MONTH, ScreenshotFixtures.statsMonthFull)),
     )
+
+    // i125-b: dark variants of the five dark boards (Library, Now Playing, a sheet, Settings; Lists is in
+    // AutoCollectionScreenshotTest) and the halftone covers (Albums grid) in dark. Same content and capture rules.
+    @Test
+    fun library_tracks_dark() = shoot("library_tracks_dark", darkTheme = true, content = library(LibraryUiState.Loaded(tracks, setOf(1L, 3L))))
+
+    @Test
+    fun library_albums_halftone_dark() = shoot(
+        "library_albums_halftone_dark",
+        darkTheme = true,
+        content = library(LibraryUiState.Loaded(tracks), LibraryTab.ALBUMS),
+    )
+
+    @Test
+    fun nowPlaying_playing_dark() = shoot("now_playing_playing_dark", darkTheme = true, content = nowPlaying(true))
+
+    @Test
+    fun sheet_trackInfo_rated_dark() = shoot("sheet_track_info_rated_dark", darkTheme = true, content = trackInfoRated())
+
+    @Test
+    fun settings_screen_dark() = shoot("settings_screen_dark", darkTheme = true, content = settingsHome())
 }

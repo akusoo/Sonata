@@ -47,6 +47,7 @@ import com.fadhli.sonata.ui.detail.CoverPickerState
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 
 private const val COVER_COLUMNS = 4
 private val TILE_GAP = 8.dp
@@ -139,7 +140,7 @@ private fun CoverCandidateTile(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
-    val paperArgb = MaterialTheme.colorScheme.surfaceVariant.toArgb()
+    val paperArgb = LocalSonataExtraColors.current.paper2.toArgb()
     val shapeKey = candidate.releaseId.hashCode().toLong()
     BoxWithConstraints(
         modifier = modifier

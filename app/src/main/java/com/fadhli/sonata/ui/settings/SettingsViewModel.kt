@@ -207,7 +207,7 @@ class SettingsViewModel(
         .map<_, Int?> { count -> count }
         .onStart { emit(null) }
 
-    // Ten inputs: past the typed 5-flow combine overloads, so the vararg overload (values in an array), as in
+    // Eleven inputs: past the typed 5-flow combine overloads, so the vararg overload (values in an array), as in
     // LibraryViewModel.
     val uiState: StateFlow<SettingsUiState> = combine(
         trackCount,
@@ -220,6 +220,7 @@ class SettingsViewModel(
         preferencesRepository.onlineSourcesEnabled,
         preferencesRepository.onlineWifiOnly,
         onlineExplainerOpen,
+        preferencesRepository.themeMode,
     ) { values ->
         val tracks = values[0] as Int?
         val listened = values[1] as Int?
@@ -232,6 +233,7 @@ class SettingsViewModel(
         val onlineOn = values[7] as Boolean
         val onlineWifi = values[8] as Boolean
         val explainerOpen = values[9] as Boolean
+        val theme = values[10] as ThemeMode
         SettingsUiState(
             sections = buildSettingsSections(
                 version = version,
@@ -245,6 +247,7 @@ class SettingsViewModel(
                 smartShuffleSimilarity = similarity,
                 onlineSourcesEnabled = onlineOn,
                 onlineWifiOnly = onlineWifi,
+                themeMode = theme,
             ),
             onlineExplainerShowing = explainerOpen,
         )

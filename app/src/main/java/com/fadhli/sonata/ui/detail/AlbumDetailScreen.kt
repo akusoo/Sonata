@@ -51,7 +51,7 @@ import com.fadhli.sonata.ui.nowplaying.formatDuration
 import com.fadhli.sonata.ui.sheets.AlbumOverflowSheet
 import com.fadhli.sonata.ui.sheets.ChangeCoverSheet
 import com.fadhli.sonata.ui.theme.JetBrainsMono
-import com.fadhli.sonata.ui.theme.SonataShock
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 private val ART_SIZE = 140.dp
@@ -186,12 +186,12 @@ private fun AlbumHeader(album: Album, tracks: List<Track>) {
                 modifier = Modifier.size(ART_SIZE),
             )
             Spacer(Modifier.height(12.dp))
-            // Decorative accent rule (SonataShock is fills and rules only), as wide as the art.
+            // Decorative accent rule (the shock accent is fills and rules only), as wide as the art.
             Box(
                 Modifier
                     .width(ART_SIZE)
                     .height(3.dp)
-                    .background(SonataShock),
+                    .background(LocalSonataExtraColors.current.shock),
             )
         }
         Spacer(Modifier.width(16.dp))

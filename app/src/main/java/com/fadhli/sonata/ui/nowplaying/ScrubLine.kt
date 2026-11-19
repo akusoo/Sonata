@@ -27,7 +27,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.fadhli.sonata.R
-import com.fadhli.sonata.ui.theme.SonataShock
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 
 /**
  * Flat scrub line for Now Playing: a 2dp line with an `accent` fill up to the
@@ -85,6 +85,7 @@ internal fun ScrubLine(
     val fraction = positionToFraction(positionMs, durationMs)
 
     val lineColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val shock = LocalSonataExtraColors.current.shock
     val ticks = remember { tickFractions() }
 
     // pointerInput blocks only restart when their key changes, so read the
@@ -172,7 +173,7 @@ internal fun ScrubLine(
             fraction = fraction,
             ticks = ticks,
             lineColor = lineColor,
-            fillColor = SonataShock, // decorative accent: progress fill + playhead
+            fillColor = shock, // decorative accent: progress fill + playhead
         )
     }
 }

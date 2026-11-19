@@ -38,6 +38,7 @@ import com.fadhli.sonata.ui.common.UnderlineButtonStyle
 import com.fadhli.sonata.ui.common.UnderlineTextField
 import com.fadhli.sonata.ui.common.truncateWithEllipsis
 import kotlinx.coroutines.delay
+import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 
 /** Tallest the "show" list of not-found lines gets before it scrolls inside the dialog. */
 private const val NOT_FOUND_LIST_MAX_HEIGHT_DP = 160
@@ -289,7 +290,7 @@ fun M3uReadingDialog() {
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RectangleShape,
-            color = MaterialTheme.colorScheme.background,
+            color = LocalSonataExtraColors.current.raised,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
         ) {

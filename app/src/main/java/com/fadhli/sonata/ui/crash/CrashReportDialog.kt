@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.ui.common.ConfirmationDialog
 import com.fadhli.sonata.ui.theme.JetBrainsMono
+import com.fadhli.sonata.ui.theme.SonataData
 
 /**
  * "Sonata stopped unexpectedly" (i97-b): the Concept C confirmation frame with the saved report in its content slot.
@@ -68,11 +69,7 @@ private fun CrashReportBox(report: String) {
     ) {
         Text(
             text = report,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontFamily = JetBrainsMono,
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
-            ),
+            style = SonataData.copy(lineHeight = 16.sp),
             color = colors.onBackground,
         )
     }

@@ -21,6 +21,7 @@ import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.SectionHeader
 import com.fadhli.sonata.ui.common.showsDividerAfter
 import com.fadhli.sonata.ui.theme.SonataTheme
+import com.fadhli.sonata.ui.theme.SonataData
 
 /**
  * The "auto" section of the Lists screen (i53-a): a [SectionHeader], then one [LedgerRow] per [AutoCollection] with
@@ -85,7 +86,7 @@ private fun AutoCollectionRow(
                 if (count != null) {
                     Text(
                         text = count.toString(),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = SonataData,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

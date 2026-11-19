@@ -9,56 +9,54 @@ enum class ScreenTitle { LIBRARY, PLAYLISTS, SEARCH, QUEUE, SETTINGS, LICENSES, 
 /** Where a back link goes; the composable maps it to the link label and TalkBack label. */
 enum class BackTarget { NOW_PLAYING, LISTS, LIBRARY, SEARCH, BACK, SETTINGS, LICENSES }
 
-/** Which header a route gets, and its ghost word / title / back label. */
+/** Which header a route gets: its title, or its back link and optional title. */
 sealed interface ScreenHeader {
     /** Library, Lists, Search: title, nav row, corner Search Field. [activeTab] is null on Search. */
     data class Nav(
         val title: ScreenTitle,
-        val ghostWord: String,
         val activeTab: NavTab?,
     ) : ScreenHeader
 
-    /** Queue, Playlist detail, Now Playing: back link, optional ghost word and title. */
+    /** Queue, Playlist detail, Now Playing: back link and optional title. */
     data class Back(
         val target: BackTarget,
-        val ghostWord: String?,
         val title: ScreenTitle?,
     ) : ScreenHeader
 }
 
 /** The header for [route], or null for a route with none (unknown, or null while the first destination settles). */
 fun headerForRoute(route: String?): ScreenHeader? = when {
-    route == ROUTE_LIBRARY -> ScreenHeader.Nav(ScreenTitle.LIBRARY, "STACK", NavTab.LIBRARY)
-    route == ROUTE_PLAYLISTS -> ScreenHeader.Nav(ScreenTitle.PLAYLISTS, "LOOSE", NavTab.LISTS)
-    route == ROUTE_SEARCH -> ScreenHeader.Nav(ScreenTitle.SEARCH, "FIND", activeTab = null)
-    route == ROUTE_QUEUE -> ScreenHeader.Back(BackTarget.NOW_PLAYING, "NEXT", ScreenTitle.QUEUE)
-    route == ROUTE_SETTINGS -> ScreenHeader.Back(BackTarget.BACK, "SETUP", ScreenTitle.SETTINGS)
-    route == ROUTE_LICENSES -> ScreenHeader.Back(BackTarget.SETTINGS, "LEGAL", ScreenTitle.LICENSES)
-    route == ROUTE_STATS -> ScreenHeader.Back(BackTarget.SETTINGS, "EDITION", ScreenTitle.STATS)
-    route == ROUTE_EXCLUDED_FOLDERS -> ScreenHeader.Back(BackTarget.SETTINGS, "HIDDEN", ScreenTitle.EXCLUDED_FOLDERS)
+    route == ROUTE_LIBRARY -> ScreenHeader.Nav(ScreenTitle.LIBRARY, NavTab.LIBRARY)
+    route == ROUTE_PLAYLISTS -> ScreenHeader.Nav(ScreenTitle.PLAYLISTS, NavTab.LISTS)
+    route == ROUTE_SEARCH -> ScreenHeader.Nav(ScreenTitle.SEARCH, activeTab = null)
+    route == ROUTE_QUEUE -> ScreenHeader.Back(BackTarget.NOW_PLAYING, ScreenTitle.QUEUE)
+    route == ROUTE_SETTINGS -> ScreenHeader.Back(BackTarget.BACK, ScreenTitle.SETTINGS)
+    route == ROUTE_LICENSES -> ScreenHeader.Back(BackTarget.SETTINGS, ScreenTitle.LICENSES)
+    route == ROUTE_STATS -> ScreenHeader.Back(BackTarget.SETTINGS, ScreenTitle.STATS)
+    route == ROUTE_EXCLUDED_FOLDERS -> ScreenHeader.Back(BackTarget.SETTINGS, ScreenTitle.EXCLUDED_FOLDERS)
     route != null && route.startsWith(ROUTE_LICENSE_TEXT_PREFIX) &&
         route.length > ROUTE_LICENSE_TEXT_PREFIX.length ->
-        ScreenHeader.Back(BackTarget.LICENSES, ghostWord = null, title = null)
-    route == ROUTE_NOW_PLAYING -> ScreenHeader.Back(BackTarget.BACK, ghostWord = null, title = null)
+        ScreenHeader.Back(BackTarget.LICENSES, title = null)
+    route == ROUTE_NOW_PLAYING -> ScreenHeader.Back(BackTarget.BACK, title = null)
     route != null && route.startsWith(ROUTE_PLAYLIST_DETAIL_PREFIX) &&
         route.length > ROUTE_PLAYLIST_DETAIL_PREFIX.length ->
-        ScreenHeader.Back(BackTarget.LISTS, "ORDER", title = null)
+        ScreenHeader.Back(BackTarget.LISTS, title = null)
     route != null && route.startsWith(ROUTE_ALBUM_DETAIL_PREFIX) &&
         route.length > ROUTE_ALBUM_DETAIL_PREFIX.length ->
-        ScreenHeader.Back(BackTarget.LIBRARY, "PRESS", title = null)
+        ScreenHeader.Back(BackTarget.LIBRARY, title = null)
     route != null && route.startsWith(ROUTE_ARTIST_DETAIL_PREFIX) &&
         route.length > ROUTE_ARTIST_DETAIL_PREFIX.length ->
-        ScreenHeader.Back(BackTarget.SEARCH, "NAMES", title = null)
+        ScreenHeader.Back(BackTarget.SEARCH, title = null)
     route != null && route.startsWith(ROUTE_GENRE_DETAIL_PREFIX) &&
         route.length > ROUTE_GENRE_DETAIL_PREFIX.length ->
-        ScreenHeader.Back(BackTarget.LIBRARY, "GENRE", title = null)
+        ScreenHeader.Back(BackTarget.LIBRARY, title = null)
     route != null && route.startsWith(ROUTE_FOLDER_DETAIL_PREFIX) &&
         route.length > ROUTE_FOLDER_DETAIL_PREFIX.length ->
-        ScreenHeader.Back(BackTarget.LIBRARY, "FOLDER", title = null)
+        ScreenHeader.Back(BackTarget.LIBRARY, title = null)
     // Auto collections (i53-a) are reached from the Lists screen's "auto" section, so the back link goes there.
     route != null && route.startsWith(ROUTE_AUTO_COLLECTION_PREFIX) &&
         route.length > ROUTE_AUTO_COLLECTION_PREFIX.length ->
-        ScreenHeader.Back(BackTarget.LISTS, "AUTO", title = null)
+        ScreenHeader.Back(BackTarget.LISTS, title = null)
     else -> null
 }
 

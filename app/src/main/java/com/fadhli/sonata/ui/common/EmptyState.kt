@@ -90,7 +90,7 @@ fun EmptyState(
         )
         Spacer(Modifier.height(20.dp))
         Text(
-            text = title.uppercase(),
+            text = title,
             style = HeadlineStyle,
             color = MaterialTheme.colorScheme.onBackground,
             // TalkBack reads the natural-case string, not an all-caps one.

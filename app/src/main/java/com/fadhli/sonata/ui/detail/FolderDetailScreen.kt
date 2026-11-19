@@ -39,6 +39,8 @@ import com.fadhli.sonata.ui.common.cellSizeForTile
 import com.fadhli.sonata.ui.common.formatHoursMinutes
 import com.fadhli.sonata.ui.common.showsDividerAfter
 import com.fadhli.sonata.ui.theme.SonataTheme
+import com.fadhli.sonata.ui.theme.SonataData
+
 
 /** The folder's square art in the header: torn like every other art tile, not clipped. */
 private val FOLDER_ART_SIZE = 120.dp
@@ -132,7 +134,7 @@ private fun FolderHeader(folder: Folder) {
             )
             Spacer(Modifier.height(6.dp))
             // The path is shown whole (it wraps); it is the only place a folder's full location appears.
-            Text(text = path, style = DetailSubtitleStyle, color = colors.onSurfaceVariant)
+            Text(text = path, style = SonataData, color = colors.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
             Text(text = meta, style = DetailMetaStyle, color = colors.onSurfaceVariant)
         }

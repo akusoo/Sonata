@@ -47,18 +47,6 @@ internal fun albumTileCell(tileSize: Dp): Dp = tileSize * (9f / 140f)
 private const val GRID_COLUMNS = 2
 private val ROW_SPACING = 20.dp
 
-private val AlbumTitleStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 13.sp,
-)
-
-private val AlbumArtistStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Normal,
-    fontSize = 10.sp,
-)
-
 /**
  * The Albums tab: a level two-column grid. Both outer margins are [SCREEN_SIDE_PADDING], the
  * columns are [ALBUM_COLUMN_GAP] apart, and each tile fills its column (on a 390dp screen:
@@ -119,14 +107,14 @@ private fun AlbumTile(
         Spacer(Modifier.height(10.dp))
         Text(
             text = album.title,
-            style = AlbumTitleStyle,
+            style = MaterialTheme.typography.titleMedium,
             color = colors.onBackground,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = album.artist,
-            style = AlbumArtistStyle,
+            style = MaterialTheme.typography.bodyMedium,
             color = colors.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

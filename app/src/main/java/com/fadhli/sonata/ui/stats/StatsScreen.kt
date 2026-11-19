@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -38,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.stats.BusiestDay
@@ -48,7 +46,6 @@ import com.fadhli.sonata.data.stats.TopAlbum
 import com.fadhli.sonata.data.stats.TopArtist
 import com.fadhli.sonata.data.stats.TopTrack
 import com.fadhli.sonata.ui.common.EmptyState
-import com.fadhli.sonata.ui.common.GhostWord
 import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.LoadingIndicator
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
@@ -56,7 +53,6 @@ import com.fadhli.sonata.ui.common.SectionHeader
 import com.fadhli.sonata.ui.common.showsDividerAfter
 import com.fadhli.sonata.ui.icons.SonataIcons
 import com.fadhli.sonata.ui.theme.ArchivoBlack
-import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataData
 import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 import com.fadhli.sonata.ui.theme.SonataTheme
@@ -68,12 +64,8 @@ private val RANGE_GAP = 20.dp
 private val RANK_WIDTH = 28.dp
 private val ACCENT_RULE_HEIGHT = 2.dp
 
-private val MastheadStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Normal,
-    fontSize = 11.sp,
-    letterSpacing = 0.04.em,
-)
+/** The masthead line: the period's dates, in the data face. */
+private val MastheadStyle = SonataData
 
 /** The lead number: Archivo Black, one line. Sized so "312 h" fits 390dp at 1.3x font scale. */
 private val LeadStyle = TextStyle(
@@ -83,22 +75,11 @@ private val LeadStyle = TextStyle(
     lineHeight = 64.sp,
 )
 
-/** Plays, rank and the count of the ledger rows: mono bold, like the Settings values. */
-private val ValueStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 13.sp,
-)
+/** Plays, rank and the count of the ledger rows: the data face (SonataData), like the Settings values. */
+private val ValueStyle = SonataData
 
 private val PlaysStyle = SonataData
 
-/** The range links: the Library sub-tab style (mono bold, ink underline when selected). */
-private val RangeLinkStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 12.sp,
-    letterSpacing = 0.04.em,
-)
 
 /**
  * The stats ("edition") page (i59-b), a newspaper front page: a range picker (week, month, year, all time), then
@@ -182,8 +163,8 @@ private fun RangeLink(
         contentAlignment = Alignment.BottomStart,
     ) {
         Text(
-            text = text.uppercase(),
-            style = RangeLinkStyle,
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
             color = if (selected) colors.onBackground else colors.onSurfaceVariant,
             modifier = Modifier
                 .clearAndSetSemantics {}
@@ -205,23 +186,14 @@ private fun RangeLink(
     }
 }
 
-/** The empty state of a range with no counted listens: the existing empty block over a ghost word. */
+/** The empty state of a range with no counted listens: the shared empty block, centred under the picker. */
 @Composable
 private fun EmptyPage(range: StatsRange) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        GhostWord(
-            text = stringResource(R.string.stats_empty_ghost_word),
-            // Centred on the headline of the empty block (the block is centred in the space under the picker).
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .offset(x = 30.dp, y = 310.dp),
-        )
-        EmptyState(
-            icon = SonataIcons.Stats,
-            title = stringResource(R.string.stats_empty_title),
-            body = stringResource(emptyBodyRes(range)),
-        )
-    }
+    EmptyState(
+        icon = SonataIcons.Stats,
+        title = stringResource(R.string.stats_empty_title),
+        body = stringResource(emptyBodyRes(range)),
+    )
 }
 
 /**

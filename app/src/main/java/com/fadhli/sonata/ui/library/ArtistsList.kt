@@ -21,22 +21,11 @@ import com.fadhli.sonata.data.model.Artist
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.showsDividerAfter
-import com.fadhli.sonata.ui.theme.JetBrainsMono
+import com.fadhli.sonata.ui.theme.SonataData
+
 
 /** Halftone cell of an artist avatar: the board's explicit 5dp. */
 private val ARTIST_AVATAR_CELL = 5.dp
-
-private val ArtistNameStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 14.sp,
-)
-
-private val ArtistCountsStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Normal,
-    fontSize = 10.5.sp,
-)
 
 /**
  * The Artists tab: one ledger row per artist with a round 48dp avatar, the
@@ -80,8 +69,8 @@ internal fun ArtistLedgerRow(
     LedgerRow(
         title = artist.name,
         secondary = secondary,
-        titleStyle = ArtistNameStyle,
-        secondaryStyle = ArtistCountsStyle,
+        // The name is the row's titleMedium; the counts are data (the album and track numbers).
+        secondaryStyle = SonataData,
         onClick = onClick,
         showDivider = showDivider,
         modifier = modifier,

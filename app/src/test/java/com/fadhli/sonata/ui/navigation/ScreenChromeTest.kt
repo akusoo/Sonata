@@ -14,7 +14,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Nav::class.java)
         val nav = result as ScreenHeader.Nav
         assertThat(nav.title).isEqualTo(ScreenTitle.LIBRARY)
-        assertThat(nav.ghostWord).isEqualTo("STACK")
         assertThat(nav.activeTab).isEqualTo(NavTab.LIBRARY)
     }
 
@@ -24,7 +23,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Nav::class.java)
         val nav = result as ScreenHeader.Nav
         assertThat(nav.title).isEqualTo(ScreenTitle.PLAYLISTS)
-        assertThat(nav.ghostWord).isEqualTo("LOOSE")
         assertThat(nav.activeTab).isEqualTo(NavTab.LISTS)
     }
 
@@ -34,7 +32,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Nav::class.java)
         val nav = result as ScreenHeader.Nav
         assertThat(nav.title).isEqualTo(ScreenTitle.SEARCH)
-        assertThat(nav.ghostWord).isEqualTo("FIND")
         assertThat(nav.activeTab).isNull()
     }
 
@@ -44,7 +41,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.NOW_PLAYING)
-        assertThat(back.ghostWord).isEqualTo("NEXT")
         assertThat(back.title).isEqualTo(ScreenTitle.QUEUE)
     }
 
@@ -54,7 +50,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.LISTS)
-        assertThat(back.ghostWord).isEqualTo("ORDER")
         assertThat(back.title).isNull()
     }
 
@@ -64,7 +59,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.LISTS)
-        assertThat(back.ghostWord).isEqualTo("ORDER")
         assertThat(back.title).isNull()
     }
 
@@ -74,7 +68,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.BACK)
-        assertThat(back.ghostWord).isNull()
         assertThat(back.title).isNull()
     }
 
@@ -229,7 +222,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.BACK)
-        assertThat(back.ghostWord).isEqualTo("SETUP")
         assertThat(back.title).isEqualTo(ScreenTitle.SETTINGS)
     }
 
@@ -255,7 +247,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.SETTINGS)
-        assertThat(back.ghostWord).isEqualTo("LEGAL")
         assertThat(back.title).isEqualTo(ScreenTitle.LICENSES)
     }
 
@@ -266,7 +257,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.SETTINGS)
-        assertThat(back.ghostWord).isEqualTo("HIDDEN")
         assertThat(back.title).isEqualTo(ScreenTitle.EXCLUDED_FOLDERS)
     }
 
@@ -276,7 +266,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.LICENSES)
-        assertThat(back.ghostWord).isNull()
         assertThat(back.title).isNull()
     }
 
@@ -364,7 +353,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.LIBRARY)
-        assertThat(back.ghostWord).isEqualTo("PRESS")
         assertThat(back.title).isNull()
     }
 
@@ -374,7 +362,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.LIBRARY)
-        assertThat(back.ghostWord).isEqualTo("PRESS")
         assertThat(back.title).isNull()
     }
 
@@ -422,7 +409,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.SEARCH)
-        assertThat(back.ghostWord).isEqualTo("NAMES")
         assertThat(back.title).isNull()
     }
 
@@ -432,7 +418,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.SEARCH)
-        assertThat(back.ghostWord).isEqualTo("NAMES")
         assertThat(back.title).isNull()
     }
 
@@ -473,7 +458,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.LIBRARY)
-        assertThat(back.ghostWord).isEqualTo("GENRE")
         // The genre name is the screen's own title (a ScreenTitle is a fixed enum), as on album and artist detail.
         assertThat(back.title).isNull()
     }
@@ -484,7 +468,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.LIBRARY)
-        assertThat(back.ghostWord).isEqualTo("GENRE")
         assertThat(back.title).isNull()
     }
 
@@ -517,7 +500,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.LIBRARY)
-        assertThat(back.ghostWord).isEqualTo("FOLDER")
         // The folder name and full path are drawn by the screen body (ScreenTitle is a fixed enum), as on genre detail.
         assertThat(back.title).isNull()
     }
@@ -528,7 +510,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.LIBRARY)
-        assertThat(back.ghostWord).isEqualTo("FOLDER")
         assertThat(back.title).isNull()
     }
 
@@ -547,17 +528,16 @@ class ScreenChromeTest {
         assertThat(activeNavTab("folderDetail/7")).isNull()
     }
 
-    // ====== Stats edition page (i59-b) ======
+    // ====== Stats page (i59-b) ======
 
     @Test
     fun headerForRoute_stats() {
         // Reached from Settings > Library (the listening history row), so its back link goes to Settings, like Licenses.
-        // The ghost word is "EDITION" and the title is "stats" (lowercase, as the page copy is).
+        // The title is "STATS." (the header draws the natural-case title in uppercase with a period).
         val result = headerForRoute(ROUTE_STATS)
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.SETTINGS)
-        assertThat(back.ghostWord).isEqualTo("EDITION")
         assertThat(back.title).isEqualTo(ScreenTitle.STATS)
     }
 
@@ -578,7 +558,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.LISTS)
-        assertThat(back.ghostWord).isEqualTo("AUTO")
         assertThat(back.title).isNull()
     }
 
@@ -588,7 +567,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.LISTS)
-        assertThat(back.ghostWord).isEqualTo("AUTO")
         assertThat(back.title).isNull()
     }
 
@@ -620,7 +598,6 @@ class ScreenChromeTest {
         assertThat(result).isInstanceOf(ScreenHeader.Back::class.java)
         val back = result as ScreenHeader.Back
         assertThat(back.target).isEqualTo(BackTarget.LISTS)
-        assertThat(back.ghostWord).isEqualTo("AUTO")
         assertThat(back.title).isNull()
     }
 }

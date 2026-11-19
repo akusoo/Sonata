@@ -25,6 +25,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -32,7 +35,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -47,6 +49,7 @@ import com.fadhli.sonata.data.db.PlaylistEntity
 import com.fadhli.sonata.ui.common.ConfirmationDialog
 import com.fadhli.sonata.ui.common.EmptyState
 import com.fadhli.sonata.ui.common.LoadingIndicator
+import com.fadhli.sonata.ui.common.PrimaryButton
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.UnderlineButton
 import com.fadhli.sonata.ui.common.UnderlineTextField
@@ -331,10 +334,11 @@ private fun ListsLinks(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showNewPlaylist) {
-            ListsLink(
+            PrimaryButton(
                 text = stringResource(R.string.playlist_new_link),
-                description = stringResource(R.string.playlist_new_link_content_description),
                 onClick = onNewPlaylistClick,
+                leadingIcon = SonataIcons.Plus,
+                contentDescription = stringResource(R.string.playlist_new_link_content_description),
             )
         }
         ListsLink(
@@ -345,24 +349,35 @@ private fun ListsLinks(
     }
 }
 
-/** One uppercase text link of the [ListsLinks] strip. */
+/** One secondary text link of the [ListsLinks] strip: Archivo Bold 15 in ink with a dashed underline. */
 @Composable
 private fun ListsLink(text: String, description: String, onClick: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onBackground
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
-        contentAlignment = Alignment.CenterStart,
+        contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = text.uppercase(),
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-            ),
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.clearAndSetSemantics {},
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            color = ink,
+            modifier = Modifier
+                .clearAndSetSemantics {}
+                .drawBehind {
+                    val stroke = 2.dp.toPx()
+                    val y = size.height - stroke / 2
+                    drawLine(
+                        color = ink,
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = stroke,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
+                    )
+                }
+                .padding(bottom = 6.dp),
         )
     }
 }

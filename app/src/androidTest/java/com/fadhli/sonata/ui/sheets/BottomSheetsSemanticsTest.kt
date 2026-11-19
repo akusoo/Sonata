@@ -71,7 +71,7 @@ class BottomSheetsSemanticsTest {
         labels.forEach { (label, _) ->
             composeRule.onNode(hasText(label) and hasRole(Role.Button)).assertExists()
         }
-        composeRule.onNode(hasText("go to album") and hasRole(Role.Button)).performClick()
+        composeRule.onNode(hasText("Go to album") and hasRole(Role.Button)).performClick()
         assertThat(log).containsExactly("dismiss", "album").inOrder()
     }
 
@@ -86,7 +86,7 @@ class BottomSheetsSemanticsTest {
                 )
             }
         }
-        composeRule.onNode(hasText("unfavorite") and hasRole(Role.Button)).assertExists()
+        composeRule.onNode(hasText("Unfavorite") and hasRole(Role.Button)).assertExists()
     }
 
     @Test
@@ -125,8 +125,8 @@ class BottomSheetsSemanticsTest {
                 )
             }
         }
-        composeRule.onNode(hasText("unpin") and hasRole(Role.Button)).assertExists()
-        composeRule.onNode(hasText("delete…") and hasRole(Role.Button)).performClick()
+        composeRule.onNode(hasText("Unpin") and hasRole(Role.Button)).assertExists()
+        composeRule.onNode(hasText("Delete…") and hasRole(Role.Button)).performClick()
         assertThat(log).containsExactly("dismiss", "delete").inOrder()
     }
 
@@ -151,7 +151,7 @@ class BottomSheetsSemanticsTest {
         composeRule.onNode(hasContentDescription("Add to list") and isHeading).assertExists()
         composeRule.onNode(hasContentDescription("Workout, 12 tracks") and hasRole(Role.Checkbox)).performClick()
         assertThat(toggled).isEqualTo(1L to "Workout")
-        composeRule.onNode(hasText("done") and hasRole(Role.Button)).performClick()
+        composeRule.onNode(hasText("Done") and hasRole(Role.Button)).performClick()
         assertThat(done).isEqualTo(1)
     }
 
@@ -171,9 +171,9 @@ class BottomSheetsSemanticsTest {
             }
         }
         composeRule.onNodeWithText("FLAC · 96 kHz").assertExists()
-        composeRule.onNodeWithText("format").assertExists()
-        composeRule.onNodeWithText("added").assertExists()
-        assertThat(composeRule.onAllNodes(hasText("bitrate")).fetchSemanticsNodes()).isEmpty()
-        assertThat(composeRule.onAllNodes(hasText("path")).fetchSemanticsNodes()).isEmpty()
+        composeRule.onNodeWithText("Format").assertExists()
+        composeRule.onNodeWithText("Added").assertExists()
+        assertThat(composeRule.onAllNodes(hasText("Bitrate")).fetchSemanticsNodes()).isEmpty()
+        assertThat(composeRule.onAllNodes(hasText("Path")).fetchSemanticsNodes()).isEmpty()
     }
 }

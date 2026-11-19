@@ -7,14 +7,14 @@ import java.util.Locale
 import org.junit.Test
 
 /**
- * The stats ("edition") page's text (i59-b): the lead total, the masthead line, the busiest day and the plays count.
+ * The stats page's text (i59-b): the lead total, the masthead line, the busiest day and the plays count.
  * All pure over explicit values (the "today" and the first listen are passed in, no clock is read), lowercase English
  * whatever the phone's language, so the locale test below pins that against an Indonesian default locale.
  */
 class StatsFormatTest {
 
     private val dash = "–"
-    private fun edition(period: String) = "edition · $period"
+    private fun masthead(period: String) = period
 
     // --- formatListenTotal: under an hour whole minutes, from an hour whole hours, both rounded down ---
 
@@ -73,102 +73,102 @@ class StatsFormatTest {
         assertThat(formatListenTotal(1_234L * 3_600_000L)).isEqualTo("1234 h")
     }
 
-    // --- mastheadText: "edition · <period>", the period from its start through today ---
+    // --- mastheadText: the period alone (PStats board), from its start through today ---
 
     @Test
     fun `month masthead runs from the 1st through today`() {
         assertThat(mastheadText(StatsRange.MONTH, LocalDate.of(2026, 10, 26), firstListen = null))
-            .isEqualTo(edition("1${dash}26 oct 2026"))
+            .isEqualTo(masthead("1${dash}26 Oct 2026"))
     }
 
     @Test
     fun `month masthead on the 1st is a single date`() {
         assertThat(mastheadText(StatsRange.MONTH, LocalDate.of(2026, 10, 1), firstListen = null))
-            .isEqualTo(edition("1 oct 2026"))
+            .isEqualTo(masthead("1 Oct 2026"))
     }
 
     @Test
     fun `week masthead runs from the Monday of today's week through today`() {
         // Friday 23 Oct 2026: the week started Monday 19 Oct.
         assertThat(mastheadText(StatsRange.WEEK, LocalDate.of(2026, 10, 23), firstListen = null))
-            .isEqualTo(edition("19${dash}23 oct 2026"))
+            .isEqualTo(masthead("19${dash}23 Oct 2026"))
     }
 
     @Test
     fun `week masthead on its own Monday is a single date`() {
         // Monday 26 Oct 2026 is the first day of its week.
         assertThat(mastheadText(StatsRange.WEEK, LocalDate.of(2026, 10, 26), firstListen = null))
-            .isEqualTo(edition("26 oct 2026"))
+            .isEqualTo(masthead("26 Oct 2026"))
     }
 
     @Test
     fun `week masthead crossing a month boundary names both months`() {
         // Sunday 4 Oct 2026: the week started Monday 28 Sep, so the dash has spaces and both months show.
         assertThat(mastheadText(StatsRange.WEEK, LocalDate.of(2026, 10, 4), firstListen = null))
-            .isEqualTo(edition("28 sep $dash 4 oct 2026"))
+            .isEqualTo(masthead("28 Sep $dash 4 Oct 2026"))
     }
 
     @Test
     fun `week masthead crossing a year boundary names both years`() {
         // Saturday 2 Jan 2027: the week started Monday 28 Dec 2026.
         assertThat(mastheadText(StatsRange.WEEK, LocalDate.of(2027, 1, 2), firstListen = null))
-            .isEqualTo(edition("28 dec 2026 $dash 2 jan 2027"))
+            .isEqualTo(masthead("28 Dec 2026 $dash 2 Jan 2027"))
     }
 
     @Test
     fun `year masthead runs from 1 jan through today, with spaces around the dash`() {
         assertThat(mastheadText(StatsRange.YEAR, LocalDate.of(2026, 10, 26), firstListen = null))
-            .isEqualTo(edition("1 jan $dash 26 oct 2026"))
+            .isEqualTo(masthead("1 Jan $dash 26 Oct 2026"))
     }
 
     @Test
     fun `year masthead on 1 jan is a single date in the new year`() {
         assertThat(mastheadText(StatsRange.YEAR, LocalDate.of(2027, 1, 1), firstListen = null))
-            .isEqualTo(edition("1 jan 2027"))
+            .isEqualTo(masthead("1 Jan 2027"))
     }
 
     @Test
     fun `all time masthead is since the date of the first listen`() {
         assertThat(mastheadText(StatsRange.ALL_TIME, LocalDate.of(2026, 10, 26), firstListen = LocalDate.of(2024, 3, 5)))
-            .isEqualTo(edition("since 5 mar 2024"))
+            .isEqualTo(masthead("since 5 Mar 2024"))
     }
 
     @Test
     fun `all time masthead with no listen at all reads all time`() {
         assertThat(mastheadText(StatsRange.ALL_TIME, LocalDate.of(2026, 10, 26), firstListen = null))
-            .isEqualTo(edition("all time"))
+            .isEqualTo(masthead("all time"))
     }
 
     @Test
     fun `every month has its lowercase English three-letter abbreviation`() {
-        val abbreviations = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+        val abbreviations = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
         abbreviations.forEachIndexed { index, abbr ->
             val today = LocalDate.of(2026, index + 1, 1)
             assertThat(mastheadText(StatsRange.MONTH, today, firstListen = null))
-                .isEqualTo(edition("1 $abbr 2026"))
+                .isEqualTo(masthead("1 $abbr 2026"))
         }
     }
 
-    // --- busiestDayText: "friday 23 oct", no year ---
+    // --- busiestDayText: "Friday 23 Oct", no year ---
 
     @Test
     fun `busiest day reads weekday, unpadded day and month in lowercase words`() {
-        assertThat(busiestDayText(LocalDate.of(2026, 10, 23))).isEqualTo("friday 23 oct")
+        assertThat(busiestDayText(LocalDate.of(2026, 10, 23))).isEqualTo("Friday 23 Oct")
     }
 
     @Test
     fun `busiest day does not pad a single-digit day`() {
-        assertThat(busiestDayText(LocalDate.of(2026, 10, 1))).isEqualTo("thursday 1 oct")
+        assertThat(busiestDayText(LocalDate.of(2026, 10, 1))).isEqualTo("Thursday 1 Oct")
     }
 
     @Test
     fun `busiest day on a Sunday`() {
-        assertThat(busiestDayText(LocalDate.of(2026, 10, 4))).isEqualTo("sunday 4 oct")
+        assertThat(busiestDayText(LocalDate.of(2026, 10, 4))).isEqualTo("Sunday 4 Oct")
     }
 
     @Test
     fun `busiest day carries no year`() {
-        assertThat(busiestDayText(LocalDate.of(2026, 1, 1))).isEqualTo("thursday 1 jan")
+        assertThat(busiestDayText(LocalDate.of(2026, 1, 1))).isEqualTo("Thursday 1 Jan")
     }
 
     // --- playsText: singular for 1, plural otherwise ---
@@ -193,8 +193,8 @@ class StatsFormatTest {
         Locale.setDefault(Locale.forLanguageTag("id-ID"))
         try {
             assertThat(mastheadText(StatsRange.MONTH, LocalDate.of(2026, 10, 26), firstListen = null))
-                .isEqualTo(edition("1${dash}26 oct 2026"))
-            assertThat(busiestDayText(LocalDate.of(2026, 10, 23))).isEqualTo("friday 23 oct")
+                .isEqualTo(masthead("1${dash}26 Oct 2026"))
+            assertThat(busiestDayText(LocalDate.of(2026, 10, 23))).isEqualTo("Friday 23 Oct")
             assertThat(formatListenTotal(1_234L * 3_600_000L)).isEqualTo("1234 h")
             assertThat(playsText(14)).isEqualTo("14 plays")
         } finally {

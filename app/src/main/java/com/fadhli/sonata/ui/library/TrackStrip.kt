@@ -19,27 +19,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.data.model.Track
 import com.fadhli.sonata.ui.common.AlbumArt
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.SectionHeader
 import com.fadhli.sonata.ui.common.cellSizeForTile
 import com.fadhli.sonata.ui.common.rememberPressStamp
-import com.fadhli.sonata.ui.theme.JetBrainsMono
+import com.fadhli.sonata.ui.theme.SonataData
 
-/** Edge of a quick-access tile (torn halftone art), with the title underneath. */
+/** Edge of a quick-access tile (torn halftone art), with the name underneath (titleSmall). */
 internal val TRACK_STRIP_TILE_SIZE = 104.dp
-
-private val TrackStripTitleStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 11.sp,
-)
 
 /**
  * A horizontal strip of square torn art tiles under a [SectionHeader] titled [title]: the shared look of the
@@ -55,9 +46,11 @@ internal fun TrackStrip(
     onTrackClick: (index: Int) -> Unit,
     modifier: Modifier = Modifier,
     tileDescription: ((Track) -> String)? = null,
+    tileSecondary: ((Track) -> String?)? = null,
+    headerTrailing: String? = null,
 ) {
     Column(modifier = modifier) {
-        SectionHeader(text = title)
+        SectionHeader(text = title, trailing = headerTrailing)
         LazyRow(
             contentPadding = PaddingValues(horizontal = SCREEN_SIDE_PADDING),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -66,6 +59,7 @@ internal fun TrackStrip(
                 TrackStripTile(
                     track = track,
                     description = tileDescription?.invoke(track),
+                    secondary = tileSecondary?.invoke(track),
                     onClick = { onTrackClick(index) },
                 )
             }
@@ -75,7 +69,7 @@ internal fun TrackStrip(
 }
 
 @Composable
-private fun TrackStripTile(track: Track, description: String?, onClick: () -> Unit) {
+private fun TrackStripTile(track: Track, description: String?, secondary: String?, onClick: () -> Unit) {
     Column(
         modifier = Modifier
             .width(TRACK_STRIP_TILE_SIZE)
@@ -98,10 +92,19 @@ private fun TrackStripTile(track: Track, description: String?, onClick: () -> Un
         Spacer(Modifier.height(8.dp))
         Text(
             text = track.title,
-            style = TrackStripTitleStyle,
+            style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        if (secondary != null) {
+            Text(
+                text = secondary,
+                style = SonataData,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

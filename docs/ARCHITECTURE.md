@@ -87,16 +87,16 @@ state so it never disappears; `MainActivity` fills the slot with
 `RouteHeader(route, ...)`. The route constants live in `ui/navigation/Routes.kt`.
 
 - The pure decisions are functions in `ui/navigation/ScreenChrome.kt`, each
-  unit-tested: `headerForRoute` (which header, ghost word, title, back target),
+  unit-tested: `headerForRoute` (which header, title, back target),
   `activeNavTab`, `navTabAction` (Library and Lists are lateral peers, so tab
   taps never grow the back stack; `NavController.performNavTabAction` in
   `NavTabNavigation.kt` executes the result), `searchFieldDisplay` (placeholder
   and clear-button visibility). `RouteHeader` is the only place that maps that
   spec to strings and composables.
-- Two header kinds: `NavHeader` (Library, Lists, Search: ghost word, title,
+- Two header kinds: `NavHeader` (Library, Lists, Search: title,
   Library/Lists tab row, corner `SearchField`, 1dp rule) and `BackHeader`
-  (Queue, Playlist detail, Now Playing: `‹ origin` link, optional ghost word
-  and title). Elements that use a natural-case string for TalkBack (uppercased
+  (Queue, Playlist detail, Now Playing: `‹ origin` link and optional
+  title). Elements that use a natural-case string for TalkBack (uppercased
   visible text) hide the visible text with `clearAndSetSemantics {}` and put the
   description on the tap target.
 - `SearchField` is idle (one Button that navigates to Search) on Library and

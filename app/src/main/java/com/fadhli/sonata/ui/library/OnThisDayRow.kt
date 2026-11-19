@@ -5,6 +5,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.fadhli.sonata.R
 import com.fadhli.sonata.data.model.Track
+import java.time.LocalDate
+
+private val MONTH_NAMES = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+/** The date at the right of the strip's label (PLibrary board): the day unpadded, then the English three-letter month, e.g. "16 Nov". */
+internal fun onThisDayDateLabel(date: LocalDate): String = "${date.dayOfMonth} ${MONTH_NAMES[date.monthValue - 1]}"
 
 /**
  * The "on this day" strip is hidden when there is nothing to show, and while the favorites-only filter or a minimum
@@ -24,6 +30,8 @@ internal fun OnThisDayRow(
     tracks: List<Track>,
     onTrackClick: (index: Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** The date shown at the right of the label, from [onThisDayDateLabel]; null shows none. */
+    dateLabel: String? = null,
 ) {
     val tileFormat = stringResource(R.string.library_strip_tile_description)
     TrackStrip(
@@ -32,5 +40,8 @@ internal fun OnThisDayRow(
         onTrackClick = onTrackClick,
         modifier = modifier,
         tileDescription = { track -> tileFormat.format(track.title, track.artist) },
+        // The release year, under each tile in the data face (PLibrary board). Tracks without one show no year.
+        tileSecondary = { track -> track.year?.toString() },
+        headerTrailing = dateLabel,
     )
 }

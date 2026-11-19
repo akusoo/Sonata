@@ -103,7 +103,7 @@ class NowPlayingSemanticsTest {
     fun queueLink_isAButton_andOpensTheQueue() {
         var opened = 0
         show(onQueue = { opened++ })
-        composeRule.onNode(hasContentDescription("queue") and hasRole(Role.Button)).performClick()
+        composeRule.onNode(hasContentDescription("Queue") and hasRole(Role.Button)).performClick()
         assertThat(opened).isEqualTo(1)
     }
 

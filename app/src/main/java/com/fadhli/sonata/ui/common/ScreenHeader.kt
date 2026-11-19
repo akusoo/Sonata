@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -22,7 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -31,53 +30,19 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.ui.navigation.NavTab
 import com.fadhli.sonata.ui.theme.ArchivoBlack
-import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 import com.fadhli.sonata.ui.theme.SonataTheme
 
 /** Minimum touch target on every interactive header element. */
 private val TOUCH_TARGET = 48.dp
 
-/**
- * Decorative giant word behind a header: Archivo Black 92sp, ink at 5% alpha.
- * Hidden from TalkBack, no touch handling. May overflow the screen edge (the
- * window crops it); the caller positions it.
- */
-@Composable
-fun GhostWord(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = TextStyle(
-            fontFamily = ArchivoBlack,
-            fontWeight = FontWeight.Black,
-            fontSize = 92.sp,
-        ),
-        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.05f),
-        softWrap = false,
-        maxLines = 1,
-        overflow = TextOverflow.Visible,
-        modifier = modifier
-            // Measured unbounded (it may run past the screen edge) but reported as 0x0, so the
-            // 92sp word never adds height to the header; it just paints, unclipped, over the space
-            // around it. Positioned by the caller's align/offset.
-            .layout { measurable, _ ->
-                val placeable = measurable.measure(Constraints())
-                layout(0, 0) { placeable.place(0, 0) }
-            }
-            .clearAndSetSemantics {},
-    )
-}
-
-/** The big Archivo title: 36sp, 90% line height, uppercase with a trailing period. [title] is natural-case ("Library"). */
+/** The big Archivo Black title: 32sp, uppercase with a trailing period. [title] is natural-case ("Library"). */
 @Composable
 private fun HeaderTitle(title: String, modifier: Modifier = Modifier) {
     Text(
@@ -85,8 +50,8 @@ private fun HeaderTitle(title: String, modifier: Modifier = Modifier) {
         style = TextStyle(
             fontFamily = ArchivoBlack,
             fontWeight = FontWeight.Black,
-            fontSize = 36.sp,
-            lineHeight = 32.4.sp,
+            fontSize = 32.sp,
+            lineHeight = 34.sp,
         ),
         color = MaterialTheme.colorScheme.onBackground,
         // TalkBack reads the natural-case string, not "LIBRARY period".
@@ -98,11 +63,10 @@ private fun HeaderTitle(title: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * One link of the nav row. Ink text with a 2dp accent underline when
- * [selected], ink-soft and no underline when not. The whole 48dp-tall box is
- * the tap target and carries the tab role + selected state for TalkBack; the
- * visible uppercase text is hidden from semantics so TalkBack reads the
- * natural-case [text] instead of a possibly spelled-out all-caps word.
+ * One link of the level-1 tab row (Library, Lists). Archivo Bold 15 (labelLarge): ink with a 2dp accent underline
+ * when [selected], ink-soft and no underline when not. The whole 48dp-tall box is the tap target and carries the
+ * tab role and selected state for TalkBack; the visible text is hidden from semantics so TalkBack reads the
+ * natural-case [text] once.
  */
 @Composable
 fun NavLink(
@@ -122,19 +86,13 @@ fun NavLink(
         contentAlignment = Alignment.BottomStart,
     ) {
         Text(
-            text = text.uppercase(),
-            style = TextStyle(
-                fontFamily = JetBrainsMono,
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
-                letterSpacing = 0.04.em,
-            ),
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
             color = if (selected) colors.onBackground else colors.onSurfaceVariant,
             modifier = Modifier
                 .clearAndSetSemantics {}
-                // drawBehind before padding: draws against the padded box, so the
-                // underline lands on the box's bottom edge, just above the rule below.
-                // The shock accent is decorative-only, which an underline is.
+                // drawBehind before padding: draws against the text box, so the underline lands just under the
+                // word. The shock accent is decorative-only, which an underline is.
                 .drawBehind {
                     if (selected) {
                         val stroke = 2.dp.toPx()
@@ -152,9 +110,9 @@ fun NavLink(
 }
 
 /**
- * The "settings" text link at the top-right of [NavHeader] (i15-a). Not a tab: no selected state, no accent.
- * Lowercase mono ink with a 2dp ink underline, like the nav links it sits beside. The whole 48dp box is the tap
- * target; the visible text is hidden from semantics so TalkBack reads "Settings" once.
+ * The "Settings" text link at the title row's right (i15-a), set as a text link: Archivo Bold 15 in ink with a
+ * dashed underline. Not a tab: no selected state, no accent. The whole 48dp box is the tap target; the visible
+ * text is hidden from semantics so TalkBack reads "Settings" once.
  */
 @Composable
 private fun SettingsLink(
@@ -170,16 +128,11 @@ private fun SettingsLink(
             .widthIn(min = TOUCH_TARGET)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
-        contentAlignment = Alignment.TopEnd,
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            style = TextStyle(
-                fontFamily = JetBrainsMono,
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
-                letterSpacing = 0.04.em,
-            ),
+            style = MaterialTheme.typography.labelLarge,
             color = ink,
             modifier = Modifier
                 .clearAndSetSemantics {}
@@ -190,30 +143,31 @@ private fun SettingsLink(
                         start = Offset(0f, size.height - stroke / 2),
                         end = Offset(size.width, size.height - stroke / 2),
                         strokeWidth = stroke,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
                     )
                 }
-                // Top-aligned in the 48dp target so the underline lands on the title's baseline (the title
-                // row's top padding is 6dp, its 36sp line ends near 38dp).
-                .padding(top = 18.dp, bottom = 4.dp),
+                .padding(bottom = 6.dp),
         )
     }
 }
 
 /**
- * Header of Library, Lists and Search: ghost word behind, big title, the
- * Library / Lists nav row with the corner [searchField] at its right end, and
- * a 1dp ink rule under the row. Fixed above the scrolling content; the caller
- * applies the status-bar inset (the Scaffold does).
+ * Header of Library, Lists and Search: the big title on the left, then (on Library and Lists) the Search icon
+ * button and the "Settings" text link at the right of the title row. Below it, the Library / Lists tab row with
+ * [searchField] at its end on Search (the active field), and a 1dp ink rule under the row. Fixed above the
+ * scrolling content; the caller applies the status-bar inset (the Scaffold does).
  *
  * [title] is natural-case ("Library"); uppercase and the period are added here.
  *
- * [onSettingsClick] non-null shows the "settings" link at the title row's top-right (Library and Lists only;
- * Search passes null). The title row is the same height either way, so the headers do not shift between tabs.
+ * [searchField] is the one Search Field: an icon button when idle (Library, Lists: [activeTab] non-null, it goes in
+ * the title row) and the active field on Search ([activeTab] null, it goes in the tab row).
+ *
+ * [onSettingsClick] non-null shows the "Settings" link in the title row (Library and Lists only; Search passes
+ * null). The title row is the same height either way, so the headers do not shift between tabs.
  */
 @Composable
 fun NavHeader(
     title: String,
-    ghostWord: String,
     activeTab: NavTab?,
     onTabClick: (NavTab) -> Unit,
     searchField: @Composable () -> Unit,
@@ -222,112 +176,98 @@ fun NavHeader(
 ) {
     val libraryLabel = stringResource(R.string.nav_tab_library)
     val listsLabel = stringResource(R.string.nav_tab_lists)
-    Box(modifier = modifier.fillMaxWidth()) {
-        GhostWord(
-            text = ghostWord,
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .offset(x = 12.dp, y = (-30).dp),
-        )
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
+                .fillMaxWidth()
+                .heightIn(min = TOUCH_TARGET)
+                .padding(top = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HeaderTitle(
+                title = title,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = TOUCH_TARGET),
-                verticalAlignment = Alignment.Top,
-            ) {
-                HeaderTitle(
-                    title = title,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = SCREEN_SIDE_PADDING, top = 6.dp),
-                )
-                if (onSettingsClick != null) {
-                    SettingsLink(
-                        text = stringResource(R.string.header_settings_link),
-                        contentDescription = stringResource(R.string.header_settings_link_content_description),
-                        onClick = onSettingsClick,
-                        modifier = Modifier.padding(end = SCREEN_SIDE_PADDING),
-                    )
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(TOUCH_TARGET)
-                    .padding(horizontal = SCREEN_SIDE_PADDING),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                // Groups only the two tabs (not the search field) so TalkBack counts them as 1 of 2.
-                Row(
-                    modifier = Modifier.selectableGroup(),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    NavLink(
-                        text = libraryLabel,
-                        selected = activeTab == NavTab.LIBRARY,
-                        onClick = { onTabClick(NavTab.LIBRARY) },
-                    )
-                    Spacer(Modifier.width(16.dp))
-                    NavLink(
-                        text = listsLabel,
-                        selected = activeTab == NavTab.LISTS,
-                        onClick = { onTabClick(NavTab.LISTS) },
-                    )
-                }
-                Spacer(Modifier.weight(1f))
+                    .weight(1f)
+                    .padding(start = SCREEN_SIDE_PADDING),
+            )
+            if (activeTab != null) {
                 searchField()
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(MaterialTheme.colorScheme.onBackground),
-            )
+            if (onSettingsClick != null) {
+                SettingsLink(
+                    text = stringResource(R.string.header_settings_link),
+                    contentDescription = stringResource(R.string.header_settings_link_content_description),
+                    onClick = onSettingsClick,
+                    modifier = Modifier.padding(end = SCREEN_SIDE_PADDING),
+                )
+            }
         }
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(TOUCH_TARGET)
+                .padding(horizontal = SCREEN_SIDE_PADDING),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            // Groups only the two tabs (not the search field) so TalkBack counts them as 1 of 2.
+            Row(
+                modifier = Modifier.selectableGroup(),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                NavLink(
+                    text = libraryLabel,
+                    selected = activeTab == NavTab.LIBRARY,
+                    onClick = { onTabClick(NavTab.LIBRARY) },
+                )
+                Spacer(Modifier.width(16.dp))
+                NavLink(
+                    text = listsLabel,
+                    selected = activeTab == NavTab.LISTS,
+                    onClick = { onTabClick(NavTab.LISTS) },
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            if (activeTab == null) {
+                searchField()
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(MaterialTheme.colorScheme.onBackground),
+        )
     }
 }
 
 /**
- * Header of Queue, Playlist detail and the Now Playing interim: a back link
- * (ink, 2dp solid ink underline) with an optional ghost word behind and an
- * optional big [title] under it. No rule.
+ * Header of Queue, Playlist detail, Settings and the other back-linked screens: a back link (Archivo Bold 15, ink,
+ * no underline, as on the PSettings and PAlbumDetail boards) and an optional big [title] under it.
  *
- * [label] is the visible link text (with its `‹` glyph); [contentDescription]
- * is what TalkBack says ("Back to Playlists"). [title] is natural-case.
+ * [label] is the visible link text (with its `‹` glyph); [contentDescription] is what TalkBack says ("Back to
+ * Playlists"). [title] is natural-case.
  */
 @Composable
 fun BackHeader(
     label: String,
     contentDescription: String,
     onBackClick: () -> Unit,
-    ghostWord: String?,
     title: String?,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier = modifier.fillMaxWidth()) {
-        if (ghostWord != null) {
-            GhostWord(
-                text = ghostWord,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .offset(x = (-20).dp, y = 8.dp),
+    Column(modifier = modifier.fillMaxWidth()) {
+        BackLink(
+            label = label,
+            contentDescription = contentDescription,
+            onClick = onBackClick,
+            modifier = Modifier.padding(start = SCREEN_SIDE_PADDING),
+        )
+        if (title != null) {
+            HeaderTitle(
+                title = title,
+                modifier = Modifier.padding(start = SCREEN_SIDE_PADDING, top = 4.dp),
             )
-        }
-        Column(modifier = Modifier.fillMaxWidth()) {
-            BackLink(
-                label = label,
-                contentDescription = contentDescription,
-                onClick = onBackClick,
-                modifier = Modifier.padding(start = SCREEN_SIDE_PADDING),
-            )
-            if (title != null) {
-                HeaderTitle(
-                    title = title,
-                    modifier = Modifier.padding(start = SCREEN_SIDE_PADDING, top = 4.dp),
-                )
-            }
         }
     }
 }
@@ -350,24 +290,9 @@ private fun BackLink(
     ) {
         Text(
             text = label,
-            style = TextStyle(
-                fontFamily = JetBrainsMono,
-                fontWeight = FontWeight.Bold,
-                fontSize = 17.sp,
-            ),
+            style = MaterialTheme.typography.labelLarge,
             color = ink,
-            modifier = Modifier
-                .clearAndSetSemantics {}
-                .drawBehind {
-                    val stroke = 3.dp.toPx()
-                    drawLine(
-                        color = ink,
-                        start = Offset(0f, size.height - stroke / 2),
-                        end = Offset(size.width, size.height - stroke / 2),
-                        strokeWidth = stroke,
-                    )
-                }
-                .padding(bottom = 4.dp),
+            modifier = Modifier.clearAndSetSemantics {},
         )
     }
 }
@@ -380,10 +305,10 @@ private fun NavHeaderPreview() {
     SonataTheme {
         NavHeader(
             title = "Library",
-            ghostWord = "STACK",
             activeTab = NavTab.LIBRARY,
             onTabClick = {},
             searchField = { SearchField(query = "", active = false, onQueryChange = {}, onClick = {}) },
+            onSettingsClick = {},
         )
     }
 }
@@ -393,10 +318,9 @@ private fun NavHeaderPreview() {
 private fun BackHeaderPreview() {
     SonataTheme {
         BackHeader(
-            label = "‹ now playing",
+            label = "‹ Now playing",
             contentDescription = "Back to Now Playing",
             onBackClick = {},
-            ghostWord = "NEXT",
             title = "Queue",
         )
     }

@@ -21,6 +21,6 @@ fun FavoriteMark(modifier: Modifier = Modifier) {
         imageVector = SonataIcons.HeartFilled,
         contentDescription = stringResource(R.string.track_favorite_mark_content_description),
         tint = MaterialTheme.colorScheme.primary,
-        modifier = modifier.size(12.dp),
+        modifier = modifier.size(13.dp),
     )
 }

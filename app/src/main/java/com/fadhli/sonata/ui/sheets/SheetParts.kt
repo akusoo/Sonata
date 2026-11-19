@@ -114,7 +114,7 @@ internal fun Modifier.dashedDividerBelow(color: Color, show: Boolean): Modifier 
 @Composable
 internal fun SheetTitle(text: String, modifier: Modifier = Modifier) {
     Text(
-        text = text.uppercase(),
+        text = text,
         style = TitleStyle,
         color = MaterialTheme.colorScheme.onBackground,
         modifier = modifier

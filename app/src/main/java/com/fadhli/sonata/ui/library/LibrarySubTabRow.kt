@@ -41,18 +41,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.animateDpAsState
 import com.fadhli.sonata.R
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
 import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
-import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataTheme
 import kotlin.math.roundToInt
 
@@ -88,9 +83,10 @@ private data class TabBounds(val left: Int, val width: Int) {
  * An optional [trailing] control (the sort icon, when nothing is sorted or filtered) sits on the same
  * row, right aligned, outside the scrolling viewport, so it is always reachable.
  *
+ * Labels are Archivo Bold 13 (labelMedium), sentence case, with a 2dp ink underline under the selected one.
+ *
  * TalkBack: the row is a selectable group; each tab is a `Role.Tab` with a
- * selected state and reads its natural-case name (the visible uppercase text
- * is hidden so it is not spelled out).
+ * selected state and reads its name (the visible text is hidden from semantics).
  */
 @Composable
 fun LibrarySubTabRow(
@@ -224,13 +220,8 @@ private fun SubTab(
         contentAlignment = Alignment.BottomStart,
     ) {
         Text(
-            text = label.uppercase(),
-            style = TextStyle(
-                fontFamily = JetBrainsMono,
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.sp,
-                letterSpacing = 0.04.em,
-            ),
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
             color = textColor,
             modifier = Modifier
                 .clearAndSetSemantics {}

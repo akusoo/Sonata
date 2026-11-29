@@ -345,29 +345,27 @@ private fun HistoryRow(item: QueueItem, showDivider: Boolean, onClick: () -> Uni
     )
 }
 
-/** The current item: EQ bars in front of a 46dp art tile, title and artist. Static, no controls. */
+/** The current item: 40dp art, the title in bold with the live EQ bars right after the name, artist. Static, no controls. */
 @Composable
 private fun NowPlayingRow(item: QueueItem, isPlaying: Boolean) {
     LedgerRow(
         title = item.title,
+        titleStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
         secondary = item.artist,
         onClick = null,
         showDivider = false,
         // Not clickable, so nothing merges the title and artist by itself: make them one TalkBack stop.
         modifier = Modifier.semantics(mergeDescendants = true) {},
+        // Decorative (hidden by EqualizerBars itself).
+        titleSuffix = { EqualizerBars(isPlaying = isPlaying, height = 14.dp) },
         leading = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Decorative (hidden by EqualizerBars itself); it sits where a track number would.
-                EqualizerBars(isPlaying = isPlaying, height = 16.dp)
-                Spacer(Modifier.width(10.dp))
-                AlbumArt(
-                    contentUri = item.contentUriForArt(),
-                    shapeKey = item.trackId,
-                    cellSize = cellSizeForTile(NOW_PLAYING_ART),
-                    contentDescription = null,
-                    modifier = Modifier.size(NOW_PLAYING_ART),
-                )
-            }
+            AlbumArt(
+                contentUri = item.contentUriForArt(),
+                shapeKey = item.trackId,
+                cellSize = cellSizeForTile(NOW_PLAYING_ART),
+                contentDescription = null,
+                modifier = Modifier.size(NOW_PLAYING_ART),
+            )
         },
     )
 }

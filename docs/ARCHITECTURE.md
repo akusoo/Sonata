@@ -323,10 +323,11 @@ The only network feature (PRD, "Online sources"; issues #116 and #117). This sli
 
 ### Motion (i125-f, `ui/common/Motion.kt`)
 
-- `Motion.kt` is the single place for phone motion values (durations, sheet spring damping, cover sway, row
-  stagger, cross-fade, snackbar). Change a value there, never at the call site. Source of truth:
+- `Motion.kt` is the single place for phone motion values (screen push, container transform, row stagger,
+  cross-fade). The sheet and snackbar enter specs belong to Material3 and the cover wobble to `wobbleAngle` in
+  `NowPlayingScreen.kt` (3c-13); neither is overridden. Change a value there, never at the call site. Source of truth:
   `docs/design/identity-2026-11/README.md`, "Motion (phone values)".
-- Pure helpers (`rowStaggerDelayMs`, `coverSwayDegrees`, `motionDurationMs`) are unit-tested in `MotionTest`.
+- The pure helper `rowStaggerDelayMs` is unit-tested in `MotionTest`.
   Compose modifiers live in `MotionModifiers.kt`: `rowFadeUp` (first-load row fade-up, `graphicsLayer` only) and
   `rememberRowIntroGate` (closes the first-load window after one frame, so later rows never animate).
 - Reduced motion comes from `rememberAnimationsEnabled()` (the animator duration scale). Read once, as before.

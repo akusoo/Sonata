@@ -32,7 +32,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -170,6 +169,7 @@ import com.fadhli.sonata.ui.playlist.M3uImportDialogHost
 import com.fadhli.sonata.ui.playlist.M3uViewModel
 import com.fadhli.sonata.ui.playlist.M3uViewModelFactory
 import com.fadhli.sonata.ui.playlist.text
+import com.fadhli.sonata.ui.common.SonataSnackbarHost
 import com.fadhli.sonata.ui.sheets.BottomSheetFrame
 import com.fadhli.sonata.ui.sheets.TrackInfoSheet
 import com.fadhli.sonata.ui.sheets.TrackOverflowSheet
@@ -516,7 +516,7 @@ class MainActivity : ComponentActivity() {
                             // through its `header` slot. With no topBar the Scaffold's innerPadding
                             // carries the status-bar inset, so the headers sit below it exactly once.
                             Scaffold(
-                                snackbarHost = { SnackbarHost(snackbarHostState, Modifier.navigationBarsPadding()) },
+                                snackbarHost = { SonataSnackbarHost(snackbarHostState, Modifier.navigationBarsPadding()) },
                                 bottomBar = {
                                     // The bar follows the NavHost's transition, not the instantaneous route: `currentRoute`
                                     // flips the moment back is pressed, while the outgoing Now Playing screen is still
@@ -1312,7 +1312,7 @@ class MainActivity : ComponentActivity() {
                                             onCreateAndAdd = addToPlaylistViewModel::onCreateAndAdd,
                                             onDone = { addToPlaylistTrackId = null },
                                         )
-                                        SnackbarHost(
+                                        SonataSnackbarHost(
                                             hostState = sheetSnackbarHostState,
                                             modifier = Modifier
                                                 .align(Alignment.BottomCenter)

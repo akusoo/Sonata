@@ -22,6 +22,9 @@ enum class UnderlineButtonStyle {
     /** Dismiss/cancel: muted ink, dashed underline. */
     Muted,
 
+    /** A secondary action in full ink with a dashed underline (identity 2026-11 text link: Close, Rescan library). */
+    Link,
+
     /** Confirm with no downside (Create/Rename/Save): ink, solid underline. */
     Neutral,
 
@@ -66,7 +69,7 @@ fun UnderlineButton(
     } else {
         when (style) {
             UnderlineButtonStyle.Muted -> muted
-            UnderlineButtonStyle.Neutral -> colors.onBackground
+            UnderlineButtonStyle.Neutral, UnderlineButtonStyle.Link -> colors.onBackground
             UnderlineButtonStyle.Destructive, UnderlineButtonStyle.Active -> colors.primary
         }
     }
@@ -101,7 +104,7 @@ fun UnderlineButton(
                             start = Offset(0f, y),
                             end = Offset(size.width, y),
                             strokeWidth = stroke,
-                            pathEffect = if (style == UnderlineButtonStyle.Muted) {
+                            pathEffect = if (style == UnderlineButtonStyle.Muted || style == UnderlineButtonStyle.Link) {
                                 PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
                             } else {
                                 null

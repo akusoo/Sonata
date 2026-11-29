@@ -98,7 +98,7 @@ fun TrackInfoSheet(
             UnderlineButton(
                 text = stringResource(R.string.sheet_close),
                 onClick = onDismiss,
-                style = UnderlineButtonStyle.Neutral,
+                style = UnderlineButtonStyle.Link,
             )
         }
     }

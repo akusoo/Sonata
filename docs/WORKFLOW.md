@@ -104,7 +104,7 @@ Master is protected by a ruleset requiring a pull request and the `ci` check, an
 - Never commit secrets. Signing uses GitHub Actions secrets only; the keystore never enters the repo or a session.
 - Room schema changes are migrations, never destructive. `minSdk 26`, `compileSdk`/`targetSdk 36`.
 - Accent #FF2F6B is decorative only; text and icons use accentStrong #CF003C. 48dp touch targets. No `Modifier.clip` on torn shapes. Dispatcher injection for any `combine`/`flowOn`.
-- No network calls in the app, except the opt-in "Online sources" feature (issues #116 and #117, MusicBrainz and Cover Art Archive only, off by default). New dependencies are allowed when needed but must be stated in the PR and status file with the reason.
+- No network calls in the app, except the opt-in "Online sources" feature (issues #116 and #117, MusicBrainz and Cover Art Archive only, off by default) and the in-app updater (issue #133, the public `akusoo/Sonata-releases` repo on GitHub only, see `docs/PRD.md`). New dependencies are allowed when needed but must be stated in the PR and status file with the reason.
 - No session has an emulator or device. Say so plainly for anything that needs one; do not claim it works.
 - Do not change release behaviour (minification, shrinking, signing) without saying so in the PR and status file: the release build is the one that reaches the phone and no session can run it.
 - Rollback: Android refuses to install an older versionCode over a newer one unless the app is uninstalled, and that deletes Fadli's data, so rolling back in Obtainium is NOT an option. If a release turns out broken, the fix is a new revert or fix PR (no history rewrite), released with a higher versionCode. It is top priority and ignores the Friday rule.

@@ -1,12 +1,10 @@
 <resources>
     <!-- Android 12+ platform splash (no androidx.core.splashscreen dependency needed): paper background and the
-         splash lockup (violin over the SONATA wordmark) as the icon. The wordmark rides inside the icon because
-         Android 13 dropped the separate branding-image slot, and the lockup is drawn to sit inside the 192dp circle
-         the platform masks the icon to. -->
+         adaptive launcher icon ("S misprinted", it carries its own paper background) as the animated icon. -->
     <style name="Theme.Sonata" parent="android:Theme.Material.Light.NoActionBar">
         <!-- The splash covers cold start; this paper is what shows behind Compose afterwards (rotation, gaps). -->
         <item name="android:windowBackground">@color/sonata_paper</item>
         <item name="android:windowSplashScreenBackground">@color/sonata_paper</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_lockup</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
     </style>
 </resources>

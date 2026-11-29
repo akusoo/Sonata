@@ -64,7 +64,9 @@ Read these before touching code, in this order:
   plain foreground `Service`. See `docs/ARCHITECTURE.md`.
 - No network calls, except the opt-in "Online sources" feature (issues #116 and
   #117: MusicBrainz and Cover Art Archive only, switch off by default, see
-  `docs/PRD.md` and the "Online sources" section of `docs/ARCHITECTURE.md`).
+  `docs/PRD.md` and the "Online sources" section of `docs/ARCHITECTURE.md`),
+  and the in-app updater (issue #133: GitHub API and release downloads of the
+  public `akusoo/Sonata-releases` repo only, see `docs/PRD.md`).
   Everything else reads the local library only, by design.
 - Don't add a dependency that isn't already in `gradle/libs.versions.toml`
   without flagging the version choice in your summary — versions in this repo

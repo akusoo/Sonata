@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -250,18 +249,16 @@ fun MiniPlayer(
                 Spacer(Modifier.width(5.6.dp))
             }
 
-            // A sibling of the info area, not nested in it, so its taps never bubble up to
-            // the bar's onClick. Placed by offset so the 36dp DISC, not the 48dp target, sits 22dp
-            // from the screen edge: 5.2dp inside the margin here. (Offset rather than end padding
-            // because that arithmetic goes negative at some sizes, and Modifier.padding throws on a
-            // negative value; it did at 2x.)
+            // A sibling of the info area, not nested in it, so its taps never bubble up to the bar's onClick.
+            // The end padding puts the 36dp DISC, not the 48dp target, 22dp from the screen edge (the target's
+            // spare 6dp each side sits inside the margin); padding rather than an offset so the equalizer in the info
+            // area never runs under the disc.
             PlayPauseButton(
                 isPlaying = state.isPlaying,
                 enabled = state.isConnected,
                 onClick = onPlayPauseClick,
                 modifier = Modifier
-                    .padding(top = WAVE_AMPLITUDE)
-                    .offset(x = playPauseOffset(SIDE_PADDING, TOUCH_TARGET, PLAY_CIRCLE_SIZE)),
+                    .padding(top = WAVE_AMPLITUDE, end = (-playPauseOffset(SIDE_PADDING, TOUCH_TARGET, PLAY_CIRCLE_SIZE)).coerceAtLeast(0.dp)),
             )
         }
     }

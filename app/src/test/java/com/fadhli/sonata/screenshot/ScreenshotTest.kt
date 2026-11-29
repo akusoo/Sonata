@@ -53,6 +53,7 @@ import com.fadhli.sonata.ui.navigation.ROUTE_LIBRARY
 import com.fadhli.sonata.ui.navigation.ROUTE_EXCLUDED_FOLDERS
 import com.fadhli.sonata.ui.navigation.ROUTE_LICENSES
 import com.fadhli.sonata.ui.navigation.ROUTE_SETTINGS
+import com.fadhli.sonata.ui.navigation.ROUTE_NOW_PLAYING
 import com.fadhli.sonata.ui.navigation.ROUTE_STATS
 import com.fadhli.sonata.ui.navigation.licenseTextRoute
 import com.fadhli.sonata.ui.navigation.RouteHeader
@@ -317,6 +318,15 @@ class ScreenshotTest {
             onShuffleClick = {},
             onRepeatClick = {},
             onToggleFavoriteClick = {},
+            // The top bar the app gives it (back link at the left; the "Now playing" label sits at the right).
+            header = {
+                RouteHeader(
+                    route = ROUTE_NOW_PLAYING,
+                    onTabClick = {},
+                    onSearchClick = {},
+                    onBackClick = {},
+                )
+            },
         )
     }
 
@@ -684,4 +694,99 @@ class ScreenshotTest {
 
     @Test
     fun settings_screen_dark() = shoot("settings_screen_dark", darkTheme = true, content = settingsHome())
+
+    // i125-d: the restyled sheets, dialog, snackbar and queue, in dark as well.
+    private fun deletePlaylistDialog() = @Composable {
+        ConfirmationDialog(
+            title = "Delete \u201CLate Shift\u201D?",
+            body = "The playlist and its order of 18 songs are removed from Lists. The audio files stay on your phone.",
+            dismissLabel = "Cancel",
+            confirmLabel = "Delete playlist",
+            onDismissRequest = {},
+            onConfirm = {},
+            destructive = true,
+        )
+    }
+
+    @Test
+    fun dialog_deletePlaylist() = shoot("dialog_delete_playlist", content = deletePlaylistDialog())
+
+    @Test
+    fun dialog_deletePlaylist_dark() = shoot("dialog_delete_playlist_dark", darkTheme = true, content = deletePlaylistDialog())
+
+    private fun albumDetailWithSnackbar() = @Composable {
+        Box(Modifier.fillMaxSize()) {
+            AlbumDetailScreen(
+                state = AlbumDetailUiState.Loaded(
+                    album = albums.first(),
+                    tracks = tracks.take(4),
+                    favoriteTrackIds = setOf(2L),
+                ),
+                onPlayAll = {},
+                onShuffle = {},
+                onTrackClick = {},
+                onNotFound = {},
+                header = { Text("Album", Modifier.padding(16.dp)) },
+            )
+            androidx.compose.foundation.layout.Column(Modifier.align(androidx.compose.ui.Alignment.BottomCenter)) {
+                com.fadhli.sonata.ui.common.SonataSnackbar(
+                    message = "Playing next",
+                    detail = "Paper Cranes",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                MiniPlayer(
+                    state = playback("Song Title", "Artist Name", isPlaying = true),
+                    onPlayPauseClick = {},
+                    onClick = {},
+                    onSkipNextClick = {},
+                    onSkipPreviousClick = {},
+                )
+            }
+        }
+    }
+
+    @Test
+    fun albumDetail_withSnackbar() = shoot("album_detail_with_snackbar", content = albumDetailWithSnackbar())
+
+    @Test
+    fun albumDetail_withSnackbar_dark() = shoot("album_detail_with_snackbar_dark", darkTheme = true, content = albumDetailWithSnackbar())
+
+    @Test
+    fun sheet_trackOverflow_rated3_dark() = shoot("sheet_track_overflow_rated3_dark", darkTheme = true, content = trackOverflow(rating = 3))
+
+    @Test
+    fun sheet_sortFilter_ratingMin3_dark() = shoot("sheet_sort_filter_rating_min3_dark", darkTheme = true) {
+        SortFilterSheet(
+            sortOrder = SortOrder.RATING,
+            direction = SortDirection.DEFAULT,
+            favoritesOnly = true,
+            minRating = 3,
+            onApply = { _, _, _, _ -> },
+            onDismiss = {},
+            onRescan = {},
+        )
+    }
+
+    @Test
+    fun nowPlaying_paused_dark() = shoot("now_playing_paused_dark", darkTheme = true, content = nowPlaying(false))
+
+    @Test
+    fun queue_history_above_now_playing_dark() = shoot("queue_history_above_now_playing_dark", darkTheme = true) {
+        fun item(id: Long) = QueueItem(trackId = id, title = "Song Number $id", artist = "Artist $id", album = "Album", artworkUri = null)
+        QueueScreen(
+            state = PlaybackUiState(
+                isConnected = true,
+                isPlaying = true,
+                currentMediaItemIndex = 0,
+                queue = (11L..16L).map(::item),
+                history = (10L downTo 1L).map(::item),
+            ),
+            onQueueItemClick = {},
+            onReorder = { _, _ -> },
+            onRemove = {},
+        )
+    }
+
+    @Test
+    fun miniPlayer_shortTitle_dark() = shoot("mini_player_short_title_dark", darkTheme = true, content = miniPlayer("Song Title", "Artist Name"))
 }

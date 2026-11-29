@@ -122,7 +122,9 @@ fun SortFilterSheet(
         SectionHeader(stringResource(R.string.sheet_order))
         OptionPairRow(modifier = Modifier.selectableGroup()) {
             listOf(SortDirection.DEFAULT, SortDirection.REVERSED).forEach { candidate ->
+                // Sentence case here (the indicator line under the tabs keeps the lower-case phrase).
                 val label = stringResource(sortIndicatorSpec(draft.sortOrder, candidate).directionRes)
+                    .replaceFirstChar { it.uppercase() }
                 OptionRow(
                     label = label,
                     selected = draft.direction == candidate,

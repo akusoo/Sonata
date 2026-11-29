@@ -50,31 +50,6 @@ import com.fadhli.sonata.ui.theme.JetBrainsMono
 
 /* The small pieces the five sheets share: rule, dashed divider, title, action row, bracket toggle, header. */
 
-private val TitleStyle = TextStyle(
-    fontFamily = ArchivoBlack,
-    fontWeight = FontWeight.Black,
-    fontSize = 22.sp,
-    lineHeight = 24.sp,
-)
-
-private val ActionLabelStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 13.sp,
-)
-
-private val HeaderTitleStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 14.sp,
-)
-
-private val HeaderSubtitleStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Normal,
-    fontSize = 10.5.sp,
-)
-
 private val BracketStyle = TextStyle(
     fontFamily = JetBrainsMono,
     fontWeight = FontWeight.Bold,
@@ -110,15 +85,15 @@ internal fun Modifier.dashedDividerBelow(color: Color, show: Boolean): Modifier 
     }
 }
 
-/** The sheet's title: Archivo Black 22, uppercase, read by TalkBack as a natural-case heading. */
+/** The sheet's title: titleLarge (Archivo Black), drawn uppercase, read by TalkBack as a natural-case heading. */
 @Composable
 internal fun SheetTitle(text: String, modifier: Modifier = Modifier) {
     Text(
-        text = text,
-        style = TitleStyle,
+        text = text.uppercase(),
+        style = MaterialTheme.typography.titleLarge,
         color = MaterialTheme.colorScheme.onBackground,
         modifier = modifier
-            .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 16.dp)
+            .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 12.dp)
             .semantics {
                 heading()
                 contentDescription = text
@@ -127,7 +102,7 @@ internal fun SheetTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * One action row: an 18dp line icon, a 14dp gap and a mono label, at least 48dp tall, with a dashed divider
+ * One action row: a 24dp line icon, a 20dp gap and a titleMedium label, at least 48dp tall, with a dashed divider
  * under it when [showDivider]. The icon is decorative; the row is one merged TalkBack stop reading [label]
  * as a button. [tint] colours the label (accentStrong for a destructive row); [iconTint] the icon, [tint] by default.
  */
@@ -163,16 +138,16 @@ internal fun SheetActionRow(
             )
             .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
             .padding(horizontal = SCREEN_SIDE_PADDING),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = glyphTint,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(24.dp),
         )
-        Text(text = label, style = ActionLabelStyle, color = labelTint)
+        Text(text = label, style = MaterialTheme.typography.titleMedium, color = labelTint)
     }
 }
 
@@ -219,8 +194,8 @@ internal fun StackedTile(contentUri: Uri?, shapeKey: Long, size: Dp, modifier: M
 }
 
 /**
- * The header of a track or playlist sheet: an [art] tile, a one-line [title] (mono 700, 14) and a [subtitle]
- * (mono 400, 10.5, muted), then the 2dp rule. The header is one merged TalkBack stop.
+ * The header of a track or playlist sheet: an [art] tile, a one-line [title] (titleMedium) and a [subtitle]
+ * (bodyMedium, ink-soft), then the 2dp rule. The header is one merged TalkBack stop.
  */
 @Composable
 internal fun SheetHeader(
@@ -241,14 +216,14 @@ internal fun SheetHeader(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = HeaderTitleStyle,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = subtitle,
-                    style = HeaderSubtitleStyle,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

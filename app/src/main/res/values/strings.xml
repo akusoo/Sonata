@@ -329,7 +329,8 @@
     <string name="sheet_info_path">Path</string>
 
     <!-- Track rating row (i66-a), shared by the overflow and info sheets. -->
-    <string name="sheet_rating_label">Rating</string>
+    <string name="sheet_rating_visible_rated">Rating %1$d of %2$d</string>
+    <string name="sheet_rating_visible_unrated">Not rated</string>
     <!-- TalkBack state of the whole row, e.g. "rating 3 of 5". -->
     <string name="sheet_rating_state_rated">rating %1$d of %2$d</string>
     <string name="sheet_rating_state_unrated">not rated</string>

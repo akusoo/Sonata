@@ -15,10 +15,7 @@ import com.fadhli.sonata.ui.common.RatingStars
 import com.fadhli.sonata.ui.common.cellSizeForTile
 import com.fadhli.sonata.ui.icons.SonataIcons
 
-private val HEADER_ART = 40.dp
-
-/** The rating row's label sits where the action labels do: past the 18dp icon column and its 14dp gap. */
-private val RATING_LABEL_INDENT = 32.dp
+private val HEADER_ART = 48.dp
 
 /**
  * SHEET / TRACK OVERFLOW: the seven things you can do with a track, replacing the row's `DropdownMenu` and
@@ -65,7 +62,6 @@ fun TrackOverflowSheet(
         RatingStars(
             rating = rating,
             onRate = onRate,
-            labelIndent = RATING_LABEL_INDENT,
             modifier = Modifier.dashedDividerBelow(colors.onBackground.copy(alpha = DIVIDER_ALPHA), show = true),
         )
         SheetActionRow(

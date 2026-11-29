@@ -5,6 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import com.fadhli.sonata.ui.theme.SonataData
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,26 +37,6 @@ import com.fadhli.sonata.ui.theme.JetBrainsMono
 import androidx.compose.ui.graphics.Color
 import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 
-private val HeroStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 14.sp,
-)
-
-private val LabelStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Normal,
-    fontSize = 10.5.sp,
-)
-
-private val ValueStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 11.sp,
-)
-
-private val LABEL_COLUMN_WIDTH = 96.dp
-
 @StringRes
 private fun TrackInfoField.labelRes(): Int = when (this) {
     TrackInfoField.FORMAT -> R.string.sheet_info_format
@@ -65,15 +48,15 @@ private fun TrackInfoField.labelRes(): Int = when (this) {
 }
 
 /**
- * SHEET / TRACK INFO: the file's format line and a small ledger, from [details] (read on demand by
- * `TrackDetailsReader`; null while it is still reading). The hero line is the codec, bitrate and sample rate
- * that are known, with a 2dp accent underline; rows the reader could not fill are left out (see
- * [buildTrackInfo]). Key and BPM from the design sample have no data source in this app and are not shown.
- * Each ledger row is one merged TalkBack stop ("format, MP3").
+ * SHEET / TRACK INFO: the title, the rating row and a small ledger from [details] (read on demand by
+ * `TrackDetailsReader`; null while it is still reading). Each ledger row is the label in the UI face at the left
+ * and the value in the data face at the right, with a dashed divider; the Path value is long, so it sits under
+ * its label. Rows the reader could not fill are left out (see [buildTrackInfo]); the codec hero line of the
+ * earlier design is not shown any more (the board has none; the Format row says the same). Key and BPM have no
+ * data source in this app. Each ledger row is one merged TalkBack stop ("format, MP3").
  *
- * The rating row (i66-a) sits under the hero line, above the ledger. While the file is still being read it sits
- * under the loading caption instead, and moves up once the details arrive. A star tap calls [onRate] and leaves
- * the sheet open.
+ * The rating row (i66-a) sits under the title, above the 2dp ink rule and the ledger. While the file is still being
+ * read the loading caption sits under the rule instead. A star tap calls [onRate] and leaves the sheet open.
  */
 @Composable
 fun TrackInfoSheet(
@@ -83,8 +66,10 @@ fun TrackInfoSheet(
     onDismiss: () -> Unit,
 ) {
     val info = details?.let { buildTrackInfo(it) }
+    val dividerColor = MaterialTheme.colorScheme.onBackground.copy(alpha = DIVIDER_ALPHA)
     BottomSheetFrame(onDismiss = onDismiss) {
         SheetTitle(stringResource(R.string.sheet_track_info_title))
+        RatingStars(rating = rating, onRate = onRate)
         SheetRule()
         if (info == null) {
             LoadingIndicator(
@@ -94,12 +79,13 @@ fun TrackInfoSheet(
                 caption = stringResource(R.string.sheet_track_info_loading),
             )
         } else {
-            info.hero?.let { hero -> HeroLine(hero) }
-        }
-        RatingStars(rating = rating, onRate = onRate)
-        if (info != null) {
-            Column(modifier = Modifier.padding(horizontal = SCREEN_SIDE_PADDING, vertical = 8.dp)) {
-                info.rows.forEach { row -> LedgerLine(label = stringResource(row.field.labelRes()), value = row.value) }
+            info.rows.forEach { row ->
+                LedgerLine(
+                    label = stringResource(row.field.labelRes()),
+                    value = row.value,
+                    stacked = row.field == TrackInfoField.PATH,
+                    modifier = Modifier.dashedDividerBelow(dividerColor, show = true),
+                )
             }
         }
         Row(
@@ -112,55 +98,41 @@ fun TrackInfoSheet(
             UnderlineButton(
                 text = stringResource(R.string.sheet_close),
                 onClick = onDismiss,
-                style = UnderlineButtonStyle.Muted,
+                style = UnderlineButtonStyle.Neutral,
             )
         }
     }
 }
 
+/** One label / value line, at least 48dp tall. [stacked] puts the value under the label (a long path wraps). */
 @Composable
-private fun HeroLine(hero: String) {
-    val shock = LocalSonataExtraColors.current.shock
-    Text(
-        text = hero,
-        style = HeroStyle,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier
-            .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 16.dp)
-            .drawBehind {
-                val stroke = 2.dp.toPx()
-                drawLine(
-                    color = shock,
-                    start = Offset(0f, size.height - stroke / 2),
-                    end = Offset(size.width, size.height - stroke / 2),
-                    strokeWidth = stroke,
+private fun LedgerLine(label: String, value: String, stacked: Boolean, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val labelStyle = MaterialTheme.typography.bodyLarge
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 12.dp)
+            .semantics(mergeDescendants = true) {},
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (stacked) {
+            Column {
+                Text(text = label, style = labelStyle, color = colors.onBackground)
+                Text(text = value, style = SonataData, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(text = label, style = labelStyle, color = colors.onBackground, modifier = Modifier.weight(1f))
+                Text(
+                    text = value,
+                    style = SonataData,
+                    color = colors.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(2f),
                 )
             }
-            .padding(bottom = 4.dp),
-    )
-}
-
-/** One label / value line; the value wraps (a long path takes two lines) while the label stays put. */
-@Composable
-private fun LedgerLine(label: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp)
-            .semantics(mergeDescendants = true) {},
-        verticalAlignment = Alignment.Top,
-    ) {
-        Text(
-            text = label,
-            style = LabelStyle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(LABEL_COLUMN_WIDTH),
-        )
-        Text(
-            text = value,
-            style = ValueStyle,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.weight(1f),
-        )
+        }
     }
 }

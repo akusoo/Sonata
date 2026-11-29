@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Cold-start window background below Android 12 (which has its own splash, see values-v31/themes.xml):
-     paper with the splash lockup (the launcher violin over the SONATA wordmark) centred. Fully custom-drawn, so
-     the text is a plain layer here; Compose draws over it from the first frame. -->
+     paper with the launcher icon's "S misprinted" foreground centred. Compose draws over it from the first frame. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/sonata_paper" />
     <item
-        android:width="240dp"
-        android:height="240dp"
+        android:width="192dp"
+        android:height="192dp"
         android:gravity="center"
-        android:drawable="@drawable/splash_lockup" />
+        android:drawable="@drawable/ic_launcher_foreground" />
 </layer-list>

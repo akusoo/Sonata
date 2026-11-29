@@ -40,6 +40,7 @@ fun LedgerTrackRow(
     isFavorite: Boolean = false,
     isCurrent: Boolean = false,
     isPlaying: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val equalizer: (@Composable () -> Unit)? = if (isCurrent) {
         { EqualizerBars(isPlaying = isPlaying, height = 14.dp) }
@@ -51,7 +52,7 @@ fun LedgerTrackRow(
         secondary = track.artist,
         onClick = onClick,
         showDivider = showDivider,
-        modifier = Modifier.heightIn(min = ROW_HEIGHT),
+        modifier = modifier.heightIn(min = ROW_HEIGHT),
         titleSuffix = equalizer,
         leading = {
             AlbumArt(

@@ -29,7 +29,9 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -117,6 +119,7 @@ import com.fadhli.sonata.ui.navigation.ROUTE_EXCLUDED_FOLDERS
 import com.fadhli.sonata.ui.navigation.ROUTE_LICENSES
 import com.fadhli.sonata.ui.navigation.ROUTE_LICENSE_TEXT_PATTERN
 import com.fadhli.sonata.ui.navigation.licenseTextRoute
+import com.fadhli.sonata.ui.common.Motion
 import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
 import com.fadhli.sonata.ui.navigation.ROUTE_NOW_PLAYING
 import com.fadhli.sonata.ui.navigation.ROUTE_AUTO_COLLECTION_PATTERN
@@ -247,11 +250,38 @@ internal fun screenBottomPadding(route: String?, scaffoldBottom: Dp, navigationB
 /** Status-bar inset from the `Scaffold`, applied by [screen] inside the animated layer. */
 private val LocalScreenTopPadding = compositionLocalOf { 0.dp }
 
-/** Now Playing sliding over the previous screen, which holds still underneath. */
-private const val NOW_PLAYING_SLIDE_MS = 420
+/**
+ * Shared axis X offset for a screen push, as a fraction of the screen width (1/8). The incoming and outgoing
+ * screens travel this far while they fade. Timing is [Motion.SCREEN_PUSH_MS].
+ */
+private const val SHARED_AXIS_OFFSET_DIVISOR = 8
+
+/**
+ * Screen push on the shared X axis: the screen slides in from the end (or start, for back) by a short offset
+ * and fades in. With animations off it is a plain fade, kept at the navigation-compose default length.
+ */
+private fun sharedAxisEnter(fromEnd: Boolean, animate: Boolean): EnterTransition =
+    if (animate) {
+        slideInHorizontally(tween(Motion.SCREEN_PUSH_MS, easing = FastOutSlowInEasing)) {
+            if (fromEnd) it / SHARED_AXIS_OFFSET_DIVISOR else -it / SHARED_AXIS_OFFSET_DIVISOR
+        } + fadeIn(tween(Motion.SCREEN_PUSH_MS))
+    } else {
+        fadeIn(tween(NAV_DEFAULT_FADE_MS))
+    }
+
+/** The outgoing half of [sharedAxisEnter]: slides towards the start (or the end, for back) and fades out. */
+private fun sharedAxisExit(toEnd: Boolean, animate: Boolean): ExitTransition =
+    if (animate) {
+        slideOutHorizontally(tween(Motion.SCREEN_PUSH_MS, easing = FastOutSlowInEasing)) {
+            if (toEnd) it / SHARED_AXIS_OFFSET_DIVISOR else -it / SHARED_AXIS_OFFSET_DIVISOR
+        } + fadeOut(tween(Motion.SCREEN_PUSH_MS))
+    } else {
+        fadeOut(tween(NAV_DEFAULT_FADE_MS))
+    }
+
 /** navigation-compose's own default fade, kept for every route except Now Playing. */
 private const val NAV_DEFAULT_FADE_MS = 700
-/** Reduce-motion replacement for the slide. */
+/** Reduce-motion replacement for the Now Playing slide. */
 private const val NOW_PLAYING_FADE_MS = 100
 
 /** The mini player sliding in after a screen arrives, and out when Now Playing or Queue opens. */
@@ -574,33 +604,33 @@ class MainActivity : ComponentActivity() {
                                     ),
                                     enterTransition = {
                                         if (targetState.destination.route != ROUTE_NOW_PLAYING) {
-                                            fadeIn(tween(NAV_DEFAULT_FADE_MS))
+                                            sharedAxisEnter(fromEnd = true, animate = animateNav)
                                         } else if (animateNav) {
-                                            slideInVertically(tween(NOW_PLAYING_SLIDE_MS, easing = FastOutSlowInEasing)) { it }
+                                            slideInVertically(tween(Motion.CONTAINER_TRANSFORM_MS, easing = FastOutSlowInEasing)) { it }
                                         } else {
                                             fadeIn(tween(NOW_PLAYING_FADE_MS))
                                         }
                                     },
-                                    // The screen under Now Playing holds still instead of fading through it.
+                                    // The screen under Now Playing holds still instead of sliding through it.
                                     exitTransition = {
                                         if (targetState.destination.route == ROUTE_NOW_PLAYING) {
                                             ExitTransition.None
                                         } else {
-                                            fadeOut(tween(NAV_DEFAULT_FADE_MS))
+                                            sharedAxisExit(toEnd = false, animate = animateNav)
                                         }
                                     },
                                     popEnterTransition = {
                                         if (initialState.destination.route == ROUTE_NOW_PLAYING) {
                                             EnterTransition.None
                                         } else {
-                                            fadeIn(tween(NAV_DEFAULT_FADE_MS))
+                                            sharedAxisEnter(fromEnd = false, animate = animateNav)
                                         }
                                     },
                                     popExitTransition = {
                                         if (initialState.destination.route != ROUTE_NOW_PLAYING) {
-                                            fadeOut(tween(NAV_DEFAULT_FADE_MS))
+                                            sharedAxisExit(toEnd = true, animate = animateNav)
                                         } else if (animateNav) {
-                                            slideOutVertically(tween(NOW_PLAYING_SLIDE_MS, easing = FastOutSlowInEasing)) { it }
+                                            slideOutVertically(tween(Motion.CONTAINER_TRANSFORM_MS, easing = FastOutSlowInEasing)) { it }
                                         } else {
                                             fadeOut(tween(NOW_PLAYING_FADE_MS))
                                         }

@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.fadhli.sonata.ui.common.Motion
 import com.fadhli.sonata.ui.common.tornEdgeCycleLength
 import com.fadhli.sonata.ui.common.scrolledSmoothTornBarPath
 import androidx.compose.runtime.withFrameNanos
@@ -88,7 +89,6 @@ private val SIDE_PADDING = 22.dp
 
 /** The info block's slide-and-fade on a track change, and its crossfade when system animations are off. */
 private const val INFO_SLIDE_MS = 280
-private const val INFO_CROSSFADE_MS = 160
 
 /** Remembers the queue position between track changes so the slide's direction follows it. */
 private class TrackDirectionTracker(private var index: Int, private var trackId: Long) {
@@ -206,7 +206,7 @@ fun MiniPlayer(
                                     fadeOut(tween(INFO_SLIDE_MS, easing = FastOutSlowInEasing))
                                 ) using SizeTransform(clip = true) { _, _ -> snap() }
                         } else {
-                            fadeIn(tween(INFO_CROSSFADE_MS)) togetherWith fadeOut(tween(INFO_CROSSFADE_MS)) using
+                            fadeIn(tween(Motion.CROSSFADE_MS)) togetherWith fadeOut(tween(Motion.CROSSFADE_MS)) using
                                 SizeTransform(clip = true) { _, _ -> snap() }
                         }
                     },

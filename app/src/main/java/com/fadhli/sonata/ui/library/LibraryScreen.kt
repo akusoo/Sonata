@@ -28,6 +28,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
+import com.fadhli.sonata.ui.common.RowIntroGate
+import com.fadhli.sonata.ui.common.rememberRowIntroGate
+import com.fadhli.sonata.ui.common.rowFadeUp
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
@@ -108,6 +111,8 @@ fun LibraryScreen(
     val selectedTab = LibraryTab.entries[pagerState.currentPage]
     val pagerScope = rememberCoroutineScope()
     val animationsEnabled = rememberAnimationsEnabled()
+    // First-load row intro for the Tracks list (Motion.kt); closed after the first frame.
+    val tracksRowIntro = rememberRowIntroGate()
     // Hoisted above the tab switch: each tab's list leaves composition when another tab is
     // selected, and its own state would be lost with it (back on Tracks you would be at the top).
     val tracksListState = rememberLazyListState()
@@ -153,6 +158,7 @@ fun LibraryScreen(
                     onSortFilterApply = onSortFilterApply,
                     onOpenSort = { showSortSheet = true },
                     listState = tracksListState,
+                    rowIntro = tracksRowIntro,
                     mostPlayed = mostPlayed,
                     onMostPlayedClick = onMostPlayedClick,
                     onThisDay = onThisDay,
@@ -268,6 +274,7 @@ private fun TracksTab(
     onSortFilterApply: (SortOrder, SortDirection, Boolean, Int?) -> Unit,
     onOpenSort: () -> Unit,
     listState: LazyListState,
+    rowIntro: RowIntroGate,
     mostPlayed: List<Track>,
     onMostPlayedClick: (index: Int) -> Unit,
     onThisDay: List<Track>,
@@ -341,6 +348,7 @@ private fun TracksTab(
                             onClick = { onTrackClick(index) },
                             onOverflowClick = { onTrackOverflowClick(index) },
                             isFavorite = track.id in state.favoriteTrackIds,
+                            modifier = Modifier.rowFadeUp(index, rowIntro),
                         )
                     }
                 }

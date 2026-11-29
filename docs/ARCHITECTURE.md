@@ -193,9 +193,17 @@ is likely reopened per session.
 Every overflow menu and the Library's sort control is a bottom sheet on one shared frame,
 `BottomSheetFrame`: Material's `ModalBottomSheet` for the scrim, dismissal, focus and TalkBack dismiss
 action, with its chrome replaced (transparent container, no corner radius, no elevation) and the paper
-surface drawn by hand with the mini-player's torn top edge (`tornBarPath`, one filled path, never
-`Modifier.clip`). Small shared pieces live in `SheetParts.kt` (2dp rule, dashed divider, title, action row,
+surface drawn by hand with a zigzag top edge (`tornBarPath`, 24dp teeth, one filled path, never
+`Modifier.clip`) and a 40 x 4dp handle under it (i125-d). Small shared pieces live in `SheetParts.kt` (2dp rule, dashed divider, title, action row,
 `BracketToggle`, stacked tile, header). Rules to keep:
+- Shared controls of the identity (i125-d, all in `ui/common/`, reuse them instead of building another):
+  `SegmentedControl` (square cells, 1dp ink border, selected = ink fill, 48dp tall and at least 48dp wide; Theme in
+  Settings, Minimum rating in Sort & filter), `SonataSwitch` (square 1.5dp ink-outline track, ink fill when on; purely
+  visual, the row that holds it is the toggleable), `DestructiveButton` (2dp accent-strong outline, the only way a
+  dialog shows a destructive confirm), `SonataSnackbar` / `SonataSnackbarHost` (ink surface, message left, detail in
+  `SonataData` right; the host shows a snackbar's `actionLabel` as that detail text, there are no snackbar actions),
+  and `UnderlineButtonStyle.Link` (ink text, dashed underline). `BracketToggle` stays for checkbox rows (Favorites only,
+  Add to playlist, Excluded folders).
 - A sheet is stateless: it takes data and callbacks. Track overflow, track info and add-to-list are hosted in
   `MainActivity` (Library and Search rows both open them); Sort & Filter and Playlist overflow are hosted by
   the screen that owns their data.

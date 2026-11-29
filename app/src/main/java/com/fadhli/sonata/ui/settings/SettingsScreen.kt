@@ -1,6 +1,7 @@
 package com.fadhli.sonata.ui.settings
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -27,14 +28,14 @@ import com.fadhli.sonata.ui.common.LedgerRow
 import com.fadhli.sonata.ui.common.SectionHeader
 import com.fadhli.sonata.ui.common.rememberOpenSystemEqualizer
 import com.fadhli.sonata.ui.common.showsDividerAfter
-import com.fadhli.sonata.ui.sheets.BracketToggle
+import com.fadhli.sonata.ui.common.SegmentedControl
+import com.fadhli.sonata.ui.common.SegmentedOption
+import com.fadhli.sonata.ui.common.SonataSwitch
 import com.fadhli.sonata.ui.sheets.MinimumLengthSheet
 import com.fadhli.sonata.ui.sheets.SmartShuffleSheet
-import com.fadhli.sonata.ui.sheets.ThemeSheet
 import com.fadhli.sonata.ui.sheets.VolumeNormalizationSheet
 import com.fadhli.sonata.ui.sheets.minimumLengthLabel
 import com.fadhli.sonata.ui.sheets.smartShuffleLabel
-import com.fadhli.sonata.ui.sheets.themeValueLabel
 import com.fadhli.sonata.ui.sheets.volumeNormalizationValueLabel
 import com.fadhli.sonata.ui.theme.SonataData
 import com.fadhli.sonata.ui.theme.SonataTheme
@@ -93,7 +94,6 @@ fun SettingsScreen(
     var minimumLengthSheetOpen by rememberSaveable { mutableStateOf(false) }
     var volumeNormalizationSheetOpen by rememberSaveable { mutableStateOf(false) }
     var smartShuffleSheetOpen by rememberSaveable { mutableStateOf(false) }
-    var themeSheetOpen by rememberSaveable { mutableStateOf(false) }
     var clearOnlineDataDialogOpen by rememberSaveable { mutableStateOf(false) }
     val minimumLengthSeconds = state.sections.asSequence()
         .flatMap { it.rows.asSequence() }
@@ -104,11 +104,6 @@ fun SettingsScreen(
         .flatMap { it.rows.asSequence() }
         .filterIsInstance<SettingsRow.VolumeNormalization>()
         .firstOrNull()?.mode ?: ReplayGainMode.TRACK
-    // LIGHT until the preference answers, the same default the ViewModel starts from.
-    val themeMode = state.sections.asSequence()
-        .flatMap { it.rows.asSequence() }
-        .filterIsInstance<SettingsRow.Theme>()
-        .firstOrNull()?.mode ?: ThemeMode.LIGHT
     // BALANCED until the preference answers, the same default the ViewModel starts from.
     val smartShuffleSimilarity = state.sections.asSequence()
         .flatMap { it.rows.asSequence() }
@@ -135,7 +130,7 @@ fun SettingsScreen(
                         onMinimumLength = { minimumLengthSheetOpen = true },
                         onExcludedFolders = onExcludedFoldersClick,
                         onVolumeNormalization = { volumeNormalizationSheetOpen = true },
-                        onTheme = { themeSheetOpen = true },
+                        onThemeSelected = onThemeModeSelected,
                         onListeningHistory = onListeningHistoryClick,
                         onHeadsetAutoPlay = onHeadsetAutoPlayToggled,
                         onSmartShuffle = { smartShuffleSheetOpen = true },
@@ -176,13 +171,6 @@ fun SettingsScreen(
             onDismiss = { volumeNormalizationSheetOpen = false },
         )
     }
-    if (themeSheetOpen) {
-        ThemeSheet(
-            selectedMode = themeMode,
-            onSelect = onThemeModeSelected,
-            onDismiss = { themeSheetOpen = false },
-        )
-    }
     if (smartShuffleSheetOpen) {
         SmartShuffleSheet(
             selected = smartShuffleSimilarity,
@@ -206,7 +194,7 @@ private fun SettingsRowItem(
     onMinimumLength: () -> Unit,
     onExcludedFolders: () -> Unit,
     onVolumeNormalization: () -> Unit,
-    onTheme: () -> Unit,
+    onThemeSelected: (ThemeMode) -> Unit,
     onListeningHistory: () -> Unit,
     onHeadsetAutoPlay: () -> Unit,
     onSmartShuffle: () -> Unit,
@@ -243,7 +231,7 @@ private fun SettingsRowItem(
                         R.string.settings_online_sources_action_on
                     },
                 ),
-                trailing = { BracketToggle(checked = row.enabled) },
+                trailing = { SonataSwitch(checked = row.enabled) },
             )
         }
         is SettingsRow.OnlineWifiOnly -> {
@@ -272,7 +260,7 @@ private fun SettingsRowItem(
                 onClickLabel = stringResource(
                     if (row.wifiOnly) R.string.settings_online_sources_action_off else R.string.settings_online_sources_action_on,
                 ),
-                trailing = { BracketToggle(checked = row.wifiOnly) },
+                trailing = { SonataSwitch(checked = row.wifiOnly) },
             )
         }
         SettingsRow.ClearOnlineData -> LedgerRow(
@@ -363,29 +351,31 @@ private fun SettingsRowItem(
             showDivider = showDivider,
         )
         is SettingsRow.Theme -> {
-            val value = themeValueLabel(row.mode)
+            // Inline segmented control (i125-d): Light, Dark, System, applied at once. The row itself is not tappable.
             LedgerRow(
                 titleStyle = MaterialTheme.typography.bodyLarge,
                 modifier = SettingsRowModifier,
                 title = stringResource(R.string.settings_label_theme),
-                onClick = onTheme,
+                onClick = null,
                 showDivider = showDivider,
-                // The help line is the second line of the row; it is not part of TalkBack's label.
                 secondaryContent = {
-                    Text(
-                        text = stringResource(R.string.settings_theme_help),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                description = stringResource(R.string.settings_theme_description, value),
-                onClickLabel = stringResource(R.string.settings_theme_action),
-                trailing = {
-                    Text(
-                        text = value,
-                        style = valueStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Column(modifier = Modifier.padding(top = 8.dp)) {
+                        SegmentedControl(
+                            options = listOf(
+                                SegmentedOption(ThemeMode.LIGHT, stringResource(R.string.settings_value_theme_light)),
+                                SegmentedOption(ThemeMode.DARK, stringResource(R.string.settings_value_theme_dark)),
+                                SegmentedOption(ThemeMode.SYSTEM, stringResource(R.string.settings_value_theme_system)),
+                            ),
+                            selected = row.mode,
+                            onSelect = onThemeSelected,
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_theme_help),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
                 },
             )
         }
@@ -437,13 +427,7 @@ private fun SettingsRowItem(
                         R.string.settings_headset_auto_play_action_on
                     },
                 ),
-                trailing = {
-                    Text(
-                        text = value,
-                        style = valueStyle,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
+                trailing = { SonataSwitch(checked = row.enabled) },
             )
         }
         is SettingsRow.MinimumLength -> LedgerRow(

@@ -1,17 +1,22 @@
 package com.fadhli.sonata.ui.sheets
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -22,13 +27,13 @@ import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 /** Height of the sheet's torn top edge (peak to valley); the content starts below it. */
 private val TORN_EDGE_AMPLITUDE = 6.dp
 
-/** Mean peak-to-peak distance of the torn edge, the same ~48dp as the mini-player's. */
-private val TORN_EDGE_PERIOD = 48.dp
+/** Mean peak-to-peak distance of the zigzag top edge: the tighter ~24dp teeth of the identity boards. */
+private val TORN_EDGE_PERIOD = 24.dp
 
 /**
- * The frame every bottom sheet in the app sits in (3c-3): a modal sheet with an ink scrim at 45%, a paper
+ * The frame every bottom sheet in the app sits in (3c-3): a modal sheet with an ink scrim at 45%, a raised
  * surface with NO corner radius and NO elevation (a deliberate break from the usual rounded-top sheet),
- * and a torn zigzag top edge that is the same polygon as the mini-player's, drawn as one filled path (never
+ * and a zigzag top edge (24dp teeth, the polygon of `tornBarPath`), drawn as one filled path (never
  * `Modifier.clip`, see `TornEdge.kt`). The scrim, back-press and swipe-down dismissal, focus on open and
  * TalkBack's dismiss action all come from Material's [ModalBottomSheet]; only its visual chrome is replaced.
  * The sheet sizes to [content]; it opens fully expanded (no half-open stop).
@@ -80,7 +85,27 @@ private fun TornSheetSurface(modifier: Modifier, content: @Composable ColumnScop
             }
             .padding(top = TORN_EDGE_AMPLITUDE)
             .navigationBarsPadding(),
-        content = content,
-    )
+    ) {
+        SheetHandle()
+        content()
+    }
+}
+
+/** The grab handle under the zigzag: 40 x 4dp in ink-soft, square, centred. Decorative (swipe works on the whole sheet). */
+@Composable
+private fun SheetHandle() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, bottom = 8.dp)
+            .clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(width = 40.dp, height = 4.dp)
+                .background(MaterialTheme.colorScheme.onSurfaceVariant),
+        )
+    }
 }
 

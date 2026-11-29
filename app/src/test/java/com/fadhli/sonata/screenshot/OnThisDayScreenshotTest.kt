@@ -78,6 +78,7 @@ class OnThisDayScreenshotTest {
             header = { Text("Library", Modifier.padding(16.dp)) },
             mostPlayed = listOf(tracks[3], tracks[0], tracks[4], tracks[2], tracks[1]),
             onThisDay = listOf(tracks[1], tracks[4], tracks[0]),
+            today = java.time.LocalDate.of(2026, 11, 29),
         )
     }
 }

@@ -80,11 +80,11 @@ class NowPlayingSemanticsTest {
     }
 
     @Test
-    fun playPause_isAButton_with62dpTarget_andReadsPause_whilePlaying() {
+    fun playPause_isAButton_with72dpTarget_andReadsPause_whilePlaying() {
         show(isPlaying = true)
         composeRule.onNode(hasContentDescription("Pause") and hasRole(Role.Button))
-            .assertWidthIsAtLeast(62.dp)
-            .assertHeightIsAtLeast(62.dp)
+            .assertWidthIsAtLeast(72.dp)
+            .assertHeightIsAtLeast(72.dp)
     }
 
     @Test

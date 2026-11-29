@@ -1,6 +1,16 @@
 package com.fadhli.sonata.ui.sheets
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import com.fadhli.sonata.ui.common.PrimaryButton
+import com.fadhli.sonata.ui.common.SegmentedControl
+import com.fadhli.sonata.ui.common.SegmentedOption
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,12 +59,6 @@ import com.fadhli.sonata.ui.theme.JetBrainsMono
 import androidx.compose.ui.graphics.Color
 import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 
-private val OptionStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 13.sp,
-)
-
 private val SORT_FIELDS = listOf(
     SortOrder.TITLE to R.string.library_sort_title,
     SortOrder.ARTIST to R.string.library_sort_artist,
@@ -100,23 +104,32 @@ fun SortFilterSheet(
         SectionHeader(stringResource(R.string.sheet_sort_by))
         // selectableGroup: TalkBack announces the options as one group ("1 of 5"), not five loose radio buttons.
         Column(modifier = Modifier.selectableGroup()) {
-            SORT_FIELDS.forEach { (order, labelRes) ->
-                OptionRow(
-                    label = stringResource(labelRes),
-                    selected = draft.sortOrder == order,
-                    onSelect = { draft = draft.copy(sortOrder = order) },
-                )
+            // Two columns (PSortFilter): Title / Artist, Album / Date added, Duration / Rating.
+            SORT_FIELDS.chunked(2).forEach { pair ->
+                OptionPairRow {
+                    pair.forEach { (order, labelRes) ->
+                        OptionRow(
+                            label = stringResource(labelRes),
+                            selected = draft.sortOrder == order,
+                            onSelect = { draft = draft.copy(sortOrder = order) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
             }
         }
 
         SectionHeader(stringResource(R.string.sheet_order))
-        Column(modifier = Modifier.selectableGroup()) {
+        OptionPairRow(modifier = Modifier.selectableGroup()) {
             listOf(SortDirection.DEFAULT, SortDirection.REVERSED).forEach { candidate ->
+                // Sentence case here (the indicator line under the tabs keeps the lower-case phrase).
                 val label = stringResource(sortIndicatorSpec(draft.sortOrder, candidate).directionRes)
+                    .replaceFirstChar { it.uppercase() }
                 OptionRow(
                     label = label,
                     selected = draft.direction == candidate,
                     onSelect = { draft = draft.copy(direction = candidate) },
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -131,50 +144,65 @@ fun SortFilterSheet(
             onSelect = { draft = draft.copy(minRating = it) },
         )
 
+        Spacer(Modifier.height(8.dp))
+        SheetRule(modifier = Modifier.padding(horizontal = SCREEN_SIDE_PADDING))
+
+        // Rescan is an action on the library, not a sort/filter choice, so it does not touch the draft.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                // UnderlineButton pads its label by 8dp; pull back so the text sits on the 22dp margin.
-                .padding(horizontal = SCREEN_SIDE_PADDING - 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = SCREEN_SIDE_PADDING, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = SonataIcons.Refresh,
+                    contentDescription = null,
+                    tint = if (isRescanning) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.size(24.dp),
+                )
+                UnderlineButton(
+                    text = stringResource(R.string.library_rescan_action),
+                    onClick = {
+                        onDismiss()
+                        onRescan()
+                    },
+                    style = UnderlineButtonStyle.Link,
+                    enabled = !isRescanning,
+                )
+            }
             UnderlineButton(
                 text = stringResource(R.string.sheet_reset),
                 onClick = { draft = draft.reset() },
                 style = UnderlineButtonStyle.Muted,
             )
-            UnderlineButton(
+            Spacer(Modifier.width(8.dp))
+            PrimaryButton(
                 text = stringResource(R.string.sheet_apply),
                 onClick = {
                     onApply(draft.sortOrder, draft.direction, draft.favoritesOnly, draft.minRating)
                     onDismiss()
                 },
-                style = UnderlineButtonStyle.Neutral,
             )
         }
-
-        // Last row of the sheet: a rescan is an action on the library, not a sort/filter choice, so it does not touch the draft.
-        SheetActionRow(
-            label = stringResource(R.string.library_rescan_action),
-            icon = SonataIcons.Refresh,
-            onClick = {
-                onDismiss()
-                onRescan()
-            },
-            showDivider = false,
-            enabled = !isRescanning,
-        )
     }
 }
 
-/** A single-select option: the active one is ink with a 2dp accent underline under its text, the rest muted. */
+/** A row of single-select options laid out as equal columns (two per row in Sort & filter). */
 @Composable
-internal fun OptionRow(label: String, selected: Boolean, onSelect: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
+private fun OptionPairRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Row(modifier = modifier.fillMaxWidth(), content = content)
+}
+
+/**
+ * A single-select option: a 24dp radio ring (2dp ink, a filled dot inside when selected) and the label, bold when
+ * selected. At least 48dp tall; the whole row is the radio button. Shared by every sheet that lists choices.
+ */
+@Composable
+internal fun OptionRow(label: String, selected: Boolean, onSelect: () -> Unit, modifier: Modifier = Modifier) {
+    val ink = MaterialTheme.colorScheme.onBackground
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .heightIn(min = SHEET_ROW_HEIGHT)
             .selectable(
                 selected = selected,
@@ -184,43 +212,41 @@ internal fun OptionRow(label: String, selected: Boolean, onSelect: () -> Unit) {
                 onClick = onSelect,
             )
             .padding(horizontal = SCREEN_SIDE_PADDING),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            modifier = Modifier.size(24.dp).border(2.dp, ink, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) Box(Modifier.size(12.dp).background(ink, CircleShape))
+        }
         Text(
             text = label,
-            style = OptionStyle,
-            color = if (selected) colors.onBackground else colors.onSurfaceVariant,
-            modifier = Modifier.selectedOptionUnderline(selected, LocalSonataExtraColors.current.shock),
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            color = ink,
         )
     }
 }
 
-/** The accent underline under the active option's text (the selected state of [OptionRow] and [MinRatingRow]). */
-private fun Modifier.selectedOptionUnderline(selected: Boolean, shock: Color): Modifier = if (selected) {
-    this
-        .drawBehind {
-            val stroke = 2.dp.toPx()
-            drawLine(
-                color = shock,
-                start = Offset(0f, size.height - stroke / 2),
-                end = Offset(size.width, size.height - stroke / 2),
-                strokeWidth = stroke,
-            )
-        }
-        .padding(bottom = 3.dp)
-} else {
-    this
-}
-
 /**
- * `minimum rating`: one row of choices, off then 1 to 5 stars (i66-b). Each choice is a 48dp radio target
- * drawn in the [OptionRow] style (the selected one ink with the accent underline, the rest muted), so the row
- * reads as part of the same sheet. TalkBack gets "minimum rating 3 of 5" or "minimum rating off" for each
- * choice, not the bare digit.
+ * `Minimum rating`: the label, then a [SegmentedControl] of off and 1 to 5 stars (i66-b, segmented i125-d), each cell
+ * a 48dp radio target. TalkBack gets "minimum rating 3 of 5" or "minimum rating off" for each cell, not the bare digit.
  */
 @Composable
 private fun MinRatingRow(minRating: Int?, onSelect: (Int?) -> Unit) {
-    val colors = MaterialTheme.colorScheme
+    val options = MIN_RATING_CHOICES.map { choice ->
+        SegmentedOption(
+            value = choice,
+            label = choice?.toString() ?: stringResource(R.string.sheet_min_rating_off),
+            description = if (choice == null) {
+                stringResource(R.string.sheet_min_rating_off_description)
+            } else {
+                stringResource(R.string.sheet_min_rating_option_description, choice)
+            },
+        )
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -228,46 +254,11 @@ private fun MinRatingRow(minRating: Int?, onSelect: (Int?) -> Unit) {
     ) {
         Text(
             text = stringResource(R.string.sheet_min_rating_label),
-            style = OptionStyle,
-            color = colors.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                // selectableGroup: TalkBack announces the six choices as one group, like the other option lists.
-                .selectableGroup(),
-        ) {
-            MIN_RATING_CHOICES.forEach { choice ->
-                val selected = choice == minRating
-                val description = if (choice == null) {
-                    stringResource(R.string.sheet_min_rating_off_description)
-                } else {
-                    stringResource(R.string.sheet_min_rating_option_description, choice)
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = SHEET_ROW_HEIGHT)
-                        .selectable(
-                            selected = selected,
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = rememberPressStamp(),
-                            role = Role.RadioButton,
-                            onClick = { onSelect(choice) },
-                        )
-                        .semantics { contentDescription = description },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = choice?.toString() ?: stringResource(R.string.sheet_min_rating_off),
-                        style = OptionStyle,
-                        color = if (selected) colors.onBackground else colors.onSurfaceVariant,
-                        modifier = Modifier.selectedOptionUnderline(selected, LocalSonataExtraColors.current.shock),
-                    )
-                }
-            }
-        }
+        SegmentedControl(options = options, selected = minRating, onSelect = onSelect)
     }
 }
 
@@ -292,7 +283,7 @@ private fun FavoritesOnlyRow(checked: Boolean, onCheckedChange: (Boolean) -> Uni
         Spacer(Modifier.width(12.dp))
         Text(
             text = stringResource(R.string.sheet_favorites_only),
-            style = OptionStyle,
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onBackground,
         )
     }

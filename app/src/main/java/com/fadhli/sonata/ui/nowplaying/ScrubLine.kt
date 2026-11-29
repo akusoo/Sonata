@@ -30,9 +30,9 @@ import com.fadhli.sonata.R
 import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 
 /**
- * Flat scrub line for Now Playing: a 2dp line with an `accent` fill up to the
- * current position, a small filled triangle playhead sitting on it, and tick
- * marks below (see [SCRUB_TICK_INTERVALS]). No thumb dot, no rounded shapes.
+ * Flat scrub line for Now Playing: a 2.5dp line (`ruleSoft`) with an `accent` fill up to the
+ * current position and a small ink triangle playhead sitting on it. No thumb dot, no rounded shapes, and since
+ * i125-d no tick marks (the board has none; `tickFractions` stays in ScrubModel, unused by the screen).
  *
  * Stateless: the caller owns what position to show ([positionMs] already
  * accounts for dragging and the post-release hold, see
@@ -84,9 +84,10 @@ internal fun ScrubLine(
     val scrubbable = isScrubbable(durationMs)
     val fraction = positionToFraction(positionMs, durationMs)
 
-    val lineColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val shock = LocalSonataExtraColors.current.shock
-    val ticks = remember { tickFractions() }
+    val extra = LocalSonataExtraColors.current
+    val lineColor = extra.ruleSoft
+    val shock = extra.shock
+    val headColor = MaterialTheme.colorScheme.onBackground
 
     // pointerInput blocks only restart when their key changes, so read the
     // latest duration and callbacks through State instead of capturing them.
@@ -171,29 +172,26 @@ internal fun ScrubLine(
     ) {
         drawScrubLine(
             fraction = fraction,
-            ticks = ticks,
             lineColor = lineColor,
-            fillColor = shock, // decorative accent: progress fill + playhead
+            fillColor = shock, // decorative accent: the progress fill
+            headColor = headColor,
         )
     }
 }
 
 private fun DrawScope.drawScrubLine(
     fraction: Float,
-    ticks: List<Float>,
     lineColor: Color,
     fillColor: Color,
+    headColor: Color,
 ) {
     val lineThickness = LINE_THICKNESS.toPx()
     val playheadWidth = PLAYHEAD_WIDTH.toPx()
     val playheadHeight = PLAYHEAD_HEIGHT.toPx()
-    val tickGap = TICK_GAP.toPx()
-    val tickHeight = TICK_HEIGHT.toPx()
-    val tickWidth = TICK_WIDTH.toPx()
 
     // Playhead sits on top of the line, ticks hang below it; centre the whole
     // stack in the touch target.
-    val stackHeight = playheadHeight + lineThickness + tickGap + tickHeight
+    val stackHeight = playheadHeight + lineThickness
     val top = (size.height - stackHeight) / 2f
     val lineTop = top + playheadHeight
     val lineCentre = lineTop + lineThickness / 2f
@@ -215,19 +213,6 @@ private fun DrawScope.drawScrubLine(
         )
     }
 
-    // Ticks: centred on their fraction, but the two end ticks are kept fully
-    // inside the line so they don't hang half outside its ends.
-    val tickTop = lineTop + lineThickness + tickGap
-    ticks.forEach { tick ->
-        val x = (tick * size.width).coerceIn(tickWidth / 2f, size.width - tickWidth / 2f)
-        drawLine(
-            color = lineColor,
-            start = Offset(x, tickTop),
-            end = Offset(x, tickTop + tickHeight),
-            strokeWidth = tickWidth,
-        )
-    }
-
     // Filled triangle playhead, pointing down onto the line.
     val playhead = Path().apply {
         moveTo(playheadX - playheadWidth / 2f, top)
@@ -235,14 +220,12 @@ private fun DrawScope.drawScrubLine(
         lineTo(playheadX, lineTop)
         close()
     }
-    drawPath(path = playhead, color = fillColor)
+    drawPath(path = playhead, color = headColor)
 }
 
 /** Full-width, at least 48dp tall touch target around the 2dp line. */
 private val TOUCH_TARGET_HEIGHT = 48.dp
-private val LINE_THICKNESS = 2.dp
+private val LINE_THICKNESS = 2.5.dp
 private val PLAYHEAD_WIDTH = 12.dp
 private val PLAYHEAD_HEIGHT = 9.dp
-private val TICK_GAP = 3.dp
-private val TICK_HEIGHT = 6.dp
-private val TICK_WIDTH = 1.dp
+

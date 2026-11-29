@@ -89,6 +89,7 @@ import com.fadhli.sonata.ui.common.HalftonePlaceholder
 import com.fadhli.sonata.ui.common.contentUriForArt
 import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
 import com.fadhli.sonata.ui.icons.SonataIcons
+import com.fadhli.sonata.ui.theme.Archivo
 import com.fadhli.sonata.ui.theme.ArchivoBlack
 import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.SonataData
@@ -109,7 +110,7 @@ import java.util.Locale
  * - Title (Archivo, up to two lines), artist with the EQ bars, accent divider
  * - Scrub bar (flat scrub line, elapsed / remaining labels)
  * - One transport row: shuffle, previous, play/pause, next, repeat
- * - `queue`, `save` and `more` text links
+ * - Queue, Saved and More text links
  *
  * Short screens: the art is the flexible part. It grows to [NOW_PLAYING_ART_MAX]
  * (480dp, capped to the screen's content width) when there's room and shrinks to whatever is left once the controls
@@ -148,10 +149,11 @@ fun NowPlayingScreen(
     ) {
         // The "< back" link (header slot) top left. The queue link that 3c-0 put top right
         // now lives in the queue / save row under the transport controls.
+        // The "now playing" eyebrow moved up here as a quiet label at the right of the top bar (identity 2026-11).
         Box(modifier = Modifier.fillMaxWidth()) {
             header()
+            Eyebrow(modifier = Modifier.align(Alignment.CenterEnd).padding(end = SCREEN_PADDING))
         }
-        Eyebrow()
 
         BoxWithConstraints(modifier = Modifier.weight(1f)) {
             val viewportHeight = maxHeight
@@ -224,7 +226,9 @@ fun NowPlayingScreen(
                                             contentUri = track.contentUriForArt(),
                                             shapeKey = track.trackId,
                                             cellSize = cellSize,
-                                            modifier = Modifier.size(artSize),
+                                            modifier = Modifier
+                                                .size(artSize)
+                                                .graphicsLayer { rotationZ = COVER_REST_TILT_DEGREES },
                                         )
                                     } else {
                                         HalftonePlaceholder(
@@ -294,27 +298,17 @@ fun NowPlayingScreen(
 }
 
 /**
- * "NOW PLAYING" under the back link, centered. The board's second line ("from
- * library") needs to know where the queue came from, which the app does not
- * track, so only the first line is drawn. Hidden from TalkBack: the screen and
- * the back link already say where you are.
+ * "Now playing" as a quiet data-face label in the top bar, ink-soft, at the right of the back link. The board's
+ * second line ("from library") needs to know where the queue came from, which the app does not track, so only the
+ * first line is drawn. Hidden from TalkBack: the screen and the back link already say where you are.
  */
 @Composable
-private fun Eyebrow() {
+private fun Eyebrow(modifier: Modifier = Modifier) {
     Text(
         text = stringResource(R.string.now_playing_eyebrow),
-        style = TextStyle(
-            fontFamily = JetBrainsMono,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            letterSpacing = 0.1.em,
-            textAlign = TextAlign.Center,
-        ),
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp)
-            .clearAndSetSemantics {},
+        style = SonataData,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.clearAndSetSemantics {},
     )
 }
 
@@ -383,20 +377,21 @@ private val SCREEN_PADDING = 24.dp
 /** Gap between the art tile's accent rule and the track info below it. */
 private val NOW_PLAYING_ART_GAP = 20.dp
 
-/** The accent rule under the art: 12dp below the tile, 3dp tall, 85% of the tile's width (190 of 224 on the board). */
+/** The accent rule under the art: 12dp below the tile, 3dp tall, 276 of the tile's 320dp. */
 private val NOW_PLAYING_RULE_GAP = 12.dp
 private val NOW_PLAYING_RULE_HEIGHT = 3.dp
-private const val NOW_PLAYING_RULE_WIDTH_FRACTION = 0.85f
+private const val NOW_PLAYING_RULE_WIDTH_FRACTION = 276f / 320f
 
 /**
- * The art tile's size when there's room. Doubled from 240dp after Fadli's device look (3c-6a); on
- * any phone the tile is capped to the content width, so this only bites on wider screens. The
- * fixed gaps below are not proportional to it, so they read tighter around a bigger tile.
+ * The art tile's size when there's room: 320dp (identity 2026-11), capped to the content width on a narrow phone.
  */
-private val NOW_PLAYING_ART_MAX = 480.dp
+private val NOW_PLAYING_ART_MAX = 320.dp
 
 /** Smallest the art tile shrinks to on a short screen before the screen scrolls instead. */
 private val NOW_PLAYING_ART_MIN = 96.dp
+
+/** The resting tilt of the cover, about 1 degree counter-clockwise (identity 2026-11). Also where the rock starts. */
+internal const val COVER_REST_TILT_DEGREES = -1f
 
 /** How far the artwork rocks either side of level, in degrees (3c-13 item 5). */
 internal const val WOBBLE_DEGREES = 2f
@@ -420,8 +415,9 @@ internal fun wobbleAngle(phase: Float): Float =
  */
 @Composable
 private fun rememberWobblePhase(playing: Boolean): State<Float> {
-    // Starts level (0 degrees, a quarter of the way in) so art that has not played yet is not tilted.
-    val phase = remember { mutableFloatStateOf(WOBBLE_HALF_CYCLE_SECONDS / 2f) }
+    // Starts at the resting tilt (-1 degree: cos(pi * phase / 6) = 0.5 at phase 2s), so art that has not played yet
+    // already leans a little, as on the board.
+    val phase = remember { mutableFloatStateOf(WOBBLE_HALF_CYCLE_SECONDS / 3f) }
     val animate = playing && rememberAnimationsEnabled()
     LaunchedEffect(animate) {
         if (!animate) return@LaunchedEffect
@@ -512,15 +508,6 @@ private fun TrackInfo(
                 EqualizerBars(isPlaying = state.playback.isPlaying, height = 11.dp)
             }
 
-            // Decorative accent rule (fills and rules only): 190dp, or the row's width if narrower.
-            Box(
-                Modifier
-                    .padding(top = 16.dp)
-                    .widthIn(max = 190.dp)
-                    .fillMaxWidth()
-                    .height(2.dp)
-                    .background(LocalSonataExtraColors.current.shock),
-            )
         }
     }
 }
@@ -537,10 +524,9 @@ private val TitleStyle = TextStyle(
 )
 
 private val ArtistStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 18.75.sp,
-    letterSpacing = 0.04.em,
+    fontFamily = Archivo,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 17.sp,
     textAlign = TextAlign.Center,
 )
 
@@ -628,15 +614,15 @@ private fun ScrubBar(
 }
 
 private val LinkStyle = TextStyle(
-    fontFamily = JetBrainsMono,
+    fontFamily = Archivo,
     fontWeight = FontWeight.Bold,
-    fontSize = 16.5.sp,
+    fontSize = 17.sp,
 )
 
 private val TimeLabelStyle = SonataData
 
 /** Size of the play/pause circle; it is the whole touch target. */
-private val PLAY_PAUSE_SIZE = 62.dp
+private val PLAY_PAUSE_SIZE = 72.dp
 
 /** Side of the square touch target of every other transport control. */
 private val TRANSPORT_TARGET = 48.dp
@@ -766,8 +752,8 @@ private fun TransportIconButton(
 }
 
 /**
- * The 62dp ink circle with an accent glyph drawn by hand (no Material icons):
- * two 5x22dp bars 6dp apart while playing, a 19x24dp triangle nudged 4dp right
+ * The 72dp play disc (colors play-disc / play-glyph per theme) with a glyph drawn by hand (no Material icons):
+ * two 6x26dp bars 8dp apart while playing, a 22x28dp triangle nudged 4dp right
  * while paused. The two glyphs crossfade over 120ms (a cut when system
  * animations are off). The whole circle is the touch target; while playback is
  * not connected the circle and glyph drop to [DISABLED_ALPHA].
@@ -814,17 +800,17 @@ private fun PlayPauseButton(
                 val centerY = size.height / 2f
                 when (glyph) {
                     PlayPauseGlyph.PauseBars -> {
-                        val barWidth = 5.dp.toPx()
-                        val barHeight = 22.dp.toPx()
-                        val gap = 6.dp.toPx()
+                        val barWidth = 6.dp.toPx()
+                        val barHeight = 26.dp.toPx()
+                        val gap = 8.dp.toPx()
                         val left = centerX - (barWidth * 2 + gap) / 2f
                         val top = centerY - barHeight / 2f
                         drawRect(extra.playGlyph, Offset(left, top), Size(barWidth, barHeight))
                         drawRect(extra.playGlyph, Offset(left + barWidth + gap, top), Size(barWidth, barHeight))
                     }
                     PlayPauseGlyph.PlayTriangle -> {
-                        val triangleWidth = 19.dp.toPx()
-                        val triangleHeight = 24.dp.toPx()
+                        val triangleWidth = 22.dp.toPx()
+                        val triangleHeight = 28.dp.toPx()
                         // Nudged right: a triangle's weight sits left of its box.
                         val left = centerX - triangleWidth / 2f + 4.dp.toPx()
                         val top = centerY - triangleHeight / 2f
@@ -931,7 +917,7 @@ private fun TextLink(
                     contentDescription = null,
                     tint = iconTint,
                     modifier = Modifier
-                        .size(13.dp)
+                        .size(20.dp)
                         .clearAndSetSemantics {},
                 )
                 Spacer(Modifier.width(4.dp))

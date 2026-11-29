@@ -97,6 +97,7 @@ fun LibraryScreen(
     onMostPlayedClick: (index: Int) -> Unit = {},
     /** Songs listened to around today's date in earlier years (i57); the strip is hidden when empty. */
     onThisDay: List<Track> = emptyList(),
+    today: LocalDate = LocalDate.now(),
     onOnThisDayClick: (index: Int) -> Unit = {},
     header: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -155,6 +156,7 @@ fun LibraryScreen(
                     mostPlayed = mostPlayed,
                     onMostPlayedClick = onMostPlayedClick,
                     onThisDay = onThisDay,
+                    today = today,
                     onOnThisDayClick = onOnThisDayClick,
                     isRescanning = isRescanning,
                     onRescan = onRescan,
@@ -269,6 +271,7 @@ private fun TracksTab(
     mostPlayed: List<Track>,
     onMostPlayedClick: (index: Int) -> Unit,
     onThisDay: List<Track>,
+    today: LocalDate,
     onOnThisDayClick: (index: Int) -> Unit,
     isRescanning: Boolean,
     onRescan: () -> Unit,
@@ -324,7 +327,7 @@ private fun TracksTab(
                     }
                     if (showsOnThisDayRow(onThisDay, state.favoritesOnly, state.minRating)) {
                         item(key = "on-this-day") {
-                            val dateLabel = remember { onThisDayDateLabel(LocalDate.now()) }
+                            val dateLabel = remember { onThisDayDateLabel(today) }
                             OnThisDayRow(tracks = onThisDay, onTrackClick = onOnThisDayClick, dateLabel = dateLabel)
                         }
                     }

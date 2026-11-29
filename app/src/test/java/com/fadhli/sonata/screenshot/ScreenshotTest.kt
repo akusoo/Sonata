@@ -160,6 +160,7 @@ class ScreenshotTest {
             initialTab = tab,
             mostPlayed = mostPlayed,
             onThisDay = onThisDay,
+            today = java.time.LocalDate.of(2026, 11, 29),
         )
     }
 

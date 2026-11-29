@@ -321,6 +321,17 @@ The only network feature (PRD, "Online sources"; issues #116 and #117). This sli
 
 **Showing online art (i116-b).** Tiles know only a track URI, so `OnlineArtTiles` (`ui/common/`, provided as `LocalOnlineArtTiles`) holds one immutable snapshot (track index, FOUND files from `OnlineArtRepository.foundArt()`, `cacheEpoch`) built off the main thread and only while the switch is on; `modelFor(uri)` is a map lookup, and `AlbumArt` reads it through `derivedStateOf` so only the tiles of an arrived album recompose. Chain: embedded art, then the cached online file (`shouldShowOnlineArt`), then the placeholder; with no embedded art and the switch on the fetcher calls `requestVisible` once. The Coil memory key for online art is `<uri>|online-art/<epoch>/<albumKey>` (`onlineArtCacheKey`), present only while the switch is on and the album is FOUND; switching off drops the target so the key reverts to the plain URI key, and "clear online data" bumps the epoch so no stale bitmap can match. Settings: "Online" section between Data and Audio, explainer shown once (`onlineExplainerShown`).
 
+### Motion (i125-f, `ui/common/Motion.kt`)
+
+- `Motion.kt` is the single place for phone motion values (screen push, container transform, row stagger,
+  cross-fade). The sheet and snackbar enter specs belong to Material3 and the cover wobble to `wobbleAngle` in
+  `NowPlayingScreen.kt` (3c-13); neither is overridden. Change a value there, never at the call site. Source of truth:
+  `docs/design/identity-2026-11/README.md`, "Motion (phone values)".
+- The pure helper `rowStaggerDelayMs` is unit-tested in `MotionTest`.
+  Compose modifiers live in `MotionModifiers.kt`: `rowFadeUp` (first-load row fade-up, `graphicsLayer` only) and
+  `rememberRowIntroGate` (closes the first-load window after one frame, so later rows never animate).
+- Reduced motion comes from `rememberAnimationsEnabled()` (the animator duration scale). Read once, as before.
+
 ## Package layout (package-by-feature, not package-by-layer)
 
 ```

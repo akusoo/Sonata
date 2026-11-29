@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.animateDpAsState
 import com.fadhli.sonata.R
 import com.fadhli.sonata.ui.common.SCREEN_SIDE_PADDING
+import com.fadhli.sonata.ui.common.Motion
 import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
 import com.fadhli.sonata.ui.theme.SonataTheme
 import kotlin.math.roundToInt
@@ -208,7 +209,7 @@ private fun SubTab(
     )
     val textColor by animateColorAsState(
         targetValue = if (selected) colors.onBackground else colors.onSurfaceVariant,
-        animationSpec = if (animate) tween(SLIDE_MS, easing = FastOutSlowInEasing) else snap(),
+        animationSpec = if (animate) tween(Motion.CROSSFADE_MS, easing = FastOutSlowInEasing) else snap(),
         label = "subTabColor",
     )
     Box(

@@ -201,3 +201,13 @@ Fadli, 2026-11-29: B (check, download and install from inside the app), source r
   - [ ] i133-a Mirror releases to the public repo - see docs/handoffs/i133-a-release-mirror.md. Depends on nothing. release.yml publishes the same tag, APK and notes to `akusoo/Sonata-releases` when the secret exists; skips with a warning otherwise, never fails the release.
   - [ ] i133-b Update check and Settings "Updates" - see docs/handoffs/i133-b-update-check.md. Depends on nothing (works against an empty repo: "no update"). `data/update/`: latest-release fetch via OnlineHttpClient, version compare, once-a-day check on start, switch (default on), "Check now", update-available dialog once per version.
   - [ ] i133-c Download and install - see docs/handoffs/i133-c-download-install.md. Depends on i133-b. APK download with progress, package/signature/version check, PackageInstaller session, REQUEST_INSTALL_PACKAGES flow. Last slice: `Closes #133`.
+
+## Own music server (issue #135)
+
+Fadli, 2026-11-29: Sonata may also play from his own Navidrome/Subsonic server (HTTPS over Tailscale Funnel), opt-in and off by default, only to the host he types in Settings, silent on every network failure. Remote and local songs share one library; a song in both places is shown once and the local file wins. This changes the PRD non-goals for his own server only (commercial streaming stays out). All slices are besar (Friday rule).
+
+- [ ] Own music server (issue #135).
+  - [ ] i135-a Server settings, client, catalog sync - see docs/handoffs/i135-a-remote-data.md. Depends on nothing. `data/remote/`: Subsonic client (token auth, ping, search3 paging, getCoverArt/stream URLs), Keystore-encrypted password, Room v7 -> v8 `remote_track` with stable negative ids, sync on start/refresh, reachability state. No UI.
+  - [ ] i135-b Settings "Server" - see docs/handoffs/i135-b-server-settings.md. Depends on i135-a. URL, username, password, Test connection, Remote library switch with one-time explainer, mobile quality, refresh with last-sync result, clear cache, forget server.
+  - [ ] i135-c Remote songs in the library - see docs/handoffs/i135-c-remote-library.md. Depends on i135-a. `Track.source`, merge MediaStore + remote with dedup (local wins), shared album ids, exclusions (folders, rescan, online sources), unavailable state, remote covers through `getCoverArt` into a file cache.
+  - [ ] i135-d Streaming playback and cache - see docs/handoffs/i135-d-remote-playback.md. Depends on i135-c. Resolving data source (auth added at load time, no credentials in MediaItems), SimpleCache with stable keys, quality per network, network wake mode for remote items, ReplayGain from server values, notification art, M3U/backup/README. Last slice: `Closes #135`.

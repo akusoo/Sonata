@@ -47,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -56,13 +57,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.fadhli.sonata.R
 import com.fadhli.sonata.playback.PlaybackUiState
 import com.fadhli.sonata.playback.QueueItem
@@ -72,7 +70,6 @@ import com.fadhli.sonata.ui.common.cellSizeForTile
 import com.fadhli.sonata.ui.common.EqualizerBars
 import com.fadhli.sonata.ui.common.contentUriForArt
 import com.fadhli.sonata.ui.common.rememberAnimationsEnabled
-import com.fadhli.sonata.ui.theme.JetBrainsMono
 import com.fadhli.sonata.ui.theme.LocalSonataExtraColors
 import com.fadhli.sonata.ui.theme.SonataPaper
 import com.fadhli.sonata.ui.theme.SonataTheme
@@ -109,32 +106,20 @@ private class TrackDirectionTracker(private var index: Int, private var trackId:
 /** The marquee: 12dp/s with a 2s pause at each end (the design's M-04 values). */
 private val MARQUEE_VELOCITY = 12.dp
 private const val MARQUEE_PAUSE_MS = 2000
-private val THUMBNAIL_SIZE = 47.6.dp
-private val TOUCH_TARGET = 67.2.dp
-private val PLAY_CIRCLE_SIZE = 33.6.dp
+/** The cover is 48dp, tilted a little (identity 2026-11); the disc is 36dp inside a 48dp touch target. */
+private val THUMBNAIL_SIZE = 48.dp
+private const val THUMBNAIL_TILT_DEGREES = -2f
+private val TOUCH_TARGET = 48.dp
+private val PLAY_CIRCLE_SIZE = 36.dp
 
 /** Artist line: paper at 70% on ink is about 7.8:1, well over AA for small text. */
 private const val ARTIST_ALPHA = 0.7f
 private const val DISABLED_ALPHA = 0.4f
 
-private val TitleStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Bold,
-    fontSize = 16.8.sp,
-    lineHeight = 21.sp,
-)
-
-private val ArtistStyle = TextStyle(
-    fontFamily = JetBrainsMono,
-    fontWeight = FontWeight.Normal,
-    fontSize = 14.sp,
-    lineHeight = 18.2.sp,
-)
-
 /**
  * Persistent mini-player shown in the Scaffold's bottomBar on every screen
- * except Now Playing: a dark ink bar with a torn top edge, a halftone
- * thumbnail, title over artist, the 3-bar EQ and an accent play/pause circle.
+ * except Now Playing: an ink (inverse) bar with the wave top edge, a halftone
+ * thumbnail tilted a little, title over artist, the 3-bar EQ and a 36dp pink play/pause disc in a 48dp target.
  *
  * Structure and TalkBack: the info area (thumbnail, text, EQ) is ONE clickable
  * focus stop that opens Now Playing ([onClick]) and reads an explicit
@@ -244,6 +229,7 @@ fun MiniPlayer(
                             contentDescription = null,
                             modifier = Modifier
                                 .size(THUMBNAIL_SIZE)
+                                .graphicsLayer { rotationZ = THUMBNAIL_TILT_DEGREES }
                                 .clearAndSetSemantics {},
                         )
                         Spacer(Modifier.width(14.dp))
@@ -265,7 +251,7 @@ fun MiniPlayer(
             }
 
             // A sibling of the info area, not nested in it, so its taps never bubble up to
-            // the bar's onClick. Placed by offset so the 33.6dp CIRCLE, not the 67.2dp target, sits 22dp
+            // the bar's onClick. Placed by offset so the 36dp DISC, not the 48dp target, sits 22dp
             // from the screen edge: 5.2dp inside the margin here. (Offset rather than end padding
             // because that arithmetic goes negative at some sizes, and Modifier.padding throws on a
             // negative value; it did at 2x.)
@@ -340,7 +326,7 @@ private fun TrackText(lines: List<String>, modifier: Modifier = Modifier) {
         val animate = rememberAnimationsEnabled()
         Text(
             text = lines[0],
-            style = TitleStyle,
+            style = MaterialTheme.typography.titleMedium,
             color = barText,
             maxLines = 1,
             softWrap = false,
@@ -359,7 +345,7 @@ private fun TrackText(lines: List<String>, modifier: Modifier = Modifier) {
         if (lines.size > 1) {
             Text(
                 text = lines[1],
-                style = ArtistStyle,
+                style = MaterialTheme.typography.bodyMedium,
                 color = barText.copy(alpha = ARTIST_ALPHA),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -369,8 +355,8 @@ private fun TrackText(lines: List<String>, modifier: Modifier = Modifier) {
 }
 
 /**
- * The accent circle with an ink glyph, drawn by hand (no Material icons). A
- * real button with a 67.2dp touch target around the 33.6dp circle; dimmed while
+ * The pink disc with an `on-accent` glyph, drawn by hand (no Material icons). A
+ * real button with a 48dp touch target around the 36dp disc; dimmed while
  * disabled (playback not connected yet).
  */
 @Composable

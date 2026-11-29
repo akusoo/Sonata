@@ -66,7 +66,9 @@ Read these before touching code, in this order:
   #117: MusicBrainz and Cover Art Archive only, switch off by default, see
   `docs/PRD.md` and the "Online sources" section of `docs/ARCHITECTURE.md`),
   and the in-app updater (issue #133: GitHub API and release downloads of the
-  public `akusoo/Sonata-releases` repo only, see `docs/PRD.md`).
+  public `akusoo/Sonata-releases` repo only, see `docs/PRD.md`), and the opt-in
+  "Remote library" (issue #135: only the user's own Subsonic/Navidrome server
+  URL typed in Settings, switch off by default, see `docs/PRD.md`).
   Everything else reads the local library only, by design.
 - Don't add a dependency that isn't already in `gradle/libs.versions.toml`
   without flagging the version choice in your summary — versions in this repo

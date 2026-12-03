@@ -102,3 +102,22 @@ jobs:
         run: |
           gh release create "v$VERSION_NAME" "sonata-$VERSION_NAME.apk" \
             --title "Sonata $VERSION_NAME" --notes-file notes.md --target "${{ github.sha }}"
+
+      # Mirror the same tag, APK and notes to the public APK-only repo, so the app and friends can
+      # update without a token. Never fails the release: a missing secret, a missing repo or an
+      # expired token only produces a warning.
+      - name: Mirror to Sonata-releases
+        continue-on-error: true
+        env:
+          MIRROR_TOKEN: ${{ secrets.SONATA_RELEASES_TOKEN }}
+        run: |
+          if [ -z "$MIRROR_TOKEN" ]; then
+            echo "::warning::SONATA_RELEASES_TOKEN not set; release not mirrored to akusoo/Sonata-releases."
+            exit 0
+          fi
+          if GH_TOKEN="$MIRROR_TOKEN" gh release create "v$VERSION_NAME" "sonata-$VERSION_NAME.apk" \
+              --repo akusoo/Sonata-releases --title "Sonata $VERSION_NAME" --notes-file notes.md; then
+            echo "Mirrored v$VERSION_NAME to akusoo/Sonata-releases."
+          else
+            echo "::warning::Mirroring v$VERSION_NAME to akusoo/Sonata-releases failed (repo missing or token expired?). The private release is unaffected."
+          fi

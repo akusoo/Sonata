@@ -55,6 +55,10 @@ Requires Android 8.0 or newer (`minSdk 26`).
 
 Every merged change is built into a signed APK and published as a GitHub Release by the [`release.yml`](.github/workflows/release.yml) workflow. Add this repository (`akusoo/Sonata`) to [Obtainium](https://github.com/ImranR98/Obtainium) as a GitHub source and it will install and update from those releases.
 
+### Updates
+
+Every release is also mirrored to the public, APK-only repository [`akusoo/Sonata-releases`](https://github.com/akusoo/Sonata-releases) (same tag, same APK, same notes). That is the address for Obtainium and for friends who test builds: it needs no token, and the source repository can stay private.
+
 **Do not uninstall Sonata or try to roll back to an older release.** Android refuses to install an older version over a newer one unless the app is uninstalled, and uninstalling deletes your favorites and playlists. A broken release is fixed by a newer release. See "Hard rules" in [`docs/WORKFLOW.md`](docs/WORKFLOW.md).
 
 ## Build from source

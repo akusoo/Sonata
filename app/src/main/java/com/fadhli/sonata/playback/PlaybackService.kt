@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.fadhli.sonata.R
 import androidx.media3.common.AudioAttributes
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -23,6 +24,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.fadhli.sonata.MainActivity
@@ -47,8 +49,8 @@ import kotlinx.coroutines.launch
  * makes background playback, the system media notification, and lockscreen/
  * Bluetooth/Android Auto controls work without hand-written
  * `NotificationCompat.MediaStyle` code: as long as a [MediaSession] exists,
- * Media3's default [androidx.media3.session.MediaNotification.Provider]
- * builds and posts the notification (and starts/stops foreground state)
+ * Media3's [DefaultMediaNotificationProvider] (configured in `onCreate` with
+ * Sonata's own small icon, `R.drawable.ic_stat_sonata`) builds and posts the notification (and starts/stops foreground state)
  * automatically as playback starts and stops, gating its own display against
  * `POST_NOTIFICATIONS` (API 33+) internally — no runtime permission check
  * needed here.
@@ -230,6 +232,9 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         setListener(serviceListener)
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_stat_sonata) },
+        )
 
         val audioAttributes = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)

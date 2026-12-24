@@ -14,6 +14,9 @@ import com.fadhli.sonata.data.backup.BackupPreferences
 import com.fadhli.sonata.data.backup.BackupSettings
 import com.fadhli.sonata.data.library.DEFAULT_MIN_DURATION_SECONDS
 import com.fadhli.sonata.data.library.LibraryFilter
+import com.fadhli.sonata.data.remote.EncryptedSecret
+import com.fadhli.sonata.data.remote.RemoteStreamQuality
+import com.fadhli.sonata.data.remote.RemoteSyncResult
 import com.fadhli.sonata.playback.RepeatMode
 import com.fadhli.sonata.playback.ReplayGainMode
 import com.fadhli.sonata.playback.SmartShuffleSimilarity
@@ -171,6 +174,93 @@ class PreferencesRepository(
         dataStore.edit { it[KEY_ONLINE_WIFI_ONLY] = enabled }
     }
 
+    // Remote library (i135-a). Not part of the backup snapshot: server settings and credentials never leave the phone.
+
+    /** Remote library switch (i135), OFF until the user turns it on. */
+    val remoteLibraryEnabled: Flow<Boolean> = dataStore.data.map { it[KEY_REMOTE_ENABLED] ?: false }
+
+    suspend fun setRemoteLibraryEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_REMOTE_ENABLED] = enabled }
+    }
+
+    /** One-time explainer for the remote library (i135-b), false until shown. */
+    val remoteExplainerShown: Flow<Boolean> = dataStore.data.map { it[KEY_REMOTE_EXPLAINER_SHOWN] ?: false }
+
+    suspend fun setRemoteExplainerShown(shown: Boolean) {
+        dataStore.edit { it[KEY_REMOTE_EXPLAINER_SHOWN] = shown }
+    }
+
+    /** The normalized base URL as saved, "" when none. */
+    val remoteServerUrl: Flow<String> = dataStore.data.map { it[KEY_REMOTE_URL] ?: "" }
+
+    /** The username as saved, "" when none. */
+    val remoteServerUsername: Flow<String> = dataStore.data.map { it[KEY_REMOTE_USERNAME] ?: "" }
+
+    suspend fun setRemoteServer(url: String, username: String) {
+        dataStore.edit {
+            it[KEY_REMOTE_URL] = url
+            it[KEY_REMOTE_USERNAME] = username
+        }
+    }
+
+    /** The encrypted password (ciphertext + IV), null when none is stored. */
+    val remotePassword: Flow<EncryptedSecret?> = dataStore.data.map { prefs ->
+        val ciphertext = prefs[KEY_REMOTE_PASSWORD_CIPHERTEXT]
+        val iv = prefs[KEY_REMOTE_PASSWORD_IV]
+        if (ciphertext == null || iv == null) null else EncryptedSecret(ciphertext, iv)
+    }
+
+    suspend fun setRemotePassword(secret: EncryptedSecret?) {
+        dataStore.edit {
+            if (secret == null) {
+                it.remove(KEY_REMOTE_PASSWORD_CIPHERTEXT)
+                it.remove(KEY_REMOTE_PASSWORD_IV)
+            } else {
+                it[KEY_REMOTE_PASSWORD_CIPHERTEXT] = secret.ciphertext
+                it[KEY_REMOTE_PASSWORD_IV] = secret.iv
+            }
+        }
+    }
+
+    /** Quality of remote streams on mobile data (used by i135-d), SMALLER until changed or when the stored value is unknown. */
+    val remoteMobileQuality: Flow<RemoteStreamQuality> = dataStore.data.map { prefs ->
+        prefs[KEY_REMOTE_MOBILE_QUALITY]?.let { name -> RemoteStreamQuality.entries.firstOrNull { it.name == name } }
+            ?: RemoteStreamQuality.SMALLER
+    }
+
+    suspend fun setRemoteMobileQuality(quality: RemoteStreamQuality) {
+        dataStore.edit { it[KEY_REMOTE_MOBILE_QUALITY] = quality.name }
+    }
+
+    /** Epoch millis of the last library sync, null when none has run. */
+    val remoteLastSyncAt: Flow<Long?> = dataStore.data.map { it[KEY_REMOTE_LAST_SYNC_AT] }
+
+    /** Outcome of the last library sync, null when none has run. */
+    val remoteLastSyncResult: Flow<RemoteSyncResult?> = dataStore.data.map { prefs ->
+        when (prefs[KEY_REMOTE_LAST_SYNC_RESULT]) {
+            "OK" -> RemoteSyncResult.Ok((prefs[KEY_REMOTE_LAST_SYNC_COUNT] ?: 0).coerceAtLeast(0))
+            "AUTH_FAILED" -> RemoteSyncResult.AuthFailed
+            "UNREACHABLE" -> RemoteSyncResult.Unreachable
+            "SERVER_ERROR" -> RemoteSyncResult.ServerError
+            else -> null
+        }
+    }
+
+    suspend fun setRemoteLastSync(at: Long, result: RemoteSyncResult) {
+        dataStore.edit {
+            it[KEY_REMOTE_LAST_SYNC_AT] = at
+            when (result) {
+                is RemoteSyncResult.Ok -> {
+                    it[KEY_REMOTE_LAST_SYNC_RESULT] = "OK"
+                    it[KEY_REMOTE_LAST_SYNC_COUNT] = result.songCount
+                }
+                RemoteSyncResult.AuthFailed -> it[KEY_REMOTE_LAST_SYNC_RESULT] = "AUTH_FAILED"
+                RemoteSyncResult.Unreachable -> it[KEY_REMOTE_LAST_SYNC_RESULT] = "UNREACHABLE"
+                RemoteSyncResult.ServerError -> it[KEY_REMOTE_LAST_SYNC_RESULT] = "SERVER_ERROR"
+            }
+        }
+    }
+
     /** Whether the one-time explainer for Online sources was shown (used by the Settings UI, i116-b). */
     val onlineExplainerShown: Flow<Boolean> = dataStore.data.map { it[KEY_ONLINE_EXPLAINER_SHOWN] ?: false }
 
@@ -314,6 +404,16 @@ private val KEY_SMART_SHUFFLE_SIMILARITY = stringPreferencesKey("smart_shuffle_s
 private val KEY_AUTO_PLAY_ON_HEADSET = booleanPreferencesKey("auto_play_on_headset")
 private val KEY_ONLINE_SOURCES_ENABLED = booleanPreferencesKey("online_sources_enabled")
 private val KEY_ONLINE_WIFI_ONLY = booleanPreferencesKey("online_wifi_only")
+private val KEY_REMOTE_ENABLED = booleanPreferencesKey("remote_library_enabled")
+private val KEY_REMOTE_EXPLAINER_SHOWN = booleanPreferencesKey("remote_explainer_shown")
+private val KEY_REMOTE_URL = stringPreferencesKey("remote_server_url")
+private val KEY_REMOTE_USERNAME = stringPreferencesKey("remote_server_username")
+private val KEY_REMOTE_PASSWORD_CIPHERTEXT = stringPreferencesKey("remote_password_ciphertext")
+private val KEY_REMOTE_PASSWORD_IV = stringPreferencesKey("remote_password_iv")
+private val KEY_REMOTE_MOBILE_QUALITY = stringPreferencesKey("remote_mobile_quality")
+private val KEY_REMOTE_LAST_SYNC_AT = longPreferencesKey("remote_last_sync_at")
+private val KEY_REMOTE_LAST_SYNC_RESULT = stringPreferencesKey("remote_last_sync_result")
+private val KEY_REMOTE_LAST_SYNC_COUNT = intPreferencesKey("remote_last_sync_count")
 private val KEY_ONLINE_EXPLAINER_SHOWN = booleanPreferencesKey("online_explainer_shown")
 private val KEY_FAVORITES_ONLY = booleanPreferencesKey("favorites_only")
 // i66-b: minimum-rating filter, absent means off. Values outside 1..5 read as off.

@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.room.withTransaction
 import android.os.Build
 import com.fadhli.sonata.data.crash.CrashEnvironment
 import com.fadhli.sonata.data.crash.CrashHandler
@@ -24,6 +25,7 @@ import com.fadhli.sonata.data.listen.ListenRepository
 import com.fadhli.sonata.data.m3u.M3uExporter
 import com.fadhli.sonata.data.m3u.M3uImporter
 import com.fadhli.sonata.data.online.AndroidOnlineNetworkMonitor
+import com.fadhli.sonata.data.online.OnlineHttpClient
 import com.fadhli.sonata.data.online.EmbeddedArtProbe
 import com.fadhli.sonata.data.online.HttpOnlineArtApi
 import com.fadhli.sonata.data.online.LocalAlbumForMatch
@@ -39,6 +41,11 @@ import com.fadhli.sonata.ui.detail.OnlineCovers
 import com.fadhli.sonata.data.online.buildOnlineTrackIndex
 import com.fadhli.sonata.data.online.onlineAlbumKey
 import com.fadhli.sonata.data.online.onlineUserAgent
+import com.fadhli.sonata.data.remote.HttpSubsonicApi
+import com.fadhli.sonata.data.remote.KeystoreSecretCipher
+import com.fadhli.sonata.data.remote.RemoteLibrarySync
+import com.fadhli.sonata.data.remote.RemoteSettingsRepository
+import com.fadhli.sonata.data.remote.RemoteTrackRepository
 import com.fadhli.sonata.data.onthisday.OnThisDayRepository
 import com.fadhli.sonata.data.playcount.PlayCountRepository
 import com.fadhli.sonata.data.playlist.PlaylistRepository
@@ -317,6 +324,30 @@ class SonataApplication : Application() {
         )
     }
 
+    /** The remote library credential store (i135-a): DataStore plus a Keystore-backed cipher for the password. */
+    val remoteSettings: RemoteSettingsRepository by lazy {
+        RemoteSettingsRepository(preferencesRepository, KeystoreSecretCipher())
+    }
+
+    /** The remote catalog (i135-a): `remote_track` rows with stable negative ids; one page is one transaction. */
+    val remoteTrackRepository: RemoteTrackRepository by lazy {
+        RemoteTrackRepository(database.remoteTrackDao(), inTransaction = { block -> database.withTransaction { block() } })
+    }
+
+    /**
+     * Remote library sync and reachability (i135-a). Switch OFF (default): [RemoteLibrarySync.start] only reads that one
+     * flag, no request, no network callback. Uses its OWN network monitor, not the Online sources one.
+     */
+    val remoteLibrarySync: RemoteLibrarySync by lazy {
+        RemoteLibrarySync(
+            settings = remoteSettings,
+            api = HttpSubsonicApi(OnlineHttpClient(onlineUserAgent(PackageVersionProvider(this).appVersion().versionName))),
+            catalog = remoteTrackRepository,
+            network = AndroidOnlineNetworkMonitor(applicationContext),
+            scope = applicationScope,
+        )
+    }
+
     /**
      * What album tiles read to show online art (i116-b). Built eagerly but cheap: while the switch is off it only
      * collects that one flag; the library, the database and the repository are touched only after it turns on.
@@ -418,6 +449,8 @@ class SonataApplication : Application() {
 
         // Online sources (i116-a): one collector on the switch, off the main thread. Switch OFF (default) = nothing else runs.
         launchWarmUp { onlineSourcesCoordinator.start() }
+        // Remote library (i135-a): reads one flag; switch OFF (default) = no request. First sync 10 s later if ON.
+        launchWarmUp { remoteLibrarySync.start() }
         // Online art tiles (i116-b): the same single switch collector; nothing else until the switch is on.
         launchWarmUp { onlineArtTiles }
 

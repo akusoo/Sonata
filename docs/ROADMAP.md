@@ -102,6 +102,7 @@ Order and parallelism are by file overlap: slices that touch `MainActivity`, `Li
 
 ### Autonomous changes
 
+- [x] i141 Player notification and status bar use Sonata's own small icon (white S, `drawable/ic_stat_sonata.xml`) instead of the Media3 default, set through `DefaultMediaNotificationProvider` in `PlaybackService` (issue #141); look on the phone not verified.
 - [x] i123 All remaining Indonesian text is now English: Settings Data section (backup and restore dialogs, snackbars), "Copy device info" row, backup read errors, suggested backup file name `sonata-backup-YYYY-MM-DD.json` (issue #123); old backups still restore, JSON format unchanged.
 - [x] i113 README refreshed to match the app on master: features, Settings sections, "Not built yet" (folder view and `.m3u` removed), broken Settings screenshot link fixed, Room line (issue #113); docs only.
 - [x] i109 "Salin info perangkat" text is now fully English: Phone / Tracks found / Minimum length (off, N s) / Excluded folders (issue #109); UI strings unchanged.

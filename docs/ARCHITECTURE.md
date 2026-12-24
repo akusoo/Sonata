@@ -321,6 +321,38 @@ The only network feature (PRD, "Online sources"; issues #116 and #117). This sli
 
 **Showing online art (i116-b).** Tiles know only a track URI, so `OnlineArtTiles` (`ui/common/`, provided as `LocalOnlineArtTiles`) holds one immutable snapshot (track index, FOUND files from `OnlineArtRepository.foundArt()`, `cacheEpoch`) built off the main thread and only while the switch is on; `modelFor(uri)` is a map lookup, and `AlbumArt` reads it through `derivedStateOf` so only the tiles of an arrived album recompose. Chain: embedded art, then the cached online file (`shouldShowOnlineArt`), then the placeholder; with no embedded art and the switch on the fetcher calls `requestVisible` once. The Coil memory key for online art is `<uri>|online-art/<epoch>/<albumKey>` (`onlineArtCacheKey`), present only while the switch is on and the album is FOUND; switching off drops the target so the key reverts to the plain URI key, and "clear online data" bumps the epoch so no stale bitmap can match. Settings: "Online" section between Data and Audio, explainer shown once (`onlineExplainerShown`).
 
+### Remote library (i135, `data/remote/`)
+
+Opt-in (Settings switch, OFF by default) streaming from the user's own Subsonic/Navidrome server. i135-a is the data
+layer only; Settings, library rows and playback come in i135-b/c/d.
+
+- **One host.** Requests go only to the base URL the user typed (must be `https://`, `checkServerUrl` rejects `http://`;
+  no network security config). No telemetry, every failure is silent. While the switch is off nothing here makes a request
+  or registers a network callback, and cold start is untouched (`RemoteLibrarySync.start()` is a warm-up that reads one
+  flag).
+- **Token auth.** `u`, `t = md5(password + s)`, `s` a fresh random hex salt per request, `v=1.16.1`, `c=sonata`, `f=json`
+  (`RemoteUrls.kt`, one pure URL builder). The password is never in a URL. The URL carries the token, so it is never
+  logged (at most the endpoint name); `RemoteServer.toString()` is redacted.
+- **Encrypted password.** AES/GCM key in the Android Keystore (alias `sonata_server_password`) behind `SecretCipher`;
+  DataStore holds ciphertext + IV only. A password that does not decrypt (auto-backup restored DataStore onto a new phone
+  without the key) reads as `NEEDS_PASSWORD`, never a crash. Server settings and credentials are not in Sonata's backup
+  file.
+- **Stable negative ids.** `remote_track.id` is negative (`min(min(id), 0) - 1`, assigned inside the page transaction),
+  once per `remoteId`, never reused or changed. It is the id favorites, playlists, ratings, listens and play counts store,
+  so it survives syncs, URL changes and restarts.
+- **Never delete, mark missing.** A sync never deletes rows. Only a successful COMPLETE sync (every page fetched) sets
+  `missing = 1` on rows it did not see; a partial or failed sync changes no flag. A returning song keeps its id.
+- **Sync triggers.** Once per app start, at the earliest 10 s after start, on `refresh()`, never a polling loop. Pages of
+  500 via `search3` with an empty query, one transaction per page. One sync at a time (a second `refresh()` joins it).
+  Result and time go to DataStore (`remoteLastSyncAt/Result`).
+- **Reachability.** `RemoteLibrarySync.state` (`RemoteServerState`): updated by sync/ping results and by a network callback
+  (loss -> `UNREACHABLE`, comeback -> one ping). It owns its own `AndroidOnlineNetworkMonitor` instance, not the Online
+  sources one (`stop()` there clears the single callback).
+- **HTTP.** `HttpSubsonicApi` over `OnlineHttpClient.getTextResult`, which (unlike `getText`) tells a non-200 answer
+  (SERVER_ERROR) from no connection (UNREACHABLE).
+- **Exception to "do not cache the library".** `remote_track` is a deliberate cache: the server is not on the phone, so the
+  catalog must be. Local library data still comes only from `MediaStore`.
+
 ### Motion (i125-f, `ui/common/Motion.kt`)
 
 - `Motion.kt` is the single place for phone motion values (screen push, container transform, row stagger,

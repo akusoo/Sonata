@@ -614,6 +614,108 @@ class SonataDatabaseMigrationTest {
         }
     }
 
+    /**
+     * 7 -> 8 (i135-a): adds the `remote_track` catalog (negative stable ids, never deleted, `missing` flag). Every user row
+     * and the existing caches must come through unchanged; the new table starts empty.
+     */
+    @Test
+    fun migrate7To8_preservesEveryRowAndAddsAnEmptyRemoteTrackTable() {
+        helper.createDatabase(TEST_DB, 7).use { db -> seedVersion7(db) }
+
+        helper.runMigrationsAndValidate(TEST_DB, 8, true).use { db ->
+            assertThat(db.rows("SELECT id, name, createdAt, pinnedAt FROM playlists ORDER BY id"))
+                .containsExactly(
+                    listOf(1L, "Road trip", 1_000L, 5_000L),
+                    listOf(2L, "Gym", 2_000L, null),
+                    listOf(3L, "Sleep", 3_000L, null),
+                ).inOrder()
+            assertThat(db.rows("SELECT playlistId, trackId, position FROM playlist_tracks ORDER BY playlistId, position"))
+                .containsExactly(
+                    listOf(1L, 501L, 0L),
+                    listOf(1L, 502L, 1L),
+                    listOf(1L, 503L, 2L),
+                    listOf(2L, 502L, 0L),
+                    listOf(2L, 504L, 1L),
+                ).inOrder()
+            assertThat(db.rows("SELECT trackId, addedAt FROM favorites ORDER BY trackId"))
+                .containsExactly(listOf(501L, 9_001L), listOf(504L, 9_002L)).inOrder()
+            assertThat(db.rows("SELECT trackId, count, lastTappedAt FROM play_counts ORDER BY trackId"))
+                .containsExactly(listOf(501L, 4L, 10_000L), listOf(504L, 1L, 11_000L)).inOrder()
+            assertThat(db.rows("SELECT trackId, rating, updatedAt FROM ratings ORDER BY trackId"))
+                .containsExactly(listOf(501L, 4L, 40_000L), listOf(504L, 1L, 41_000L)).inOrder()
+            assertThat(db.rows("SELECT trackId, startedAt, listenedMs, durationMs, source FROM listens ORDER BY trackId"))
+                .containsExactly(
+                    listOf(501L, 20_000L, 30_000L, null, "QUEUE"),
+                    listOf(504L, 21_000L, 4_000L, 180_000L, "USER"),
+                ).inOrder()
+            assertThat(db.rows("SELECT albumKey, status, releaseId, releaseGroupId, candidateIds, fetchedAt FROM online_album_art ORDER BY albumKey"))
+                .containsExactly(
+                    listOf("key-found", "FOUND", "rel-1", "rg-1", "rel-1,rel-2", 50_000L),
+                    listOf("key-not-found", "NOT_FOUND", null, null, null, 51_000L),
+                    listOf("key-removed", "REMOVED", "rel-3", null, null, 52_000L),
+                ).inOrder()
+            assertThat(db.rows("SELECT \"key\", genre, source, mbid, fetchedAt FROM online_genre ORDER BY \"key\""))
+                .containsExactly(
+                    listOf("album-a", "indie rock", "RELEASE_GROUP", "rg-1", 60_000L),
+                    listOf("album-b", null, "ARTIST", null, 61_000L),
+                ).inOrder()
+            // Selecting these columns throws if the table or a column is missing, so this also proves the shape.
+            assertThat(db.rows("SELECT id, remoteId, title, lastSeenAt, missing FROM remote_track")).isEmpty()
+        }
+    }
+
+    @Test
+    fun migrate7To8_acceptsRemoteTrackRowsAndRefusesADuplicateRemoteId() {
+        helper.createDatabase(TEST_DB, 7).use { db -> seedVersion7(db) }
+
+        helper.runMigrationsAndValidate(TEST_DB, 8, true).use { db ->
+            db.execSQL("INSERT INTO remote_track (id, remoteId, title, artists, lastSeenAt, missing) VALUES (-1, 'sub-song-1', 'Paranoid Android', '[]', 70000, 0)")
+            db.execSQL("INSERT INTO remote_track (id, remoteId, title, artists, lastSeenAt, missing) VALUES (-2, 'sub-song-2', 'Karma Police', '[]', 71000, 1)")
+
+            assertThat(db.rows("SELECT id, remoteId, title, lastSeenAt, missing FROM remote_track ORDER BY id"))
+                .containsExactly(
+                    listOf(-2L, "sub-song-2", "Karma Police", 71_000L, 1L),
+                    listOf(-1L, "sub-song-1", "Paranoid Android", 70_000L, 0L),
+                ).inOrder()
+            // remoteId is unique: a second row for the same Subsonic song is refused.
+            assertThrows(android.database.SQLException::class.java) {
+                db.execSQL("INSERT INTO remote_track (id, remoteId, title, artists, lastSeenAt, missing) VALUES (-3, 'sub-song-1', 'Again', '[]', 72000, 0)")
+            }
+        }
+    }
+
+    /**
+     * 7 -> 8 opened through the production builder: the user's data comes back through the DAOs, and the remote catalog
+     * is empty and usable.
+     */
+    @Test
+    fun migrate7To8_productionBuilderOpensTheMigratedFileAndKeepsTheUserData() = runBlocking<Unit> {
+        helper.createDatabase(TEST_DB, 7).use { db -> seedVersion7(db) }
+        helper.runMigrationsAndValidate(TEST_DB, 8, true).close()
+
+        val database = SonataDatabase.build(ApplicationProvider.getApplicationContext(), TEST_DB)
+        try {
+            database.favoriteDao().favoriteTrackIds().test {
+                assertThat(awaitItem()).containsExactly(504L, 501L).inOrder()
+                cancelAndIgnoreRemainingEvents()
+            }
+            assertThat(database.playlistDao().playlists().first().map { it.name to it.pinnedAt })
+                .containsExactly("Road trip" to 5_000L, "Gym" to null, "Sleep" to null)
+            assertThat(database.onlineGenreDao().allOnce().map { it.key })
+                .containsExactly("album-a", "album-b")
+            assertThat(database.openHelper.readableDatabase.rows("SELECT id FROM remote_track")).isEmpty()
+        } finally {
+            database.close()
+        }
+    }
+
+    /** Version 7 seed: as [seedVersion6], plus two online genre rows (the `online_genre` table arrived in 6 -> 7). */
+    private fun seedVersion7(db: SupportSQLiteDatabase) {
+        seedVersion6(db)
+        db.execSQL("INSERT INTO online_genre (\"key\", genre, source, mbid, fetchedAt) VALUES ('album-a', 'indie rock', 'RELEASE_GROUP', 'rg-1', 60000)")
+        db.execSQL("INSERT INTO online_genre (\"key\", genre, source, mbid, fetchedAt) VALUES ('album-b', NULL, 'ARTIST', NULL, 61000)")
+    }
+
     /** Version 6 seed: as [seedVersion5], plus three online album art rows (the `online_album_art` table arrived in 5 -> 6). */
     private fun seedVersion6(db: SupportSQLiteDatabase) {
         seedVersion5(db)

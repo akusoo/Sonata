@@ -47,7 +47,7 @@ Not built yet (see the open items in [`docs/ROADMAP.md`](docs/ROADMAP.md) and "P
 
 ## Design
 
-One fixed light identity, **Concept C ("Deconstructed")**: warm newsprint ground, near-black ink for type and art, and a single shock-pink accent (`#FF2F6B`) spent only as a line, underline or "tape", never a fill. Text and icons that need contrast use `#CF003C`. Archivo Black for display type, JetBrains Mono for everything else. Halftone artwork, text-underline navigation, expressive spring motion. There is no light/dark toggle and no dynamic color. Full rationale in [`docs/PRD.md`](docs/PRD.md#design-principles).
+**Concept C ("Deconstructed")**, in a light and a dark theme with the same roles: warm newsprint ground, near-black ink for type and art, and a single shock-pink accent (`#FF2F6B`) spent only as a line, underline or "tape", never a fill and never text. Text and icons that need the accent use accent-strong `#BE0038` (`#FF5C85` in dark). Archivo Black for big titles, Archivo for names, labels, buttons and body text, JetBrains Mono only for data (times, counts, dates, sizes, paths). Settings → Theme is Light / Dark / System (default Light); there is no dynamic color (Material You). The launcher icon is "S misprinted" (adaptive and themed), and the splash uses the same icon. Sentence case, no ghost words, halftone artwork, text-underline navigation, expressive spring motion. Rationale in [`docs/PRD.md`](docs/PRD.md#design-principles), design source in [`docs/design/identity-2026-11/README.md`](docs/design/identity-2026-11/README.md).
 
 ## Install on your phone
 

@@ -103,7 +103,7 @@ Master is protected by a ruleset requiring a pull request and the `ci` check, an
 - Never force-push, never rewrite pushed history, never push to master. Master changes only through merged green PRs.
 - Never commit secrets. Signing uses GitHub Actions secrets only; the keystore never enters the repo or a session.
 - Room schema changes are migrations, never destructive. `minSdk 26`, `compileSdk`/`targetSdk 36`.
-- Accent #FF2F6B is decorative only; text and icons use accentStrong #CF003C. 48dp touch targets. No `Modifier.clip` on torn shapes. Dispatcher injection for any `combine`/`flowOn`.
+- Accent #FF2F6B is decorative only; text and icons use accentStrong #BE0038 (dark #FF5C85). 48dp touch targets. No `Modifier.clip` on torn shapes. Dispatcher injection for any `combine`/`flowOn`.
 - No network calls in the app, except the opt-in "Online sources" feature (issues #116 and #117, MusicBrainz and Cover Art Archive only, off by default) the in-app updater (issue #133, the public `akusoo/Sonata-releases` repo on GitHub only, see `docs/PRD.md`) and the opt-in "Remote library" (issue #135, only the user's own Subsonic/Navidrome server URL from Settings, off by default). New dependencies are allowed when needed but must be stated in the PR and status file with the reason.
 - No session has an emulator or device. Say so plainly for anything that needs one; do not claim it works.
 - Do not change release behaviour (minification, shrinking, signing) without saying so in the PR and status file: the release build is the one that reaches the phone and no session can run it.

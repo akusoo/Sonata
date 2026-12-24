@@ -18,24 +18,26 @@ small enough to actually finish.
 - **Fast**: cold start should feel instant, scrolling a large library must
   stay smooth (no jank on a few thousand tracks), tapping play should respond
   immediately even before art/metadata finishes loading.
-- **Aesthetic**: one deliberate visual identity (light, plus a dark theme with the same roles since 2026-11-16, see below) — **Concept C
-  ("Deconstructed")**: warm off-white newsprint ground (`#E9E6DF` /
-  `#DEDAD0`) with near-black ink (`#111111`) for type and art, a single
+- **Aesthetic**: one deliberate visual identity, in a light and a dark theme
+  with the same roles — **Concept C ("Deconstructed")**: warm off-white
+  newsprint ground (`#E9E6DF` / `#DEDAD0`; dark `#141311` / `#24221E`) with
+  near-black ink (`#111111`; dark `#ECE8DF`) for type and art, and a single
   shock-pink accent (`#FF2F6B`) spent only as a line, underline, or "tape" —
-  never a fill. Archivo Black for display type. Updated 2026-11-16 (issue #125, Fadli,
-  same as Sonata Desktop): Archivo for names, labels, buttons and body text,
-  JetBrains Mono only for data (times, counts, dates, sizes, paths). Design:
-  `docs/design/identity-2026-11/README.md`. (Before: JetBrains Mono for all
-  UI text, mono-first.) Halftone-dot artwork with torn/cut clip-path
-  edges, print
-  registration marks in the corners, text-underline navigation instead of
-  boxed buttons or cards, no offset drop-shadows — reference:
-  https://claude.ai/artifact/6SKsunGKuqYY31bPp5tM4r. This is a light theme
-  and supersedes the earlier "always dark" direction (Concept A) — decided
-  2026-09-17 after comparing three concepts side by side; 2026-11-16
-  update (issue #125): a dark theme with the same tokens as desktop is
-  added, with Theme = Light / Dark / System in Settings (default Light);
-  this replaces the earlier "no light/dark toggle" line. Comfortable, spacious layout over
+  never a fill, never text. Text and icons that need the accent use
+  accent-strong `#BE0038` (dark `#FF5C85`). Archivo Black for display type,
+  Archivo for names, labels, buttons and body text, JetBrains Mono only for
+  data (times, counts, dates, sizes, paths). Settings has Theme = Light /
+  Dark / System (default Light); dynamic color (Material You) stays off. The
+  launcher icon is "S misprinted" (adaptive and themed), the same as Sonata
+  Desktop; the splash uses it too. Design:
+  `docs/design/identity-2026-11/README.md`. Halftone-dot artwork with
+  torn/cut clip-path edges, print registration marks in the corners,
+  text-underline navigation instead of boxed buttons or cards, no offset
+  drop-shadows — reference: https://claude.ai/artifact/6SKsunGKuqYY31bPp5tM4r.
+  History: Concept C was chosen 2026-09-17 over the "always dark" Concept A;
+  the dark theme, Archivo and the new icon came with issue #125 (2026-11-16),
+  replacing the earlier "no light/dark toggle", mono-first type and violin icon.
+  Comfortable, spacious layout over
   dense lists. Motion is expressive and springy, not a linear fade — most
   visible in the mini-player → Now Playing expansion; exactly how that
   reads against paper/ink/torn-edge visuals (spring/bounce vs. a more
